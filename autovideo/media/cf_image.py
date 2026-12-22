@@ -14,12 +14,19 @@ import requests
 
 MODEL = "@cf/black-forest-labs/flux-2-klein-4b"
 MIN_GAP = 1.5          # ثواني بين أي طلبين (بين كل الـ threads)
-MAX_TOTAL = 600        # أقصى وقت لصورة واحدة
-MAX_ATTEMPTS = 8
+MAX_TOTAL = 120        # أقصى وقت لصورة واحدة (كان 600 وبيهدر الدقايق)
+MAX_ATTEMPTS = 4
 
+# سياسة التوكنات: أي 429 أو خطأ صلاحية بيعتزل التوكن للتشغيل كله، ومافيش أي
+# انتظار. السبب: الـ429 في Cloudflare معناه إن حصة الحساب خلصت (Neurons) أو
+# إن الليميت اتمسك، ووقتها الاستنى مش هيفيد: كان الكود بينام لحد 900 ثانية
+# لكل توكن، وبعدين المشهد يستنى 120 ثانية × 8 محاولات، فالمشهد الواحد كان
+# ياخد ربع ساعة والتشغيل كله 56 دقيقة. بدل كده: التوكن يتشال فورًا، والمشهد
+# يروح للمزود اللي بعده (Pollinations) من غير ثانية انتظار.
 _lock = threading.Lock()
-_cooldown = {}         # index التوكن -> وقت الجاهزية
-_fails = {}            # index التوكن -> عدد 429 متتالية
+_dead = {}             # index التوكن -> وقت إهماله في التشغيل الحالي
+_off = False           # كل التوكنات اتشالت: CF مقفول لباقي التشغيل
+_fails = {}            # index التوكن -> عدد 429 متتالية (للسجل بس)
 _state = {"last": 0.0, "rr": 0}
 
 
@@ -37,17 +44,44 @@ def pool(cfg):
     return out
 
 
+def reset():
+    """يرجّع حالة التوكنات لأولها (للاختبارات ولبداية تشغيل جديد)."""
+    global _off
+    with _lock:
+        _dead.clear()
+        _fails.clear()
+        _state["last"] = 0.0
+        _state["rr"] = 0
+        _off = False
+
+
+def off():
+    """هل CF اتقفل للتشغيل الحالي؟"""
+    return _off
+
+
 def _pick(n):
-    """يرجع (index, ثواني انتظار). يفضّل أي توكن جاهز بالتناوب."""
-    now = time.time()
+    """index توكن حي، أو None لو كل التوكنات اتشالت. ما بينتظرش أبدًا."""
     with _lock:
         for k in range(n):
             i = (_state["rr"] + k) % n
-            if _cooldown.get(i, 0) <= now:
+            if i not in _dead:
                 _state["rr"] = i + 1
-                return i, 0.0
-        i = min(range(n), key=lambda x: _cooldown.get(x, 0))
-        return i, max(0.0, _cooldown[i] - now)
+                return i
+    return None
+
+
+def _retire(i, why, n, log=print):
+    """يعتزل التوكن للتشغيل كله من غير أي انتظار."""
+    global _off
+    with _lock:
+        _dead[i] = time.time()
+        last = all(x in _dead for x in range(n))
+        if last:
+            _off = True
+    log("CF token %d retired for this run (%s)%s"
+        % (i + 1, why,
+           " - all tokens gone, next provider takes over" if last else ""))
 
 
 def _throttle():
@@ -102,6 +136,9 @@ def generate(prompt, path, vw, vh, cfg, ref_path=None, log=print):
     creds = pool(cfg)
     if not creds:
         return False
+    if _off:
+        log("CF skipped: all tokens retired this run")
+        return False
     ref = _ref_bytes(ref_path) if ref_path and os.path.isfile(ref_path) else None
     t_end = time.time() + MAX_TOTAL
     transient = 0
@@ -109,9 +146,10 @@ def generate(prompt, path, vw, vh, cfg, ref_path=None, log=print):
     for attempt in range(1, MAX_ATTEMPTS + 1):
         if time.time() > t_end:
             break
-        i, wait = _pick(len(creds))
-        if wait > 0:
-            time.sleep(min(wait, 120))
+        i = _pick(len(creds))
+        if i is None:
+            log("CF: no usable token left, handing over to the next provider")
+            return False
         _throttle()
         tok, acc = creds[i]
         url = ("https://api.cloudflare.com/client/v4/accounts/%s/ai/run/%s"
@@ -145,17 +183,12 @@ def generate(prompt, path, vw, vh, cfg, ref_path=None, log=print):
         code = r.status_code
         if code == 429:
             _fails[i] = _fails.get(i, 0) + 1
-            try:
-                ra = float(r.headers.get("Retry-After", ""))
-            except ValueError:
-                ra = min(30 * 2 ** (_fails[i] - 1), 900)
-            with _lock:
-                _cooldown[i] = time.time() + ra
-            log("CF 429 on token %d, cooldown %ds" % (i + 1, ra))
+            # من غير أي انتظار: التوكن بيتشال والمحاولة اللي بعدها على توكن تاني
+            _retire(i, "429", len(creds), log)
+            continue
         elif code in (401, 403):
-            with _lock:
-                _cooldown[i] = time.time() + 3600
-            log("CF auth error %d on token %d, resting it 1h" % (code, i + 1))
+            _retire(i, "auth %d" % code, len(creds), log)
+            continue
         elif code >= 500 or code == 408:
             transient += 1
             log("CF server error %d, retry %d" % (code, attempt))
