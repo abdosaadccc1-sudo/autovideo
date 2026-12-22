@@ -11,6 +11,7 @@ import unittest
 
 import helpers  # noqa: F401
 
+from autovideo import config
 from autovideo.media import audio as A
 from autovideo.media import video as V
 
@@ -39,6 +40,10 @@ class RealRenderTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.work = self.tmp.name
+        # جذر المشروع بيتحوّل للمجلد المؤقت: وإلا intro.mp4 و outro.mp4
+        # اللي في الريبو بيتدمجوا مع المشاهد وبيبقى طول الفيديو الضعف.
+        self._orig_base = config.BASE
+        config.BASE = self.work
         for i in (0, 1):
             subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi",
                             "-i", "testsrc2=s=640x360", "-frames:v", "1",
@@ -48,6 +53,7 @@ class RealRenderTests(unittest.TestCase):
                             os.path.join(self.work, "%d.mp3" % i)], check=True)
 
     def tearDown(self):
+        config.BASE = self._orig_base
         self.tmp.cleanup()
 
     def test_clip_matches_its_audio(self):
