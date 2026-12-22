@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<link rel="alternate" type="application/atom+xml" title="AutoVideo" href="/feed.xml">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>اتوميشن يوت يوب</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #151515; }
+body { font-family: sans-serif; color: #fff; padding: 15px 15px 120px; min-height: 100vh; overflow-y: auto; }
+.header { display: flex; justify-content: space-between; align-items: center; font-size: 22px; font-weight: bold; margin-bottom: 16px; }
+.hl { display: flex; align-items: center; gap: 8px; }
+.ib { background: #2a2a2a; border: 1px solid #3a3a3a; color: #fff; border-radius: 12px; font-size: 20px; padding: 6px 10px; line-height: 1; }
+.chip { background: #333; padding: 5px 12px; border-radius: 15px; font-size: 12px; color: #aaa; }
+.seg { display: flex; background: #222; border-radius: 8px; overflow: hidden; margin-bottom: 12px; }
+.seg button { flex: 1; padding: 12px; background: none; border: none; color: #aaa; font-size: 16px; font-weight: bold; }
+.seg button.on { background: #333; color: #fff; }
+.fields { display: none; gap: 8px; margin-bottom: 12px; }
+.fields.show { display: grid; }
+.fields label { font-size: 13px; color: #aaa; display: block; margin-bottom: 4px; }
+.fields input, .fields textarea { width: 100%; padding: 10px 12px; border-radius: 8px; border: none; background: #2a2a2a; color: #fff; font-family: inherit; font-size: 15px; }
+.fields textarea { resize: none; }
+.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; align-items: center; background: #2a2a2a; padding: 12px; border-radius: 8px; margin-bottom: 12px; }
+.opts label { display: flex; align-items: center; gap: 6px; color: #ccc; font-size: 14px; }
+.opts input[type="checkbox"] { width: 18px; height: 18px; accent-color: #1e88e5; }
+.row { display: flex; flex-direction: column; gap: 10px; }
+.b { width: 100%; padding: 14px; border-radius: 10px; border: none; font-size: 16px; font-weight: bold; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; }
+.b-go { background: #1e88e5; } .b-pr { background: #43a047; } .b-lg { background: #666; } .b-st { background: #e53935; } .b-nt { background: #7b4fd1; }
+.card { background: #222; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+.sched { direction: rtl; color: #ccc; font-size: 14px; margin: 0 0 12px; padding: 8px 12px; background: #1c2230; border-radius: 10px; }
+.conn { display: none; background: #4a1f1f; color: #ffab91; padding: 8px 12px; border-radius: 10px; margin-bottom: 10px; font-size: 14px; }
+.ov { display: none; position: fixed; inset: 0; background: #151515; z-index: 50; flex-direction: column; direction: rtl; color: #fff; }
+.ov.open { display: flex; }
+.ovtop { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid #2d2d2d; background: #181818; }
+.ovtop h2 { margin: 0; font-size: 19px; }
+.xb { font-size: 15px; padding: 8px 14px; border-radius: 10px; border: 0; background: #e53935; color: #fff; }
+.ovbody { flex: 1; overflow-y: auto; padding: 12px 14px 40px; }
+.ovnote { padding: 6px 16px; font-size: 12px; color: #888; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.stat { background: #222; border-radius: 12px; padding: 10px; text-align: center; }
+.stat small { display: block; color: #9a9a9a; font-size: 12px; margin-bottom: 4px; }
+.stat b { font-size: 20px; }
+.pct { font-size: 56px; font-weight: 800; text-align: center; line-height: 1.1; }
+.bar { height: 14px; background: #333; border-radius: 8px; overflow: hidden; margin: 8px 0 6px; }
+.fill { height: 100%; width: 0%; background: linear-gradient(90deg, #43a047, #9ccc65); transition: width .5s; }
+.cur { text-align: center; color: #ffc107; min-height: 22px; font-size: 15px; }
+.badges { display: flex; gap: 8px; margin: 10px 0; }
+.bd { flex: 1; text-align: center; padding: 8px 4px; border-radius: 10px; background: #222; font-size: 13px; color: #888; }
+.bd.done { background: #1f3322; color: #9ccc65; } .bd.want { background: #2a2a1c; color: #ffc107; } .bd.fail { background: #3a1f1f; color: #ff8a80; }
+.warn { display: none; background: #3a1f1f; color: #ff8a80; border-radius: 10px; padding: 8px 10px; margin: 8px 0; font-size: 14px; }
+.sr { display: flex; justify-content: space-between; padding: 7px 4px; border-bottom: 1px solid #2f2f2f; font-size: 15px; }
+.mini { font-size: 13px; color: #aaa; margin-top: 4px; }
+.btn2 { background: #2f3a52; color: #fff; border: 0; border-radius: 9px; padding: 8px 12px; font-size: 14px; }
+.btn2.g { background: #2e5a34; }
+
+#btn_stats{display:none !important}
+</style>
+<style id="glow">
+body{background:radial-gradient(900px 520px at 90% -8%,rgba(139,92,246,.38),transparent 60%),radial-gradient(800px 520px at -10% 25%,rgba(0,210,255,.26),transparent 58%),radial-gradient(700px 500px at 60% 110%,rgba(255,64,129,.22),transparent 60%),#070a1a;background-attachment:fixed;color:#eef2ff}
+h1,h2,h3{background:linear-gradient(90deg,#7cf7ff,#a78bfa,#ff7eb6);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
+.sched{background:linear-gradient(135deg,rgba(0,210,255,.14),rgba(139,92,246,.18));border:1px solid rgba(124,247,255,.35);box-shadow:0 0 22px -6px rgba(0,210,255,.5);color:#e6f6ff;border-radius:14px}
+.seg{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:4px;overflow:hidden}
+.seg button{border:0;border-radius:12px;background:transparent;color:#b8c4ff;font-weight:700}
+.seg button.on{background:linear-gradient(135deg,#00d2ff,#7b5cff);color:#fff;box-shadow:0 6px 18px -4px rgba(0,210,255,.7)}
+#f input,#f textarea{background:rgba(255,255,255,.07);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:14px;box-shadow:inset 0 0 0 0 transparent;transition:border-color .2s,box-shadow .2s}
+#f input:focus,#f textarea:focus{outline:none;border-color:#7cf7ff;box-shadow:0 0 0 3px rgba(124,247,255,.25),0 0 18px -4px rgba(124,247,255,.6)}
+#f label{color:#b8c4ff;font-weight:700}
+.opts{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:18px;backdrop-filter:blur(8px)}
+.opts label{color:#eef2ff;font-weight:600}
+.opts input[type=checkbox]{accent-color:#00d2ff;width:20px;height:20px}
+button.b{border:0;border-radius:16px;color:#fff;font-weight:800;letter-spacing:.3px;text-shadow:0 1px 2px rgba(0,0,0,.35);transition:transform .15s,box-shadow .2s}
+button.b:active{transform:scale(.97)}
+button.b.b-go{background:linear-gradient(135deg,#00d2ff,#3a7bd5);box-shadow:0 10px 26px -8px rgba(0,190,255,.85)}
+button.b.b-pr{background:linear-gradient(135deg,#2af598,#009efd);box-shadow:0 10px 26px -8px rgba(42,245,152,.7)}
+button.b.b-lg{background:linear-gradient(135deg,#ffd200,#f7971e);color:#2b1b00;text-shadow:none;box-shadow:0 10px 26px -8px rgba(255,190,0,.75)}
+button.b.b-st{background:linear-gradient(135deg,#ff5f6d,#ff2d75);box-shadow:0 10px 26px -8px rgba(255,45,117,.8)}
+button.b.b-nt{background:linear-gradient(135deg,#b24bf3,#5b3df5);box-shadow:0 10px 26px -8px rgba(139,92,246,.85)}
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);border-radius:18px;backdrop-filter:blur(10px);box-shadow:0 8px 28px -12px rgba(0,0,0,.7),0 0 20px -10px rgba(124,247,255,.4);color:#eef2ff}
+.btn2{background:linear-gradient(135deg,#7b5cff,#00b4ff);color:#fff;border:0;border-radius:12px;font-weight:700;box-shadow:0 6px 16px -6px rgba(0,180,255,.7)}
+</style>
+<style id="glow2">
+.ovtop h2{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#eaf0ff}
+.stat{background:linear-gradient(145deg,rgba(255,255,255,.08),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.14);border-radius:18px;box-shadow:0 8px 24px -12px rgba(0,0,0,.7),0 0 18px -10px rgba(124,247,255,.5)}
+.stat small{color:#b8c4ff}
+.fill{background:linear-gradient(90deg,#00d2ff,#7b5cff,#ff5fa2);box-shadow:0 0 14px rgba(0,210,255,.7)}
+.bar{background:rgba(255,255,255,.1);border-radius:999px;overflow:hidden}
+.xb{background:linear-gradient(135deg,#ff5f6d,#ff2d75);color:#fff;border:0;border-radius:12px;font-weight:700;box-shadow:0 6px 16px -6px rgba(255,45,117,.8)}
+</style>
+<style id="glow3">
+.row{display:grid!important;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.row .b{width:100%;margin:0!important;min-height:58px;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px}
+.row #go{grid-column:1/-1;min-height:70px;font-size:21px;border-radius:20px;background:linear-gradient(135deg,#00e0ff,#3a6bff 55%,#8a4dff);box-shadow:0 14px 34px -10px rgba(58,107,255,.9),inset 0 1px 0 rgba(255,255,255,.35)}
+.row #qr{grid-column:1/-1}
+.row #pr{background:linear-gradient(135deg,#34f5a4,#00b4d8)}
+.row #lg{background:linear-gradient(135deg,#ffd54a,#ff8a00);color:#2b1600}
+.row #st{background:linear-gradient(135deg,#ff6b81,#e8174f)}
+.row #nt{background:linear-gradient(135deg,#c06bff,#6a3df0)}
+#f{display:grid!important;grid-template-columns:1fr 1fr;gap:12px}
+#f>div:first-child{grid-column:1/-1}
+#f label{display:block;margin:0 0 6px;font-size:14px}
+#f input,#f textarea{width:100%;box-sizing:border-box;padding:13px 14px;font-size:17px}
+.opts{display:grid!important;grid-template-columns:1fr 1fr;gap:10px;padding:12px}
+.opts label{display:flex!important;align-items:center;gap:10px;padding:13px 12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);font-size:15px;transition:all .2s}
+.opts label:has(input:checked){border-color:#00e0ff;background:rgba(0,224,255,.14);box-shadow:0 0 16px -4px rgba(0,224,255,.65)}
+.seg{display:grid!important;grid-template-columns:1fr 1fr;gap:6px}
+.seg button{padding:13px;font-size:16px}
+#curtopic{background:linear-gradient(135deg,rgba(138,77,255,.22),rgba(0,224,255,.12))!important;border:1px solid rgba(138,77,255,.45);border-radius:14px!important;color:#f0e9ff!important}
+</style>
+<style id="glow4">
+#tabs{position:sticky;top:0;z-index:50;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px;margin:8px 0 14px;background:rgba(10,14,32,.88);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.12);border-radius:20px;box-shadow:0 10px 30px -12px rgba(0,0,0,.8)}
+#tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 2px;border:0;border-radius:14px;background:transparent;color:#aab6ee;font-size:20px;font-family:inherit}
+#tabs button span{font-size:12px;font-weight:700}
+#tabs button.on{background:linear-gradient(135deg,#00d2ff,#7b5cff);color:#fff;box-shadow:0 8px 20px -8px rgba(0,210,255,.85)}
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 14px}
+.sbtn{display:flex;flex-direction:column;align-items:center;gap:4px;padding:18px 8px;border-radius:20px;border:1px solid rgba(124,247,255,.4);background:linear-gradient(145deg,rgba(0,210,255,.18),rgba(123,92,255,.22));color:#fff;font-size:30px;font-family:inherit}
+.sbtn b{font-size:16px}
+.sbtn small{font-size:12px;color:#b8c4ff}
+.sbtn.q{border-color:#d4af37;background:linear-gradient(145deg,rgba(212,175,55,.28),rgba(11,93,59,.6))}
+#sc_open,#qs_open,#qr{display:none!important}
+#t_quran #qbox{display:block!important;margin-top:0}
+#qs_box{background:linear-gradient(160deg,#08261e,#0d3b2c);border:2px solid #d4af37;border-radius:16px;padding:14px}
+#keycards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#keysec .card{margin:0;padding:12px}
+#keycards .card>div:first-child{font-size:15px!important;font-weight:700}
+#keycards .card>div:nth-child(2){font-size:13px!important}
+#keycards .card>div:nth-child(3){flex-wrap:wrap;gap:8px}
+#keycards .card button{padding:8px 10px;font-size:13px}
+.header{background:linear-gradient(135deg,rgba(0,210,255,.10),rgba(139,92,246,.16));border-bottom:1px solid rgba(255,255,255,.12);border-radius:0 0 20px 20px}
+.ib{background:linear-gradient(135deg,rgba(0,210,255,.25),rgba(123,92,255,.3));border:1px solid rgba(124,247,255,.4);border-radius:14px;box-shadow:0 0 16px -4px rgba(0,210,255,.6)}
+.chip{background:rgba(255,255,255,.08);border:1px solid rgba(124,247,255,.4);border-radius:999px;padding:6px 14px}
+.ov{background:radial-gradient(800px 480px at 90% -5%,rgba(139,92,246,.3),transparent 60%),radial-gradient(700px 480px at -10% 30%,rgba(0,210,255,.22),transparent 58%),#070a1a}
+.ovtop{background:rgba(255,255,255,.04);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.12)}
+.ovnote{color:#b8c4ff;background:rgba(255,255,255,.05);border-radius:12px}
+#lm_body>*,#hm_body>*{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:16px}
+#lm .ovtop h2{color:#ffb4a8}
+
+#qs_box label{color:#e8d48b;font-size:14px;display:block;margin:14px 0 6px}
+#qs_box span{color:#e8d48b;font-size:14px}
+#qs_box input:not([type=checkbox]),#qs_box select{padding:13px 14px!important;font-size:17px;color:#fff6d6!important;background:rgba(0,0,0,.30)!important;border:1px solid rgba(212,175,55,.55)!important;border-radius:14px!important;outline:none;font-family:inherit;color-scheme:dark}
+#q_s,#q_r{width:100%;box-sizing:border-box}
+#qs_box input:focus,#qs_box select:focus{border-color:#d4af37!important;box-shadow:0 0 0 3px rgba(212,175,55,.28)}
+#qs_box input::placeholder{color:#9fae9a}
+#qs_box option{background:#0d3b2c;color:#fff}
+#qs_box input[type=checkbox]{accent-color:#d4af37;width:20px;height:20px;margin:0}
+#qs_box div>label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;margin:0;padding:9px 14px;border:1px solid rgba(212,175,55,.5);border-radius:999px;background:rgba(0,0,0,.25);color:#f6e7b0;font-size:15px}
+#q_sug{border:1px solid rgba(212,175,55,.5);background:#0a2a20!important;border-radius:14px!important}
+#q_sug div{border-bottom:1px solid rgba(212,175,55,.15)!important;color:#fff6d6;font-size:16px}
+#q_sug div:active{background:rgba(212,175,55,.2)}
+#q_info{color:#9be08a!important}
+#q_st{color:#cdbf86!important;background:rgba(0,0,0,.22);border-radius:12px;padding:8px 10px}
+#q_st:empty{display:none}
+#q_st{max-width:100%;box-sizing:border-box;overflow:hidden;overflow-wrap:anywhere;word-break:break-all;text-align:right;direction:rtl}
+
+#qs_box #qs_rows .sc_time input,#qs_box #qs_rows .sc_time select{padding:10px 4px!important}
+</style>
+</head>
+<body><script>/*JSERR*/(function(){var n=0;function sh(t){if(n++<4)try{alert(t)}catch(_){}}window.addEventListener('error',function(e){sh('خطأ JS: '+e.message+' @سطر '+e.lineno)});window.addEventListener('unhandledrejection',function(e){sh('وعد مرفوض: '+((e.reason&&e.reason.message)||e.reason))});})();</script>
+
+<div class="header">
+  <span style="display:inline-block;line-height:1.3">اتوميشن يوت يوب<small style="display:block;font-size:13px;font-weight:400;color:#aaa;margin-top:2px">صنع/ عبدالفتاح سعد❤️🫡</small></span>
+  <span class="hl"><button class="ib" id="hist" title="سجل الفيديوهات">📄</button><span class="chip" id="chip">جاهز</span></span>
+</div>
+<div class="conn" id="conn">⚠️ انقطع الاتصال بالسيرفر. لو ترمكس اتقفل افتحه، وهنعيد الاتصال تلقائياً.</div>
+<div id="curtopic" style="direction:rtl;text-align:right;color:#ddd;font-size:15px;margin:6px 0 10px;padding:8px 12px;background:#222;border-radius:10px">الموضوع الحالي: لا يوجد</div>
+<div id="tabs">
+  <button data-t="home" class="on">🏠<span>الرئيسية</span></button>
+  <button data-t="gen">🎬<span>توليد وحكم</span></button>
+  <button data-t="quran">🕌<span>محتوى إسلامي</span></button>
+  <button data-t="sched">⏰<span>الجدولة</span></button>
+</div>
+<style>
+#sc_ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:9999;align-items:center;justify-content:center;padding:14px}
+#sc_card{width:100%;max-width:520px;max-height:92vh;overflow:auto;direction:rtl;background:linear-gradient(160deg,#141a2b,#1c2438);border:1px solid #3a4a7a;border-radius:18px;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.sc_row{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.sc_row.on{border-color:#4f8cff;background:rgba(79,140,255,.10)}
+.sc_top{display:flex;justify-content:space-between;align-items:center}
+.sc_time{display:flex;gap:6px;align-items:center;margin-top:8px}
+.sc_time input,.sc_time select{padding:10px;font-size:17px;color:#fff;background:#0f1422;border:1px solid #3a4a7a;border-radius:10px;font-family:inherit;text-align:center}
+.sc_time input{width:60px}
+.sc_left{margin-top:8px;font-size:13px;color:#9db7ff}
+</style>
+<button id="sc_open" style="width:100%;margin:0 0 12px;padding:14px;border:1px solid #4f8cff;border-radius:12px;background:linear-gradient(135deg,#1d2b55,#26398a);color:#fff;font-size:16px;font-family:inherit;font-weight:bold">⏰ جدولة النشر التلقائي</button>
+<div id="sc_ov"><div id="sc_card">
+  <div style="text-align:center;font-size:20px;font-weight:bold;color:#9db7ff;margin-bottom:12px">⏰ جدولة النشر التلقائي</div>
+  <div id="sc_rows"></div>
+  <div id="sc_msg" style="min-height:20px;text-align:center;font-size:14px;color:#9be08a;margin-bottom:8px"></div>
+  <div style="display:flex;gap:8px">
+    <button id="sc_save" style="flex:1;padding:14px;border:0;border-radius:12px;background:#3d7bff;color:#fff;font-size:16px;font-family:inherit;font-weight:bold">💾 حفظ الجدولة</button>
+    <button id="sc_close" style="flex:1;padding:14px;border:1px solid #555;border-radius:12px;background:#2a2a2a;color:#ddd;font-size:16px;font-family:inherit">إغلاق</button>
+  </div>
+</div></div>
+
+
+<div id="t_home" class="tabp" style="display:block;">
+    <div class="row" style="grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
+        <button id="pr" class="b b-pr" style="min-height: 60px;">🟢 التقدم</button>
+        <button id="lg" class="b b-lg" style="min-height: 60px;">⚪ السجل</button>
+        <button id="st" class="b b-st" style="min-height: 60px;">🔴 إيقاف</button>
+        <button id="nt" class="b b-nt" style="min-height: 60px;">🔔 الإشعارات</button>
+    </div>
+    <div id="keysec" style="display:block; margin:0; padding:0;">
+      <div style="font-size:18px;font-weight:700;margin-bottom:10px;color:#ddd">المفاتيح والتوكنات</div>
+      <div id="keycards"></div>
+    </div>
+</div>
+
+<div id="t_gen" class="tabp">
+    <h2 style="color:#00d2ff; margin-bottom:15px; text-align:center;">🎬 توليد فيديو وحكم</h2>
+    <div class="seg">
+      <button id="man">يدوي</button>
+      <button id="auto" class="on">تلقائي</button>
+    </div>
+    <div class="fields" id="f">
+      <div><label>موضوع الفيديو</label><textarea id="topic" rows="2" placeholder="اتركه فارغاً للاختيار التلقائي..."></textarea></div>
+      <div><label>عدد المشاهد</label><input id="scenes" type="number" inputmode="numeric" min="1" max="60" value="4"></div>
+      <div><label>مدة الفيديو (بالدقائق)</label><input id="mins" type="number" inputmode="decimal" min="0.5" max="60" value="3"></div>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="opt_save" checked> حفظ على الجهاز</label>
+      <label><input type="checkbox" id="opt_upload" checked> رفع على يوتيوب</label>
+      <label><input type="checkbox" id="opt_ig"> رفع على إنستجرام</label>
+      <label><input type="checkbox" id="opt_fb"> رفع على فيسبوك</label>
+      <label><input type="checkbox" id="opt_tt"> رفع على تيك توك</label>
+    </div>
+    <div class="row" style="margin-top:20px;">
+      <button id="go" class="b b-go">🔵 ابدأ</button>
+    </div>
+    <div class="row" style="margin-top:10px;">
+      <button id="btn_quote_main" class="b b-nt" style="width:100%; min-height: 60px; background:linear-gradient(135deg,#2e7d32,#4caf50); border: 1px solid #4caf50; font-size:18px;">🖼️ توليد ورفع حكمة</button>
+    </div>
+</div>
+
+<div id="t_quran" class="tabp">
+    <h2 style="color:#d4af37; margin-bottom:20px; text-align:center;">🕌 محتوى إسلامي</h2>
+    <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:20px;">
+        <button onclick="window.location.href='/adhkar'" style="width:100%;padding:16px;border:1px solid #d4af37;border-radius:16px;background:linear-gradient(135deg,#0b5d3b,#14804f);color:#fff;font-size:18px;font-weight:bold;">🌙 توليد فيديو أذكار</button>
+        <button onclick="document.getElementById('qbox_modal').style.display='flex'" style="width:100%;padding:16px;border:1px solid #4caf50;border-radius:16px;background:linear-gradient(135deg,#14804f,#0b5d3b);color:#fff;font-size:18px;font-weight:bold;">📖 توليد فيديو قرآن</button>
+    </div>
+</div>
+
+<div id="t_sched" class="tabp">
+<div class="sched" id="sched">🕒 جاري قراءة الجدولة...</div>
+<div class="sgrid" style="grid-template-columns: 1fr 1fr; margin-bottom: 15px;">
+  <button id="sg_main" class="sbtn">🎬<b>جدولة الفيديو</b><small>المنصة</small></button>
+  <button id="sg_q" class="sbtn q">🕌<b>جدولة القرآن</b><small>التلاوات</small></button>
+  <button id="sg_quote" class="sbtn" style="border-color:#4caf50;background:linear-gradient(145deg,rgba(76,175,80,.2),rgba(20,128,79,.6));">🖼️<b>جدولة الحكم</b><small>الصور</small></button>
+  <button id="sg_adhkar" class="sbtn" style="border-color:#d4af37;background:linear-gradient(145deg,rgba(212,175,55,.2),rgba(11,93,59,.6));">🌙<b>جدولة الأذكار</b><small>الريلز</small></button>
+</div>
+
+<!-- Quote Schedule Box -->
+<div id="quote_sched_box" style="display:none; background:rgba(255,255,255,0.05); border-radius:16px; padding:14px; border:1px solid rgba(255,255,255,0.1); margin-bottom: 12px;">
+    <h3 style="margin-top:0;color:#9db7ff;">🖼️ جدولة نشر صور الحكم</h3>
+    <div id="qs_rows_quote"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;">
+        <button id="quote_sched_save" style="flex:1;padding:14px;border:0;border-radius:12px;background:#4caf50;color:#fff;font-size:16px;font-weight:bold;">💾 حفظ الجدولة</button>
+        <button id="quote_sched_close" style="flex:1;padding:14px;border:1px solid #555;border-radius:12px;background:#2a2a2a;color:#ddd;font-size:16px;">إغلاق</button>
+    </div>
+</div>
+
+<!-- Quran Schedule Box -->
+<button id="qs_open" type="button"></button>
+<div id="qs_box" style="display:none;margin-top:12px;background:linear-gradient(160deg,#08261e,#0d3b2c);border:2px solid #d4af37;border-radius:16px;padding:14px">
+    <div style="font-size:13px;color:#cdbf86">الشيخ والمنصات بيتاخدوا من اختياراتك فوق وقت الحفظ. كل ميعاد بينشر الآيات اللي عليها الدور وبعدها يكمّل.</div>
+    <label>البداية: السورة</label><select id="qs_s" style="width:100%"></select>
+    <label>البداية: رقم الآية</label><input id="qs_a" type="number" min="1" value="1" style="width:100%;box-sizing:border-box">
+    <label>عدد الآيات في كل فيديو (1 - 15)</label><input id="qs_n" type="number" min="1" max="15" value="5" style="width:100%;box-sizing:border-box">
+    <div id="qs_rows" style="margin-top:12px"></div>
+    <div id="qs_msg" style="min-height:20px;text-align:center;font-size:14px;color:#9be08a;margin:8px 0"></div>
+    <button id="qs_save" style="width:100%;padding:14px;border:0;border-radius:12px;background:#14804f;color:#fff;font-size:16px;font-family:inherit;font-weight:bold">حفظ جدولة القرآن</button>
+</div>
+</div>
+
+<div id="qbox_modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;align-items:center;justify-content:center;padding:14px;">
+  <div style="width:100%;max-width:500px;max-height:90vh;overflow:auto;background:linear-gradient(160deg,#08261e,#0d3b2c);border:2px solid #d4af37;border-radius:16px;padding:16px;position:relative;">
+    <button onclick="document.getElementById('qbox_modal').style.display='none'" style="position:absolute;top:10px;left:10px;background:#e53935;color:#fff;border:0;padding:8px 12px;border-radius:8px;font-size:14px;cursor:pointer;">إغلاق ✕</button>
+    <div style="text-align:center;color:#d4af37;font-size:20px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid rgba(212,175,55,.4)">۞ ﴿ تلاوات القرآن الكريم ﴾ ۞</div>
+    <div id="qbox" style="display:block;direction:rtl;text-align:right;padding:14px;margin:10px 0;">
+      <label>1) القارئ والرواية</label>
+      <input id="q_r_search" type="text" autocomplete="off" placeholder="👇 دوس هنا واختار القارئ" style="width:100%;box-sizing:border-box;padding:10px;margin:5px 0;background:#333;color:#fff;border:0;border-radius:8px">
+      <datalist id="q_r_list"></datalist>
+      <select id="q_r" style="display:none"></select>
+      <div id="q_r_box" style="display:none;max-height:300px;overflow:auto;background:#0a2a20;border:1px solid #b98a32;border-radius:14px;margin-top:4px"></div>
+      <label>2) السورة</label>
+      <input id="q_s" placeholder="ابحث عن السورة..." style="width:100%;box-sizing:border-box;padding:10px;background:#333;color:#fff;border:0;border-radius:8px">
+      <div id="q_sug" style="display:none;max-height:230px;overflow:auto;background:#2b2b2b;border-radius:8px;margin-top:4px"></div>
+      <div id="q_info" style="margin-top:6px;font-size:14px"></div>
+      <label>3) تحديد الآيات</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span>من آية</span><input id="q_a" type="text" inputmode="numeric" maxlength="3" value="1" style="flex:1;min-width:0;box-sizing:border-box;padding:10px;background:#333;color:#fff;border:0;border-radius:8px;text-align:center">
+        <span>إلى آية</span><input id="q_b" type="text" inputmode="numeric" maxlength="3" value="3" style="flex:1;min-width:0;box-sizing:border-box;padding:10px;background:#333;color:#fff;border:0;border-radius:8px;text-align:center">
+      </div>
+      <div style="margin-top:12px;display:flex;gap:18px;flex-wrap:wrap">
+        <label><input type="checkbox" id="q_sv" checked> حفظ على الجهاز</label>
+        <label><input type="checkbox" id="q_fb"> نشر على فيسبوك</label>
+        <label><input type="checkbox" id="q_yt"> نشر على يوتيوب</label>
+        <label><input type="checkbox" id="q_tt"> رفع على تيك توك</label>
+        <label><input type="checkbox" id="q_ig"> نشر على إنستجرام</label>
+      </div>
+      <div style="margin-top:12px;padding:12px;background:#17251f;border:1px solid #b98a32;border-radius:12px">
+        <div style="color:#d4af37;font-weight:bold;margin-bottom:8px">🎧 مشغّل التلاوة</div>
+        <audio id="q_player" controls preload="metadata" style="width:100%;height:48px"></audio>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button id="q_go" style="flex:1;min-width:0;padding:14px;border:0;border-radius:12px;color:#1b1b1b;font-size:16px;font-family:inherit;font-weight:bold;background:#d4af37">إنشاء فيديو القرآن</button>
+        <button id="q_stop" style="flex:1;min-width:0;padding:14px;border:0;border-radius:12px;color:#fff;font-size:16px;font-family:inherit;background:#e53935">إيقاف</button>
+      </div>
+      <div id="q_st" style="margin-top:8px;color:#aaa;font-size:14px"></div>
+    </div>
+  </div>
+</div>
+
+<div class="ov" id="pm">
+  <div class="ovtop"><h2>📊 التقدم المباشر</h2><button class="xb" data-close="pm">إغلاق ✕</button></div>
+  <div class="ovbody">
+    <div class="card" id="pm_title" style="text-align:center;color:#ddd">لا يوجد فيديو شغال</div>
+    <div class="pct" id="pm_pct">0%</div>
+    <div class="bar"><div class="fill" id="pm_fill"></div></div>
+    <div class="cur" id="pm_cur"></div>
+    <div class="grid">
+      <div class="stat"><small>⏱ الوقت المنقضي</small><b id="s_el">--</b></div>
+      <div class="stat"><small>⏳ المتبقي تقريباً</small><b id="s_eta">--</b></div>
+      <div class="stat"><small>📶 سرعة النت</small><b id="s_net">--</b><div class="mini" id="s_netq"></div></div>
+      <div class="stat"><small>🎬 المشهد</small><b id="s_scene">--</b></div>
+      <div class="stat"><small>💾 المساحة الفارغة</small><b id="s_free">--</b></div>
+      <div class="stat"><small>⚙️ الحالة</small><b id="s_state" style="font-size:16px">--</b></div>
+    </div>
+    <div class="badges" id="pm_badges"></div>
+    <div class="warn" id="pm_warn"></div>
+    <div id="pm_list"></div>
+  </div>
+</div>
+
+<div class="ov" id="lm">
+  <div class="ovtop"><h2>⚠️ سجل المشاكل</h2><button class="xb" data-close="lm">إغلاق ✕</button></div>
+  <div id="lm_tabs" style="display:flex;gap:8px;padding:8px 12px;flex-wrap:wrap">
+    <button type="button" data-lmtab="p" style="flex:1;min-width:0;padding:10px;border:1px solid #6476a0;border-radius:10px;background:#303d59;color:#fff;font-family:inherit;font-size:14px">⚠️ المشاكل</button>
+    <button type="button" data-lmtab="e" style="flex:1;min-width:0;padding:10px;border:1px solid #6476a0;border-radius:10px;background:#1b2333;color:#fff;font-family:inherit;font-size:14px">🔍 أخطاء الرفع</button>
+    <button type="button" data-lmtab="t" style="flex:1;min-width:0;padding:10px;border:1px solid #6476a0;border-radius:10px;background:#1b2333;color:#fff;font-family:inherit;font-size:14px">🧪 اختبارات</button>
+  </div>
+  <div class="ovnote" id="lm_note"></div>
+  <div class="ovbody" id="lm_body"></div>
+  <div class="ovbody" id="lm_err" style="display:none"></div>
+  <div class="ovbody" id="lm_test" style="display:none"></div>
+<script>(function(){
+  var tabs=document.querySelectorAll('#lm_tabs [data-lmtab]');
+  var note=document.getElementById('lm_note'),body=document.getElementById('lm_body');
+  var err=document.getElementById('lm_err'),tst=document.getElementById('lm_test');
+  var errLoaded=false,testBuilt=false,pre=null,runBtn=null;
+  function show(k){
+    note.style.display=body.style.display=(k==='p')?'':'none';
+    err.style.display=(k==='e')?'':'none';
+    tst.style.display=(k==='t')?'':'none';
+    for(var i=0;i<tabs.length;i++){
+      tabs[i].style.background=(tabs[i].getAttribute('data-lmtab')===k)?'#303d59':'#1b2333';
+    }
+    if(k==='e'){
+      if(!errLoaded){
+        var f=document.createElement('iframe');
+        f.src='/upload-errors';
+        f.style.cssText='width:100%;height:70vh;border:0;border-radius:10px;background:#111';
+        err.appendChild(f);errLoaded=true;
+      }
+    }
+    if(k==='t'&&!testBuilt){
+      testBuilt=true;
+      runBtn=document.createElement('button');
+      runBtn.type='button';
+      runBtn.textContent='▶️ تشغيل الاختبارات';
+      runBtn.style.cssText='width:100%;padding:12px;border:0;border-radius:12px;background:linear-gradient(135deg,#ff9800,#ff5722);color:#fff;font-size:16px;font-family:inherit;margin-bottom:10px';
+      pre=document.createElement('pre');
+      pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;direction:ltr;text-align:left;font-size:12px;color:#ddd;background:#111;border-radius:10px;padding:10px;margin:0';
+      pre.textContent='اضغط تشغيل الاختبارات.';
+      runBtn.onclick=function(){
+        runBtn.disabled=true;runBtn.textContent='⏳ جاري التشغيل...';
+        fetch('/api/tests').then(function(r){return r.json()}).then(function(d){
+          var out=(d.stdout||'');
+          var lines=out.split('\n');
+          pre.textContent=(d.ok?'✅ نجحت':'❌ فشلت')+' rc='+d.rc+'\n\n'+lines.slice(-60).join('\n');
+          runBtn.textContent=(d.ok?'✅':'❌')+' إعادة التشغيل';runBtn.disabled=false;
+        }).catch(function(e){
+          pre.textContent='فشل: '+e;runBtn.textContent='🧪 إعادة المحاولة';runBtn.disabled=false;
+        });
+      };
+      tst.appendChild(runBtn);tst.appendChild(pre);
+    }
+  }
+  for(var i=0;i<tabs.length;i++){
+    (function(b){b.onclick=function(){show(b.getAttribute('data-lmtab'))}})(tabs[i]);
+  }
+})();</script>
+</div>
+
+<div class="ov" id="hm">
+  <div class="ovtop"><h2>📄 سجل الفيديوهات</h2><button class="xb" data-close="hm">إغلاق ✕</button></div>
+  <div class="ovnote" id="hm_note"></div>
+  <div class="ovbody" id="hm_body"></div>
+</div>
+
+<script>
+window.onerror = (m, s, l) => { try { console.log(m + ' @ ' + l); } catch (e) {} };
+const $ = id => document.getElementById(id);
+let mode = 'auto';
+let lastKey = null;
+let fails = 0;
+
+function el(tag, css, text) {
+  const e = document.createElement(tag);
+  if (css) e.style.cssText = css;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function fmt(t) {
+  t = Math.max(0, t | 0);
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  const p = n => (n < 10 ? '0' : '') + n;
+  return h ? h + ':' + p(m) + ':' + p(s) : m + ':' + p(s);
+}
+async function api(path, body, ms) {
+  const ctl = new AbortController();
+  const tm = setTimeout(() => ctl.abort(), ms || 8000);
+  try {
+    const opt = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};
+    opt.signal = ctl.signal;
+    const res = await fetch(path, opt);
+    const j = await res.json();
+    fails = 0; $('conn').style.display = 'none';
+    return j;
+  } catch (e) {
+    fails++;
+    if (fails >= 3) $('conn').style.display = 'block';
+    throw e;
+  } finally { clearTimeout(tm); }
+}
+async function notify(msg) {
+  if (!window.Notification) { try { await api('/api/notify', { msg: msg }); } catch (e) {} return; }
+  try {
+    if (!window.Notification || Notification.permission !== 'granted') return;
+    if ('serviceWorker' in navigator) {
+      const reg = (await navigator.serviceWorker.getRegistration()) || (await navigator.serviceWorker.register('/sw.js'));
+      await navigator.serviceWorker.ready;
+      await reg.showNotification('AutoVideo', { body: msg });
+      return;
+    }
+    new Notification('AutoVideo', { body: msg });
+  } catch (e) {}
+}
+function openOv(id) { $(id).classList.add('open'); }
+function closeOv(id) { $(id).classList.remove('open'); }
+document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => closeOv(b.getAttribute('data-close')); });
+
+function setMode(m) {
+  mode = m;
+  $('auto').classList.toggle('on', m === 'auto');
+  $('man').classList.toggle('on', m === 'man');
+  $('f').classList.toggle('show', m === 'man');
+}
+if ($('auto')) $('auto').onclick = () => setMode('auto');
+if ($('man')) $('man').onclick = () => setMode('man');
+
+function platforms() {
+  return { save_local: $('opt_save').checked, upload_yt: $('opt_upload').checked,
+           upload_facebook: $('opt_fb').checked, upload_tiktok: $('opt_tt').checked,
+           upload_instagram: $('opt_ig').checked };
+}
+
+if ($('go')) $('go').onclick = async () => {
+  const pf = platforms();
+  if (!pf.save_local && !pf.upload_yt && !pf.upload_facebook && !pf.upload_tiktok && !pf.upload_instagram) { alert('اختر حفظ أو رفع على الأقل'); return; }
+  const topic = $('topic').value.trim();
+  if (mode === 'man' && !topic) { alert('اكتب موضوع الفيديو أولا'); return; }
+  let q = 'هل تريد بدء إنشاء الفيديو الآن؟';
+  if (pf.upload_tiktok && (pf.upload_yt || pf.upload_facebook)) q += ' (هيتعمل فيديو أفقي ليوتيوب/فيسبوك، وبعده نسخة عمودية خاصة بتيك توك)';
+  if (!confirm(q)) return;
+  const body = Object.assign({ mode: mode, topic: mode === 'man' ? topic : '',
+    scenes: parseInt($('scenes').value) || 4, minutes: parseFloat($('mins').value) || 3 }, pf);
+  try {
+    const r = await api('/api/start', body);
+    if (r.error) { alert(r.msg || 'تعذر البدء'); return; }
+    notify('بدأ إنشاء الفيديو');
+    refresh();
+  } catch (e) { alert('تعذر الاتصال بالسيرفر'); }
+};
+
+if ($('st')) $('st').onclick = async () => {
+  if (!confirm('هل تريد إيقاف العمل؟')) return;
+  try { await api('/api/stop', {}); } catch (e) {}
+  setTimeout(refresh, 300);
+};
+
+if ($('nt')) $('nt').onclick = async () => {
+  if (!window.Notification) { try { await api('/api/notify', { msg: 'الإشعارات شغالة ✅ (إشعارات Termux)' }); } catch (e) {} alert('تم إرسال إشعار تجريبي من Termux'); return; }
+  const p = await Notification.requestPermission();
+  if (p === 'granted') { alert('تم تفعيل الإشعارات'); notify('الإشعارات تعمل'); }
+  else alert('تم رفض الإذن من المتصفح');
+};
+
+/* ---------- الحالة العامة ---------- */
+async function refresh() {
+  try {
+    const s = await api('/api/status');
+    const chip = $('chip');
+    if (s.result === 'running') { chip.textContent = 'جاري العمل...'; chip.style.color = '#4caf50'; }
+    else if (s.result === 'error') { chip.textContent = 'توقف'; chip.style.color = '#f44336'; }
+    else if (s.result === 'done') { chip.textContent = 'تم ✅'; chip.style.color = '#66bb6a'; }
+    else { chip.textContent = 'وضع الاستعداد'; chip.style.color = '#ffc107'; }
+    const t = (s.title || '').trim();
+    $('curtopic').textContent = t ? 'الموضوع الحالي: ' + t
+      : (s.result === 'running' ? 'الموضوع الحالي: جاري اختيار الموضوع...' : 'الموضوع الحالي: لا يوجد');
+    const key = s.result + '|' + s.stage;
+    if (lastKey !== null && key !== lastKey) {
+      if (s.result === 'done') notify('تم الانتهاء من الفيديو ونشره');
+      else if (s.result === 'error') notify('حدثت مشكلة، راجع السجل');
+      else if (s.stage) notify('المرحلة: ' + s.stage);
+    }
+    lastKey = key;
+  } catch (e) {}
+}
+
+    if (document.getElementById('btn_quote_main')) document.getElementById('btn_quote_main').onclick = async () => {
+        if(!confirm('هل تريد توليد ورفع صورة حكمة الآن؟')) return;
+        const btn = document.getElementById('btn_quote_main');
+        btn.disabled = true;
+        try {
+            const r = await api('/api/quote', {});
+            if(r.error) alert(r.error);
+            else alert('✅ بدأ توليد الحكمة ورفعها...');
+        } catch(e) { alert('تعذر الاتصال'); }
+        btn.disabled = false;
+    };
+
+    let quoteSchedState = null;
+    function qsQuoteRender() {
+        const box = document.getElementById('qs_rows_quote');
+        if(!box) return;
+        box.innerHTML = '';
+        for (let d = 0; d < 7; d++) {
+            const e = quoteSchedState.days[String(d)] || {on: false, h: 10, m: 0};
+            const pm = e.h >= 12;
+            const row = document.createElement('div');
+            row.className = 'sc_row'; row.dataset.d = String(d);
+            row.innerHTML = `
+                <div class="sc_top"><b>${SC_DAYS[d]}</b><label><input type="checkbox" class="sc_on" ${e.on ? 'checked' : ''}> تشغيل</label></div>
+                <div class="sc_time">
+                    <label class="sc_f"><small>الساعة</small><input type="number" class="sc_h" min="1" max="12" value="${(e.h%12)||12}"></label>
+                    <b>:</b><label class="sc_f"><small>الدقيقة</small><input type="number" class="sc_m" min="0" max="59" value="${String(e.m).padStart(2,'0')}"></label>
+                    <label class="sc_f"><small>ص / م</small><select class="sc_ap"><option value="am" ${pm?'':'selected'}>ص</option><option value="pm" ${pm?'selected':''}>م</option></select></label>
+                </div>`;
+            box.appendChild(row);
+        }
+    }
+
+    if (document.getElementById('sg_quote')) document.getElementById('sg_quote').onclick = async () => {
+        const box = document.getElementById('quote_sched_box');
+        if(box) {
+            box.style.display = (box.style.display === 'none' || box.style.display === '') ? 'block' : 'none';
+            if(box.style.display === 'block') {
+                box.scrollIntoView({behavior:'smooth'});
+                try {
+                    const r = await api('/api/quote_sched_get');
+                    quoteSchedState = r;
+                    if (!quoteSchedState.days) quoteSchedState.days = {};
+                    for(let i=0;i<7;i++) if(!quoteSchedState.days[i]) quoteSchedState.days[i]={on:false,h:10,m:0};
+                    qsQuoteRender();
+                } catch(e) { alert('خطأ في تحميل الجدولة'); }
+            }
+        }
+    };
+
+    if (document.getElementById('sg_q')) document.getElementById('sg_q').onclick = () => {
+        const box = document.getElementById('qs_box');
+        const qb = document.getElementById('quote_sched_box');
+        if(qb) qb.style.display = 'none';
+        if(box) {
+            box.style.display = (box.style.display === 'none' || box.style.display === '') ? 'block' : 'none';
+            if(box.style.display === 'block') box.scrollIntoView({behavior:'smooth'});
+        }
+    };
+
+    if (document.getElementById('sg_main')) document.getElementById('sg_main').onclick = () => { 
+        const m = document.getElementById('sc_ov');
+        if(m) m.style.display = 'flex'; 
+    };
+
+    if (document.getElementById('quote_sched_close')) document.getElementById('quote_sched_close').onclick = () => {
+        document.getElementById('quote_sched_box').style.display = 'none';
+    };
+    if (document.getElementById('quote_sched_save')) document.getElementById('quote_sched_save').onclick = async () => {
+        const days = {};
+        document.querySelectorAll('#qs_rows_quote .sc_row').forEach(row => {
+            const d = row.dataset.d;
+            const h12 = scClamp(row.querySelector('.sc_h').value, 1, 12, 10);
+            const m = scClamp(row.querySelector('.sc_m').value, 0, 59, 0);
+            const pm = row.querySelector('.sc_ap').value === 'pm';
+            days[d] = { on: row.querySelector('.sc_on').checked, h: (h12 % 12) + (pm ? 12 : 0), m: m };
+        });
+        try {
+            const r = await api('/api/quote_sched_set', {days});
+            if (r.error) alert(r.error);
+            else alert('✅ تم حفظ جدولة الحكم');
+        } catch(e) { alert('تعذر الحفظ'); }
+    };
+    
+    
+if (document.getElementById('btn_quote_main')) document.getElementById('btn_quote_main').onclick = async () => {
+    if(!confirm('هل تريد توليد ورفع صورة حكمة الآن؟')) return;
+    const btn = document.getElementById('btn_quote_main');
+    btn.disabled = true;
+    try {
+        const r = await api('/api/quote', {});
+        if(r.error) alert(r.error);
+        else alert('✅ بدأ توليد الحكمة ورفعها...');
+    } catch(e) { alert('تعذر الاتصال'); }
+    btn.disabled = false;
+};
+
+
+(document.getElementById('btn_stats')||{}).onclick = async () => {
+    document.getElementById('stats_modal').style.display = 'flex';
+    const body = document.getElementById('stats_body');
+    body.innerHTML = '<div style="text-align:center;padding:20px;color:#aaa;">جاري تحميل البيانات...</div>';
+    
+    try {
+        const r = await api('/api/yt_stats');
+        if (r.error) {
+            body.innerHTML = '<div style="color:#ff5252;padding:20px;">' + r.error + '</div>';
+            return;
+        }
+        
+        if (!r.videos || r.videos.length === 0) {
+            body.innerHTML = '<div style="color:#aaa;padding:20px;">لا توجد فيديوهات مرفوعة على يوتيوب بعد.</div>';
+            return;
+        }
+        
+        let html = '<div style="direction:rtl;text-align:right;">';
+        r.videos.forEach(v => {
+            html += `
+            <div style="background:rgba(255,255,255,0.05);border-radius:12px;padding:12px;margin-bottom:10px;border:1px solid rgba(255,255,255,0.1);">
+                <div style="color:#fff;font-size:15px;font-weight:bold;margin-bottom:8px;">${v.title}</div>
+                <div style="display:flex;gap:15px;font-size:14px;flex-wrap:wrap;">
+                    <span style="color:#66bb6a;">👁️ ${v.views.toLocaleString()} مشاهدة</span>
+                    <span style="color:#42a5f5;">👍 ${v.likes.toLocaleString()} لايك</span>
+                    <span style="color:#ffa726;">💬 ${v.comments.toLocaleString()} تعليق</span>
+                </div>
+                <div style="font-size:12px;color:#777;margin-top:5px;">📅 ${v.published}</div>
+            </div>`;
+        });
+        html += '</div>';
+        body.innerHTML = html;
+    } catch(e) {
+        body.innerHTML = '<div style="color:#ff5252;padding:20px;">تعذر تحميل البيانات</div>';
+    }
+};
+
+setInterval(refresh, 2000);
+
+/* ---------- شاشة التقدم ---------- */
+const ICON = { done: '✅', running: '⏳', waiting: '⚪', error: '❌', stopped: '⛔' };
+const COLOR = { done: '#9ccc65', running: '#ffc107', waiting: '#777', error: '#f44336', stopped: '#f44336' };
+let pmBusy = false;
+async function loadStages() {
+  if (!$('pm').classList.contains('open') || pmBusy) return;
+  pmBusy = true;
+  try {
+    const s = await api('/api/stages');
+    $('pm_pct').textContent = s.percent + '%';
+    $('pm_fill').style.width = s.percent + '%';
+    $('pm_title').textContent = s.title ? '🎬 ' + s.title : (s.alive ? 'جاري اختيار الموضوع...' : 'لا يوجد فيديو شغال');
+    $('pm_cur').textContent = s.alive ? (s.current ? '⏳ ' + s.current : '') : '';
+    $('s_el').textContent = s.elapsed !== undefined ? fmt(s.elapsed) : '--';
+    $('s_eta').textContent = s.eta !== undefined ? fmt(s.eta) : '--';
+    $('s_scene').textContent = s.scene ? s.scene + ' / ' + s.scenes_total : '--';
+    $('s_free').textContent = s.free_gb != null ? s.free_gb + ' GB' : '--';
+    const net = $('s_net'), nq = $('s_netq');
+    if (s.mbps == null) { net.textContent = '--'; net.style.color = '#aaa'; nq.textContent = 'جاري القياس...'; }
+    else {
+      net.textContent = s.mbps + ' Mbps';
+      const c = s.mbps < 1 ? ['#ef5350', 'ضعيفة جداً'] : s.mbps < 3 ? ['#ffb300', 'متوسطة'] : ['#66bb6a', 'جيدة'];
+      net.style.color = c[0]; nq.textContent = c[1];
+    }
+    const stt = $('s_state');
+    if (s.alive) { stt.textContent = s.external ? 'تشغيل تلقائي' : 'يعمل'; stt.style.color = '#66bb6a'; }
+    else if (s.rc !== null && s.rc !== undefined && s.rc !== 0) { stt.textContent = 'توقف بخطأ'; stt.style.color = '#ef5350'; }
+    else { stt.textContent = 'متوقف'; stt.style.color = '#ffc107'; }
+
+    const bw = $('pm_badges'); bw.textContent = '';
+    [['yt', 'يوتيوب'], ['fb', 'فيسبوك'], ['tt', 'تيك توك']].forEach(p => {
+      let cls = 'bd', txt = p[1] + ' ➖';
+      if (s.done_flags[p[0]]) { cls += ' done'; txt = p[1] + ' ✅'; }
+      else if (s.alive && s.selected[p[0]]) { cls += ' want'; txt = p[1] + ' ⏳ بالانتظار'; }
+      const b = el('div', '', txt); b.className = cls; bw.appendChild(b);
+    });
+    const w = $('pm_warn');
+    if (s.problem) { w.textContent = '⚠️ ' + s.problem; w.style.display = 'block'; } else w.style.display = 'none';
+
+    const list = $('pm_list'); list.textContent = '';
+    let runRow = null;
+    for (const it of s.stages) {
+      const row = el('div', 'color:' + COLOR[it.state]);
+      row.className = 'sr';
+      row.appendChild(el('span', '', ICON[it.state] + ' ' + it.name));
+      row.appendChild(el('span', 'color:#aaa', (it.secs === null || it.secs === undefined) ? '' : it.secs + ' ث'));
+      list.appendChild(row);
+      if (it.state === 'running') runRow = row;
+    }
+  } catch (e) {}
+  pmBusy = false;
+}
+if ($('pr')) $('pr').onclick = () => { openOv('pm'); loadStages(); };
+setInterval(loadStages, 1500);
+
+/* ---------- سجل المشاكل ---------- */
+let lmCache = null, lmBusy = false;
+const SEV = { err: ['#f44336', '❌'], warn: ['#ffb300', '⚠️'], info: ['#42a5f5', 'ℹ️'] };
+function renderProblems(r) {
+  const body = $('lm_body'); body.textContent = '';
+  const items = r.items || [];
+  if (!items.length) { body.appendChild(el('div', 'text-align:center;margin-top:50px;font-size:18px;color:#9ccc65', '✅ لا توجد مشاكل في السجل')); return; }
+  for (const it of items) {
+    const sv = SEV[it.sev] || SEV.err;
+    const c = el('div', 'background:#222;border-radius:12px;padding:12px;margin-bottom:10px;border-right:4px solid ' + sv[0]);
+    const top = el('div', 'display:flex;justify-content:space-between;gap:8px');
+    top.appendChild(el('div', 'font-size:16px;color:' + sv[0], sv[1] + ' ' + it.msg));
+    if (it.count > 1) top.appendChild(el('span', 'background:#333;border-radius:10px;padding:2px 8px;font-size:12px;height:20px', '×' + it.count));
+    c.appendChild(top);
+    if (it.hint) c.appendChild(el('div', 'color:#cfd8dc;font-size:14px;margin-top:6px', '💡 ' + it.hint));
+    if (it.time) c.appendChild(el('div', 'color:#777;font-size:12px;margin-top:4px', '🕒 ' + it.time));
+    const raw = el('div', 'display:none;color:#999;font-size:12px;margin-top:6px;direction:ltr;text-align:left;word-break:break-all', it.raw);
+    c.appendChild(raw);
+    c.onclick = () => { raw.style.display = raw.style.display === 'none' ? 'block' : 'none'; };
+    body.appendChild(c);
+  }
+}
+async function loadProblems() {
+  if (!$('lm').classList.contains('open') || lmBusy) return;
+  lmBusy = true;
+  try {
+    const r = await api('/api/problems');
+    lmCache = r; renderProblems(r);
+    $('lm_note').textContent = 'تحديث تلقائي كل 3 ثواني · آخر تحديث ' + r.time + ' · اضغط على أي مشكلة لعرض السطر الأصلي';
+  } catch (e) { $('lm_note').textContent = lmCache ? 'تعذر التحديث، هذه آخر نتيجة' : 'تعذر قراءة السجل، جاري إعادة المحاولة...'; }
+  lmBusy = false;
+}
+if ($('lg')) $('lg').onclick = () => {
+  openOv('lm');
+  if (lmCache) renderProblems(lmCache); else { $('lm_body').textContent = ''; $('lm_note').textContent = 'جاري التحميل...'; }
+  loadProblems();
+};
+setInterval(loadProblems, 3000);
+
+/* ---------- سجل الفيديوهات ---------- */
+function badge(label, id, want, made) {
+  let t = label + ' ➖', col = '#777';
+  if (id) { t = label + ' ✅'; col = '#9ccc65'; }
+  else if (want) { t = label + ' ❌'; col = '#ff8a80'; }
+  return el('span', 'font-size:13px;color:' + col, t);
+}
+async function loadHistory() {
+  try {
+    const r = await api('/api/history');
+    const body = $('hm_body'); body.textContent = '';
+    $('hm_note').textContent = r.items.length + ' فيديو محفوظ';
+    if (!r.items.length) { body.appendChild(el('div', 'text-align:center;margin-top:50px;color:#aaa;font-size:16px', 'لا توجد فيديوهات محفوظة بعد. أي فيديو يكتمل هيظهر هنا.')); return; }
+    for (const v of r.items) {
+      const c = el('div', ''); c.className = 'card';
+      c.appendChild(el('div', 'font-size:16px;font-weight:700', v.title || v.topic));
+      c.appendChild(el('div', 'color:#999;font-size:13px;margin:4px 0', '📅 ' + v.date + ' · ' + v.scenes + ' مشهد' + (v.redo_of ? ' · إعادة إنتاج' : '')));
+      const bs = el('div', 'display:flex;gap:12px;margin:6px 0 8px;flex-wrap:wrap');
+      const w = v.want || {};
+      const pc = v.platform_copy || {};
+      const copyPanel = el('div', 'display:none;margin:8px 0;padding:12px;background:#20283a;border:1px solid #46516b;border-radius:10px;font-size:13px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere');
+      function addPlatformCopy(key, label, id, want) {
+        const group = el('div', 'display:flex;flex-direction:column;align-items:flex-start;gap:5px');
+        const b = el('button', 'padding:4px 10px;font-size:11px;border:1px solid #6476a0;border-radius:7px;background:#303d59;color:#fff', 'الوصف');
+        b.type = 'button';
+        b.onclick = () => {
+          if (copyPanel.style.display !== 'none' && copyPanel.dataset.platform === key) {
+            copyPanel.style.display = 'none';
+            return;
+          }
+          const d = pc[key] || {};
+          let content = '';
+          if (key === 'youtube') {
+            content = 'العنوان:\n' + (d.title || '') +
+              '\n\nالوصف والهاشتاجات:\n' + (d.description || '') +
+              '\n\nالكلمات المفتاحية:\n' + ((d.tags || []).join('، ') || 'لا توجد');
+          } else if (key === 'facebook') {
+            content = 'العنوان:\n' + (d.title || '') +
+              '\n\nالوصف والهاشتاجات:\n' + (d.description || '');
+          } else if (key === 'instagram') {
+            content = 'Caption إنستجرام:\n' + (d.caption || '');
+          } else {
+            content = 'النص الكامل لتيك توك:\n' + (d.text || '');
+          }
+          copyPanel.textContent = content;
+          copyPanel.dataset.platform = key;
+          copyPanel.style.display = 'block';
+        };
+        group.appendChild(b);
+        group.appendChild(badge(label, id, want));
+        bs.appendChild(group);
+      }
+      addPlatformCopy('youtube', 'يوتيوب', v.yt, w.yt);
+      addPlatformCopy('facebook', 'فيسبوك', v.fb, w.fb);
+      addPlatformCopy('tiktok', 'تيك توك', v.tt, w.tt);
+      addPlatformCopy('instagram', 'إنستجرام', v.ig || v.ig_media_id, w.ig);
+      c.appendChild(bs);
+      c.appendChild(copyPanel);
+      const act = el('div', 'display:flex;gap:8px;flex-wrap:wrap');
+      if (v.quran && v.q) {
+        c.firstChild.textContent = '🕌 ' + (v.title || v.topic);
+        const qb = el('button', '', '🔁 إعادة بنفس الإعدادات'); qb.className = 'btn2 g';
+        qb.onclick = async () => { await qRecordingsReady;
+          closeOv('hm');
+          $('qbox').style.display = 'block';
+          const tb = document.querySelector('#tabs [data-t=quran]'); if (tb) tb.click();
+          $('q_s').value = v.q.surah + ' - ' + QN[v.q.surah - 1];
+          $('q_a').value = v.q.from; $('q_b').value = v.q.to; qSetRecording(v.q.reciter);
+          $('qbox').scrollIntoView();
+        };
+        act.appendChild(qb);
+        c.appendChild(act);
+        body.appendChild(c);
+        continue;
+      }
+      const re = el('button', '', '🔁 إعادة إنتاج نفس الفيديو'); re.className = 'btn2 g';
+      re.onclick = async () => {
+        const pf = platforms();
+        if (!confirm('سيتم إنتاج نفس الفيديو من جديد ورفعه حسب الاختيارات الحالية في الشاشة الرئيسية. متأكد؟')) return;
+        try {
+          const rr = await api('/api/redo', Object.assign({ id: v.id }, pf));
+          if (rr.error) { alert(rr.msg || 'تعذر البدء'); return; }
+          closeOv('hm'); notify('بدأت إعادة إنتاج الفيديو'); refresh();
+        } catch (e) { alert('تعذر الاتصال بالسيرفر'); }
+      };
+      act.appendChild(re);
+      if (v.yt && v.yt !== 'unknown') {
+        const a = el('a', 'text-decoration:none', '▶️ فتح على يوتيوب'); a.className = 'btn2';
+        a.href = 'https://youtu.be/' + v.yt; a.target = '_blank'; act.appendChild(a);
+      }
+      c.appendChild(act);
+      body.appendChild(c);
+    }
+  } catch (e) { $('hm_note').textContent = 'تعذر تحميل السجل'; }
+}
+if ($('hist')) $('hist').onclick = () => { openOv('hm'); loadHistory(); };
+
+/* ---------- الجدولة ---------- */
+async function loadSched() {
+  try {
+    const s = await api('/api/schedule');
+    const d = $('sched');
+    if (!s.cron) { d.textContent = '🕒 لا توجد جدولة تلقائية (crontab فاضي)'; d.style.color = '#ffb300'; return; }
+    let t = '🕒 التشغيل التلقائي القادم: ' + (s.label || '؟');
+    if (s.in_secs !== null && s.in_secs !== undefined) {
+      const dd = Math.floor(s.in_secs / 86400), hh = Math.floor((s.in_secs % 86400) / 3600), mm = Math.floor((s.in_secs % 3600) / 60);
+      t = '🕒 التشغيل التلقائي القادم: ' + s.label + ' — بعد ' + (dd ? dd + ' يوم ' : '') + hh + ' ساعة ' + mm + ' دقيقة';
+    }
+    if (s.days) t += ' · الأيام: ' + s.days.join('، ');
+    if (!s.crond) t += ' ⚠️ خدمة crond متوقفة، الجدولة لن تعمل (نفّذ: crond)';
+    d.textContent = t; d.style.color = s.crond ? '#ccc' : '#ffab91';
+  } catch (e) {}
+}
+setInterval(loadSched, 30000); loadSched();
+
+(function () {
+  try {
+    const ids = { home: 't_home', gen: 't_gen', quran: 't_quran', sched: 't_sched' };
+    function show(t) {
+      for (const k in ids) { const e = document.getElementById(ids[k]); if (e) e.style.display = (k === t) ? 'block' : 'none'; }
+      document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+      try { localStorage.setItem('tab', t); } catch (e) {}
+      window.scrollTo(0, 0);
+    }
+    document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => show(b.dataset.t)));
+    let t = 'home'; try { t = localStorage.getItem('tab') || 'home'; } catch (e) {}
+    if (!ids[t]) t = 'home';
+    show(t);
+    const sg = document.getElementById('sg_main');
+    if (sg) sg.onclick = () => { const o = document.getElementById('sc_open'); if (o) o.click(); };
+    const sq = document.getElementById('sg_q');
+    if (sq) sq.onclick = () => {
+      const b = document.getElementById('qs_box'), o = document.getElementById('qs_open');
+      if (b && o && b.style.display === 'none') o.click(); else if (b) b.scrollIntoView({ behavior: 'smooth' });
+    };
+  } catch (e) {}
+})();
+
+/* ---------- عداد السرعة (مستقل) ---------- */
+(function () {
+  try {
+    const nb = document.getElementById('s_net');
+    if (!nb || !nb.parentNode) return;
+    const host = document.createElement('div');
+    nb.parentNode.insertBefore(host, nb.nextSibling);
+    const R = 50, cx = 60, cy = 60;
+    const pt = f => { const t = Math.PI * (1 - f); return [cx + R * Math.cos(t), cy - R * Math.sin(t)]; };
+    const arc = (a, b, c) => {
+      const p1 = pt(a), p2 = pt(b);
+      return '<path d="M' + p1[0].toFixed(2) + ' ' + p1[1].toFixed(2) + ' A50 50 0 0 1 ' + p2[0].toFixed(2) + ' ' + p2[1].toFixed(2) + '" stroke="' + c + '" stroke-width="9" fill="none" style="filter:drop-shadow(0 0 3px ' + c + ')"/>';
+    };
+    host.innerHTML = '<svg viewBox="0 0 120 78" style="width:100%;max-width:160px;display:block;margin:6px auto 0">'
+      + '<path d="M10 60 A50 50 0 0 1 110 60" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/>'
+      + arc(0, 0.1, '#ef5350') + arc(0.1, 0.3, '#ffb300') + arc(0.3, 1, '#2af598')
+      + '<g id="g_nd" style="transform-origin:60px 60px;transition:transform .9s cubic-bezier(.3,1.4,.5,1);transform:rotate(-90deg)"><line x1="60" y1="60" x2="60" y2="20" stroke="#fff" stroke-width="3" stroke-linecap="round" style="filter:drop-shadow(0 0 3px #7cf7ff)"/></g>'
+      + '<circle cx="60" cy="60" r="6" fill="#0b1026" stroke="#7cf7ff" stroke-width="2"/>'
+      + '<text x="6" y="75" font-size="9" fill="#8a93b8">0</text><text x="56" y="14" font-size="9" fill="#8a93b8">5</text><text x="101" y="75" font-size="9" fill="#8a93b8">10+</text></svg>';
+    const set = () => {
+      const g = document.getElementById('g_nd'); if (!g) return;
+      const v = parseFloat(nb.textContent);
+      const x = isNaN(v) ? 0 : Math.max(0, Math.min(10, v));
+      g.style.transform = 'rotate(' + (-90 + 18 * x) + 'deg)';
+    };
+    new MutationObserver(set).observe(nb, { childList: true, characterData: true, subtree: true });
+    set();
+  } catch (e) {}
+})();
+
+/* ---------- المفاتيح ---------- */
+const DOT = { ok: '🟢', bad: '🔴', missing: '🟤', offline: '🟤' };
+const COL = { ok: '#9ccc65', bad: '#ff8a80', missing: '#bcaaa4', offline: '#bcaaa4' };
+async function loadKeys() {
+  try {
+    const r = await api('/api/keys');
+    const cards = $('keycards'); cards.textContent = '';
+    if (r.checking && !(r.items || []).length) { cards.appendChild(el('div', 'color:#aaa', 'جاري فحص المفاتيح...')); return; }
+    const itemsList = Array.isArray(r.items) ? r.items : [];
+  for (const it of itemsList) {
+      const c = el('div', ''); c.className = 'card';
+      c.appendChild(el('div', 'font-size:16px', it.name));
+      c.appendChild(el('div', 'font-size:15px;margin-top:6px;color:' + (COL[it.state] || '#ccc'), (DOT[it.state] || '') + ' ' + (it.msg || '')));
+      if (it.token_expires) {
+        c.appendChild(el('div', 'font-size:13px;margin-top:5px;color:#aaa', 'صلاحية التوكن نفسه: ' + it.token_expires));
+      }
+      let line = 'لم يُحدد تاريخ انتهاء', col = '#888';
+      if (it.expires) {
+        line = (it.expiry_label || 'ينتهي') + ': ' + it.expires;
+        if (it.days_left !== null && it.days_left !== undefined) {
+          if (it.days_left < 0) { line += ' — انتهى منذ ' + (-it.days_left) + ' يوم'; col = '#ef5350'; }
+          else { line += ' — باقي ' + it.days_left + ' يوم'; col = it.days_left <= 7 ? '#ef5350' : it.days_left <= 30 ? '#ffb300' : '#aaa'; }
+          if (it.days_left <= 7) {
+            const nk = 'kn_' + it.name + it.expires + new Date().toDateString();
+            try { if (!localStorage.getItem(nk)) { localStorage.setItem(nk, '1'); notify('تنبيه: ' + it.name + ' ينتهي بعد ' + Math.max(it.days_left, 0) + ' يوم'); } } catch (e) {}
+          }
+        }
+      }
+      const row = el('div', 'display:flex;justify-content:space-between;align-items:center;margin-top:6px');
+      row.appendChild(el('span', 'font-size:13px;color:' + col, '📅 ' + line));
+      const eb = el('button', '', it.expires ? 'تعديل' : 'إضافة'); eb.className = 'btn2';
+      eb.onclick = async () => {
+        const v = prompt('تاريخ انتهاء "' + it.name + '" (بصيغة 2026-12-31) — اتركه فاضي للمسح', it.expires || '');
+        if (v === null) return;
+        try {
+          const rr = await api('/api/key_expiry', { name: it.name, date: v.trim() });
+          if (rr.error) alert(rr.msg || 'خطأ'); else loadKeys();
+        } catch (e) { alert('تعذر الحفظ'); }
+      };
+      row.appendChild(eb);
+      c.appendChild(row);
+      if (true) {
+        const rb = el('button', 'margin-top:8px', '🔃 إعادة تنشيط المفتاح'); rb.className = 'btn2';
+        rb.onclick = async () => {
+          rb.textContent = 'جاري التنشيط...'; rb.disabled = true;
+          try {
+            const rr = await api('/api/key_refresh');
+            if (!rr.ok) alert(rr.msg || rr.error || 'فشل فحص المفاتيح');
+            await loadKeys();
+          } catch (e) {
+            alert('تعذر الاتصال أثناء فحص المفاتيح');
+          } finally {
+            rb.textContent = '🔃 إعادة تنشيط المفتاح';
+            rb.disabled = false;
+          }
+        };
+        c.appendChild(rb);
+      }
+      cards.appendChild(c);
+    }
+  } catch (e) {}
+}
+setInterval(loadKeys, 15000); loadKeys();
+if ($('qr')) $('qr').onclick = () => { const b = $('qbox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; };
+const QN = ['الفاتحة','البقرة','آل عمران','النساء','المائدة','الأنعام','الأعراف','الأنفال','التوبة','يونس','هود','يوسف','الرعد','إبراهيم','الحجر','النحل','الإسراء','الكهف','مريم','طه','الأنبياء','الحج','المؤمنون','النور','الفرقان','الشعراء','النمل','القصص','العنكبوت','الروم','لقمان','السجدة','الأحزاب','سبأ','فاطر','يس','الصافات','ص','الزمر','غافر','فصلت','الشورى','الزخرف','الدخان','الجاثية','الأحقاف','محمد','الفتح','الحجرات','ق','الذاريات','الطور','النجم','القمر','الرحمن','الواقعة','الحديد','المجادلة','الحشر','الممتحنة','الصف','الجمعة','المنافقون','التغابن','الطلاق','التحريم','الملك','القلم','الحاقة','المعارج','نوح','الجن','المزمل','المدثر','القيامة','الإنسان','المرسلات','النبأ','النازعات','عبس','التكوير','الانفطار','المطففين','الانشقاق','البروج','الطارق','الأعلى','الغاشية','الفجر','البلد','الشمس','الليل','الضحى','الشرح','التين','العلق','القدر','البينة','الزلزلة','العاديات','القارعة','التكاثر','العصر','الهمزة','الفيل','قريش','الماعون','الكوثر','الكافرون','النصر','المسد','الإخلاص','الفلق','الناس'];
+const QC = [7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
+function qNorm(s) { return s.replace(/[\u064B-\u0652\u0670]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي'); }
+function qShow() {
+  const v = qNorm($('q_s').value.trim()); const box = $('q_sug'); box.textContent = ''; let n = 0;
+  QN.forEach((nm, i) => {
+    if (v && !qNorm(nm).includes(v) && !String(i + 1).startsWith(v)) return;
+    n++; if (n > 60) return;
+    const d = document.createElement('div');
+    d.style.cssText = 'padding:10px 12px;border-bottom:1px solid #333;cursor:pointer';
+    d.textContent = (i + 1) + ' - ' + nm + '  (' + QC[i] + ' آية)';
+    d.onclick = () => qPick(i + 1);
+    box.appendChild(d);
+  });
+  box.style.display = n ? 'block' : 'none';
+}
+function qSyncRanges() {
+  const m = qsurah($('q_s').value);
+  const c = m ? QC[m - 1] : 286;
+  ['q_ra','q_rb'].forEach(id => { $(id).max = c; });
+  $('q_ra').value = $('q_a').value || 1;
+  $('q_rb').value = $('q_b').value || 1;
+}
+function qPick(n) {
+  const c = QC[n - 1];
+  $('q_s').value = n + ' - ' + QN[n - 1]; $('q_sug').style.display = 'none';
+  $('q_info').textContent = 'عدد آيات سورة ' + QN[n - 1] + ': ' + c + ' آية';
+  $('q_a').max = c; $('q_b').max = c;
+  if (!$('q_a').value || +$('q_a').value > c) $('q_a').value = 1;
+  if (!$('q_b').value || +$('q_b').value > c) $('q_b').value = Math.min(c, +$('q_a').value + 2);
+  qSyncRanges();
+}
+function qApplySurah() {
+  const m = qsurah($('q_s').value);
+  if (!m || !QC[m - 1]) return;
+  const c = QC[m - 1];
+  $('q_info').textContent = 'عدد آيات سورة ' + QN[m - 1] + ': ' + c + ' آية';
+  $('q_a').max = c; $('q_b').max = c;
+  let a = Math.max(1, Math.min(c, parseInt($('q_a').value) || 1));
+  let b = Math.max(1, Math.min(c, parseInt($('q_b').value) || Math.min(c, a + 2)));
+  if (a > b) b = a;
+  $('q_a').value = a; $('q_b').value = b;
+  qSyncRanges();
+}
+if ($('q_s')) $('q_s').onfocus = () => { $('q_s').select(); qShow(); };
+if ($('q_s')) $('q_s').oninput = () => { qShow(); qApplySurah(); };
+if ($('q_s')) $('q_s').onchange = qApplySurah;
+function qDigits(t) {
+  return String(t).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 0x6F0).replace(/\D/g, '');
+}
+/* بتتنادى بعد ما تخلص كتابة بس. edited = الخانة اللي انت غيرتها، ومبنغيرش غير التانية لو لازم */
+function qFix(edited) {
+  const a = $('q_a'), b = $('q_b'), m = qsurah($('q_s').value), c = m ? QC[m - 1] : 286;
+  let x = parseInt(a.value) || 0, y = parseInt(b.value) || 0;
+  if (edited === 'a') {
+    x = Math.max(1, Math.min(c, x || 1));
+    y = Math.max(x, Math.min(c, y || x, x + 14));
+  } else {
+    y = Math.max(1, Math.min(c, y || x || 1));
+    x = Math.max(1, y - 14, Math.min(x || y, y));
+  }
+  a.value = x; b.value = y;
+  qSyncRanges();
+}
+for (const k of ['a', 'b']) {
+  const el = $('q_' + k);
+  let dirty = false;
+  const done = () => { if (dirty) { dirty = false; qFix(k); } };
+  el.onfocus = () => setTimeout(() => el.select(), 50);
+  el.oninput = () => { const v = qDigits(el.value).slice(0, 3); if (v !== el.value) el.value = v; dirty = true; qSyncRanges(); };
+  el.onchange = done;
+  el.onblur = done;
+  el.onkeydown = e => { if (e.key === 'Enter') el.blur(); };
+  if ($('q_r' + k)) $('q_r' + k).oninput = () => { el.value = $('q_r' + k).value; dirty = false; qFix(k); };
+}
+document.addEventListener('click', (e) => { if (e.target !== $('q_s')) $('q_sug').style.display = 'none'; });
+function qsurah(v) {
+  v = (v || '').trim();
+  const m = v.match(/^\d+/);
+  if (m) return parseInt(m[0]);
+  const i = QN.indexOf(v);
+  return i >= 0 ? i + 1 : 0;
+}
+const qRecordingsReady = (async () => {
+  try {
+    const r = await api('/api/quran_reciters');
+    const sel = $('q_r'), search = $('q_r_search'), list = $('q_r_list');
+    window.qRecordingItems = r.recordings || [];
+    const norm = t => String(t || '').toLocaleLowerCase()
+      .replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/عبد ال/g, 'عبدال').replace(/[—·()\-]/g, ' ').replace(/\s+/g, ' ').trim();
+    const box = $('q_r_box'), labels = new Set(), all = [];
+    sel.innerHTML = '<option value=""></option>';
+    for (const x of window.qRecordingItems) {
+      let label = x.reciter + ' — ' + x.rewaya + (x.timed < 114 ? ' (' + x.timed + ' سورة بس)' : '');
+      if (labels.has(label)) label += ' · ' + x.id;
+      labels.add(label);
+      const o = document.createElement('option');
+      o.value = 'mp3q:' + x.id;
+      o.textContent = label;
+      o.dataset.label = label;
+      sel.appendChild(o);
+      all.push({ value: o.value, label: label, h: norm(x.reciter + ' ' + x.rewaya) });
+    }
+    const find = t => { const w = norm(t).split(' ').filter(Boolean); return all.filter(x => w.every(k => x.h.includes(k))); };
+    function pick(x) { sel.value = x.value; search.value = x.label; box.style.display = 'none'; search.blur(); }
+    function render(t) {
+      const items = find(t);
+      box.textContent = '';
+      for (const x of items) {
+        const d = document.createElement('div');
+        d.className = 'q_r_item';
+        d.textContent = x.label;
+        d.style.cssText = 'padding:14px 12px;border-bottom:1px solid rgba(212,175,55,.15);color:#fff6d6;font-size:16px';
+        d.onclick = e => { e.stopPropagation(); pick(x); };
+        box.appendChild(d);
+      }
+      if (!items.length) box.innerHTML = '<div style="padding:14px;color:#ffcc80">مفيش قارئ بالاسم ده</div>';
+      box.style.display = 'block';
+    }
+    function close() {
+      if (box.style.display === 'none') return;
+      box.style.display = 'none';
+      if (!sel.value) { const m = find(search.value); if (search.value.trim() && m.length === 1) pick(m[0]); }
+      else search.value = sel.selectedOptions[0].dataset.label;
+    }
+    search.onfocus = () => { search.select(); render(''); };
+    search.onclick = () => { if (box.style.display === 'none') render(''); };
+    search.addEventListener('input', () => { sel.value = ''; render(search.value); });
+    document.addEventListener('click', e => { if (e.target !== search && !box.contains(e.target)) close(); });
+    if (sel.options.length < 2) throw new Error('قائمة التسجيلات فارغة');
+    return true;
+  } catch (e) {
+    $('q_st').textContent = 'تعذر تحميل قائمة التسجيلات';
+    return false;
+  }
+})();
+function qSetRecording(v) {
+  if (!v || !String(v).startsWith('mp3q:')) return;
+  const sel = $('q_r');
+  sel.value = v;
+  if (sel.selectedIndex < 0) sel.value = '';
+  $('q_r_search').value = sel.value ? sel.selectedOptions[0].dataset.label : '';
+}
+let qAud = null, qPlaying = false, qPaused = false, qRun = 0;
+let qKey = '', qSeen = '', qSince = 0, qBusy = false;
+function qSay(t) { if (!qWasRunning) $('q_st').textContent = t; }
+function qWant() {
+  const rec = $('q_r').value, s = qsurah($('q_s').value), a = parseInt($('q_a').value), b = parseInt($('q_b').value);
+  return rec && s && a && b && b >= a ? [rec, s, a, b].join('|') : '';
+}
+function qClearPlayer() {
+  const p = $('q_player');
+  if (!p.getAttribute('src')) return;
+  p.pause(); p.removeAttribute('src'); p.load();
+}
+async function qLoad(k) {
+  const [rec, s, a, b] = k.split('|');
+  qKey = k;
+  qClearPlayer();
+  if (b - a >= 15) { qSay('❌ أقصى حاجة 15 آية في الفيديو'); return; }
+  qBusy = true;
+  const t0 = Date.now();
+  const tick = () => qSay('⏳ بجهز التلاوة... ' + Math.round((Date.now() - t0) / 1000) + ' ثانية (أول مرة للسورة بيتحمل ملفها، والسور الطويلة بتاخد وقت)');
+  tick();
+  const timer = setInterval(tick, 1000);
+  let msg;
+  try {
+    const r = await api('/api/quran_preview', { surah: +s, from: +a, to: +b, reciter: rec }, 600000);
+    if (r.error) throw new Error(r.error);
+    if (qWant() !== k) { qKey = ''; msg = ''; }
+    else {
+      const p = $('q_player');
+      p.src = r.url; p.load();
+      p.onerror = () => { if (p.getAttribute('src')) { qSay('❌ تعذر تشغيل ملف الصوت — دوس هنا للمحاولة تاني'); } };
+      msg = '✅ جاهزة — اضغط ▶ في المشغل لسماع الآيات ' + a + ' إلى ' + b;
+    }
+  } catch (e) {
+    msg = '❌ ' + (e.name === 'AbortError' ? 'التحميل طول جدًا' : (e.message || e)) + ' — دوس هنا للمحاولة تاني، أو اختار قارئ تاني';
+  }
+  clearInterval(timer);
+  qBusy = false;
+  qSay(msg);
+}
+setInterval(() => {
+  const k = qWant();
+  if (k !== qSeen) { qSeen = k; qSince = Date.now(); if (k !== qKey && !qBusy) qClearPlayer(); return; }
+  if (k && k !== qKey && !qBusy && Date.now() - qSince >= (['q_a', 'q_b'].includes((document.activeElement || {}).id) ? 3500 : 1200) && $('q_player').offsetParent) qLoad(k);
+}, 400);
+$('q_st').addEventListener('click', () => { if (!qBusy && $('q_st').textContent.startsWith('❌')) qKey = ''; });
+let qWasRunning = false;
+async function qpoll() {
+  try {
+    const r = await api('/api/quran_status');
+    if (r.running || qWasRunning) $('q_st').textContent = (r.running ? '⏳ جاري العمل... ' : '') + (r.log || '');
+    qWasRunning = r.running;
+  } catch (e) {}
+}
+if ($('q_go')) $('q_go').onclick = async () => {
+    if (!(await qRecordingsReady)) { alert('تعذر تحميل قائمة القراء'); return; }
+  if (!$('q_r').value) { alert('اختر القارئ من القائمة الأول'); $('q_r').scrollIntoView({ block: 'center' }); return; }
+  if (!qsurah($('q_s').value)) { alert('اختر السورة الأول'); $('q_s').scrollIntoView({ block: 'center' }); return; }
+  const pl = [$('q_fb').checked ? 'فيسبوك' : '', $('q_yt').checked ? 'يوتيوب' : '', $('q_tt').checked ? 'تيك توك' : '', $('q_ig').checked ? 'إنستجرام' : ''].filter(Boolean);
+  if (pl.length && !confirm('سيتم إنشاء الفيديو ونشره على: ' + pl.join('، ') + ' — هل سمعت التلاوة وراجعت السورة والآيات والشيخ؟')) return;
+  $('q_go').disabled = true; $('q_st').textContent = '⏳ جاري البدء...';
+  try {
+    const r = await api('/api/quran', { surah: qsurah($('q_s').value), from: $('q_a').value, to: $('q_b').value, reciter: $('q_r').value, save: $('q_sv').checked, fb: $('q_fb').checked, yt: $('q_yt').checked, tt: $('q_tt').checked, ig: $('q_ig').checked }, 120000);
+    if (r.error) { $('q_st').textContent = '❌ ' + r.error; alert(r.error); }
+    else { qWasRunning = true; setTimeout(qpoll, 800); }
+  } catch (e) { $('q_st').textContent = '❌ تعذر البدء'; alert('تعذر البدء'); }
+  $('q_go').disabled = false;
+};
+if ($('q_stop')) $('q_stop').onclick = async () => { try { await api('/api/quran_stop', {}); } catch (e) {} qpoll(); };
+setInterval(qpoll, 3000);
+
+/* ---------- نافذة الجدولة ---------- */
+const SC_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+let scState = null;
+function scClamp(v, lo, hi, d) { v = parseInt(v, 10); return isNaN(v) ? d : Math.max(lo, Math.min(hi, v)); }
+function scLeftText(d, h, m) {
+  const now = new Date();
+  for (let k = 0; k < 8; k++) {
+    const t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k, h, m, 0);
+    if (t > now && t.getDay() === d) {
+      const mins = Math.floor((t - now) / 60000);
+      const dd = Math.floor(mins / 1440), hh = Math.floor((mins % 1440) / 60), mm = mins % 60;
+      return '⏳ باقي ' + (dd ? dd + ' يوم ' : '') + hh + ' ساعة ' + mm + ' دقيقة';
+    }
+  }
+  return '';
+}
+function scRead() {
+  const days = {};
+  document.querySelectorAll('#sc_rows .sc_row').forEach(row => {
+    const d = row.dataset.d;
+    const h12 = scClamp(row.querySelector('.sc_h').value, 1, 12, 12);
+    const m = scClamp(row.querySelector('.sc_m').value, 0, 59, 0);
+    const pm = row.querySelector('.sc_ap').value === 'pm';
+    days[d] = { on: row.querySelector('.sc_on').checked, h: (h12 % 12) + (pm ? 12 : 0), m: m, mins: (scState.days && scState.days[d] && scState.days[d].mins) || 0, yt: row.querySelector('.sc_yt').checked, fb: row.querySelector('.sc_fb').checked, tt: row.querySelector('.sc_tt').checked };
+  });
+  scState = { days: days };
+  document.querySelectorAll('#sc_rows .sc_row').forEach(row => {
+    const e = days[row.dataset.d];
+    row.classList.toggle('on', e.on);
+    row.querySelector('.sc_left').textContent = e.on ? scLeftText(parseInt(row.dataset.d, 10), e.h, e.m) : '';
+  });
+}
+function scRender() {
+  const box = $('sc_rows');
+  box.innerHTML = '';
+  for (let d = 0; d < 7; d++) {
+    const e = scState.days[String(d)];
+    const h12 = (e.h % 12) || 12, pm = e.h >= 12;
+    const row = document.createElement('div');
+    row.className = 'sc_row';
+    row.dataset.d = String(d);
+    row.innerHTML =
+      '<div class="sc_top"><b>' + SC_DAYS[d] + '</b>' +
+      '<label><input type="checkbox" class="sc_on"' + (e.on ? ' checked' : '') + '> تشغيل</label></div>' +
+      '<div class="sc_time"><label class="sc_f"><small>الساعة</small><input type="number" class="sc_h" min="1" max="12" inputmode="numeric" value="' + h12 + '"></label>' +
+      '<b>:</b><label class="sc_f"><small>الدقيقة</small><input type="number" class="sc_m" min="0" max="59" inputmode="numeric" value="' + String(e.m).padStart(2, '0') + '"></label>' +
+      '<label class="sc_f"><small>ص / م</small><select class="sc_ap"><option value="am"' + (pm ? '' : ' selected') + '>ص</option><option value="pm"' + (pm ? ' selected' : '') + '>م</option></select></label></div>' +
+      '<div class="sc_pf" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:#cfd8ff">' +
+      '<label><input type="checkbox" class="sc_yt"' + (e.yt !== false ? ' checked' : '') + '> يوتيوب</label>' +
+      '<label><input type="checkbox" class="sc_fb"' + (e.fb ? ' checked' : '') + '> فيسبوك</label>' +
+      '<label><input type="checkbox" class="sc_tt"' + (e.tt ? ' checked' : '') + '> تيك توك</label></div>' +
+      '<div class="sc_left"></div>';
+    box.appendChild(row);
+  }
+  scRead();
+}
+async function scCrondWarn() {
+  try {
+    const s = await api('/api/schedule');
+    if (!s.crond) $('sc_msg').textContent = '⚠️ خدمة crond متوقفة، الجدولة لن تعمل. نفّذ في Termux: crond';
+  } catch (e) {}
+}
+$('sc_rows').addEventListener('input', scRead);
+$('sc_rows').addEventListener('change', scRead);
+if ($('sc_open')) $('sc_open').onclick = async () => {
+  $('sc_ov').style.display = 'flex';
+  $('sc_msg').style.color = '#9be08a';
+  $('sc_msg').textContent = 'جاري التحميل...';
+  try {
+    const r = await api('/api/sched_get');
+    const days = {};
+    for (let d = 0; d < 7; d++) {
+      const e = (r.days || {})[String(d)] || {};
+      days[String(d)] = { on: !!e.on, h: scClamp(e.h, 0, 23, 22), m: scClamp(e.m, 0, 59, 0), mins: parseFloat(e.mins) || 0, yt: e.yt !== false, fb: !!e.fb, tt: !!e.tt };
+    }
+    scState = { days: days };
+    scRender();
+    $('sc_msg').textContent = '';
+    scCrondWarn();
+  } catch (e) {
+    $('sc_msg').style.color = '#ff8a80';
+    $('sc_msg').textContent = 'تعذر قراءة الجدولة';
+  }
+};
+if ($('sc_save')) $('sc_save').onclick = async () => {
+  scRead();
+  $('sc_msg').style.color = '#9be08a';
+  $('sc_msg').textContent = 'جاري الحفظ...';
+  try {
+    scAddMins();
+    const r = await api('/api/sched_set', scState);
+    if (r.error) { $('sc_msg').style.color = '#ff8a80'; $('sc_msg').textContent = r.error; return; }
+    $('sc_msg').textContent = '✅ تم حفظ الجدولة';
+    loadSched();
+    scCrondWarn();
+  } catch (e) {
+    $('sc_msg').style.color = '#ff8a80';
+    $('sc_msg').textContent = 'تعذر الحفظ';
+  }
+};
+if ($('sc_close')) $('sc_close').onclick = () => { $('sc_ov').style.display = 'none'; };
+if ($('sc_ov')) $('sc_ov').onclick = (ev) => { if (ev.target === $('sc_ov')) $('sc_ov').style.display = 'none'; };
+
+/* ---------- جدولة القرآن ---------- */
+function qsRead() {
+  const days = {};
+  document.querySelectorAll('#qs_rows .sc_row').forEach(row => {
+    const h12 = scClamp(row.querySelector('.sc_h').value, 1, 12, 12);
+    const m = scClamp(row.querySelector('.sc_m').value, 0, 59, 0);
+    const pm = row.querySelector('.sc_ap').value === 'pm';
+    const e = { on: row.querySelector('.sc_on').checked, h: (h12 % 12) + (pm ? 12 : 0), m: m, mins: parseFloat((row.querySelector('.sc_mins') || {}).value) || 0, save: row.querySelector('.sc_sv').checked, fb: row.querySelector('.sc_fb').checked, yt: row.querySelector('.sc_yt').checked, tt: row.querySelector('.sc_tt').checked };
+    days[row.dataset.d] = e;
+    row.classList.toggle('on', e.on);
+    row.querySelector('.sc_left').textContent = e.on ? scLeftText(parseInt(row.dataset.d, 10), e.h, e.m) : '';
+  });
+  return days;
+}
+function qsRender(saved) {
+  const box = $('qs_rows');
+  box.innerHTML = '';
+  for (let d = 0; d < 7; d++) {
+    const e = (saved || {})[String(d)] || { on: false, h: 18, m: 0 };
+    const pm = e.h >= 12;
+    const row = document.createElement('div');
+    row.className = 'sc_row';
+    row.dataset.d = String(d);
+    row.innerHTML =
+      '<div class="sc_top"><b>' + SC_DAYS[d] + '</b>' +
+      '<label><input type="checkbox" class="sc_on"' + (e.on ? ' checked' : '') + '> تشغيل</label></div>' +
+      '<div class="sc_time"><label class="sc_f"><small>الساعة</small><input type="number" class="sc_h" min="1" max="12" value="' + ((e.h % 12) || 12) + '"></label>' +
+      '<b>:</b><label class="sc_f"><small>الدقيقة</small><input type="number" class="sc_m" min="0" max="59" value="' + String(e.m).padStart(2, '0') + '"></label>' +
+      '<label class="sc_f"><small>ص / م</small><select class="sc_ap"><option value="am"' + (pm ? '' : ' selected') + '>ص</option><option value="pm"' + (pm ? ' selected' : '') + '>م</option></select></label></div>' +
+      '<div class="sc_left"></div>';
+    row.insertAdjacentHTML('beforeend', '<div style="margin-top:8px;font-size:13px;color:#e8d48b">مدة الفيديو (دقائق) <input type="number" class="sc_mins" min="0" max="30" step="0.5" value="' + (e.mins || 0) + '" style="width:70px;padding:8px;border-radius:10px;background:#0f1422;color:#fff;border:1px solid #3a4a7a;text-align:center"> <small>0 = حسب عدد الآيات</small></div>');
+    const g = window.QS_G || {}; const pf = k => (k in e) ? !!e[k] : (k === 'save' ? g.save !== false : !!g[k]);
+    row.insertAdjacentHTML('beforeend', '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' + [['sv', 'save', '💾 جهاز'], ['fb', 'fb', 'فيسبوك'], ['yt', 'yt', 'يوتيوب'], ['tt', 'tt', 'تيك توك']].map(x => '<label><input type="checkbox" class="sc_' + x[0] + '"' + (pf(x[1]) ? ' checked' : '') + '> ' + x[2] + '</label>').join('') + '</div>');
+    box.appendChild(row);
+  }
+  qsRead();
+}
+QN.forEach((n, i) => { const o = document.createElement('option'); o.value = i + 1; o.textContent = (i + 1) + ' - ' + n; $('qs_s').appendChild(o); });
+$('qs_rows').addEventListener('input', qsRead);
+$('qs_rows').addEventListener('change', qsRead);
+if ($('qs_open')) $('qs_open').onclick = async () => {
+    await qRecordingsReady;
+  const box = $('qs_box');
+  if (box.style.display !== 'none') { box.style.display = 'none'; return; }
+  try {
+    const r = await api('/api/qsched_get');
+    if (r.surah) {
+      $('qs_s').value = r.surah; $('qs_a').value = r.ayah; $('qs_n').value = r.count; if (!$('q_r').value) qSetRecording(r.reciter);
+      if ($('qs_rand')) $('qs_rand').checked = !!r.random; window.QS_G = { save: r.save, fb: r.fb, yt: r.yt, tt: r.tt };
+    }
+    if (!$('qs_rand')) { $('qs_rows').insertAdjacentHTML('beforebegin', '<label style="display:block;margin:10px 0;color:#f6e7b0"><input type="checkbox" id="qs_rand"> 🎲 اختيار عشوائي (شيخ وسورة وآيات بدون تكرار)</label>'); if (r.random) $('qs_rand').checked = true; }
+    qsRender(r.days);
+    $('qs_msg').textContent = r.crond ? '' : '⚠️ خدمة crond متوقفة، الجدولة لن تعمل. نفّذ في Termux: crond';
+    box.style.display = 'block';
+  } catch (e) { alert('تعذر قراءة جدولة القرآن'); }
+};
+function qsAny(k) { return Object.values(qsRead()).some(x => x.on && x[k]); }
+if ($('qs_save')) $('qs_save').onclick = async () => {
+  const body = { surah: $('qs_s').value, ayah: $('qs_a').value, count: $('qs_n').value, reciter: $('q_r').value,
+    save: qsAny('save'), fb: qsAny('fb'), yt: qsAny('yt'), tt: qsAny('tt'), random: !!($('qs_rand') || {}).checked, days: qsRead() };
+  if (!body.random && !body.reciter) { $('qs_msg').style.color = '#ff8a80'; $('qs_msg').textContent = '❌ اختر القارئ من تبويب القرآن، أو فعّل الاختيار العشوائي'; return; }
+  const pl = [body.fb ? 'فيسبوك' : '', body.yt ? 'يوتيوب (عام)' : '', body.tt ? 'تيك توك (مسودة)' : ''].filter(Boolean);
+  if (pl.length && !confirm('هينشر تلقائياً في المواعيد دي من غير مراجعة على: ' + pl.join('، ') + ' — متأكد؟')) return;
+  try {
+    const r = await api('/api/qsched_set', body);
+    $('qs_msg').style.color = r.error ? '#ff8a80' : '#9be08a';
+    $('qs_msg').textContent = r.error || '✅ تم حفظ جدولة القرآن';
+  } catch (e) { $('qs_msg').textContent = 'تعذر الحفظ'; }
+};
+
+/* ---------- تسميات خانات الجدولة + مدة الفيديو للجدولة العادية ---------- */
+function scAddMins() {
+  document.querySelectorAll('#sc_rows .sc_row').forEach(row => {
+    const inp = row.querySelector('.sc_mins');
+    if (inp && typeof scState !== 'undefined' && scState && scState.days && scState.days[row.dataset.d]) {
+      scState.days[row.dataset.d].mins = parseFloat(inp.value) || 0;
+    }
+  });
+}
+(function () {
+  const st = document.createElement('style');
+  st.textContent = '.sc_f{display:inline-flex;flex-direction:column;align-items:center;gap:3px;margin:0 3px}' +
+    '.sc_f small{font-size:11px;color:#9aa3b8;white-space:nowrap}' +
+    '.sc_time{align-items:flex-end!important}.sc_time>b{padding-bottom:10px}';
+  document.head.appendChild(st);
+  const LBL = { sc_h: 'الساعة', sc_m: 'الدقيقة', sc_ap: 'ص / م' };
+  let busy = false;
+  function decorate(box, withMins) {
+    if (busy) return;
+    busy = true;
+    try {
+      box.querySelectorAll('.sc_row').forEach(row => {
+        Object.keys(LBL).forEach(c => {
+          const el = row.querySelector('.' + c);
+          if (el && !(el.parentNode.classList && el.parentNode.classList.contains('sc_f'))) {
+            const w = document.createElement('label');
+            w.className = 'sc_f';
+            const t = document.createElement('small');
+            t.textContent = LBL[c];
+            el.parentNode.insertBefore(w, el);
+            w.appendChild(t);
+            w.appendChild(el);
+          }
+        });
+        if (withMins && !row.querySelector('.sc_mins')) {
+          const sd = (typeof scState !== 'undefined' && scState && scState.days) ? scState.days : {};
+          const e = sd[row.dataset.d] || {};
+          row.insertAdjacentHTML('beforeend',
+            '<div style="margin-top:8px;font-size:13px;color:#cfd8dc">مدة الفيديو (دقائق) ' +
+            '<input type="number" class="sc_mins" min="0" max="60" step="0.5" value="' + (e.mins || 0) +
+            '" style="width:70px;padding:8px;border-radius:10px;background:#0f1422;color:#fff;border:1px solid #3a4a7a;text-align:center"> ' +
+            '<small>0 = حسب إعدادات اللوحة</small></div>');
+        }
+      });
+    } finally { busy = false; }
+  }
+  [['sc_rows', true], ['qs_rows', false]].forEach(p => {
+    const box = document.getElementById(p[0]);
+    if (!box) return;
+    new MutationObserver(() => decorate(box, p[1])).observe(box, { childList: true, subtree: true });
+    decorate(box, p[1]);
+  });
+})();
+
+setMode('auto');
+refresh();
+</script>
+
+<style id="adhkarcss">
+.adk_ov{position:fixed;inset:0;z-index:9998;overflow:auto;padding:14px;background:linear-gradient(145deg,#071d2a,#101a35 60%,#21152c);color:#f4f7fb;font-family:inherit}
+.adk_wrap{max-width:850px;margin:auto}
+.adk_top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.adk_top h2{margin:0;color:#f4d27b;font-size:22px}
+.adk_x,.adk_btn{border:1px solid #45647d;border-radius:12px;padding:11px 14px;background:#18364a;color:white;font-size:15px}
+.adk_btn.primary{background:#176b61;border-color:#4bbaa0}
+.adk_btn:disabled{opacity:.45}
+.adk_nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.adk_panel,.adk_card{background:#102b3d;border:1px solid #31536a;border-radius:16px;padding:14px;margin:10px 0}
+.adk_panel h3{margin:0 0 12px;color:#f4d27b;font-size:18px}
+.adk_notice{background:#263a2d;border:1px solid #63845c;border-radius:12px;padding:12px;line-height:1.8;margin:10px 0}
+.adk_field{display:block;width:100%;box-sizing:border-box;background:#091d2d;color:white;border:1px solid #42647b;border-radius:10px;padding:12px;font-size:16px;margin:7px 0}
+.adk_card{display:flex;gap:10px;align-items:flex-start}
+.adk_card input{width:20px;height:20px;flex-shrink:0}
+.adk_card .adk_txt{white-space:pre-wrap;line-height:1.9;overflow-wrap:anywhere}
+.adk_meta{color:#b8c9d7;font-size:12px;margin-top:7px}
+.adk_actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.adk_status{background:#0a2030;border:1px solid #36566b;border-radius:12px;padding:12px;line-height:1.8;margin:10px 0;overflow-wrap:anywhere}
+.adk_log{white-space:pre-wrap;direction:ltr;text-align:left;max-height:190px;overflow:auto;background:#050e17;color:#d5e5ed;padding:12px;border-radius:10px;font-size:12px}
+.adk_day{background:#102b3d;border:1px solid #31536a;border-radius:14px;padding:12px;margin:10px 0}
+.adk_day h3{color:#f4d27b;margin:0 0 10px}
+.adk_slot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid #29465a;padding:10px 0}
+.adk_slot input[type=time]{min-width:112px}
+.adk_slot input[type=checkbox]{width:20px;height:20px}
+.adk_slot .adk_info{flex:1;min-width:120px;line-height:1.7}
+.adk_del{background:#642f39;color:#fff;border:1px solid #a75b65;border-radius:9px;padding:9px 12px}
+.adk_muted{color:#b8c9d7;font-size:13px;line-height:1.8}
+.adk_empty{padding:14px;text-align:center;color:#b8c9d7}
+@media(max-width:520px){.adk_ov{padding:9px}.adk_top h2{font-size:19px}.adk_btn,.adk_x{font-size:14px;padding:10px}.adk_slot{gap:6px}}
+</style>
+
+
+
+<style>
+#qs_box,#quote_sched_box{position:fixed!important;inset:0;z-index:9990;overflow:auto;margin:0!important;border:0!important;border-radius:0!important;padding:14px 14px 40px!important}
+#quote_sched_box{background:#0b1026!important}
+.popback{display:block;margin:0 0 14px;padding:12px 18px;border:1px solid #d4af37;border-radius:12px;background:#0d2236;color:#f1d37a;font:bold 16px sans-serif}
+#adk_pop{position:fixed;inset:0;z-index:9990;background:#0b1220;display:flex;flex-direction:column;padding-top:10px}
+#adk_pop .popback{align-self:flex-start;margin:0 12px 8px}
+#adk_pop iframe{flex:1;border:0;width:100%}
+</style>
+<script id="popsched">
+(function(){
+  function back(fn){var b=document.createElement('button');b.type='button';b.className='popback';b.textContent='→ عودة للرئيسية';b.onclick=fn;return b}
+  function lock(){var open=['qs_box','quote_sched_box'].some(function(i){var e=document.getElementById(i);return e&&e.style.display==='block'})||!!document.getElementById('adk_pop');document.body.style.overflow=open?'hidden':''}
+  ['qs_box','quote_sched_box'].forEach(function(id){
+    var box=document.getElementById(id);if(!box)return;
+    document.body.appendChild(box);
+    box.insertBefore(back(function(){box.style.display='none'}),box.firstChild);
+    new MutationObserver(function(){lock()}).observe(box,{attributes:true,attributeFilter:['style']});
+  });
+  var v=document.getElementById('sc_ov');
+  if(v&&v.firstElementChild)v.firstElementChild.insertBefore(back(function(){v.style.display='none'}),v.firstElementChild.firstChild);
+  var a=document.getElementById('sg_adhkar');
+  if(a)a.onclick=function(){
+    if(document.getElementById('adk_pop'))return;
+    var o=document.createElement('div');o.id='adk_pop';
+    var f=document.createElement('iframe');
+    f.onload=function(){var x=f.contentDocument.getElementById('adk_back');if(x)x.style.display='none'};
+    f.src='/adhkar?sched=1';
+    o.appendChild(back(function(){
+      if(f.contentWindow.dirty&&!confirm('فيه تعديلات ما اتحفظتش، تخرج؟'))return;
+      o.remove();lock();
+    }));
+    o.appendChild(f);document.body.appendChild(o);lock();
+  };
+})();
+</script>
+
+<div id="stats_modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;align-items:center;justify-content:center;padding:14px;">
+  <div style="width:100%;max-width:600px;max-height:90vh;overflow:auto;background:linear-gradient(160deg,#0b1220,#122033);border:1px solid #00b4db;border-radius:16px;padding:16px;position:relative;">
+    <button onclick="document.getElementById('stats_modal').style.display='none'" style="position:absolute;top:10px;left:10px;background:#e53935;color:#fff;border:0;padding:8px 12px;border-radius:8px;font-size:14px;cursor:pointer;">إغلاق ✕</button>
+    <h2 style="text-align:center;color:#00d2ff;margin-bottom:20px;">📊 إحصائيات الفيديوهات</h2>
+    <div id="stats_body" style="text-align:center;color:#aaa;padding:20px;">جاري تحميل البيانات...</div>
+  </div>
+</div>
+
+</body>
+</html>

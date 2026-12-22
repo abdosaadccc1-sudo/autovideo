@@ -1,0 +1,105 @@
+"""نشر فيديوهات الأذكار على يوتيوب وفيسبوك.
+
+نفس قاعدة الفيديوهات الطويلة: مفيش state هنا. فيديو الأذكار بيتنشر مرة واحدة
+ومش بيتابع بعدها، فبنمرر st=None عشان ما نلمسش state.json بتاع الفيديوهات
+الطويلة.
+"""
+import requests
+
+from autovideo.publish import facebook, instagram, youtube
+
+# الأذكار بتنشر عام دايمًا، مهما كان إعداد privacy في config.json.
+PRIVACY = "public"
+TAGS = ["أذكار", "إسلام", "shorts"]
+
+# الفيديوهات الطويلة بترفع على v27.0. مسار الستوري لسه على v20.0 زي القديم
+# بالظبط، لحد ما يتقرر توحيده.
+FB_STORY_VERSION = "v20.0"
+
+
+def _job(title, desc):
+    return {"title": str(title or "")[:100],
+            "description": str(desc or ""),
+            "tags": list(TAGS),
+            "hashtags": [],
+            "chapters": [],
+            "sources": []}
+
+
+def fixed_desc(desc):
+    """الوصف اللي بيتنشر هو النص اللي جاي بالحرف، من غير أي إضافات."""
+    text = str(desc or "")
+    return lambda job, plat=None: text
+
+
+def publish_youtube(path, title, desc, log=print, cfg=None):
+    """بيرجع id الفيديو أو None. الفشل بيتكتب في اللوج ومش بيرمي استثناء."""
+    job = _job(title, desc)
+    try:
+        vid = youtube.upload_youtube(job, path, st=None, save_callback=None,
+                                     build_desc_fn=fixed_desc(desc),
+                                     privacy=PRIVACY, cfg=cfg)
+    except Exception as e:
+        log("❌ يوتيوب فشل (%s): %s" % (type(e).__name__, str(e)[:200]))
+        return None
+    if not vid:
+        log("❌ يوتيوب: الرفع ما رجعش id — راجع يوتيوب ستوديو قبل أي إعادة")
+        return None
+    log("✅ يوتيوب: %s" % vid)
+    return vid
+
+
+def publish_facebook(path, title, desc, log=print, cfg=None):
+    """بيرجع id الفيديو أو None. الفشل بيتكتب في اللوج ومش بيرمي استثناء."""
+    job = _job(title, desc)
+    try:
+        vid = facebook.upload_facebook(job, path, st=None, save_callback=None,
+                                       build_desc_fn=fixed_desc(desc),
+                                       attach_thumb=False, cfg=cfg)
+    except Exception as e:
+        log("❌ فيسبوك فشل (%s): %s" % (type(e).__name__, str(e)[:200]))
+        return None
+    if not vid:
+        log("❌ فيسبوك: الرفع ما رجعش id — راجع الصفحة قبل أي إعادة")
+        return None
+    log("✅ فيسبوك: %s" % vid)
+    return vid
+
+
+def upload_facebook_story(video_path, cfg, http=requests, log=print):
+    """ستوري فيسبوك (3 مراحل: start، رفع الملف، finish). بيرجع True/False."""
+    page_token = cfg.get("fb_page_token")
+    page_id = cfg.get("fb_page_id")
+    if not page_token or not page_id:
+        log("⏭ فيسبوك ستوري: مفيش fb_page_id / fb_page_token في config.json")
+        return False
+    url = "https://graph.facebook.com/%s/%s/video_stories" % (FB_STORY_VERSION, page_id)
+    r = http.post(url, data={"access_token": page_token, "upload_phase": "start"})
+    if r.status_code != 200:
+        log("FB Story start failed: %s" % r.text)
+        return False
+    data = r.json()
+    video_id, upload_url = data.get("video_id"), data.get("upload_url")
+    if not video_id or not upload_url:
+        return False
+    with open(video_path, "rb") as f:
+        http.post(upload_url, headers={"Authorization": "OAuth %s" % page_token},
+                  files={"file": f})
+    finish = http.post(url, data={"access_token": page_token,
+                                  "upload_phase": "finish", "video_id": video_id})
+    if finish.status_code == 200:
+        log("✅ Facebook Story uploaded!")
+        return True
+    log("FB Story finish failed: %s" % finish.text)
+    return False
+
+
+def publish_instagram(video_path, cfg, log=print):
+    """ريل + ستوري على إنستجرام. بيرجع (ريل, ستوري)."""
+    reel = story = False
+    try:
+        reel = bool(instagram.upload_instagram_reel({}, video_path, cfg))
+        story = bool(instagram.publish_instagram_story({}, video_path, cfg))
+    except Exception as e:
+        log("❌ إنستجرام فشل (%s): %s" % (type(e).__name__, str(e)[:200]))
+    return reel, story

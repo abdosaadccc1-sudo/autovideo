@@ -1,0 +1,27 @@
+{
+ "enabled": true,
+ "dry_run": false,
+ "plat": {
+  "video": [
+   "yt",
+   "fb",
+   "tt"
+  ],
+  "short": [
+   "yt",
+   "fb",
+   "tt",
+   "ig"
+  ],
+  "quran": [
+   "yt",
+   "fb",
+   "tt",
+   "ig"
+  ],
+  "quote": [
+   "fb",
+   "ig"
+  ]
+ }
+}

@@ -1,0 +1,60 @@
+<style>
+#dr_modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:10000;align-items:flex-start;justify-content:center;overflow:auto;direction:rtl}
+#dr_box{width:100%;max-width:640px;margin:16px 10px;background:#12122a;border:1px solid #3a3a6a;border-radius:20px;padding:16px;color:#e8e8ff;box-sizing:border-box}
+#dr_head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+#dr_title{font-size:22px;font-weight:bold;color:#00d2ff}
+.dr_row{padding:10px 6px;border-bottom:1px solid #2a2a4a;font-size:17px;line-height:1.6}
+.dr_row small{display:block;color:#a8a8d0;font-size:14px;word-break:break-word}
+.dr_btn{border:0;border-radius:20px;padding:14px 16px;font-size:18px;font-weight:bold;color:#fff;cursor:pointer}
+#dr_foot{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap}
+</style>
+<div id="dr_modal"><div id="dr_box">
+ <div id="dr_head"><div id="dr_title"></div>
+  <button class="dr_btn" id="dr_close" style="background:#e53935;padding:8px 14px">✕ إغلاق</button></div>
+ <div id="dr_body"></div>
+ <div id="dr_foot"></div>
+</div></div>
+<script>(function(){
+var FIXTXT={chmod_scripts:'جعل سكربتات الكرون قابلة للتشغيل (chmod +x)',
+ start_crond:'تشغيل خدمة الكرون (crond)',
+ cron_names:'تصحيح اسم ملف غلط في الكرون (مع نسخة احتياطية)',
+ restore_truncated:'استرجاع نسخة سليمة من git للملف الفاضي في ملف جنبه (مش بيكتب فوق الأصل)'};
+var ICON={ok:'✅',warn:'⚠️',fail:'❌',info:'ℹ️'};
+function $(i){return document.getElementById(i)}
+function el(t,txt,css){var e=document.createElement(t);if(txt!=null)e.textContent=txt;if(css)e.style.cssText=css;return e}
+function row(icon,name,detail){var r=el('div',null);r.className='dr_row';r.appendChild(el('span',icon+' '+name));
+ if(detail){r.appendChild(el('small',detail))}return r}
+function btn(txt,bg,fn){var b=el('button',txt,'background:'+bg);b.className='dr_btn';b.onclick=fn;return b}
+function openM(title,msg){$('dr_title').textContent=title;$('dr_body').textContent='';$('dr_foot').textContent='';
+ $('dr_body').appendChild(el('div',msg||'⏳ جاري الفحص... (ممكن ياخد لحد دقيقة)','padding:14px;color:#a8a8d0'));$('dr_modal').style.display='flex'}
+function showErr(m){$('dr_body').textContent='';$('dr_body').appendChild(row('❌','حصلت مشكلة',m))}
+async function check(deep){var r=await fetch('/api/doctor'+(deep?'?deep=1':''),{cache:'no-store'});return r.json()}
+function list(results,onlyFix){var b=$('dr_body');b.textContent='';var n=0;
+ results.forEach(function(x){if(onlyFix&&!x.fix)return;b.appendChild(row(ICON[x.status]||'•',x.name,x.detail));n++});return n}
+async function doCheck(deep){openM(deep?'🩺 فحص عميق (يشمل التوكنات)':'🩺 فحص المشروع');
+ try{var d=await check(deep);if(d.error)return showErr(d.error);list(d.results,false);
+  var f=$('dr_foot');if(!deep)f.appendChild(btn('🔄 فحص عميق (التوكنات)','linear-gradient(135deg,#7b61ff,#00c6ff)',function(){doCheck(true)}));
+  if(d.fixable&&d.fixable.length)f.appendChild(btn('🔧 فيه إصلاحات متاحة','linear-gradient(135deg,#ff9800,#f44336)',doFix));
+ }catch(e){showErr(String(e))}}
+async function doFix(){openM('🔧 الإصلاح','⏳ بفحص إيه اللي ينفع يتصلّح...');
+ try{var d=await check(false);if(d.error)return showErr(d.error);
+  if(!d.fixable||!d.fixable.length){var b=$('dr_body');b.textContent='';
+   b.appendChild(row('✅','مفيش إصلاحات تلقائية متاحة دلوقتي','أي ❌ أو ⚠️ تانية محتاجة تدخّل منك، افتح "فحص" وشوف التفاصيل.'));return}
+  var b=$('dr_body');b.textContent='';b.appendChild(row('ℹ️','هيتنفّذ:',''));
+  d.fixable.forEach(function(id){b.appendChild(row('🔧',FIXTXT[id]||id,''))});
+  $('dr_foot').appendChild(btn('✅ نفّذ الإصلاح','linear-gradient(135deg,#43a047,#00c853)',async function(){
+   openM('🔧 الإصلاح','⏳ بنفّذ...');
+   try{var r=await fetch('/api/doctor/fix',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:d.fixable})});
+    var x=await r.json();if(x.error)return showErr(x.error);var bb=$('dr_body');bb.textContent='';
+    (x.fixes||[]).forEach(function(f){bb.appendChild(row(f.ok?'✅':'❌',FIXTXT[f.fix]||f.fix,f.msg))});
+    bb.appendChild(row('🩺','النتيجة بعد الإصلاح:',''));(x.results||[]).forEach(function(z){if(z.status!=='ok')bb.appendChild(row(ICON[z.status]||'•',z.name,z.detail))});
+   }catch(e){showErr(String(e))}}));
+ }catch(e){showErr(String(e))}}
+$('dr_close').onclick=function(){$('dr_modal').style.display='none'};
+var tries=0,t=setInterval(function(){var st=$('stbtn');tries++;if(!st){if(tries>60)clearInterval(t);return}
+ clearInterval(t);var w=el('div',null,'display:flex;gap:12px;margin-top:12px;width:100%');
+ var b1=btn('🩺 فحص','linear-gradient(135deg,#11998e,#38ef7d)',function(){doCheck(false)});
+ var b2=btn('🔧 إصلاح','linear-gradient(135deg,#f7971e,#ff5252)',doFix);
+ [b1,b2].forEach(function(b){b.style.flex='1';b.style.fontSize='20px';b.style.padding='16px'});
+ w.appendChild(b1);w.appendChild(b2);st.parentNode.insertBefore(w,st.nextSibling)},500);
+})();</script>

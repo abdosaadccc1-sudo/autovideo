@@ -1,0 +1,51 @@
+"""إشعار على الموبايل عبر termux-notification، ومن غير أي إرسال على النت.
+
+الفشل بيتكتب في upload_errors.jsonl الأول، عشان يفضل مسجل حتى لو
+الإشعار نفسه فشل أو اتمنع مؤقتاً.
+"""
+import subprocess
+import time
+
+from autovideo.upload_log import log_upload_error
+
+_dedupe_cache = {}
+
+
+def notify(title, msg, level="info", dedupe_key=None, cooldown=600):
+    """إشعار على الموبايل. بيرجع False لو اتبعت نفس الإشعار قريب."""
+    if dedupe_key:
+        last = _dedupe_cache.get(dedupe_key, 0)
+        if time.time() - last < cooldown:
+            return False
+        _dedupe_cache[dedupe_key] = time.time()
+
+    args = ["termux-notification", "--title", str(title)[:64], "--content", str(msg)[:300],
+            "--priority", "high" if level == "error" else "default"]
+    if level == "error":
+        args += ["--sound", "--vibrate", "400,200,400"]
+    try:
+        subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception as e:
+        print("notification failed (%s): %s" % (type(e).__name__, str(e)[:120]))
+    return True
+
+
+def notify_upload_failure(platform, title, reason):
+    """سطر في اللوج + سطر في upload_errors.jsonl + إشعار واحد.
+
+    الـ cooldown نص ساعة لكل (منصة، عنوان) عشان فشل متكرر ما يغرقش الموبايل.
+    """
+    reason = str(reason or "")[:300]
+    print(time.strftime("%Y-%m-%d %H:%M:%S"), "UPLOAD FAILED", platform, "-",
+          str(title or "")[:60], "-", reason[:200])
+    try:
+        log_upload_error(platform, {"title": title}, None, "upload_failed", reason)
+    except Exception as e:
+        print("upload_log write failed: %s" % (type(e).__name__,))
+    return notify(
+        "فشل رفع %s" % platform,
+        "الفيديو: %s\nالسبب: %s" % (title, reason),
+        level="error",
+        dedupe_key="fail:%s:%s" % (platform, (title or "")[:40]),
+        cooldown=1800,
+    )

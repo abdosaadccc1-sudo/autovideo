@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""تشغيل كامل للخط: من مهمة جديدة لحد التسليم، بكل حاجة وهمية.
+
+ده الاختبار اللي بيضمن إن الترتيب والحراسة (فحص الاكتمال، منع إعادة المحاولة،
+تسجيل السجل) شغالين زي النسخة القديمة، من غير نت ولا ffmpeg.
+"""
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+import helpers  # noqa: F401
+
+from autovideo import config, history, state
+from autovideo.pipeline import build
+
+SCRIPT = {"topic": "موضوع تجريبي (Test topic)", "title": "عنوان",
+          "thumb_text": "غلاف", "description": "وصف", "tags": ["t"],
+          "hashtags": ["#t"],
+          "scenes": [{"chapter": "أ", "narration": "مشهد ١",
+                      "image_prompt": "a", "search_query": "a"},
+                     {"chapter": "ب", "narration": "مشهد ٢",
+                      "image_prompt": "b", "search_query": "b"}]}
+
+
+class BuildWiringTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = self.tmp.name
+        self.work = os.path.join(self.base, "work")
+        os.makedirs(self.work)
+        self._orig = (config.BASE, config.WORK, config.CUSTOM_CFG, config.CUSTOM_FILE,
+                      history.HIST_FILE, state.STATE_FILE,
+                      build.media_images.make_image, build.media_audio.make_audio_edge,
+                      build.media_video.make_clip, build.media_video.concat,
+                      build.media_video.check_video, build.orchestrator.upload_one,
+                      build.notify)
+        config.BASE = self.base
+        config.WORK = self.work
+        config.CUSTOM_FILE = os.path.join(self.base, "custom_settings.json")
+        history.HIST_FILE = os.path.join(self.base, "history.json")
+        state.STATE_FILE = os.path.join(self.base, "state.json")
+        self.notified = []
+        build.notify = lambda *a, **k: self.notified.append(a)
+
+        def make_image(i, scene, work=None, cfg=None, style=None, providers=None):
+            open(os.path.join(self.work, "%d.jpg" % i), "wb").write(b"x" * 5000)
+
+        def make_audio(i, scene, work=None, **kw):
+            open(os.path.join(self.work, "%d.mp3" % i), "wb").write(b"x" * 5000)
+
+        def make_clip(i, work=None, cfg=None, fallback_fn=None):
+            open(os.path.join(self.work, "%d.mp4" % i), "wb").write(b"x" * 60000)
+
+        def concat(job, work=None, cfg=None, image_fn=None):
+            p = os.path.join(self.work, "final.mp4")
+            open(p, "wb").write(b"x" * 200000)
+            return p
+
+        build.media_images.make_image = make_image
+        build.media_audio.make_audio_edge = make_audio
+        build.media_video.make_clip = make_clip
+        build.media_video.concat = concat
+        build.media_video.check_video = lambda *a, **k: None
+        self.uploaded = []
+
+        def upload_one(platform, job, path, st, save_cb, max_attempts=3):
+            self.uploaded.append(platform)
+            {"youtube": "video_id", "facebook": "fb_video_id"}.get(platform)
+            if platform == "youtube":
+                job["video_id"] = "yt-1"
+            if platform == "facebook":
+                job["fb_video_id"] = "fb-1"
+            return True
+
+        build.orchestrator.upload_one = upload_one
+
+    def tearDown(self):
+        (config.BASE, config.WORK, config.CUSTOM_CFG, config.CUSTOM_FILE,
+         history.HIST_FILE, state.STATE_FILE,
+         build.media_images.make_image, build.media_audio.make_audio_edge,
+         build.media_video.make_clip, build.media_video.concat, build.media_video.check_video,
+         build.orchestrator.upload_one, build.notify) = self._orig
+        self.tmp.cleanup()
+
+    def hooks(self):
+        return build.Hooks(
+            health_check=lambda: None,
+            wipe_work=lambda: None,
+            save_local=lambda path, prefix: path + ".saved",
+            set_thumbnail=lambda job, vid: False,
+            image_providers={"cf_image": lambda p, out: True})
+
+    def custom(self, **kw):
+        base = {"topic": "موضوع تجريبي", "scenes": 2, "minutes": 1,
+                "upload_yt": False, "upload_facebook": False,
+                "upload_tiktok": False, "upload_instagram": False,
+                "save_local": False}
+        base.update(kw)
+        config.CUSTOM_CFG = base
+        # نفس اللي اللوحة بتعمله: الإعدادات بتتكتب على القرص، والمهمة بتقراها.
+        with open(config.CUSTOM_FILE, "w", encoding="utf-8") as f:
+            json.dump(base, f, ensure_ascii=False)
+        return base
+
+    def run_build(self, do_upload=True):
+        st = {"used_topics": [], "job": None}
+        return build.main(hooks=self.hooks(), cfg={"scenes": 2, "proofread": False,
+                                                   "words": 60},
+                          st=st, gemini_fn=lambda p: dict(SCRIPT),
+                          do_upload=do_upload), st
+
+    def test_full_run_without_uploads_reaches_success_and_records_history(self):
+        self.custom()
+        result, st = self.run_build(do_upload=False)
+        self.assertEqual(result, "SUCCESS")
+        self.assertTrue(st["job"]["uploaded"])
+        self.assertTrue(st["job"]["final"])
+        recs = history.load()
+        self.assertEqual(len(recs), 1)
+        self.assertEqual(recs[0]["title"], "عنوان")
+        self.assertEqual(recs[0]["want"], {"yt": False, "fb": False,
+                                           "tt": False, "ig": False})
+        self.assertTrue(any("اكتملت المهمة" in str(a) for a in self.notified))
+
+    def test_uploading_to_youtube_and_facebook_finishes_the_job(self):
+        self.custom(upload_yt=True, upload_facebook=True, save_local=True)
+        result, st = self.run_build(do_upload=True)
+        self.assertEqual(result, "SUCCESS")
+        self.assertEqual(self.uploaded, ["youtube", "facebook"])
+        self.assertEqual(st["job"]["video_id"], "yt-1")
+        self.assertEqual(st["job"]["fb_video_id"], "fb-1")
+        self.assertTrue(st["job"]["saved_file"].endswith(".saved"))
+
+    def test_missing_scene_stops_before_concat(self):
+        self.custom()
+        def make_clip(i, work=None, cfg=None, fallback_fn=None):
+            if i == 1:
+                raise RuntimeError("clip failed")
+            open(os.path.join(self.work, "%d.mp4" % i), "wb").write(b"x" * 60000)
+        build.media_video.make_clip = make_clip
+        with self.assertRaises(RuntimeError) as ctx:
+            self.run_build(do_upload=False)
+        self.assertIn("scenes incomplete", str(ctx.exception))
+
+    def test_incomplete_upload_does_not_record_history(self):
+        self.custom(upload_yt=True)
+        build.orchestrator.upload_one = lambda *a, **k: False
+        result, st = self.run_build(do_upload=True)
+        self.assertEqual(result, "INCOMPLETE")
+        self.assertFalse(st["job"]["uploaded"])
+        self.assertEqual(history.load(), [])
+        self.assertTrue(any("غير مكتملة" in str(a) for a in self.notified))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

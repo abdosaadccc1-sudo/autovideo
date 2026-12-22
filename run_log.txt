@@ -1,0 +1,198 @@
+C:\Users\Computec\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.1-full_build\bin\ffmpeg.exe
+2026-12-22 01:06:02 ##### بداية التشغيل
+2026-12-22 01:06:02 == STAGE: health
+2026-12-22 01:06:04 Health check OK (disk 100.2 GB free)
+2026-12-22 01:06:04 == STAGE DONE: health (1s)
+2026-12-22 01:06:04 == مرحلة: بدء مهمة جديدة
+2026-12-22 01:06:20 Fact-check: 3 change(s)
+2026-12-22 01:06:20  - حذف اسم سانت برندان لأنه غير مؤكد تاريخياً في هذا السياق وأصبح الوصف عاماً
+2026-12-22 01:06:20  - تعديل عبارة منذ قرون طويلة إلى فترات طويلة وتصحيح تفاصيل التجارب السرية والناجين إلى صيغة مزاعم
+2026-12-22 01:06:20  - تعديل تفاصيل الوثائق المسربة والبعثات لتكون أكثر عمومية ومطابقة للواقع التاريخي لمحطات القطب الجنوبي
+2026-12-22 01:06:22 مراجعة الحقائق: 3 مرجع من ويكيبيديا
+2026-12-22 01:06:28 مراجعة الحقائق: 2 ادعاء، 1 منخفض الثقة
+2026-12-22 01:06:28  - high kept القطب الجنوبي أقسى قارة على وجه الأرض
+2026-12-22 01:06:28  - low removed وجود محطات أرصاد جوية عسكرية في القطب الجنوبي
+2026-12-22 01:06:35 Proofread: 4/4 scenes
+2026-12-22 01:06:46 Tashkeel: 4/4 scenes
+2026-12-22 01:06:46 Work cleanup: removed 26 known temporary files; preserved Quran, final.mp4 and unknown files.
+2026-12-22 01:06:53 ✅ تم إنشاء خلفية الافتتاحية باستخدام Cloudflare 4B ومرجع البومة
+2026-12-22 01:06:53 == STAGE DONE: new_job (49s)
+2026-12-22 01:06:53 Topic: قاعدة سانت برندان السرية في القارة القطبية الجنوبية (St. Brendan Antarctica Secret Base)
+2026-12-22 01:06:53 Local notify failed: FileNotFoundError(2, 'The system cannot find the file specified', None, 2, None)
+2026-12-22 01:06:53 == مرحلة الصورة للمشهد 1/4 (parallel x4)
+C:\Users\Computec\Downloads\Telegram Desktop\autovideo\work/0.mp3: No such file or directory
+C:\Users\Computec\Downloads\Telegram Desktop\autovideo\work/2.mp3: No such file or directory
+C:\Users\Computec\Downloads\Telegram Desktop\autovideo\work/3.mp3: No such file or directory
+C:\Users\Computec\Downloads\Telegram Desktop\autovideo\work/1.mp3: No such file or directory
+2026-12-22 01:07:12 ✅ Scene 4: AI shots (Cloudflare)
+2026-12-22 01:07:12 == تمت مرحلة الصورة للمشهد 4/4 (19 ثانية)
+2026-12-22 01:07:14 ✅ Scene 1: AI shots (Cloudflare)
+2026-12-22 01:07:14 == تمت مرحلة الصورة للمشهد 1/4 (20 ثانية)
+2026-12-22 01:07:14 ✅ Scene 3: AI shots (Cloudflare)
+2026-12-22 01:07:15 == تمت مرحلة الصورة للمشهد 3/4 (21 ثانية)
+2026-12-22 01:07:18 ✅ Scene 2: AI shots (Cloudflare)
+2026-12-22 01:07:18 == تمت مرحلة الصورة للمشهد 2/4 (25 ثانية)
+2026-12-22 01:07:18 == مرحلة الصوت للمشهد 1/4 (parallel x3)
+2026-12-22 01:07:29 🎙️ Audio mastered for scene 1
+2026-12-22 01:07:29 الصوت: اتستخدم edge-tts للمشهد 1
+2026-12-22 01:07:29 🎙️ Audio mastered for scene 3
+2026-12-22 01:07:29 الصوت: اتستخدم edge-tts للمشهد 3
+2026-12-22 01:07:29 == تمت مرحلة الصوت للمشهد 1/4 (10 ثانية)
+2026-12-22 01:07:29 == تمت مرحلة الصوت للمشهد 3/4 (10 ثانية)
+2026-12-22 01:07:33 🎙️ Audio mastered for scene 2
+2026-12-22 01:07:33 الصوت: اتستخدم edge-tts للمشهد 2
+2026-12-22 01:07:33 == تمت مرحلة الصوت للمشهد 2/4 (14 ثانية)
+2026-12-22 01:08:34 === TTS ERROR DETAILS ===
+2026-12-22 01:08:34 EXCEPTION: Command '['edge-tts', '--voice', 'ar-SA-HamedNeural', '--file', 'C:\\Users\\Computec\\Downloads\\Telegram Desktop\\autovideo\\work/3.txt', '--write-media', 'C:\\Users\\Computec\\Downloads\\Telegram Desktop\\autovideo\\work/3.mp3', '--write-subtitles', 'C:\\Users\\Computec\\Downloads\\Telegram Desktop\\autovideo\\work/3.vtt', '--rate=+15%', '--pitch=+0Hz']' returned non-zero exit status 1.
+2026-12-22 01:08:34 STDERR: Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Scripts\edge-tts.exe\__main__.py", line 7, in <module>
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\edge_tts\cli.py", line 201, in main
+    asyncio.run(amain())
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\asyncio\runners.py", line 195, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\asyncio\runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\asyncio\base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\edge_tts\cli.py", line 196, in amain
+    await _run_tts(args)
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\edge_tts\cli.py", line 112, in _run_tts
+    async for chunk in communicate.stream():
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\edge_tts\communicate.py", line 405, in stream
+    async for message in self.__stream():
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\edge_tts\communicate.py", line 367, in __stream
+    check_response(
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\edge_tts\communicate.py", line 62, in check_response
+    raise IncompleteAudio(
+edge_tts.exceptions.IncompleteAudio: The service closed the connection before it finished sending the audio, so the audio is truncated (close code 1006, received: turn.start, response, audio.metadata, audio.metadata, audio.metadata). See https://github.com/rany2/edge-tts/blob/master/TROUBLESHOOTING.md
+
+2026-12-22 01:08:34 =========================
+2026-12-22 01:08:34 edge-tts scene 4 attempt 1/4 failed: CalledProcessError
+2026-12-22 01:09:00 === TTS ERROR DETAILS ===
+2026-12-22 01:09:00 EXCEPTION: Command '['edge-tts', '--voice', 'ar-SA-HamedNeural', '--file', 'C:\\Users\\Computec\\Downloads\\Telegram Desktop\\autovideo\\work/3.txt', '--write-media', 'C:\\Users\\Computec\\Downloads\\Telegram Desktop\\autovideo\\work/3.mp3', '--write-subtitles', 'C:\\Users\\Computec\\Downloads\\Telegram Desktop\\autovideo\\work/3.vtt', '--rate=+15%', '--pitch=+0Hz']' returned non-zero exit status 1.
+2026-12-22 01:09:00 STDERR: Traceback (most recent call last):
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\aiohttp\connector.py", line 1592, in _create_direct_connection
+    hosts = await self._resolve_host(host, port, traces=traces)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\aiohttp\connector.py", line 1202, in _resolve_host
+    return await asyncio.shield(resolved_host_task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\aiohttp\connector.py", line 1233, in _resolve_host_with_throttle
+    addrs = await self._resolver.resolve(host, port, family=self._family)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\aiohttp\resolver.py", line 47, in resolve
+    infos = await self._loop.getaddrinfo(
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\asyncio\base_events.py", line 905, in getaddrinfo
+    return await self.run_in_executor(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\socket.py", line 978, in getaddrinfo
+    for res in _socket.getaddrinfo(host, port, family, type, proto, flags):
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+socket.gaierror: [Errno 11001] getaddrinfo failed
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Scripts\edge-tts.exe\__main__.py", line 7, in <module>
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\edge_tts\cli.py", line 201, in main
+    asyncio.run(amain())
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\asyncio\runners.py", line 195, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\asyncio\runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\asyncio\base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\edge_tts\cli.py", line 196, in amain
+    await _run_tts(args)
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\edge_tts\cli.py", line 112, in _run_tts
+    async for chunk in communicate.stream():
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\edge_tts\communicate.py", line 405, in stream
+    async for message in self.__stream():
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\edge_tts\communicate.py", line 266, in __stream
+    session.ws_connect(
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\aiohttp\client.py", line 1756, in __aenter__
+    self._resp: _RetType_co = await self._coro
+                              ^^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\aiohttp\client.py", line 1312, in _ws_connect
+    resp = await self.request(
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\aiohttp\client.py", line 900, in _request
+    resp = await handler(req)
+           ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\aiohttp\client.py", line 854, in _connect_and_send_request
+    conn = await self._connector.connect(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\aiohttp\connector.py", line 665, in connect
+    proto = await self._create_connection(req, traces, timeout)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\aiohttp\connector.py", line 1263, in _create_connection
+    _, proto = await self._create_direct_connection(req, traces, timeout)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Computec\AppData\Local\Programs\Python\Python312\Lib\site-packages\aiohttp\connector.py", line 1598, in _create_direct_connection
+    raise ClientConnectorDNSError(req.connection_key, exc) from exc
+aiohttp.client_exceptions.ClientConnectorDNSError: Cannot connect to host speech.platform.bing.com:443 ssl:<ssl.SSLContext object at 0x0000027A15EA5650> [getaddrinfo failed]
+
+2026-12-22 01:09:00 =========================
+2026-12-22 01:09:00 edge-tts scene 4 attempt 2/4 failed: CalledProcessError
+2026-12-22 01:09:26 🎙️ Audio mastered for scene 4
+2026-12-22 01:09:26 الصوت: اتستخدم edge-tts للمشهد 4
+2026-12-22 01:09:26 == تمت مرحلة الصوت للمشهد 4/4 (127 ثانية)
+2026-12-22 01:09:26 == مرحلة المقطع للمشهد 1/4 (parallel x2)
+🖼️ Scene 2: using image with zoom
+🖼️ Scene 1: using image with zoom
+2026-12-22 01:09:44 == تمت مرحلة المقطع للمشهد 2/4 (17 ثانية)
+🖼️ Scene 3: using image with zoom
+🖼️ Scene 4: using image with zoom
+2026-12-22 01:09:44 == تمت مرحلة المقطع للمشهد 1/4 (17 ثانية)
+2026-12-22 01:09:58 == تمت مرحلة المقطع للمشهد 4/4 (32 ثانية)
+2026-12-22 01:10:01 == تمت مرحلة المقطع للمشهد 3/4 (35 ثانية)
+2026-12-22 01:10:01 All scenes processed
+2026-12-22 01:10:01 == مرحلة: دمج المقاطع
+2026-12-22 01:10:03 Created intro from images
+2026-12-22 01:10:05 Created outro from images
+2026-12-22 01:11:57 Music skipped (no music.mp3)
+2026-12-22 01:12:05 Loudness normalized + faststart
+2026-12-22 01:12:14 Video verified: 133.3 seconds
+2026-12-22 01:12:14 == تمت مرحلة دمج المقاطع (133 ثانية)
+2026-12-22 01:12:24 Video verified: 133.3 seconds
+2026-12-22 01:12:24 Saved copy to Downloads: C:\Users\Computec/storage/downloads\video_20261222_011224.mp4
+2026-12-22 01:12:24 == STAGE: youtube upload
+Uploaded: 18U1jMGFFZ8
+2026-12-22 01:12:48 == STAGE DONE: youtube upload (24s)
+2026-12-22 01:12:48 == STAGE: facebook upload
+2026-12-22 01:13:06 FB thumb step failed: RuntimeError('نزّل: pip install arabic-reshaper python-bidi  (مطلوبين لأن Pillow من غير raqm)')
+2026-12-22 01:13:06 FB thumb step failed: RuntimeError('نزّل: pip install arabic-reshaper python-bidi  (مطلوبين لأن Pillow من غير raqm)')
+Facebook uploaded: 1158171910326059
+2026-12-22 01:13:25 == STAGE DONE: facebook upload (37s)
+2026-12-22 01:13:25 == STAGE: tiktok inbox upload
+📤 جاري رفع الفيديو على تيك توك...
+اترفع جزء 1 من 1
+✅ الفيديو اتبعت. افتح إشعارات TikTok وكمّل النشر.
+publish_id: v_inbox_file~v2.7722053757772515334
+تعذر نسخ الوصف: FileNotFoundError(2, 'The system cannot find the file specified', None, 2, None)
+TikTok upload completed
+2026-12-22 01:13:43 == STAGE DONE: tiktok inbox upload (18s)
+2026-12-22 01:13:43 Instagram not required for this job
+2026-12-22 01:13:44 Thumb step failed, trying next: RuntimeError('نزّل: pip install arabic-reshaper python-bidi  (مطلوبين لأن Pillow من غير raqm)')
+2026-12-22 01:13:44 Thumb step failed, trying next: RuntimeError('نزّل: pip install arabic-reshaper python-bidi  (مطلوبين لأن Pillow من غير raqm)')
+2026-12-22 01:13:44 Thumb new failed, using old: ModuleNotFoundError("No module named 'arabic_reshaper'")
+2026-12-22 01:13:49 Thumbnail uploaded: 200
+2026-12-22 01:13:49 History saved: قاعدة القطب الجنوبي السرية: أسطورة أم حقيقة؟
+2026-12-22 01:13:49 Work cleanup: removed 27 known temporary files; preserved Quran, final.mp4 and unknown files.
+2026-12-22 01:13:49 RESULT: SUCCESS yt=18U1jMGFFZ8 fb=1158171910326059 tt=True ig=skip
+2026-12-22 01:13:49 Local notify failed: FileNotFoundError(2, 'The system cannot find the file specified', None, 2, None)
+2026-12-22 01:13:49 ##### نهاية التشغيل (كود الخروج 0، المدة 467 ثانية)

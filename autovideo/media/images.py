@@ -1,0 +1,278 @@
+"""صور المشاهد: فيديو ستوك، صور AI، ويكيميديا، Pixabay، Unsplash.
+
+نفس ترتيب الاختيار اللي في النسخة القديمة بالظبط:
+  1. فيديو ستوك (لو ai_first مقفول)
+  2. لقطات AI متعددة لكل مشهد (Cloudflare)
+  3. صورة AI واحدة
+  4. ويكيميديا كومنز، وبعدها Pixabay، وبعدها Unsplash
+  5. وأخيراً إعادة استخدام صورة المشهد اللي قبله بدل ما المشهد يفضل فاضي
+
+المزودون (Cloudflare / ستوك / كومنز) بيتوصلوا من برّه في dict، عشان
+media/ ما يعرفش حاجة عن باقي المشروع.
+"""
+import os
+import random
+import shutil
+import time
+import urllib.parse
+from io import BytesIO
+
+import requests
+
+from autovideo import config
+from autovideo.media.video import duration_or_zero, video_size
+
+IMAGE_STYLES = [
+    'cinematic documentary photography, warm golden tones, soft natural light, 35mm lens, shallow depth of field',
+    'cinematic documentary photography, cool teal and orange color grade, dramatic lighting, 35mm lens',
+    'moody cinematic photography, desaturated earthy tones, volumetric light, film grain, wide angle',
+    'high contrast cinematic photography, deep shadows, muted blue palette, realistic, sharp focus']
+
+SHOT_SUFFIX = ["", ", wide establishing shot", ", close-up detail",
+               ", different angle, dramatic lighting", ", low angle shot",
+               ", aerial view", ", macro detail, shallow depth of field",
+               ", silhouette, golden hour"]
+
+SHOT_LETTERS = ["", "_b", "_c", "_d", "_e", "_f", "_g", "_h"]
+
+
+def style_for(job_style=None, cfg=None):
+    cfg = config.CFG if cfg is None else cfg
+    return job_style or cfg.get("image_style") or IMAGE_STYLES[0]
+
+
+def prompt_for(scene, style):
+    return (str(scene.get("image_prompt") or "") + ", " + style
+            + ", photorealistic, highly detailed, no text, no watermark")
+
+
+def img_ok(path):
+    """يرفض الصورة الصغيرة أو الفاضية أو السودا/البيضا."""
+    try:
+        from PIL import Image, ImageStat
+        with Image.open(path) as im:
+            im.load()
+            if im.width < 640 or im.height < 360:
+                return False
+            st = ImageStat.Stat(im.convert("L").resize((64, 36)))
+            return st.stddev[0] > 6 and 12 < st.mean[0] < 245
+    except Exception:
+        return False
+
+
+def _search_query(scene):
+    return (scene.get("search_query")
+            or str(scene.get("image_prompt") or "").split(",")[0])
+
+
+# ---------- مزودون خارجيون ----------
+
+def try_unsplash(query, out_path, cfg=None):
+    cfg = config.CFG if cfg is None else cfg
+    key = cfg.get("unsplash_key")
+    if not key:
+        return False
+    try:
+        r = requests.get("https://api.unsplash.com/search/photos",
+                         params={"query": query, "per_page": 3, "client_id": key},
+                         timeout=30)
+        if not r.ok:
+            return False
+        data = r.json()
+        if not data.get("results"):
+            return False
+        img_url = data["results"][0]["urls"]["regular"]
+        r2 = requests.get(img_url, timeout=60)
+        if r2.ok and len(r2.content) > 5000:
+            with open(out_path, "wb") as f:
+                f.write(r2.content)
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def try_pixabay(query, out_path, cfg=None):
+    cfg = config.CFG if cfg is None else cfg
+    key = cfg.get("pixabay_key")
+    if not key:
+        return False
+    try:
+        r = requests.get("https://pixabay.com/api/",
+                         params={"key": key, "q": query, "image_type": "photo", "per_page": 3},
+                         timeout=30)
+        if not r.ok:
+            return False
+        data = r.json()
+        if not data.get("hits"):
+            return False
+        img_url = data["hits"][0]["largeImageURL"]
+        r2 = requests.get(img_url, timeout=60)
+        if r2.ok and len(r2.content) > 5000:
+            with open(out_path, "wb") as f:
+                f.write(r2.content)
+            return True
+    except Exception:
+        pass
+    return False
+
+
+# ---------- لقطات AI ----------
+
+def ai_shots(i, scene, work=None, cfg=None, style=None, cf_image_fn=None):
+    """لقطات متعددة للمشهد (حوالي واحدة كل ai_shot_len ثانية، بحد أقصى 8).
+
+    بيقف بدري لو لقطتين ورا بعض فشلوا (حصة خلصت مثلاً).
+    """
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    if cf_image_fn is None:
+        return False
+    base = prompt_for(scene, style or style_for(cfg=cfg))
+    shot_len = float(cfg.get("ai_shot_len", 5.0))
+    cap = max(2, min(int(cfg.get("ai_shots", 5)), 8))
+    n = cap
+    mp3 = os.path.join(work, "%d.mp3" % i)
+    if os.path.exists(mp3):
+        n = max(2, min(cap, int(round(duration_or_zero(mp3) / shot_len))))
+    n = min(n, len(SHOT_SUFFIX))
+    names = [os.path.join(work, "%d%s.jpg" % (i, l)) for l in SHOT_LETTERS]
+    for p in names:
+        try:
+            os.remove(p)
+        except OSError:
+            pass
+    good, fails = [], 0
+    for k in range(n):
+        ok = False
+        for _attempt in (1, 2):
+            if cf_image_fn(base + SHOT_SUFFIX[k], names[k]) and img_ok(names[k]):
+                ok = True
+                break
+        if ok:
+            good.append(names[k])
+            fails = 0
+        else:
+            print("Scene %d: AI shot %d failed" % (i + 1, k + 1))
+            try:
+                os.remove(names[k])
+            except OSError:
+                pass
+            fails += 1
+            if fails >= 2 and good:
+                print("Scene %d: stopping shots early after 2 failures" % (i + 1))
+                break
+    if not good:
+        return False
+    if names[0] not in good:
+        os.replace(good[0], names[0])
+    return True
+
+
+def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None):
+    """صورة AI واحدة: Cloudflare الأول، وبعده Pollinations، وبعدها صورة المشهد السابق."""
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    from PIL import Image
+    path = os.path.join(work, "%d.jpg" % i)
+    prompt = prompt_for(scene, style or style_for(cfg=cfg))
+    vw, vh = video_size(cfg)
+
+    if cf_image_fn is not None and cf_image_fn(prompt, path):
+        print("Valid image saved (Cloudflare): %s" % path)
+        return path
+
+    url = ("https://image.pollinations.ai/prompt/%s?width=%d&height=%d&nologo=true&seed=%d"
+           % (urllib.parse.quote(prompt), vw, vh, random.randint(1, 9999999)))
+    for attempt in range(1, 6):
+        try:
+            r = requests.get(url, timeout=180)
+            if r.status_code in (429, 402, 503):
+                print("Image limit (%d); waiting 30s..." % r.status_code)
+                time.sleep(30)
+                continue
+            if not r.ok:
+                raise ValueError("HTTP %d" % r.status_code)
+            with Image.open(BytesIO(r.content)) as im:
+                im.verify()
+            with Image.open(BytesIO(r.content)) as im:
+                im.load()
+                if im.width < 640 or im.height < 360:
+                    raise ValueError("image too small: %s" % (im.size,))
+                out = BytesIO()
+                im.convert("RGB").save(out, format="JPEG", quality=92)
+            data = out.getvalue()
+            if len(data) < 5000:
+                raise ValueError("image file too small")
+            with open(path, "wb") as w:
+                w.write(data)
+            print("Valid image saved: %s" % path)
+            return path
+        except Exception as e:
+            print("Image scene %d attempt %d/5 failed: %s" % (i + 1, attempt, e))
+            time.sleep(10)
+
+    for j in range(i - 1, -1, -1):
+        prev = os.path.join(work, "%d.jpg" % j)
+        if os.path.exists(prev) and os.path.getsize(prev) > 5000:
+            shutil.copyfile(prev, path)
+            print("Scene %d: image failed, reused image of scene %d" % (i + 1, j + 1))
+            return path
+    raise RuntimeError("فشل توليد الصور")
+
+
+# ---------- اختيار مصدر المشهد ----------
+
+def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
+    """يجهّز ميديا المشهد: فيديو ستوك أو صورة. بيرجع "video" أو "image"."""
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    providers = providers or {}
+    cf = providers.get("cf_image")
+    style = style_for(job_style, cfg)
+    query = _search_query(scene)
+    src_video = os.path.join(work, "%d_src.mp4" % i)
+    try:
+        os.remove(src_video)
+    except OSError:
+        pass
+
+    vid = None
+    if not cfg.get("ai_first", True) and providers.get("stock_video"):
+        vid = providers["stock_video"](query, src_video)
+    if vid:
+        try:
+            os.remove(os.path.join(work, "%d.jpg" % i))
+        except OSError:
+            pass
+        print("✅ Scene %d: using stock video; skipping image search" % (i + 1))
+        return "video"
+
+    if cfg.get("ai_first", True):
+        try:
+            if ai_shots(i, scene, work, cfg, style, cf):
+                print("✅ Scene %d: AI shots (Cloudflare)" % (i + 1))
+                return "image"
+        except Exception as e:
+            print("AI shots failed, falling back:", repr(e)[:80])
+        ai_image(i, scene, work, cfg, style, cf)
+        return "image"
+
+    photo = None
+    if providers.get("commons_photo"):
+        photo = providers["commons_photo"](query, os.path.join(work, "%d.jpg" % i))
+    if not photo and try_pixabay(query, os.path.join(work, "%d.jpg" % i), cfg):
+        print("✅ Scene %d: using Pixabay image" % (i + 1))
+        return "image"
+    if not photo and try_unsplash(query, os.path.join(work, "%d.jpg" % i), cfg):
+        print("✅ Scene %d: using Unsplash image" % (i + 1))
+        return "image"
+    if not photo:
+        try:
+            ai_image(i, scene, work, cfg, style, cf)
+        except Exception as e:
+            if not vid:
+                raise
+            print("AI image failed, scene %d continues with stock video only: %s"
+                  % (i + 1, repr(e)[:60]))
+    return "image"

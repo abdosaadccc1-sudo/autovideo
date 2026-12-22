@@ -1,0 +1,551 @@
+"""الفيديو: ffprobe، ترجمة، تركيب المشاهد، الدمج، الموسيقى، والتأكد النهائي.
+
+كل أوامر ffmpeg اللي كانت في auto_video_candidate.py و shots.py موجودة هنا،
+بنفس المعاملات بالظبط، بس مقسومة على دوال صغيرة واضحة.
+"""
+import glob
+import os
+import random
+import subprocess
+
+from autovideo import config
+from autovideo.errors import PermanentError
+
+
+# ---------- قياس ----------
+
+def duration(path):
+    """مدة الملف بالثواني. بيرمي لو ffprobe فشل (نفس سلوك النسخة القديمة)."""
+    out = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
+                                   "format=duration", "-of", "csv=p=0", path])
+    return float(out.strip())
+
+
+def duration_or_zero(path):
+    """زي duration بس بترجع 0.0 بدل ما ترمي."""
+    try:
+        return duration(path)
+    except Exception:
+        return 0.0
+
+
+def video_size(cfg=None):
+    cfg = config.CFG if cfg is None else cfg
+    res = str(cfg.get("video_res", "1280x720")).lower().split("x")
+    try:
+        return int(res[0]), int(res[1])
+    except Exception:
+        return 1280, 720
+
+
+def fps(cfg=None):
+    return 25
+
+
+# ---------- الترجمة على الشاشة ----------
+
+_SUBFONT = None
+
+
+def sub_font():
+    """أول خط عربي موجود: (المجلد، اسم الخط) أو False."""
+    global _SUBFONT
+    if _SUBFONT is None:
+        c = [os.path.join(config.BASE, "font.ttf")]
+        c += sorted(glob.glob("/system/fonts/*Arabic*Bold*.ttf"))
+        c += sorted(glob.glob("/system/fonts/*Arabic*.ttf"))
+        _SUBFONT = False
+        for f in c:
+            if os.path.exists(f):
+                try:
+                    from PIL import ImageFont
+                    _SUBFONT = (os.path.dirname(f),
+                                ImageFont.truetype(f, 20).getname()[0])
+                    break
+                except Exception:
+                    pass
+    return _SUBFONT
+
+
+def sub_filter(i, work=None, cfg=None):
+    """فلتر الترجمة للمشهد i، أو سلسلة فاضية لو مفيش ترجمة أو خط."""
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    vtt = os.path.join(work, "%d.vtt" % i)
+    if not cfg.get("subs", True) or not os.path.exists(vtt):
+        return ""
+    ft = sub_font()
+    if not ft:
+        return ""
+    if cfg.get("sub_style", "box") == "yellow":
+        base = ("FontSize=22,Bold=1,PrimaryColour=&H0000DDFF,"
+                "OutlineColour=&H00000000,BackColour=&H80000000,"
+                "BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginV=32")
+    else:
+        base = ("FontSize=22,Bold=1,PrimaryColour=&H00FFFFFF,"
+                "OutlineColour=&H00000000,BackColour=&H80000000,"
+                "BorderStyle=1,Outline=3,Shadow=2,Alignment=2,MarginV=40")
+    st = "FontName=%s," % ft[1] + base
+    return ",subtitles=%s:fontsdir=%s:force_style='%s'" % (vtt, ft[0], st)
+
+
+# ---------- تركيب المشهد ----------
+
+def _render_from_media(work, i, d, subf, vw, vh, rate):
+    """مشهد من فيديو ستوك (لو موجود) أو من صورة بزوم بطيء."""
+    mp3 = os.path.join(work, "%d.mp3" % i)
+    out = os.path.join(work, "%d.mp4" % i)
+    src_video = os.path.join(work, "%d_src.mp4" % i)
+    if os.path.exists(out) and os.path.getsize(out) > 10000:
+        return out
+
+    imgs = [p for p in (os.path.join(work, "%d.jpg" % i),
+                        os.path.join(work, "%d_b.jpg" % i),
+                        os.path.join(work, "%d_c.jpg" % i))
+            if os.path.exists(p) and os.path.getsize(p) > 5000]
+    use_video = os.path.exists(src_video) and os.path.getsize(src_video) > 10000
+
+    if use_video:
+        print("🎬 Scene %d: using stock video" % (i + 1))
+        src_d = duration_or_zero(src_video)
+        vf = ("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,fps=%d,"
+              "setsar=1,format=yuv420p" % (vw, vh, vw, vh, rate))
+        cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error"]
+        # لو الستوك أقصر من الصوت نعمل لوب، لو أطول نقص منه
+        if src_d < d:
+            cmd += ["-stream_loop", "-1", "-i", src_video]
+        else:
+            cmd += ["-i", src_video]
+        cmd += ["-i", mp3, "-t", "%.3f" % d, "-vf", vf,
+                "-map", "0:v:0", "-map", "1:a:0",
+                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20",
+                "-pix_fmt", "yuv420p", "-r", str(rate),
+                "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", out]
+        subprocess.run(cmd, check=True)
+        return out
+
+    if imgs:
+        print("🖼️ Scene %d: using image with zoom" % (i + 1))
+        frames = int(d * rate) + 1
+        motion = "z='min(zoom+0.0012,1.3)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+        vf = ("[0:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
+              "zoompan=%s:d=%d:s=%dx%d:fps=%d,setsar=1,format=yuv420p[v]"
+              % (vw, vh, vw, vh, motion, frames, vw, vh, rate))
+        cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+               "-loop", "1", "-i", imgs[0], "-i", mp3,
+               "-t", "%.3f" % d,
+               "-filter_complex", vf, "-map", "[v]", "-map", "1:a:0",
+               "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20",
+               "-pix_fmt", "yuv420p", "-r", str(rate),
+               "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", out]
+        subprocess.run(cmd, check=True)
+        return out
+
+    raise FileNotFoundError("no media for scene %d" % (i + 1))
+
+
+def review_scene(i, work=None):
+    """مراجعة المشهد بعد التركيب. بترجع قايمة مشاكل (فاضية = سليم)."""
+    work = work or config.WORK
+    out = os.path.join(work, "%d.mp4" % i)
+    mp3 = os.path.join(work, "%d.mp3" % i)
+    probs = []
+    try:
+        if not os.path.exists(out) or os.path.getsize(out) < 50000:
+            return ["ملف المشهد ناقص أو صغير"]
+        d = duration(out)
+        exp = duration(mp3) + 0.4
+        if abs(d - exp) > 0.6:
+            probs.append("المدة %.1f بعيدة عن الصوت %.1f" % (d, exp))
+        from autovideo.media.audio import has_audio
+        if not has_audio(out):
+            probs.append("مفيش صوت")
+        r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-i", out, "-vf",
+                            "blackdetect=d=1.0:pix_th=0.10,freezedetect=n=0.001:d=2",
+                            "-an", "-f", "null", "-"],
+                           capture_output=True, text=True, timeout=300)
+        blk = sum(float(x) for x in __import__("re").findall(r"black_duration:\s*([\d.]+)", r.stderr))
+        frz = sum(float(x) for x in __import__("re").findall(r"freeze_duration:\s*([\d.]+)", r.stderr))
+        if blk >= 1.0:
+            probs.append("شاشة سودا %.1f ثانية" % blk)
+        if frz > d * 0.9:
+            probs.append("الصورة متجمدة")
+    except Exception as e:
+        print("Scene review skipped:", repr(e)[:80])
+        return []
+    return probs
+
+
+def make_clip(i, work=None, cfg=None, fallback_fn=None):
+    """يبني المشهد ويعيد المحاولة 3 مرات، وبيرمي لو فشل والمراجعة صارمة.
+
+    fallback_fn(i) -> True/False اختيارية: بتتنادى في المحاولة الأخيرة لما
+    المشهد يكون بفيديو ستوك مرفوض، عشان تبدله بصور. المسار الرئيسي بيوصلها.
+    """
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    vw, vh = video_size(cfg)
+    rate = fps(cfg)
+    shot_len = float(cfg.get("shot_len", 8))
+    probs = []
+    for attempt in (1, 2, 3):
+        if attempt == 3 and fallback_fn is not None:
+            src = os.path.join(work, "%d_src.mp4" % i)
+            if os.path.exists(src):
+                try:
+                    if fallback_fn(i):
+                        os.remove(src)
+                        print("Scene %d: stock video rejected, using AI shots" % (i + 1))
+                except Exception as e:
+                    print("AI fallback failed:", repr(e)[:80])
+        try:
+            os.remove(os.path.join(work, "%d.mp4" % i))
+        except OSError:
+            pass
+        try:
+            d = duration_or_zero(os.path.join(work, "%d.mp3" % i)) + 0.4
+            if d < 0.5:
+                raise FileNotFoundError("audio for scene %d is empty" % (i + 1))
+            _render_from_media(work, i, d, sub_filter(i, work, cfg), vw, vh, rate)
+        except subprocess.CalledProcessError:
+            vtt = os.path.join(work, "%d.vtt" % i)
+            if os.path.exists(vtt):
+                print("Subtitles failed on scene", i + 1, "- retrying without")
+                os.rename(vtt, vtt + ".off")
+                d = duration_or_zero(os.path.join(work, "%d.mp3" % i)) + 0.4
+                _render_from_media(work, i, d, "", vw, vh, rate)
+            else:
+                raise
+        probs = review_scene(i, work)
+        if not probs:
+            return os.path.join(work, "%d.mp4" % i)
+        print("⚠️ مراجعة المشهد %d فشلت (محاولة %d/3): %s"
+              % (i + 1, attempt, "; ".join(probs)))
+    if cfg.get("strict_review", True):
+        raise PermanentError("المشهد %d فشل في المراجعة: %s" % (i + 1, "; ".join(probs)))
+    return os.path.join(work, "%d.mp4" % i)
+
+
+# ---------- المقدمة والخاتمة ----------
+
+def normalize_clip(src, dst, cfg=None):
+    """يحوّل intro/outro لنفس مواصفات المشاهد (حجم/fps/صوت ستيريو 44.1k)."""
+    cfg = config.CFG if cfg is None else cfg
+    vw, vh = video_size(cfg)
+    rate = fps(cfg)
+    from autovideo.media.audio import has_audio
+    vf = ("scale=%d:%d:force_original_aspect_ratio=decrease,"
+          "pad=%d:%d:(ow-iw)/2:(oh-ih)/2,fps=%d,setsar=1,format=yuv420p"
+          % (vw, vh, vw, vh, rate))
+    cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", src]
+    if has_audio(src):
+        cmd += ["-map", "0:v:0", "-map", "0:a:0"]
+    else:
+        cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+                "-map", "0:v:0", "-map", "1:a:0", "-shortest"]
+    cmd += ["-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", dst]
+    subprocess.run(cmd, check=True)
+
+
+def make_intro_outro_from_images(kind, work=None, cfg=None, image_fn=None):
+    """ينشئ intro/outro من صور assets/<kind>/ أو بصورة مولّدة كاحتياطي.
+
+    image_fn(prompt, path) -> bool اختيارية، بتوصل من media/images.
+    """
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    vw, vh = video_size(cfg)
+    rate = fps(cfg)
+    src_dir = os.path.join(config.BASE, "assets", kind)
+    imgs = []
+    if os.path.isdir(src_dir):
+        imgs = sorted(glob.glob(os.path.join(src_dir, "*.jpg"))
+                      + glob.glob(os.path.join(src_dir, "*.png")))
+    if not imgs and image_fn is not None:
+        try:
+            ai_img = os.path.join(work, kind + "_ai.jpg")
+            prompt = "cinematic %s title screen, dark background, elegant, no text, 16:9" % kind
+            if image_fn(prompt, ai_img):
+                imgs = [ai_img]
+                print("Created %s image from AI" % kind)
+        except Exception as e:
+            print("Failed to create %s AI image: %s" % (kind, e))
+    if not imgs:
+        return None
+    out = os.path.join(work, kind + "_n.mp4")
+    vf = ("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
+          "zoompan=z='min(zoom+0.0015,1.5)':d=125:s=%dx%d:fps=%d,setsar=1,format=yuv420p"
+          % (vw, vh, vw, vh, vw, vh, rate))
+    try:
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+                        "-loop", "1", "-i", imgs[0], "-t", "3",
+                        "-vf", vf, "-c:v", "libx264", "-preset", "veryfast",
+                        "-pix_fmt", "yuv420p", "-r", str(rate),
+                        "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+                        "-map", "0:v:0", "-map", "1:a:0", "-shortest", out], check=True)
+        return out
+    except Exception as e:
+        print("Failed to create %s from image: %s" % (kind, e))
+        return None
+
+
+def _watermark_filter():
+    """فلتر النص على الفيديو. بيرجع None لو مفيش خط عربي على الجهاز."""
+    font_candidates = (glob.glob("/system/fonts/*Arabic*.ttf")
+                       + glob.glob("/system/fonts/*Naskh*.ttf"))
+    font_file = os.path.join(config.BASE, "font.ttf")
+    if os.path.exists(font_file):
+        font_candidates.insert(0, font_file)
+    if not font_candidates:
+        print("Watermark skipped (no Arabic font on this device)")
+        return None
+    return ("drawtext=fontfile=%s:text='تعلم واكتشف':"
+            "fontcolor=white@0.7:fontsize=28:"
+            "box=1:boxcolor=black@0.4:boxborderw=8:"
+            "x=w-tw-20:y=h-th-20" % font_candidates[0])
+
+
+def concat_parts(job, work=None, cfg=None, image_fn=None):
+    """يدمج المشاهد (+ intro/outro) في work/final.mp4 مع النص على الفيديو."""
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    rate = fps(cfg)
+    lst = os.path.join(work, "list.txt")
+    parts = [os.path.join(work, "%d.mp4" % i) for i in range(len(job["scenes"]))]
+    for name in ("intro", "outro"):
+        p = os.path.join(config.BASE, "%s.mp4" % name)
+        if os.path.exists(p):
+            n = os.path.join(work, "%s_n.mp4" % name)
+            try:
+                normalize_clip(p, n, cfg)
+            except Exception as e:
+                print(name, "skipped (normalize failed):", repr(e)[:80])
+                continue
+            if name == "intro":
+                parts.insert(0, n)
+            else:
+                parts.append(n)
+        else:
+            n = make_intro_outro_from_images(name, work, cfg, image_fn)
+            if n:
+                if name == "intro":
+                    parts.insert(0, n)
+                else:
+                    parts.append(n)
+                print("Created %s from images" % name)
+
+    out = os.path.join(work, "final.mp4")
+    wm_out = os.path.join(work, "final_wm.mp4")
+    wm = _watermark_filter()
+
+    if len(parts) <= 1:
+        with open(lst, "w") as f:
+            f.write("".join("file '%s'\n" % x for x in parts))
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+                        "-f", "concat", "-safe", "0", "-i", lst,
+                        "-r", str(rate), "-c:v", "libx264", "-preset", "veryfast",
+                        "-pix_fmt", "yuv420p",
+                        "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
+                        wm_out], check=True)
+        if wm:
+            subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+                            "-i", wm_out, "-vf", wm,
+                            "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                            "-c:a", "copy", out], check=True)
+            os.remove(wm_out)
+        else:
+            os.replace(wm_out, out)
+        return out
+
+    inputs = []
+    for p in parts:
+        inputs.extend(["-i", p])
+
+    filter_parts = []
+    durs = [duration(p) for p in parts]
+    for i in range(len(parts)):
+        filter_parts.append("[%d:v]setpts=PTS-STARTPTS[v%d];" % (i, i))
+        filter_parts.append("[%d:a]asetpts=PTS-STARTPTS[a%d];" % (i, i))
+
+    curr_v, curr_a, curr_dur = "v0", "a0", durs[0]
+    fade_dur = 0.5
+    transitions = ["fade", "smoothleft", "smoothright", "circleopen",
+                   "fadeblack", "slideup", "slidedown", "wipeleft"]
+    for i in range(1, len(parts)):
+        next_v, next_a = "vx%d" % i, "ax%d" % i
+        offset = curr_dur - fade_dur
+        trans = random.choice(transitions)
+        filter_parts.append("[%s][v%d]xfade=transition=%s:duration=%s:offset=%.2f[%s];"
+                            % (curr_v, i, trans, fade_dur, offset, next_v))
+        filter_parts.append("[%s][a%d]acrossfade=d=%s[%s];"
+                            % (curr_a, i, fade_dur, next_a))
+        curr_v, curr_a = next_v, next_a
+        curr_dur = curr_dur + durs[i] - fade_dur
+
+    cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error"] + inputs
+    cmd += ["-filter_complex", "".join(filter_parts).rstrip(";"),
+            "-map", "[%s]" % curr_v, "-map", "[%s]" % curr_a,
+            "-r", str(rate), "-c:v", "libx264", "-preset", "veryfast",
+            "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2", wm_out]
+    subprocess.run(cmd, check=True)
+
+    if wm:
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+                        "-i", wm_out, "-vf", wm,
+                        "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                        "-c:a", "copy", out], check=True)
+        os.remove(wm_out)
+    else:
+        os.replace(wm_out, out)
+    return out
+
+
+# ---------- الصوت النهائي ----------
+
+def add_music(path, work=None, cfg=None):
+    """موسيقى خلفية بتوطى تحت الكلام (sidechain ducking)."""
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    mus = os.path.join(config.BASE, "music.mp3")
+    if not cfg.get("music", True) or not os.path.exists(mus):
+        print("Music skipped (no music.mp3)")
+        return
+    vol = cfg.get("music_vol", 0.3)
+    tmp = os.path.join(work, "final_m.mp4")
+    fc = ("[0:a]asplit=2[sc][vo];[1:a]volume=%s[m];"
+          "[m][sc]sidechaincompress=threshold=0.05:ratio=10:attack=10:release=800[duck];"
+          "[vo][duck]amix=inputs=2:duration=first:normalize=0[a]" % vol)
+    try:
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+                        "-i", path, "-stream_loop", "-1", "-i", mus,
+                        "-filter_complex", fc, "-map", "0:v", "-map", "[a]",
+                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                        "-shortest", tmp], check=True)
+        os.replace(tmp, path)
+        print("Music added (enhanced ducking)")
+    except Exception as e:
+        print("Music failed, keeping original:", repr(e)[:80])
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def add_sfx(path, work=None, cfg=None):
+    """نغمة عند بداية كل مشهد + whoosh عند الانتقال."""
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    if not cfg.get("sfx", False):
+        return
+    boom = os.path.join(config.BASE, "sfx", "boom.wav")
+    whoosh = os.path.join(config.BASE, "sfx", "whoosh.wav")
+    if not os.path.exists(boom):
+        return
+    scenes = sorted(glob.glob(os.path.join(work, "[0-9]*.mp4")),
+                    key=lambda x: int(os.path.basename(x).split(".")[0])
+                    if os.path.basename(x).split(".")[0].isdigit() else 9999)
+    if not scenes:
+        return
+    t, delays, durs = 0.0, [], []
+    for sc in scenes:
+        delays.append(t)
+        d = duration(sc)
+        durs.append(d)
+        t += d
+    vol = float(cfg.get("sfx_vol", 0.55))
+    inputs = ["-i", path, "-i", boom]
+    has_whoosh = os.path.exists(whoosh)
+    if has_whoosh:
+        inputs.extend(["-i", whoosh])
+    filter_parts, sfx_mixes = [], []
+    for i, dly in enumerate(delays):
+        filter_parts.append("[1:a]adelay=%d|%d,volume=%s[b%d];"
+                            % (int(dly * 1000), int(dly * 1000), vol, i))
+        sfx_mixes.append("[b%d]" % i)
+        if has_whoosh and i < len(scenes) - 1:
+            w_time = dly + durs[i] - 1.0
+            if w_time > 0:
+                filter_parts.append("[2:a]adelay=%d|%d,volume=%s[w%d];"
+                                    % (int(w_time * 1000), int(w_time * 1000), vol * 0.8, i))
+                sfx_mixes.append("[w%d]" % i)
+    if not sfx_mixes:
+        return
+    filter_parts.append("%samix=inputs=%d:duration=longest:normalize=0[sfx_all];"
+                        % ("".join(sfx_mixes), len(sfx_mixes)))
+    filter_parts.append("[0:a][sfx_all]amix=inputs=2:duration=first:normalize=0[a]")
+    tmp = os.path.join(work, "final_sfx.mp4")
+    try:
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error"] + inputs
+                       + ["-filter_complex", "".join(filter_parts),
+                          "-map", "0:v", "-map", "[a]", "-c:v", "copy",
+                          "-c:a", "aac", "-b:a", "192k", "-shortest", tmp], check=True)
+        os.replace(tmp, path)
+        print("SFX added (booms + whoosh)")
+    except Exception as e:
+        print("SFX failed, keeping original:", repr(e)[:80])
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def finalize_audio(path, work=None, cfg=None):
+    """يضبط مستوى الصوت النهائي ويحط faststart. لو فشل يسيب الفيديو زي ما هو."""
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    if not cfg.get("loudnorm", True):
+        return
+    tmp = os.path.join(work, "final_ln.mp4")
+    try:
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", path,
+                        "-c:v", "copy", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+                        "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
+                        "-movflags", "+faststart", tmp], check=True)
+        os.replace(tmp, path)
+        print("Loudness normalized + faststart")
+    except Exception as e:
+        print("Loudnorm failed, keeping original:", repr(e)[:80])
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def concat(job, work=None, cfg=None, image_fn=None):
+    """الدمج الكامل: مقاطع، فحص صوت التعليق، مؤثرات، موسيقى، تسوية الصوت."""
+    from autovideo.media.audio import silent_scenes
+    work = work or config.WORK
+    out = concat_parts(job, work, cfg, image_fn)
+    bad = silent_scenes(out, job, work)   # قبل الموسيقى، عشان ماتغطيش على صوت ضايع
+    if bad:
+        raise PermanentError("صوت التعليق ضايع في الفيديو النهائي عند المشاهد: "
+                             + ", ".join(str(i + 1) for i in bad))
+    add_sfx(out, work, cfg)
+    add_music(out, work, cfg)
+    finalize_audio(out, work, cfg)
+    return out
+
+
+def check_video(path, job=None, work=None):
+    """فحص نهائي: موجود، فيه صورة وصوت، طويل بما يكفي، وبيفك من غير أخطاء."""
+    work = work or config.WORK
+    if not os.path.exists(path) or os.path.getsize(path) < 100000:
+        raise ValueError("final video missing or too small")
+    out = subprocess.check_output(["ffprobe", "-v", "error",
+                                   "-show_entries", "stream=codec_type",
+                                   "-of", "csv=p=0", path]).decode().split()
+    if "video" not in out or "audio" not in out:
+        raise ValueError("final video lacks video or audio stream: " + ",".join(out))
+    d = duration(path)
+    if job:
+        exp = 0.0
+        for i in range(len(job["scenes"])):
+            try:
+                exp += duration(os.path.join(work, "%d.mp4" % i))
+            except Exception:
+                pass
+        if exp and d < exp * 0.9:
+            raise ValueError("final video shorter than scenes: %.1fs vs %.1fs" % (d, exp))
+    chk = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror",
+                          "-i", path, "-f", "null", "-"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=1800)
+    err = chk.stderr.decode("utf-8", "replace").strip()
+    if chk.returncode != 0 or err:
+        raise ValueError("final video failed decode check: " + err[:200])
+    print("Video verified: %.1f seconds" % d)

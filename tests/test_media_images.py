@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""media/images.py: قبول الصور، وترتيب اختيار المصدر، من غير أي نت."""
+import os
+import tempfile
+import unittest
+
+import helpers  # noqa: F401
+
+from autovideo.media import images as I
+
+
+def make_jpg(path, size=(800, 450), noisy=True):
+    """صورة بتفاصيل (تدرّج) أو صورة لون واحد، عشان نختبر قبول الصور."""
+    from PIL import Image
+    if noisy:
+        im = Image.linear_gradient("L").resize(size).convert("RGB")
+    else:
+        im = Image.new("RGB", size, (40, 60, 90))
+    im.save(path, format="JPEG", quality=90)
+    return path
+
+
+class StyleTests(unittest.TestCase):
+    def test_style_defaults_to_first_style(self):
+        self.assertEqual(I.style_for(None, {}), I.IMAGE_STYLES[0])
+        self.assertEqual(I.style_for("job style", {}), "job style")
+        self.assertEqual(I.style_for(None, {"image_style": "cfg style"}), "cfg style")
+
+    def test_prompt_keeps_scene_prompt_and_adds_style(self):
+        p = I.prompt_for({"image_prompt": "a desert"}, "STYLE")
+        self.assertTrue(p.startswith("a desert, STYLE"))
+        self.assertIn("no text", p)
+
+
+class ImgOkTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_rejects_flat_image(self):
+        p = make_jpg(os.path.join(self.tmp.name, "flat.jpg"), noisy=False)
+        self.assertFalse(I.img_ok(p), "a flat colour image has no detail")
+
+    def test_rejects_small_image(self):
+        p = make_jpg(os.path.join(self.tmp.name, "small.jpg"), size=(320, 180))
+        self.assertFalse(I.img_ok(p))
+
+    def test_accepts_detailed_image(self):
+        p = make_jpg(os.path.join(self.tmp.name, "good.jpg"))
+        self.assertTrue(I.img_ok(p))
+
+    def test_missing_file_is_false(self):
+        self.assertFalse(I.img_ok("/nonexistent.jpg"))
+
+
+class MakeImageTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.work = self.tmp.name
+        self.cfg = {"ai_first": True}
+        self.scene = {"image_prompt": "a desert", "search_query": "desert"}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_ai_first_uses_cloudflare_shots(self):
+        def cf(prompt, path):
+            make_jpg(path)
+            return True
+        kind = I.make_image(0, self.scene, work=self.work, cfg=self.cfg,
+                            providers={"cf_image": cf})
+        self.assertEqual(kind, "image")
+        self.assertTrue(os.path.exists(os.path.join(self.work, "0.jpg")))
+
+    def test_stock_video_wins_when_ai_first_is_off(self):
+        def stock(query, out):
+            open(out, "wb").write(b"x" * 20000)
+            return True
+        make_jpg(os.path.join(self.work, "0.jpg"))
+        kind = I.make_image(0, self.scene, work=self.work,
+                            cfg={"ai_first": False}, providers={"stock_video": stock})
+        self.assertEqual(kind, "video")
+        self.assertFalse(os.path.exists(os.path.join(self.work, "0.jpg")),
+                         "the still is removed when a stock video is used")
+
+    def test_no_keys_means_no_pixabay_or_unsplash(self):
+        out = os.path.join(self.work, "x.jpg")
+        self.assertFalse(I.try_pixabay("desert", out, cfg={}))
+        self.assertFalse(I.try_unsplash("desert", out, cfg={}))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

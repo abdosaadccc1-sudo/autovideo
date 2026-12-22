@@ -1,0 +1,125 @@
+"""تجميع ريل الذكر: صورة ثابتة + الصوت = فيديو في مجلد التنزيلات."""
+import argparse
+import datetime
+import os
+import random
+import shutil
+import subprocess
+import urllib.parse
+import urllib.request
+
+from autovideo import config
+from autovideo.adhkar import library, reel
+
+AUDIO_DEFAULT = os.path.join(config.BASE, "custom_audio.mp3")
+OUT_DIR = os.path.expanduser("~/storage/downloads/Adhkar")
+WORK_DIR = os.path.join(config.BASE, "work", "adhkar_reel")
+UA = {"User-Agent": "Mozilla/5.0"}
+
+
+def probe_duration(path, runner=subprocess.run):
+    r = runner(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1", path],
+               capture_output=True, text=True, check=True)
+    return float(r.stdout.strip())
+
+
+def fetch_audio(src, dest, opener=None):
+    """تنزيل تسجيل النوع من GitHub. بيرجع مسار الملف."""
+    opener = opener or (lambda url: urllib.request.urlopen(
+        urllib.request.Request(url, headers=UA), timeout=120))
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    with opener(library.AUDIO_BASE + urllib.parse.quote(src)) as r, open(dest, "wb") as f:
+        f.write(r.read())
+    return dest
+
+
+def build_reel(cat_index, dhikr_id=None, raw_path=None, outdir=None, work_dir=None,
+               audio_default=None, runner=subprocess.run, opener=None,
+               stamp_time=None, choose=random.choice, image_fn=None):
+    """يبني ريل لذكر واحد من تصنيف. بيرجع dict فيه المسارات والأرقام."""
+    data = library.raw(raw_path)
+    if not 0 <= cat_index < len(data):
+        raise ValueError("رقم التصنيف غير صحيح")
+
+    cat = data[cat_index]
+    items = cat.get("array", [])
+    if dhikr_id is not None:
+        items = [x for x in items if x.get("id") == dhikr_id]
+    if not items:
+        raise ValueError("لا يوجد ذكر مطابق")
+    item = choose(items)
+
+    audio, speed = audio_default or AUDIO_DEFAULT, "atempo=1.25"
+    audio_source = "custom"
+    if cat_index != 1:
+        src = item.get("audio") or cat.get("audio")
+        if not src:
+            raise ValueError("مفيش تسجيل صوتي للنوع ده")
+        audio_source = "dhikr" if item.get("audio") else "category"
+        audio = os.path.join(work_dir or WORK_DIR, "..", "adhkar_audio.mp3")
+        fetch_audio(src, audio, opener=opener)
+        speed = "anull"
+
+    duration = probe_duration(audio, runner=runner)
+
+    work = work_dir or WORK_DIR
+    out = outdir or OUT_DIR
+    os.makedirs(work, exist_ok=True)
+    os.makedirs(out, exist_ok=True)
+
+    stamp = (stamp_time or datetime.datetime.now()).strftime("%Y%m%d_%H%M%S")
+    image = os.path.join(work, "still_" + stamp + ".png")
+    output = os.path.join(out, "adhkar_" + stamp + ".mp4")
+
+    image_fn = image_fn or reel.make_image
+    # الصوت طويل وبيضم مجموعة أذكار؛ مش بننسبه لذكر واحد بعينه
+    lines, font_size = image_fn(cat["category"],
+                                reel.wrap_text_for_image(item["text"]),
+                                item.get("count", 1), image)
+
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+           "-loop", "1", "-framerate", "25", "-i", image,
+           "-i", audio,
+           "-map", "0:v:0", "-map", "1:a:0",
+           "-t", str(duration),
+           "-c:v", "libx264", "-preset", "veryfast",
+           "-pix_fmt", "yuv420p", "-r", "25",
+           "-filter:a", speed, "-c:a", "aac", "-b:a", "128k",
+           "-shortest", "-movflags", "+faststart",
+           output]
+    runner(cmd, check=True)
+
+    if not os.path.isfile(output) or os.path.getsize(output) < 10000:
+        raise RuntimeError("فشل التحقق من ملف الفيديو")
+    img_out = os.path.join(out, "adhkar_" + stamp + ".png")
+    shutil.copy2(image, img_out)
+
+    return {"video": output, "image": img_out, "category": cat["category"],
+            "dhikr_id": item["id"], "text_chars": len(reel.wrap_text_for_image(item["text"])),
+            "lines": lines, "font_size": font_size,
+            "audio_duration": round(duration, 3), "audio_source": audio_source,
+            "video_size": os.path.getsize(output)}
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser()
+    p.add_argument("--cat", type=int, required=True)
+    p.add_argument("--dhikr", type=int)
+    args = p.parse_args(argv)
+
+    r = build_reel(args.cat, args.dhikr)
+    print("VIDEO:", r["video"])
+    print("CATEGORY:", r["category"])
+    print("DHIKR_ID:", r["dhikr_id"])
+    print("TEXT_CHARS:", r["text_chars"])
+    print("TEXT_LINES:", r["lines"])
+    print("FONT_SIZE:", r["font_size"])
+    print("AUDIO_DURATION:", r["audio_duration"])
+    print("VIDEO_SIZE:", r["video_size"])
+    print("PUBLISHING: DISABLED")
+    return r
+
+
+if __name__ == "__main__":
+    main()

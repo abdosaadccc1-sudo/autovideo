@@ -1,0 +1,208 @@
+"""كتابة السيناريو عبر Gemini: الموضوع، المشاهد، الوصف، والوسوم.
+
+كل النداءات بترجع JSON، وكل رد مش على الشكل المطلوب بيترفض بدل ما يتحفظ.
+"""
+import json
+import re
+import time
+
+import requests
+
+from autovideo import config
+from autovideo.errors import GeminiTransientError, PermanentError, QuotaStop
+from autovideo.media.text import word_recall
+from autovideo.script import religious
+
+PLACEHOLDER_KEY = "ضع_مفتاح_جيميني_الجديد_هنا"
+
+# مهلة الانتظار بين محاولات نفس الموديل (ثواني): ٣ ثم ٨ ثم ٢٠، يعني ٤ محاولات
+# و٣١ ثانية كحد أقصى للموديل الواحد. بعدها ننتقل للموديل اللي بعده في السلسلة.
+RETRY_DELAYS = (3, 8, 20)
+
+
+class _ModelMissing(Exception):
+    """الموديل نفسه مش موجود عند جوجل (404): نجرب اللي بعده مش نوقف التشغيل."""
+
+
+def gemini(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
+    """نداء Gemini اللي بيرجع JSON. بيرمي QuotaStop / PermanentError / GeminiTransientError.
+
+    خطأ مؤقت (5xx أو 408/425 أو قطع اتصال أو رد مش على الشكل) بيتعاد بعد مهلة
+    قصيرة. 400/401/403 ومفتاح غلط بيفشلوا على طول من غير أي إعادة. لو موديل
+    خلص محاولاته بننتقل للموديل اللي بعده في gemini_fallbacks.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    key = cfg.get("gemini_key")
+    if not key or key == PLACEHOLDER_KEY:
+        raise PermanentError("مفتاح Gemini غير موجود أو لم يتم تحديثه في config.json")
+
+    models = [cfg.get("gemini_model", "gemini-3.6-flash")]
+    for m in (cfg.get("gemini_fallbacks") or []):
+        if isinstance(m, str) and m and m not in models:
+            models.append(m)
+
+    attempts = len(RETRY_DELAYS) + 1
+    last_error = None
+    missing = []
+    for model in models:
+        url = ("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent"
+               % model)
+        headers = {"x-goog-api-key": key}
+        body = {"contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {"responseMimeType": "application/json"}}
+        for attempt in range(attempts):
+            try:
+                r = http.post(url, headers=headers, json=body, timeout=120)
+                status = r.status_code
+                if status == 429:
+                    raise QuotaStop("Gemini quota exhausted (429)")
+                if status == 404:
+                    raise _ModelMissing("Gemini HTTP 404 for model %s" % model)
+                if 400 <= status < 500 and status not in (408, 425):
+                    raise PermanentError("Gemini HTTP %s: %s" % (status, str(r.text)[:150]))
+                if status >= 500 or status in (408, 425):
+                    raise GeminiTransientError("Gemini HTTP %s" % status)
+                if hasattr(r, "raise_for_status"):
+                    r.raise_for_status()
+                payload = r.json()
+                txt = payload["candidates"][0]["content"]["parts"][0]["text"]
+                txt = re.sub(r"^```(?:json)?|```$", "", txt, flags=re.M).strip()
+                result = json.loads(txt)
+                if not isinstance(result, (dict, list)):
+                    raise ValueError("Gemini returned unexpected JSON")
+                return result
+            except (QuotaStop, PermanentError):
+                raise
+            except _ModelMissing as e:
+                last_error = e
+                missing.append(model)
+                print("Gemini model %s not available (HTTP 404), trying the next model"
+                      % model, flush=True)
+                break
+            except Exception as e:
+                last_error = e
+                if attempt + 1 < attempts:
+                    delay = RETRY_DELAYS[attempt]
+                    print("Gemini retry %d/%d (model=%s, %s) in %ds"
+                          % (attempt + 1, len(RETRY_DELAYS), model, repr(e)[:120], delay),
+                          flush=True)
+                    sleep_fn(delay)
+                else:
+                    print("Gemini model %s failed all %d attempts (%s)"
+                          % (model, attempts, repr(e)[:120]), flush=True)
+
+    names = ", ".join(models)
+    if missing and len(missing) == len(models):
+        raise PermanentError("كل موديلات Gemini غير موجودة (%s): %s"
+                             % (names, str(last_error)[:150]))
+    raise GeminiTransientError("فشل Gemini بعد كل المحاولات (%s): %s"
+                               % (names, str(last_error)[:150]))
+
+
+def words_for(minutes, scenes_count, default):
+    """كلمات المشهد الواحد من المدة المطلوبة (التعليق العربي ≈ 135 كلمة/دقيقة)."""
+    try:
+        m = float(minutes)
+    except (TypeError, ValueError):
+        return default
+    if m <= 0 or scenes_count <= 0:
+        return default
+    return max(25, min(160, int(m * 135 / scenes_count)))
+
+
+def script_prompt(head, topic_line, scenes_count, words, fmt, extra=""):
+    schema = ('أعد JSON بهذا الشكل فقط:\n'
+              '{"topic": "الاسم بالعربية (English name)", "title": "...", "thumb_text": "...", '
+              '"description": "...", "tags": ["..."], "hashtags": ["#هاشتاج"],\n'
+              '"scenes": [{"chapter": "...", "narration": "...", "search_query": "2-4 English words naming the '
+              'concrete main subject of THIS scene and always including its specific name, e.g. Great Pyramid Giza; '
+              'never generic words alone. Choose the most visually identifiable subject explicitly '
+              'described in THIS scene narration; use its exact proper name when available. '
+              'Avoid broad categories such as nature, history, science, or landscape. '
+              'Do not add subjects, locations, or details absent from the narration. '
+              'Keep the query focused on one main visual subject", '
+              '"image_prompt": "English, 15-25 words, literally depicts the exact visual content '
+              'of THIS scene narration, with the same specific place, objects, and animals. '
+              'Do not invent or substitute subjects. Photorealistic, no text"}]}')
+    return (head + "\n" + topic_line + "\n"
+            "اكتب السيناريو بالعربية الفصحى المبسطة في " + str(scenes_count) +
+            " مشهدا، كل مشهد حوالي " + str(words) + " كلمة للتعليق الصوتي.\n"
+            "شكل الفيديو: " + fmt + "\n"
+            "اكتب جملا واضحة وقصيرة (حتى ١٥ كلمة) بعلامات ترقيم سليمة، بدون أقواس أو رموز، "
+            "ليسهل نطقها بصوت آلي.\n"
+            "ابدأ أول مشهد بسؤال صادم أو معلومة غريبة، وانهِ بسؤال للمشاهد، واختم آخر مشهد بجملة: "
+            "لو عجبك المحتوى، لا تنسى الاشتراك وتفعيل زر الجرس.\n"
+            "العنوان: احترافي وجذاب بحد أقصى 70 حرفا، فيه كلمة مفتاحية قوية أو سؤال يثير الفضول، "
+            "بدون مبالغة كاذبة. الوصف: أول جملة افتتاحية قوية تشد المشاهد (أول 125 حرفا هي اللي بتظهر)، "
+            "بعدها 2 إلى 3 جمل تلخص الفيديو بمعلومات صحيحة، وفي الآخر سؤال يحفز التعليقات. "
+            "ابدأ الوصف بالكلمة المفتاحية الرئيسية للموضوع في أول 60 حرفا. "
+            "لا تكتب روابط ولا أسماء منصات داخل الوصف لأنها بتتضاف تلقائيا. "
+            "الهاشتاجات 5: ثلاثة منتشرة في نفس المجال واثنان خاصان بالموضوع، بدون تكرار. "
+            "اجعل الكلمات المفتاحية (tags) دقيقة جداً ومبنية على أكثر ما يبحث عنه الناس في هذا الموضوع (SEO)، وليس مجرد كلمات عامة.\n"
+            + (extra + "\n" if extra else "") + schema)
+
+
+def is_valid_script(d):
+    return bool(isinstance(d, dict) and isinstance(d.get("scenes"), list) and d["scenes"]
+                and d.get("topic") and d.get("title"))
+
+
+def generate(head, topic_line, scenes_count, words, fmt, gemini_fn=None, on_repeat=None,
+             cfg=None):
+    """يطلب سيناريو، ويرفض موضوعا مكررا، ويعيد المحاولة 4 مرات."""
+    gemini_fn = gemini_fn or gemini
+    extra = religious.prompt_block(cfg)
+    for attempt in range(4):
+        d = gemini_fn(script_prompt(head, topic_line, scenes_count, words, fmt, extra))
+        if not is_valid_script(d):
+            print("Script response malformed - retrying")
+            continue
+        if on_repeat is None or not on_repeat(d["topic"]):
+            return d
+        print("Topic already used (%s) - asking for another" % d["topic"])
+    raise PermanentError("Gemini مرجّعش موضوع جديد بعد 4 محاولات")
+
+
+def proofread(data, gemini_fn=None, cfg=None):
+    """تدقيق لغوي: إملاء ونحو وترقيم، من غير تغيير المعنى.
+
+    بيرفض أي مشهد اتغير أكتر من اللازم، وبيسيب النص الأصلي لو الرد مش على الشكل.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    if not cfg.get("proofread", True):
+        return data
+    gemini_fn = gemini_fn or gemini
+    try:
+        orig = [x["narration"] for x in data["scenes"]]
+        inp = json.dumps({"title": data["title"], "description": data.get("description", ""),
+                          "thumb_text": data.get("thumb_text", ""),
+                          "scenes": [{"narration": t} for t in orig]}, ensure_ascii=False)
+        res = gemini_fn(
+            "أنت مدقق لغوي عربي محترف. صحّح الأخطاء الإملائية والنحوية والمطبعية وعلامات الترقيم "
+            "في النص التالي (الهمزات، التاء المربوطة والهاء، الألف المقصورة، الضاد والظاء، "
+            "الكلمات المكررة، ركاكة التركيب)، واستبدل الكلمات العامية والأجنبية الدخيلة بمقابلها "
+            "الفصيح المبسط، دون تغيير المعنى ودون حذف أو إضافة أي معلومة، وبنفس عدد المشاهد "
+            "وطول كل مشهد تقريبا. لا تغيّر السؤال في أول مشهد ولا الجملة الختامية في آخر مشهد. "
+            'أعد JSON فقط بهذا الشكل: {"title": "...", "description": "...", "thumb_text": "...", '
+            '"scenes": [{"narration": "..."}]}\n\n' + inp)
+        sc = res.get("scenes", []) if isinstance(res, dict) else []
+        if len(sc) != len(orig):
+            print("Proofread skipped: bad response shape")
+            return data
+        ok = 0
+        for old, new in zip(data["scenes"], sc):
+            t = (new.get("narration") or "").strip() if isinstance(new, dict) else ""
+            if t and 0.75 <= len(t) / max(1, len(old["narration"])) <= 1.3 \
+                    and word_recall(old["narration"], t) >= 0.6:
+                old["narration"] = t
+                ok += 1
+        for k in ("title", "description", "thumb_text"):
+            v = res.get(k)
+            if isinstance(v, str) and v.strip():
+                data[k] = v.strip()
+        print("Proofread: %d/%d scenes" % (ok, len(orig)))
+    except (QuotaStop, PermanentError):
+        raise
+    except Exception as e:
+        print("Proofread skipped:", repr(e)[:80])
+    return data

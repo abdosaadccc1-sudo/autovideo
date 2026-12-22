@@ -1,0 +1,72 @@
+import re, sys, atexit
+ST = {"clip": "المقطع", "image": "الصورة", "audio": "الصوت"}
+HTTP = {"402": "مطلوب دفع أو الرصيد خلص", "429": "طلبات كتير أوي", "503": "الخدمة مشغولة مؤقتاً", "500": "خطأ داخلي في الخدمة", "401": "المفتاح مش مقبول", "403": "ممنوع الوصول", "404": "الموديل مش موجود", "400": "طلب غير صالح"}
+ETYPE = {"ConnectionError": "خطأ اتصال", "Timeout": "انتهاء مهلة", "ReadTimeout": "انتهاء مهلة القراءة", "ConnectTimeout": "انتهاء مهلة الاتصال", "HTTPError": "خطأ HTTP", "JSONDecodeError": "رد غير مفهوم (JSON)"}
+ERRS = [
+ (r"\('Connection aborted\.', ConnectionAbortedError\(103, 'Software caused connection abort'\)\)", "الاتصال اتقطع فجأة (غالباً النت ضعف أو الجهاز نام)"),
+ (r"Gemini failed: HTTP (\d+)", lambda m: "فشل Gemini: HTTP %s - %s" % (m[1], HTTP.get(m[1], "خطأ غير معروف"))),
+ (r"Read timed out", "انتهت مهلة القراءة"),
+ (r"timed out", "انتهت المهلة"),
+ (r"Connection refused", "الاتصال مرفوض"),
+ (r"Max retries exceeded", "عدّى عدد المحاولات"),
+ (r"Name or service not known|Failed to resolve", "مفيش اتصال بالنت (DNS)"),
+]
+def _st(x): return ST.get(x, x)
+def _err(s):
+    for p, r in ERRS:
+        s = re.sub(p, r, s)
+    return s
+RULES = [
+ (r"Gemini bad response model=(\S+) try=(\d+)/(\d+): (\w+)", lambda m: "رد Gemini مش مفهوم (%s) - الموديل %s - المحاولة %s من %s" % (m[4], m[1], m[2], m[3])),
+ (r"Gemini net error: (\w+)", lambda m: "خطأ اتصال بـ Gemini (%s)" % ETYPE.get(m[1], m[1])),
+ (r"Image limit \((\d+)\); waiting (\d+)s\.\.\.", lambda m: "حد الصور (%s - %s) - هستنى %s ثانية" % (m[1], HTTP.get(m[1], "خطأ"), m[2])),
+ (r"Script invalid: (.*) \(محاولة (\d+)/(\d+)\)", r"السيناريو مش سليم: \1 (محاولة \2 من \3)"),
+ (r"Gemini error (\d+) model=(\S+) try=(\d+)/(\d+)", lambda m: "خطأ من Gemini رقم %s (%s) - الموديل %s - المحاولة %s من %s" % (m[1], HTTP.get(m[1], "خطأ غير معروف"), m[2], m[3], m[4])),
+ (r"Transient error (\w+) at ([\w.]+):(\d+) in (\w+) \(attempt (\d+)/(\d+)\): (.*) - retry in (\d+)s", lambda m: "خطأ مؤقت (%s) في %s سطر %s داخل %s - محاولة %s من %s: %s - هعيد بعد %s ثانية" % (ETYPE.get(m[1], m[1]), m[2], m[3], m[4], m[5], m[6], _err(m[7]), m[8])),
+ (r"Image scene (\d+) attempt (\d+)/(\d+) failed: HTTP (\d+)", lambda m: "فشل توليد صورة المشهد %s (محاولة %s من %s): HTTP %s - %s" % (m[1], m[2], m[3], m[4], HTTP.get(m[4], "خطأ غير معروف"))),
+ (r"Image scene (\d+) attempt (\d+)/(\d+) failed: (.*)", lambda m: "فشل توليد صورة المشهد %s (محاولة %s من %s): %s" % (m[1], m[2], m[3], _err(m[4]))),
+ (r"== STAGE DONE: concat \((\d+)s\)", r"== تمت مرحلة دمج المقاطع (\1 ثانية)"),
+ (r"== STAGE DONE: (\w+) scene (\d+)/(\d+) \((\d+)s\)", lambda m: "== تمت مرحلة %s للمشهد %s/%s (%s ثانية)" % (_st(m[1]), m[2], m[3], m[4])),
+ (r"== STAGE: new_job", "== مرحلة: بدء مهمة جديدة"),
+ (r"== STAGE: concat", "== مرحلة: دمج المقاطع"),
+ (r"== STAGE: (\w+) scene (\d+)/(\d+)", lambda m: "== مرحلة %s للمشهد %s/%s" % (_st(m[1]), m[2], m[3])),
+ (r"^scene (\d+)/(\d+) done", r"المشهد \1/\2 خلص"),
+ (r"Valid image saved: (.*)", r"تم حفظ الصورة: \1"),
+ (r"TTS: edge-tts used for scene (\d+)", r"الصوت: اتستخدم edge-tts للمشهد \1"),
+ (r"^KeyboardInterrupt", "تم الإيقاف يدوياً (KeyboardInterrupt)"),
+ (r"Another run is active, exiting", "فيه تشغيل تاني شغال، هخرج"),
+ (r"##### RUN START", "##### بداية التشغيل"),
+ (r"##### RUN END rc=(-?\d+) total=(\d+)s", r"##### نهاية التشغيل (كود الخروج \1، المدة \2 ثانية)"),
+ (r"Fact-check2: (\d+) wikipedia reference\(s\)", r"مراجعة الحقائق: \1 مرجع من ويكيبيديا"),
+ (r"Fact-check2: (\d+) claims, (\d+) low", r"مراجعة الحقائق: \1 ادعاء، \2 منخفض الثقة"),
+ (r"Fact-check2 skipped: bad response shape", "تخطي مراجعة الحقائق: شكل الرد غلط"),
+ (r"Fact-check2 skipped: text shrank too much", "تخطي مراجعة الحقائق: النص قصر أوي"),
+ (r"Fact-check2 skipped: (.*)", r"تخطي مراجعة الحقائق: \1"),
+ (r"^Traceback \(most recent call last\):", "تفاصيل الخطأ (آخر استدعاء في الآخر):"),
+ (r'^(\s*)File "(.*)", line (\d+), in (.*)', r'\1ملف "\2" سطر \3 في الدالة \4'),
+ (r"^(\w+(?:Error|Exception|Timeout))(?:: (.*))?$", lambda m: "الخطأ الأخير: %s%s" % (ETYPE.get(m[1], m[1]), (" - " + _err(m[2])) if m[2] else "")),
+]
+def ar(s):
+    for p, r in RULES:
+        t = re.sub(p, r, s)
+        if t != s:
+            return t
+    return s
+class _E:
+    def __init__(self, f):
+        self.f = f
+        self.b = ""
+    def write(self, s):
+        self.b += s
+        while "\n" in self.b:
+            l, self.b = self.b.split("\n", 1)
+            self.f.write(ar(l) + "\n")
+        return len(s)
+    def flush(self):
+        self.f.flush()
+    def __getattr__(self, n):
+        return getattr(self.f, n)
+def install_stderr():
+    e = _E(sys.stderr)
+    sys.stderr = e
+    atexit.register(lambda: e.b and e.f.write(ar(e.b) + "\n"))

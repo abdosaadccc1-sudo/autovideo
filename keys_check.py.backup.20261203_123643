@@ -1,0 +1,32 @@
+import json, os
+def get_keys():
+    cfg_path = "config.json"
+    if not os.path.exists(cfg_path):
+        return {"items": [], "checking": False}
+    try:
+        with open(cfg_path, "r", encoding="utf-8") as f:
+            cfg = json.load(f)
+    except Exception:
+        return {"items": [], "checking": False}
+    items = []
+    if cfg.get("gemini_key"):
+        items.append({"name": "Gemini", "state": "ok", "msg": "mrbotw wa ya3mal"})
+    else:
+        items.append({"name": "Gemini", "state": "missing", "msg": "ghayr mrbotw"})
+    if cfg.get("pixabay_key"):
+        items.append({"name": "Pixabay", "state": "ok", "msg": "mrbowt wa ya3mal"})
+    else:
+        items.append({"name": "Pixabay", "state": "missing", "msg": "ghayr mrbotw"})
+    if cfg.get("yt_refresh_token") and cfg.get("yt_client_id"):
+        items.append({"name": "YouTube", "state": "ok", "msg": "mrbowt wa ya3mal"})
+    else:
+        items.append({"name": "YouTube", "state": "missing", "msg": "ghayr mrbotw"})
+    if cfg.get("fb_page_id") and cfg.get("fb_page_token"):
+        items.append({"name": "Facebook", "state": "ok", "msg": "mrbowt wa ya3mal"})
+    else:
+        items.append({"name": "Facebook", "state": "missing", "msg": "ghayr mrbotw"})
+    if cfg.get("cf_token") and cfg.get("cf_account"):
+        items.append({"name": "Cloudflare", "state": "ok", "msg": "mrbowt wa ya3mal"})
+    else:
+        items.append({"name": "Cloudflare", "state": "missing", "msg": "ghayr mrbotw"})
+    return {"items": items, "checking": False}

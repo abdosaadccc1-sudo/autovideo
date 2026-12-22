@@ -1,0 +1,38 @@
+{
+ "photo_103787.jpg": {
+  "color": "#ffffff",
+  "size": 98,
+  "pos": "center",
+  "ov": 20,
+  "font": "Amiri",
+  "frame": false,
+  "box": false
+ },
+ "photo_537611.jpg": {
+  "color": "#ffffff",
+  "size": 87,
+  "pos": "center",
+  "ov": 20,
+  "font": "Amiri",
+  "frame": false,
+  "box": false
+ },
+ "photo_974663.jpg": {
+  "color": "#ffffff",
+  "size": 75,
+  "pos": "center",
+  "ov": 20,
+  "font": "Amiri",
+  "frame": false,
+  "box": false
+ },
+ "photo_115707.jpg": {
+  "color": "#ffffff",
+  "size": 75,
+  "pos": "center",
+  "ov": 20,
+  "font": "Amiri",
+  "frame": false,
+  "box": false
+ }
+}

@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""make_audio_edge: بيقرا الصوت والسرعة من cfg اللي بيتمرر له.
+
+الخطأ اللي الملف ده بيمنعه: build.py كان بينادي
+`make_audio_edge(i, scene, work, cfg=cfg)` والدالة مكانتش بتقبل `cfg` خالص،
+فأول مشهد صوت في أي مهمة كان بيرمي TypeError بعد ما الصور تخلص.
+"""
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+import helpers  # noqa: F401
+
+from autovideo.errors import PermanentError
+from autovideo.media import audio
+
+
+class MakeAudioEdgeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.work = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_edge(self, cfg, **kw):
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            out = cmd[cmd.index("--write-media") + 1]
+            with open(out, "wb") as f:
+                f.write(b"x" * 2000)
+            return mock.Mock(returncode=0)
+
+        with mock.patch.object(audio.subprocess, "run", fake_run):
+            path = audio.make_audio_edge(0, {"narration": "نص المشهد"},
+                                         self.work, cfg=cfg, **kw)
+        self.assertTrue(os.path.isfile(path))
+        return calls[0]
+
+    def test_cfg_keyword_is_accepted_and_used(self):
+        cmd = self.run_edge({"voice": "ar-EG-SalmaNeural", "tts_rate": "+10%"})
+        self.assertIn("ar-EG-SalmaNeural", cmd)
+        self.assertIn("+10%", cmd)
+
+    def test_defaults_when_cfg_is_empty(self):
+        cmd = self.run_edge({})
+        self.assertIn("ar-EG-ShakirNeural", cmd)
+        self.assertNotIn("--rate", cmd)
+
+    def test_explicit_voice_wins_over_cfg(self):
+        cmd = self.run_edge({"voice": "from-cfg"}, voice="explicit")
+        self.assertIn("explicit", cmd)
+        self.assertNotIn("from-cfg", cmd)
+
+    def test_missing_text_is_permanent(self):
+        with self.assertRaises(PermanentError):
+            audio.make_audio_edge(0, {}, self.work, cfg={})
+
+
+if __name__ == "__main__":
+    unittest.main()

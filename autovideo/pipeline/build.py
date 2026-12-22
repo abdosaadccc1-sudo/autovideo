@@ -1,0 +1,337 @@
+"""التشغيل الكامل: من state.json لحد الرفع وحفظ السجل.
+
+الترتيب هو نفسه في النسخة القديمة بالظبط: صحة الجهاز، تنظيف معلّق،
+مهمة جديدة، مطابقة الحالة مع الملفات، المراحل الثلاثة بالتوازي، فحص
+الاكتمال، الدمج، الحفظ المحلي، الرفع منصة منصة، الغلاف، ثم السجل.
+"""
+import os
+import sys
+import time
+
+from autovideo import config, history, state
+from autovideo.errors import PermanentError, QuotaStop
+from autovideo.media import audio as media_audio
+from autovideo.media import images as media_images
+from autovideo.media import providers as media_providers
+from autovideo.media import text as media_text
+from autovideo.media import video as media_video
+from autovideo.notify import notify
+from autovideo.pipeline import job as job_mod
+from autovideo.pipeline import local, maintenance
+from autovideo.pipeline import scenes
+from autovideo.pipeline.deliver import ig_deliver
+from autovideo.publish import facebook as facebook_publish
+from autovideo.publish import orchestrator
+from autovideo.script import writer as writer_mod
+from autovideo.publish.instagram import cleanup_pending as ig_cleanup_pending
+from autovideo.publish.instagram import upload_instagram
+from autovideo.uncertain import resolve_uncertain
+
+
+class Hooks:
+    """الأجزاء اللي لسه بتتبني (الصور المصغرة، الحفظ المحلي، تنظيف work).
+
+    كل واحدة دالة عادية، فالمسار الرئيسي بيشتغل من غيرها ومن غير أي شرط خاص.
+    """
+
+    def __init__(self, health_check=None, wipe_work=None, save_local=None,
+                 set_thumbnail=None, make_thumb_fb=None, image_providers=None,
+                 thumb_bg=None):
+        self.health_check = health_check or maintenance.health_check
+        self.wipe_work = wipe_work or maintenance.wipe_work
+        self.save_local = save_local or local.save_local
+        self.set_thumbnail = set_thumbnail or set_youtube_thumbnail
+        self.make_thumb_fb = make_thumb_fb or _fb_thumbnail
+        self.image_providers = image_providers or {}
+        self.thumb_bg = thumb_bg
+
+
+def _save(st):
+    state.save(st)
+
+
+def set_youtube_thumbnail(job, video_id):
+    """يرسم الغلاف ويرفعه ليوتيوب. بيرجع True/False."""
+    from autovideo.media.thumbnails import make_thumb
+    from autovideo.publish.youtube import set_thumbnail as upload_thumb
+    return upload_thumb(job, video_id, make_thumb)
+
+
+def _fb_thumbnail(job):
+    """غلاف فيسبوك (1200x630) أو None."""
+    from autovideo.media.thumbnails import make_thumb_fb
+    return make_thumb_fb(job)
+
+
+def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
+    """تشغيل واحد كامل. بيرجع "SUCCESS" أو "INCOMPLETE"، وبيرمي لو المهمة اتوقفت."""
+    hooks = hooks or Hooks()
+    cfg = config.CFG if cfg is None else cfg
+    config.ensure_work()
+    work = config.WORK
+
+    st = state.load() if st is None else st
+    # إعدادات اللوحة بتتقري مرة واحدة هنا، وبتوصل للمهمة الجديدة وللسياسة مع بعض.
+    custom = config.custom()
+    t0 = scenes.stage("health")
+    hooks.health_check()
+    scenes.stage_end("health", t0)
+
+    current = st.get("job")
+    if current and current.get("drive_cleanup_pending"):
+        ig_cleanup_pending(current, st, cfg, save_callback=_save)
+
+    # غلاف أو سجل متأخر لمهمة مكتملة: يتعالج من غير إعادة رفع الفيديو
+    if current and current.get("uploaded") and current.get("thumb_pending") and current.get("video_id"):
+        current["thumb_done"] = bool(hooks.set_thumbnail(current, current["video_id"]))
+        current["thumb_pending"] = not current["thumb_done"]
+        _save(st)
+    if current and current.get("uploaded") and current.get("history_pending"):
+        if current.get("hist_id") is None:
+            current["hist_id"] = int(time.time() * 1000)
+        _save(st)
+        if not history.add(current):
+            raise PermanentError("History لم يُحفظ؛ تم الاحتفاظ بالمهمة ومنع إنشاء مهمة جديدة")
+
+    if not st.get("job") or (st["job"].get("uploaded") and not st["job"].get("history_pending")):
+        t0 = scenes.stage("new_job")
+        job_mod.new_job(
+            st, _save, custom=custom, gemini_fn=gemini_fn,
+            wipe_fn=hooks.wipe_work, thumb_bg_fn=hooks.thumb_bg,
+            tashkeel_fn=lambda data: media_text.add_tashkeel(
+                data, gemini_fn or writer_mod.gemini, cfg=cfg))
+        scenes.stage_end("new_job", t0)
+
+    job = st["job"]
+    final = os.path.join(work, "final.mp4")
+
+    # مطابقة الحالة مع الملفات قبل أي مرحلة، وبس لما الفيديو النهائي لسه ما اتعملش
+    if not (job.get("final") and os.path.isfile(final)):
+        try:
+            fixed = state.reconcile(job, work, final)
+            if fixed:
+                print("state fixed before build: %d" % fixed)
+                _save(st)
+        except Exception as e:
+            print("state reconcile skipped:", repr(e)[:120])
+
+    required = job_mod.delivery_policy(job, custom)
+    _save(st)
+    print("Topic:", job.get("topic", ""))
+
+    if not job.get("notified_start"):
+        notify("بدأ العمل", "الموضوع: " + str(job.get("topic", "")))
+        job["notified_start"] = True
+        _save(st)
+
+    style = job.get("style")
+    # مزودو الميديا: لو محدش وصّلهم، بنبني الافتراضيين (Cloudflare + بديل AI).
+    if not hooks.image_providers:
+        hooks.image_providers = media_providers.build(
+            cfg=cfg, work=work, scenes=job["scenes"], style=style,
+            topic_en=job.get("topic_en", ""))
+    providers = hooks.image_providers
+    scenes.parallel_phase(
+        job, "image",
+        lambda i: media_images.make_image(i, job["scenes"][i], work, cfg, style, providers),
+        4, st, _save)
+    scenes.parallel_phase(
+        job, "audio",
+        lambda i: media_audio.make_audio_edge(i, job["scenes"][i], work, cfg=cfg),
+        3, st, _save)
+    scenes.parallel_phase(
+        job, "clip",
+        lambda i: media_video.make_clip(i, work, cfg,
+                                        fallback_fn=providers.get("ai_shots_fallback")),
+        2, st, _save)
+    print("All scenes processed")
+
+    # الفحص الصارم: كل مشهد لازم يكون له صورة وصوت ومقطع قبل الدمج
+    missing = scenes.missing_scenes(job, work)
+    if missing:
+        print("scenes incomplete before concat:", ",".join(missing))
+        raise RuntimeError("scenes incomplete: " + ",".join(missing))
+
+    if not job.get("final") or not os.path.isfile(final):
+        t0 = scenes.stage("concat")
+        media_video.concat(job, work, cfg, image_fn=providers.get("image"))
+        media_video.check_video(final, job, work)
+        job["final"] = True
+        _save(st)
+        scenes.stage_end("concat", t0)
+    media_video.check_video(final)
+
+    # الحفظ المحلي مستقل عن الرفع، ومابيتسجلش نجاحه غير بعد النسخ الفعلي
+    if job.get("save_local_required") and not job.get("saved_file"):
+        job["saved_file"] = hooks.save_local(final, "video")
+        _save(st)
+
+    # غلاف فيسبوك بيوصل من هنا مرة واحدة، عشان رفع فيسبوك يلاقيه.
+    facebook_publish.DEFAULT_THUMB_FN = hooks.make_thumb_fb
+
+    if cfg.get("hold_before_upload"):
+        print("HOLD: stopping before upload for manual review")
+        raise PermanentError("hold_before_upload")
+
+    if do_upload:
+        _upload_all(job, required, final, st, cfg, hooks)
+    else:
+        print("Uploads skipped (do_upload=False)")
+
+    local_ok = (not job.get("save_local_required") or bool(job.get("saved_file")))
+    platforms_ok = state.platform_complete(job, required)
+    uncertain = state.has_uncertain_upload(job)
+
+    if not local_ok or not platforms_ok or uncertain:
+        job["uploaded"] = False
+        job["history_pending"] = False
+        _save(st)
+        print("RESULT: INCOMPLETE", "local_ok=", local_ok,
+              "platforms_ok=", platforms_ok, "uncertain=", uncertain)
+        notify("المهمة غير مكتملة",
+               "⏸ لم يتم تكرار أي منصة ناجحة. "
+               "راجع حالات الرفع غير المؤكدة قبل إعادة المحاولة.")
+        return "INCOMPLETE"
+
+    job["hist_id"] = job.get("hist_id") or int(time.time() * 1000)
+    job["uploaded"] = True
+    job["history_pending"] = True
+    _save(st)
+    if not history.add(job):
+        _save(st)
+        raise PermanentError("فشل حفظ History؛ المهمة محفوظة ولن يبدأ فيديو جديد")
+    _save(st)
+
+    # work مايتنضفش غير بعد اكتمال التسليم والسجل
+    try:
+        hooks.wipe_work()
+    except Exception as e:
+        print("Work cleanup deferred:", repr(e)[:120])
+
+    print("RESULT: SUCCESS",
+          "yt=" + str(job.get("video_id") or "skip"),
+          "fb=" + str(job.get("fb_video_id") or "skip"),
+          "tt=" + str(bool(job.get("tiktok_done"))),
+          "ig=" + str(job.get("ig_media_id") or "skip"))
+    if job.get("video_id"):
+        notify("تم النشر",
+               "✅ اكتملت المنصات المطلوبة\n" + str(job.get("title", ""))
+               + "\nhttps://youtu.be/" + str(job.get("video_id")))
+    else:
+        notify("تمت المهمة",
+               "✅ اكتملت المهمة المطلوبة\n" + str(job.get("title", "")))
+    return "SUCCESS"
+
+
+def _upload_all(job, required, final, st, cfg, hooks):
+    """الرفع منصة منصة. فشل واحدة مايوقفش الباقي، والغلاف بعد يوتيوب."""
+    try:
+        resolve_uncertain(job, st, _save,
+                          {"yt": lambda: _find_uploaded(job)})
+    except Exception as e:
+        print("resolve_uncertain skipped:", repr(e)[:120])
+
+    if required.get("yt") and not job.get("video_id"):
+        if job.get("yt_upload_uncertain"):
+            print("YouTube upload remains uncertain; automatic retry blocked")
+        else:
+            t0 = scenes.stage("youtube upload")
+            try:
+                orchestrator.upload_one("youtube", job, final, st, _save)
+            except (QuotaStop, PermanentError):
+                raise
+            except Exception as e:
+                print("YouTube upload failed, continuing:", repr(e)[:150])
+            _save(st)
+            scenes.stage_end("youtube upload", t0)
+    elif not required.get("yt"):
+        print("YouTube not required for this job")
+
+    if required.get("fb") and not job.get("fb_video_id"):
+        if job.get("fb_upload_uncertain"):
+            print("Facebook upload remains uncertain; automatic retry blocked")
+        else:
+            t0 = scenes.stage("facebook upload")
+            try:
+                orchestrator.upload_one("facebook", job, final, st, _save)
+            except (QuotaStop, PermanentError):
+                raise
+            except Exception as e:
+                print("Facebook upload failed, continuing:", repr(e)[:150])
+            _save(st)
+            scenes.stage_end("facebook upload", t0)
+    elif not required.get("fb"):
+        print("Facebook not required for this job")
+
+    if required.get("tt") and not job.get("tiktok_done"):
+        if job.get("tiktok_upload_uncertain"):
+            print("TikTok upload remains uncertain; automatic retry blocked")
+        else:
+            t0 = scenes.stage("tiktok inbox upload")
+            try:
+                orchestrator.upload_one("tiktok", job, final, st, _save)
+            except (QuotaStop, PermanentError):
+                raise
+            except Exception as e:
+                print("TikTok upload failed, continuing:", repr(e)[:150])
+            _save(st)
+            scenes.stage_end("tiktok inbox upload", t0)
+    elif not required.get("tt"):
+        print("TikTok not required for this job")
+
+    if required.get("ig") and not job.get("ig_media_id"):
+        if job.get("ig_publish_uncertain"):
+            print("Instagram delivery remains uncertain; automatic retry blocked")
+        else:
+            t0 = scenes.stage("instagram reels upload")
+            job["ig_upload_uncertain"] = False
+            ig_deliver(job, required, final, st, cfg=cfg, save=_save)
+            scenes.stage_end("instagram reels upload", t0)
+    elif not required.get("ig"):
+        print("Instagram not required for this job")
+
+    # الغلاف مستقل، وفشله مايعيدش رفع الفيديو
+    if job.get("video_id") and not job.get("thumb_done"):
+        job["thumb_pending"] = True
+        _save(st)
+        job["thumb_done"] = bool(hooks.set_thumbnail(job, job["video_id"]))
+        job["thumb_pending"] = not job["thumb_done"]
+        _save(st)
+
+
+def _find_uploaded(job):
+    """هل الفيديو موجود فعلاً على القناة؟ (لحل علامة "مش عارفين" في يوتيوب)."""
+    from autovideo.publish.youtube import find_uploaded, yt_headers
+    return find_uploaded(yt_headers(), job.get("title", ""))
+
+
+def cli():
+    """نقطة التشغيل الحقيقية: python -m autovideo.pipeline.build.
+
+    الموديول ده كان من غير بلوك __main__ خالص، فالسطر اللي اللوحة بتشغله
+    (panel/jobs.py) واللي في README كان بيستورد الموديول ويخرج بكود 0 من
+    غير ما ينفّذ أي حاجة. الدالة دي هي اللي بتوصل لـ main() فعلاً.
+
+    كود الخروج: 0 لو المهمة خلصت أو وقفت عند حالة معروفة، و1 لو فيه خطأ غير
+    متوقع. الخطأ بيتطبع في سطر واحد عشان يبان في لوج اللوحة أو الكرون بدل
+    الخروج الصامت.
+    """
+    try:
+        main()
+    except SystemExit:
+        raise
+    except PermanentError as e:
+        # hold_before_upload مش فشل: المستخدم طالب وقفة قبل الرفع، وmain
+        # نفسها طبعت سطر HOLD.
+        if str(e) == "hold_before_upload":
+            return 0
+        print("BUILD FAILED: PermanentError: " + str(e)[:300], flush=True)
+        return 1
+    except BaseException as e:
+        print("BUILD FAILED: %s: %s" % (type(e).__name__, str(e)[:300]), flush=True)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(cli())

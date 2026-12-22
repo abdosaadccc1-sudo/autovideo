@@ -1,0 +1,2802 @@
+#!/usr/bin/env python3
+import http.server
+import socketserver
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+import threading
+import urllib.request
+import urllib.error
+from urllib.parse import parse_qs
+
+PORT = 8767
+BASE = os.path.dirname(os.path.abspath(__file__))
+STATE_FILE = os.path.join(BASE, "state.json")
+CUSTOM_FILE = os.path.join(BASE, "custom_settings.json")
+LOG_FILE = os.path.join(BASE, "panel.log")
+QLOG = os.path.join(BASE, "quran.log")
+QPROC = {"p": None}
+ADKLOG = os.path.join(BASE, "adhkar_reel.log")
+ADKPROC = {"p": None, "cat": None, "dhikr": None, "platforms": [], "started": 0}
+QREC = ["Abdul_Basit_Murattal_192kbps", "Abdul_Basit_Mujawwad_128kbps", "Husary_128kbps",
+"Minshawy_Murattal_128kbps", "Maher_AlMuaiqly_64kbps", "Alafasy_128kbps"]
+
+process = None
+START_LOCK = threading.Lock()
+try:
+    import adhkar_api
+except Exception:
+    adhkar_api = None
+QSCHED_FILE = os.path.join(BASE, "quran_schedule.json")
+
+SW_JS = """
+self.addEventListener('install', e => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+"""
+
+
+def to_int(v, default):
+    try:
+        return int(float(v))
+    except (TypeError, ValueError):
+        return default
+
+
+def to_float(v, default):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def kill_process():
+    global process
+    if process and process.poll() is None:
+        try:
+            os.killpg(os.getpgid(process.pid), signal.SIGKILL)
+        except Exception:
+            try:
+                process.kill()
+            except Exception:
+                pass
+
+
+
+import shutil
+HIST_FILE = os.path.join(BASE, "history.json")
+EXP_FILE = os.path.join(BASE, "key_expiry.json")
+LOCK_FILE = os.path.join(BASE, ".lock")
+
+_net = {"t": 0, "mbps": None, "busy": False, "want": 0}
+
+
+# Adhkar scheduler: manual start/stop only; never starts with the panel.
+ADK_SCHED_LOG = os.path.join(BASE, "adhkar_scheduler.log")
+ADK_SCHED_LOCK = threading.RLock()
+ADK_SCHED_STOP = threading.Event()
+ADK_SCHED = {
+    "enabled": False, "thread": None, "last_check": None,
+    "last_exit": None, "last_error": None
+}
+
+PLAT_KEYS = ["upload_youtube", "upload_instagram", "upload_facebook", "upload_tiktok"]
+def adhkar_platforms(new=None):
+    p = os.path.join(BASE, "config.json")
+    c = json.load(open(p, encoding="utf-8"))
+    if new:
+        for k in PLAT_KEYS:
+            if k in new:
+                c[k] = bool(new[k])
+        tmp = p + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(c, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, p)
+    return {k: bool(c.get(k)) for k in PLAT_KEYS}
+
+def adhkar_scheduler_status():
+    with ADK_SCHED_LOCK:
+        th = ADK_SCHED.get("thread")
+        return {
+            "enabled": bool(ADK_SCHED.get("enabled")),
+            "worker_running": bool(th and th.is_alive()),
+            "last_check": ADK_SCHED.get("last_check"),
+            "last_exit": ADK_SCHED.get("last_exit"),
+            "last_error": ADK_SCHED.get("last_error")
+        }
+
+def adhkar_scheduler_worker():
+    try:
+        while not ADK_SCHED_STOP.is_set():
+            with ADK_SCHED_LOCK:
+                if not ADK_SCHED["enabled"]:
+                    break
+                ADK_SCHED["last_check"] = time.strftime("%Y-%m-%d %H:%M:%S")
+
+            try:
+                with open(ADK_SCHED_LOG, "a", encoding="utf-8") as logf:
+                    logf.write(
+                        "\n--- SCHEDULER CHECK %s ---\n" %
+                        ADK_SCHED["last_check"]
+                    )
+                    logf.flush()
+                    result = subprocess.run(
+                        [sys.executable, "-u",
+                         os.path.join(BASE, "adhkar_auto.py")],
+                        cwd=BASE, stdout=logf, stderr=subprocess.STDOUT,
+                        check=False
+                    )
+                with ADK_SCHED_LOCK:
+                    ADK_SCHED["last_exit"] = result.returncode
+                    ADK_SCHED["last_error"] = None
+            except Exception as e:
+                with ADK_SCHED_LOCK:
+                    ADK_SCHED["last_exit"] = None
+                    ADK_SCHED["last_error"] = str(e)[:250]
+                try:
+                    with open(ADK_SCHED_LOG, "a", encoding="utf-8") as f:
+                        f.write("\nSCHEDULER ERROR: %s\n" % str(e)[:500])
+                except Exception:
+                    pass
+
+            # Check once per minute. Stop takes effect after the current
+            # adhkar_auto invocation finishes; it does not kill its video.
+            if ADK_SCHED_STOP.wait(60):
+                break
+    finally:
+        with ADK_SCHED_LOCK:
+            ADK_SCHED["enabled"] = False
+            ADK_SCHED["thread"] = None
+
+def adhkar_scheduler_start():
+    with ADK_SCHED_LOCK:
+        th = ADK_SCHED.get("thread")
+        if th is not None and th.is_alive():
+            if ADK_SCHED["enabled"]:
+                return True, "الجدولة تعمل بالفعل"
+            return False, "المشغّل ينهي عملية حالية؛ انتظر قليلًا ثم حاول"
+        ADK_SCHED_STOP.clear()
+        ADK_SCHED["enabled"] = True
+        th = threading.Thread(
+            target=adhkar_scheduler_worker,
+            name="adhkar-scheduler", daemon=True
+        )
+        ADK_SCHED["thread"] = th
+        th.start()
+    return True, "تم تشغيل الجدولة اليدوية"
+
+def adhkar_scheduler_stop():
+    with ADK_SCHED_LOCK:
+        ADK_SCHED["enabled"] = False
+        ADK_SCHED_STOP.set()
+    return adhkar_scheduler_status()
+
+
+def _net_measure():
+    import urllib.request
+    try:
+        t = time.time()
+        req = urllib.request.Request("https://speed.cloudflare.com/__down?bytes=500000",
+                                     headers={"User-Agent": "Mozilla/5.0"})
+        d = urllib.request.urlopen(req, timeout=6).read()
+        dt = max(time.time() - t, 0.01)
+        _net["mbps"] = round(len(d) * 8 / dt / 1e6, 1)
+    except Exception:
+        _net["mbps"] = None
+    _net["t"] = time.time()
+    _net["busy"] = False
+
+
+def _net_speed():
+    """يرجّع آخر قياس فوراً، والقياس الجديد يتم في الخلفية (مش بيعطّل الطلبات)."""
+    if time.time() - _net["t"] > 8 and not _net["busy"]:
+        _net["busy"] = True
+        threading.Thread(target=_net_measure, daemon=True).start()
+    return _net["mbps"]
+
+
+def read_json(path, default):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return default
+
+
+def write_json(path, obj):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def lock_pid():
+    """لو فيه auto_video شغال (من اللوحة أو من الكرون) يرجّع رقم عمليته."""
+    try:
+        import fcntl
+        f = open(LOCK_FILE, "a+")
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(f, fcntl.LOCK_UN)
+            return None
+        except OSError:
+            f.seek(0)
+            try:
+                return int((f.read() or "0").strip() or 0) or -1
+            except ValueError:
+                return -1
+        finally:
+            f.close()
+    except Exception:
+        return None
+
+
+def is_running():
+    if process is not None and process.poll() is None:
+        return True
+    return lock_pid() is not None or quran_running()
+
+
+def quran_running():
+    """فيديو قرآن شغال (من اللوحة أو من الجدولة)."""
+    p = (globals().get("QPROC") or {}).get("p")
+    if p is not None and p.poll() is None:
+        return True
+    try:
+        return subprocess.run(["pgrep", "-f", "[q]uran_(video|auto)[.]py"], capture_output=True, timeout=3).returncode == 0
+    except Exception:
+        return False
+
+
+def main_running():
+    if process is not None and process.poll() is None:
+        return True
+    return lock_pid() is not None
+
+
+def scheduled_main_running():
+    """يكشف تشغيل auto_video.py أو auto_video_candidate.py خارج عملية اللوحة، مثل الجدولة."""
+    try:
+        r = subprocess.run(
+            ["pgrep", "-f", "[a]uto_video(_candidate)?[.]py"],
+            capture_output=True, timeout=3
+        )
+        return r.returncode == 0
+    except Exception:
+        # عند تعذر الفحص نمنع البدء احتياطياً.
+        return True
+
+
+def kill_quran():
+    p = (globals().get("QPROC") or {}).get("p")
+    try:
+        if p is not None and p.poll() is None:
+            p.kill()
+    except Exception:
+        pass
+    for pat in ("[q]uran_auto[.]py", "[q]uran_video[.]py"):
+        try:
+            r = subprocess.run(["pgrep", "-f", pat], capture_output=True, text=True, timeout=5)
+            for pid in r.stdout.split():
+                subprocess.run(["pkill", "-P", pid, "ffmpeg"], timeout=5)
+            subprocess.run(["pkill", "-f", pat], timeout=5)
+        except Exception:
+            pass
+
+
+def quran_stages_if_only():
+    """شاشة التقدم لفيديو القرآن لما مفيش فيديو عادي شغال."""
+    if main_running() or not quran_running():
+        return None
+    import re as _re
+    import stages as _st
+    txt = _st.read_tail(globals().get("QLOG") or "", 60000)
+    done_n = len(_re.findall(r"(?m)^ayah \d+ done", txt))
+    out_seen = "OUT:" in txt
+    pid, cmd = None, ""
+    try:
+        r = subprocess.run(["pgrep", "-af", "[q]uran_video[.]py"], capture_output=True, text=True, timeout=3)
+        for ln in r.stdout.splitlines():
+            if _re.search(r"quran_video\.py\s+\d+\s+\d+\s+\d+", ln):
+                pid = int(ln.split(None, 1)[0]); cmd = ln
+                break
+    except Exception:
+        pass
+    total = 0
+    m = _re.search(r"quran_video\.py\s+(\d+)\s+(\d+)\s+(\d+)", cmd)
+    if m:
+        total = max(1, int(m.group(3)) - int(m.group(2)) + 1)
+    sel = {"yt": "--yt" in cmd, "fb": "--fb" in cmd, "tt": "--tt" in cmd}
+    flags = {}
+    for key, tag in (("fb", "FB"), ("yt", "YT")):
+        mm = _re.search(r"(?m)^%s: (\d+)" % tag, txt)
+        flags[key] = bool(mm and mm.group(1).startswith("2"))
+    mm = _re.search(r"(?m)^TT: (\d+)", txt)
+    flags["tt"] = bool(mm and mm.group(1) == "0")
+    n_up = len(_re.findall(r"(?m)^(FB|YT|TT)(:| failed)", txt))
+    if out_seen:
+        pc = min(98, 85 + 4 * n_up)
+    elif total and done_n >= total:
+        pc = 80
+    elif total:
+        pc = 5 + int(70 * done_n / total)
+    else:
+        pc = 5
+    if out_seen:
+        cur = "رفع الفيديو ونشره" if n_up else "تم إنتاج الفيديو، جاري الحفظ والرفع"
+    elif total and done_n >= total:
+        cur = "دمج الآيات وتجهيز الفيديو النهائي"
+    else:
+        cur = "معالجة الآيات: %d من %s" % (done_n, total or "؟")
+    s1 = "done" if (out_seen or (total and done_n >= total)) else "running"
+    s2 = "done" if out_seen else ("running" if s1 == "done" else "waiting")
+    s3 = "running" if out_seen else "waiting"
+    stg = [{"name": "معالجة الآيات (%d/%s)" % (done_n, total or "؟"), "state": s1, "secs": None},
+           {"name": "تجهيز الفيديو النهائي", "state": s2, "secs": None},
+           {"name": "الحفظ والرفع", "state": s3, "secs": None}]
+    prob = ""
+    for ln in reversed(txt.split(chr(10))[-40:]):
+        c = _st.classify(ln)
+        if c and c[2] != "info":
+            prob = c[0] + " — " + c[1]
+            break
+    t0 = (globals().get("QPROC") or {}).get("t0")
+    el = int(time.time() - t0) if t0 else None
+    if el is None and pid:
+        try:
+            e2 = int(time.time() - os.stat("/proc/%d" % pid).st_ctime)
+            el = e2 if 0 <= e2 < 86400 else None
+        except Exception:
+            el = None
+    d = {"stages": stg, "percent": pc, "current": cur, "problem": prob, "alive": True,
+         "scene": done_n, "scenes_total": total, "title": "🕌 فيديو القرآن",
+         "selected": sel, "done_flags": flags, "rc": None,
+         "external": not bool(t0), "mbps": _net_speed()}
+    if el is not None:
+        d["elapsed"] = el
+        if pc >= 8:
+            d["eta"] = int(el * (100 - pc) / pc)
+    try:
+        d["free_gb"] = round(shutil.disk_usage(BASE).free / 1e9, 1)
+    except Exception:
+        d["free_gb"] = None
+    return d
+
+
+def kill_any():
+    kill_process()
+    pid = lock_pid()
+    if pid and pid > 0:
+        try:
+            os.killpg(os.getpgid(pid), signal.SIGKILL)
+        except Exception:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except Exception:
+                pass
+
+
+def reset_state():
+    """يمسح الفيديو الحالي بس يحافظ على قائمة المواضيع المستخدمة (عشان ما تتكررش)."""
+    old = read_json(STATE_FILE, {}) or {}
+    keep = {"used_topics": old.get("used_topics", []), "job": None}
+    if old.get("last_fmt"):
+        keep["last_fmt"] = old["last_fmt"]
+    try:
+        write_json(STATE_FILE, keep)
+    except Exception:
+        pass
+
+
+def rotate_log():
+    try:
+        if os.path.getsize(LOG_FILE) > 3000000:
+            with open(LOG_FILE, "rb") as f:
+                f.seek(-300000, 2)
+                tail = f.read()
+            with open(LOG_FILE, "wb") as f:
+                f.write(tail)
+    except Exception:
+        pass
+
+
+def start_job(cfg):
+    global process
+    write_json(CUSTOM_FILE, cfg)
+    reset_state()
+    rotate_log()
+    log = open(LOG_FILE, "a", encoding="utf-8")
+    log.write(f"\n--- NEW JOB {time.strftime('%Y-%m-%d %H:%M:%S')} ---\n")
+    log.flush()
+    process = subprocess.Popen(
+        [sys.executable, "auto_video_candidate.py"],
+        stdout=log, stderr=subprocess.STDOUT,
+        cwd=BASE, start_new_session=True,
+    )
+
+
+_cache = {}
+
+
+def cached(key, ttl, fn):
+    now = time.time()
+    c = _cache.get(key)
+    if c and now - c[0] < ttl:
+        return c[1]
+    v = fn()
+    _cache[key] = (now, v)
+    return v
+
+
+def build_stages():
+    _q = quran_stages_if_only()
+    if _q is not None:
+        return _q
+    import stages
+    rc = None if process is None else process.poll()
+    alive = is_running()
+    d = stages.get_stages(LOG_FILE, CUSTOM_FILE, alive, rc)
+    try:
+        chunk = stages.last_chunk(stages.read_tail(LOG_FILE))
+        t0 = None
+        for ln in chunk.split(chr(10)):
+            t0 = stages._ts(ln)
+            if t0:
+                break
+        pc = d.get("percent", 0) or 0
+        if t0 and alive:
+            el = int(time.time() - t0)
+            d["elapsed"] = el
+            if pc >= 3:
+                d["eta"] = int(el * (100 - pc) / pc)
+    except Exception:
+        pass
+    st = read_json(STATE_FILE, {}) or {}
+    job = st.get("job") or {}
+    cfg = read_json(CUSTOM_FILE, {}) or {}
+    d["title"] = job.get("title", "")
+    d["selected"] = {"yt": bool(cfg.get("upload_yt", True)),
+                     "fb": bool(cfg.get("upload_facebook", False)),
+                     "tt": bool(cfg.get("upload_tiktok", False)),
+                      "ig": bool(cfg.get("upload_instagram", False))}
+    d["done_flags"] = {"yt": bool(job.get("video_id")), "fb": bool(job.get("fb_video_id")),
+                       "tt": bool(job.get("tiktok_done")),
+                        "ig": bool(job.get("ig_media_id"))}
+    # Instagram progress is explicit because generic stages may not know this platform.
+    if d.get("selected", {}).get("ig"):
+        ig_done = bool(job.get("ig_media_id"))
+        ig_state = "done" if ig_done else ("running" if alive and job.get("final") else "waiting")
+        d.setdefault("stages", []).append({"name": "Instagram Reels", "state": ig_state, "secs": None})
+    d["rc"] = None if rc is not None and rc < 0 else rc
+    try:
+        d["free_gb"] = round(shutil.disk_usage(BASE).free / 1e9, 1)
+    except Exception:
+        d["free_gb"] = None
+    d["mbps"] = _net_speed()
+    d["external"] = bool(alive and (process is None or process.poll() is not None))
+
+    # حالة الأذكار مستقلة عن تقدم فيديوهات AutoVideo
+    try:
+        ap = ADKPROC.get("p")
+        arc = ap.poll() if ap is not None else None
+        arunning = ap is not None and arc is None
+        astart = float(ADKPROC.get("started") or 0)
+        d["adhkar"] = {
+            "running": arunning,
+            "result": "running" if arunning else (
+                "done" if arc == 0 else (
+                    "error" if arc is not None else "idle"
+                )
+            ),
+            "elapsed": int(max(0, time.time() - astart)) if astart else 0,
+            "exit_code": arc,
+            "cat": ADKPROC.get("cat"),
+            "dhikr": ADKPROC.get("dhikr")
+        }
+    except Exception as e:
+        d["adhkar"] = {"running": False, "result": "unknown", "error": str(e)[:100]}
+    return d
+
+
+def build_problems():
+    import stages
+    txt = (
+        stages.read_tail(LOG_FILE, 300000)
+        + chr(10)
+        + stages.read_tail(globals().get("QLOG") or "", 100000)
+        + chr(10)
+        + stages.read_tail(globals().get("ADKLOG") or "", 100000)
+    )
+    return {"items": stages.scan_problems(txt, 40), "time": time.strftime("%H:%M:%S")}
+
+
+def build_keys():
+    try:
+        import keys_check
+        r = keys_check.get_keys()
+    except Exception as e:
+        r = {"items": [], "checking": False, "error": str(e)[:80]}
+    if "items" not in r: r["items"] = []
+    cfg_ig = read_json(os.path.join(BASE, "config.json"), {}) or {}
+    if cfg_ig.get("page_token"):
+        import datetime
+        exp_date = (datetime.date.today() + datetime.timedelta(days=60)).strftime("%Y-%m-%d")
+        r["items"].append({"id": "instagram", "name": "Instagram (Page Token)", "state": "ok", "msg": "مربوط ويعمل", "expires": exp_date, "renew": exp_date})
+    exp = read_json(EXP_FILE, {}) or {}
+    today = time.time()
+    for it in r.get("items", []) or []:
+        e = exp.get(it.get("name", "")) or it.get("expires") or it.get("renew") or ""
+        it["expires"] = e
+        it["days_left"] = None
+        try:
+            t = time.mktime(time.strptime(str(e)[:10], "%Y-%m-%d"))
+            it["days_left"] = int((t - today) // 86400) + 1
+        except Exception:
+            pass
+    return r
+
+
+SCHED_FILE = os.path.join(BASE, "schedule.json")
+DEFAULT_SCHED = {"days": {"0": {"on": True, "h": 22, "m": 0}, "2": {"on": True, "h": 22, "m": 0}, "4": {"on": True, "h": 22, "m": 0}}}
+DAY_NAMES = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]
+
+def get_sched():
+    c = read_json(SCHED_FILE, None)
+    return c if isinstance(c, dict) and "days" in c else DEFAULT_SCHED
+
+def apply_cron(cfg):
+    import subprocess as sp
+    out = sp.run(["crontab", "-l"], capture_output=True, text=True, timeout=5).stdout
+    keep = [l for l in out.splitlines() if l.strip() and "run_video.sh" not in l and "run.sh" not in l]
+    for d in range(7):
+        e = cfg["days"][str(d)]
+        if e["on"]:
+            keep.append("%d %d * * %d AV_SCHED=1 %s/run_video.sh" % (e["m"], e["h"], d, BASE))
+    sp.run(["crontab", "-"], input="\n".join(keep) + "\n", text=True, timeout=10, check=True)
+
+def collect_events(limit=20):
+    """يجمع أحداث (نجاح/فشل/توقف) من سجلات الفيديو + events.jsonl بتاع جدولة القرآن."""
+    import re
+    ev = []
+    ts_re = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (RESULT: .*)$")
+    for name in ("panel.log", "log.txt"):
+        p = os.path.join(BASE, name)
+        try:
+            with open(p, "rb") as f:
+                f.seek(max(0, os.path.getsize(p) - 400000))
+                raw = f.read().decode("utf-8", "replace")
+        except OSError:
+            continue
+        for ln in raw.splitlines():
+            m = ts_re.match(ln.strip())
+            if not m:
+                continue
+            t, txt = m.group(1), m.group(2)
+            if "SUCCESS" in txt:
+                ev.append((t, "✅ تم إنشاء الفيديو ورفعه", txt[:160]))
+            elif "STOPPED" in txt:
+                ev.append((t, "⏸ توقف الفيديو مؤقتاً (الحصة خلصت)", "التقدم محفوظ وهيكمل في المحاولة الجاية. " + txt[:120]))
+            elif "FAILED" in txt:
+                ev.append((t, "❌ فشل إنشاء الفيديو", txt[:160]))
+    try:
+        for ln in open(os.path.join(BASE, "events.jsonl"), encoding="utf-8", errors="ignore").read().splitlines()[-100:]:
+            try:
+                e = json.loads(ln)
+                ev.append((e["ts"], e["text"], ""))
+            except Exception:
+                pass
+    except OSError:
+        pass
+    seen, out = set(), []
+    for t, title, body in sorted(ev, reverse=True):
+        key = (t, title)
+        if key not in seen:
+            seen.add(key)
+            out.append((t, title, body))
+    return out[:limit]
+
+def events_html():
+    import html
+    rows = "".join('<div class="ev"><b>%s</b><br><small>%s</small><br>%s</div>' % (
+        html.escape(title), html.escape(t), html.escape(body)) for t, title, body in collect_events())
+    return ('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1"><title>إشعارات AutoVideo</title></head>'
+            '<body style="font-family:sans-serif;padding:12px"><h3>إشعارات AutoVideo</h3>'
+            + (rows or "<p>لا توجد أحداث بعد.</p>") + "</body></html>")
+
+def events_atom():
+    import hashlib
+    import html
+    import time as _t
+    def iso(t):
+        try:
+            return _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime(_t.mktime(_t.strptime(t, "%Y-%m-%d %H:%M:%S"))))
+        except Exception:
+            return _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime())
+    evs = collect_events()
+    items = "".join(
+        "<entry><title>%s</title><id>urn:autovideo:%s:%s</id><updated>%s</updated>"
+        "<link href=\"http://127.0.0.1:%d/\"/><content type=\"text\">%s</content></entry>" % (
+            html.escape(title), t.replace(" ", "T"), hashlib.md5(title.encode("utf-8")).hexdigest()[:8],
+            iso(t), PORT, html.escape(body or title))
+        for t, title, body in evs)
+    return ('<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>AutoVideo</title>'
+            '<id>urn:autovideo:feed</id><updated>%s</updated>%s</feed>' % (iso(evs[0][0]) if evs else iso(""), items))
+
+def build_schedule2():
+    import subprocess as sp
+    cfg = get_sched()
+    res = {"cron": "", "crond": False, "next": "", "in_secs": None, "label": ""}
+    try:
+        res["crond"] = sp.run(["pgrep", "-x", "crond"], capture_output=True, timeout=5).returncode == 0
+    except Exception:
+        pass
+    now = time.time(); best = None; days = []
+    for d in range(7):
+        e = (cfg.get("days") or {}).get(str(d)) or {}
+        if not e.get("on"):
+            continue
+        h, m = int(e.get("h", 0)), int(e.get("m", 0))
+        days.append(DAY_NAMES[d])
+        for k in range(0, 9):
+            t = time.localtime(now + k * 86400)
+            ts = time.mktime((t.tm_year, t.tm_mon, t.tm_mday, h, m, 0, 0, 0, -1))
+            if ts > now and (t.tm_wday + 1) % 7 == d:
+                if best is None or ts < best[0]:
+                    best = (ts, d, h, m)
+                break
+    try:
+        tab = sp.run(["crontab", "-l"], capture_output=True, text=True, timeout=5).stdout
+    except Exception:
+        tab = ""
+    if best and any("run_video.sh" in l and not l.lstrip().startswith("#") for l in tab.splitlines()):
+        res["cron"] = "1"; res["in_secs"] = int(best[0] - now); res["days"] = days
+        res["next"] = time.strftime("%Y-%m-%d %H:%M", time.localtime(best[0]))
+        res["label"] = "%s %d:%02d %s" % (DAY_NAMES[best[1]], (best[2] % 12) or 12, best[3], "ص" if best[2] < 12 else "م")
+    return res
+
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+    def send_json(self, obj, code=200):
+        data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def send_bytes(self, data, ctype):
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def send_audio(self, data):
+        size, start, end, code = len(data), 0, len(data) - 1, 200
+        rng = self.headers.get("Range", "")
+        if rng.startswith("bytes="):
+            try:
+                a, b = rng[6:].split(",")[0].split("-")
+                if a:
+                    start = int(a)
+                    end = min(int(b), size - 1) if b else size - 1
+                else:
+                    start = max(0, size - int(b))
+                if 0 <= start <= end:
+                    code = 206
+                else:
+                    start, end = 0, size - 1
+            except ValueError:
+                start, end = 0, size - 1
+        part = data[start:end + 1]
+        self.send_response(code)
+        self.send_header("Content-Type", "audio/mpeg")
+        self.send_header("Accept-Ranges", "bytes")
+        if code == 206:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+        self.send_header("Content-Length", str(len(part)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            self.wfile.write(part)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _proxy_manual(self):
+        prefix = "/quran-manual"
+        suffix = self.path[len(prefix):]
+        if not suffix:
+            suffix = "/"
+        url = "http://127.0.0.1:8769" + suffix
+        body = None
+        headers = {}
+        if self.command == "POST":
+            length = min(int(self.headers.get("Content-Length", "0")), 1000000)
+            body = self.rfile.read(length)
+            headers["Content-Type"] = self.headers.get("Content-Type", "application/json")
+        req = urllib.request.Request(url, data=body, headers=headers, method=self.command)
+        try:
+            response = urllib.request.urlopen(req, timeout=60)
+            code = response.status
+            ctype = response.headers.get("Content-Type", "application/octet-stream")
+            data = response.read()
+            for src, dst in (
+                (b'"/api/', b'"/quran-manual/api/'),
+                (b'"/media/', b'"/quran-manual/media/'),
+                (b'"/edited/', b'"/quran-manual/edited/'),
+            ):
+                data = data.replace(src, dst)
+            response.close()
+        except urllib.error.HTTPError as e:
+            code = e.code
+            ctype = e.headers.get("Content-Type", "application/json")
+            data = e.read()
+            e.close()
+        except Exception as e:
+            return self.send_json({"error": "تعذر الاتصال بأداة القص: " + str(e)[:160]}, 502)
+
+        if "text/html" in ctype:
+            html = data.decode("utf-8", errors="replace")
+            html = html.replace('"/api/', '"/quran-manual/api/')
+            html = html.replace('"/media/', '"/quran-manual/media/')
+            html = html.replace('"/edited/', '"/quran-manual/edited/')
+            data = html.encode("utf-8")
+
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path == "/quran-manual" or path.startswith("/quran-manual/"):
+            return self._proxy_manual()
+
+        if path == "/adhkar":
+            return self.send_bytes(open(os.path.join(BASE,"adhkar_ui.html"),"rb").read(), "text/html; charset=utf-8")
+        if path == "/":
+            self.send_bytes(HTML.encode("utf-8"), "text/html; charset=utf-8")
+
+        elif path == "/events":
+            self.send_bytes(events_html().encode("utf-8"), "text/html; charset=utf-8")
+
+        elif path == "/feed.xml":
+            self.send_bytes(events_atom().encode("utf-8"), "application/atom+xml; charset=utf-8")
+
+        elif path == "/sw.js":
+            self.send_bytes(SW_JS.encode("utf-8"), "application/javascript")
+
+        elif path == "/api/status":
+            status = {"result": "idle", "stage": "", "percent": 0, "title": ""}
+            job = (read_json(STATE_FILE, {}) or {}).get("job") or {}
+            if job:
+                status["title"] = job.get("title", "")
+                if job.get("uploaded"):
+                    status.update(result="done", stage="تم", percent=100)
+                elif job.get("final"):
+                    status.update(result="running", stage="جاري الرفع أو الحفظ", percent=90)
+                else:
+                    status.update(result="running", stage="جاري التوليد", percent=50)
+            rc = None if process is None else process.poll()
+            if is_running():
+                status["result"] = "running"
+                if not status["stage"]:
+                    status.update(stage="جاري البدء", percent=5)
+            elif process is not None and rc is not None and rc > 0:
+                status.update(result="error", stage="فشل - راجع السجل")
+            elif process is not None and rc == 0:
+                status.update(result="done", stage="تم", percent=100)
+            elif status["result"] == "running":
+                status.update(result="idle", stage="", percent=0)
+            self.send_json(status)
+
+        elif path == "/api/stages":
+            self.send_json(cached("stages", 1.0, build_stages))
+        elif path == "/api/net":
+            self.send_json({"mbps": _net_speed()})
+        elif path == "/api/adhkar_audio":
+            try:
+                query = self.path.split("?", 1)[1] if "?" in self.path else ""
+                cat = parse_qs(query).get("cat", [""])[0]
+                data = adhkar_api.audio_bytes(cat) if adhkar_api else None
+                if not data:
+                    return self.send_json({"error": "ملف الصوت غير متاح"}, 404)
+                self.send_audio(data)
+            except Exception as e:
+                self.send_json({"error": "تعذر تحميل صوت الذكر: " + str(e)[:100]}, 502)
+        elif path == "/api/adhkar_job":
+            p = ADKPROC.get("p")
+            rc = p.poll() if p is not None else None
+            running = p is not None and rc is None
+            started = float(ADKPROC.get("started") or 0)
+            try:
+                with open(ADKLOG, encoding="utf-8", errors="replace") as f:
+                    job_log = f.read()[-8000:]
+            except Exception:
+                job_log = ""
+            self.send_json({
+                "running": running,
+                "result": "running" if running else (
+                    "done" if rc == 0 else (
+                        "error" if rc is not None else "idle"
+                    )
+                ),
+                "cat": ADKPROC.get("cat"),
+                "dhikr": ADKPROC.get("dhikr"),
+                "platforms": [],
+                "started": started,
+                "elapsed": int(max(0, time.time() - started)) if started else 0,
+                "exit_code": rc,
+                "log": job_log
+            })
+        elif path == "/api/adhkar_scheduler_status":
+            self.send_json(adhkar_scheduler_status())
+        elif path == "/api/adhkar_platforms":
+            self.send_json(adhkar_platforms())
+        elif path == "/api/adhkar_get":
+            self.send_json(adhkar_api.handle(self.path) if adhkar_api else {"error": "no module"})
+        elif path == "/api/adhkar_items":
+            self.send_json(adhkar_api.handle(self.path) if adhkar_api else {"error": "no module"})
+        elif path == "/api/sched_get":
+            self.send_json(get_sched())
+        elif path == "/api/qsched_get":
+            c = read_json(QSCHED_FILE, {}) or {}
+            c["crond"] = subprocess.run(["pgrep", "-x", "crond"], capture_output=True).returncode == 0
+            self.send_json(c)
+        elif path == "/api/quran_reciters":
+            try:
+                import mp3quran
+                self.send_json({"recordings": mp3quran.recordings()})
+            except Exception as e:
+                self.send_json({"error": "تعذر تحميل تسجيلات MP3Quran: " + str(e)[:120]}, 503)
+        elif path == "/api/quran_preview_audio":
+            try:
+                import mp3quran
+                name = parse_qs(self.path.split("?", 1)[1]).get("file", [""])[0]
+                if (not name.startswith("mp3quran_preview_read")
+                        or not name.endswith(".mp3")
+                        or os.path.basename(name) != name):
+                    return self.send_json({"error": "اسم ملف غير صالح"}, 400)
+                root = os.path.realpath(mp3quran.WORK)
+                target = os.path.realpath(os.path.join(root, name))
+                if os.path.commonpath([root, target]) != root or not os.path.isfile(target):
+                    return self.send_json({"error": "ملف المعاينة غير موجود"}, 404)
+                with open(target, "rb") as f:
+                    self.send_audio(f.read())
+            except Exception as e:
+                self.send_json({"error": "تعذر قراءة المعاينة: " + str(e)[:100]}, 400)
+        elif path == "/api/quran_status":
+            run = QPROC["p"] is not None and QPROC["p"].poll() is None
+            try:
+                tail = open(QLOG, encoding="utf-8", errors="ignore").read().strip().splitlines()[-3:]
+            except Exception:
+                tail = []
+            self.send_json({"running": run, "log": " | ".join(x[:150] for x in tail)})
+        elif path == "/api/key_refresh":
+            try:
+                import keys_check
+                keys_check.refresh_now()
+            except Exception:
+                pass
+            self.send_json({"ok": True})
+        elif path == "/api/keys":
+            self.send_json(cached("keys", 5.0, build_keys))
+        elif path == "/api/problems":
+            self.send_json(cached("problems", 2.0, build_problems))
+        elif path == "/api/history":
+            h = read_json(HIST_FILE, []) or []
+            items = []
+            for r in reversed(h):
+                r = dict(r)
+                r.pop("job", None)
+                items.append(r)
+            self.send_json({"items": items})
+        elif path == "/api/schedule":
+            self.send_json(build_schedule2())
+        elif path == "/api/log":
+            if os.path.exists(LOG_FILE):
+                with open(LOG_FILE, "rb") as f:
+                    f.seek(0, 2)
+                    size = f.tell()
+                    f.seek(max(0, size - 4000))
+                    data = f.read()
+            else:
+                data = b"No logs yet."
+            self.send_bytes(data, "text/plain; charset=utf-8")
+
+        else:
+            self.send_json({"error": "not found"}, 404)
+
+    def read_body(self):
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            return json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+        except Exception:
+            return None
+
+    def do_POST(self):
+        path = self.path.split("?")[0]
+        if path == "/quran-manual" or path.startswith("/quran-manual/"):
+            return self._proxy_manual()
+
+        if path in ("/api/start", "/api/redo"):
+            data = self.read_body()
+            if data is None:
+                return self.send_json({"error": "bad request"}, 400)
+            with START_LOCK:
+                if ((process is not None and process.poll() is None) or lock_pid() is not None or scheduled_main_running()):
+                    return self.send_json({"error": "busy",
+                                           "msg": "فيه فيديو شغال بالفعل؛ انتظر انتهاءه أو استخدم زر إيقاف"}, 409)
+
+                state = read_json(STATE_FILE, {}) or {}
+                job = state.get("job") or {}
+                incomplete = bool(job) and (
+                    not job.get("uploaded")
+                    or bool(job.get("history_pending"))
+                    or any(job.get(k) for k in (
+                        "yt_upload_uncertain",
+                        "fb_upload_uncertain",
+                        "tiktok_upload_uncertain",
+                        "ig_publish_uncertain",
+                        "ig_upload_uncertain",
+                    )) or bool(job.get("drive_cleanup_pending"))
+                )
+                if incomplete:
+                    return self.send_json({
+                        "error": "incomplete_job",
+                        "msg": "هناك مهمة سابقة غير مكتملة؛ أكملها أو استخدم زر إيقاف لمسح حالتها قبل بدء مهمة جديدة"
+                    }, 409)
+
+                cfg = {
+                    "mode": data.get("mode", "auto"),
+                    "topic": (data.get("topic") or "").strip(),
+                    "scenes": to_int(data.get("scenes"), 10),
+                    "minutes": to_float(data.get("minutes"), 5),
+                    "save_local": bool(data.get("save_local", True)),
+                    "upload_yt": bool(data.get("upload_yt", True)),
+                    "upload_facebook": bool(data.get("upload_facebook", True)),
+                    "upload_tiktok": bool(data.get("upload_tiktok", False)),
+                    "upload_instagram": bool(data.get("upload_instagram", False)),
+                }
+                if path == "/api/redo":
+                    rid = data.get("id")
+                    h = read_json(HIST_FILE, []) or []
+                    rec = next((x for x in h if str(x.get("id")) == str(rid)), None)
+                    if not rec:
+                        return self.send_json({"error": "not found", "msg": "الفيديو غير موجود في السجل"}, 404)
+                    cfg["redo_id"] = rec["id"]
+                    cfg["mode"] = "redo"
+                    cfg["topic"] = ""
+                    cfg["scenes"] = rec.get("scenes") or cfg["scenes"]
+                start_job(cfg)
+                self.send_json({"status": "started"})
+
+        elif path == "/api/key_expiry":
+            data = self.read_body() or {}
+            name = str(data.get("name") or "")[:120]
+            date = str(data.get("date") or "").strip()
+            if not name:
+                return self.send_json({"error": "bad request"}, 400)
+            exp = read_json(EXP_FILE, {}) or {}
+            if date:
+                try:
+                    time.strptime(date, "%Y-%m-%d")
+                except ValueError:
+                    return self.send_json({"error": "bad date", "msg": "اكتب التاريخ بصيغة 2026-12-31"}, 400)
+                exp[name] = date
+            else:
+                exp.pop(name, None)
+            write_json(EXP_FILE, exp)
+            _cache.pop("keys", None)
+            self.send_json({"status": "ok"})
+
+        elif path == "/api/sched_set":
+            data = self.read_body()
+            try:
+                days = {}
+                for d in range(7):
+                    e = (data.get("days") or {}).get(str(d)) or {}
+                    h, m = int(e.get("h", 0)), int(e.get("m", 0))
+                    assert 0 <= h <= 23 and 0 <= m <= 59
+                    days[str(d)] = {"on": bool(e.get("on")), "h": h, "m": m, "mins": max(0.0, min(60.0, float(e.get("mins") or 0))), "yt": bool(e.get("yt", True)), "fb": bool(e.get("fb")), "tt": bool(e.get("tt"))}
+                cfg = {"days": days}
+            except Exception:
+                return self.send_json({"error": "قيم غير صحيحة"}, 400)
+            with open(SCHED_FILE, "w", encoding="utf-8") as f:
+                json.dump(cfg, f)
+            try:
+                apply_cron(cfg)
+            except Exception as e:
+                return self.send_json({"error": "تعذر تحديث الجدولة: " + str(e)[:60]}, 500)
+            self.send_json({"ok": True})
+        elif path == "/api/quran_preview":
+            data = self.read_body()
+            try:
+                import mp3quran
+                s = int(data["surah"])
+                a = int(data["from"])
+                b = int(data["to"])
+                rec = data["reciter"]
+                path = mp3quran.clip_range(rec, s, a, b)
+                self.send_json({"ok": True, "url": "/api/quran_preview_audio?file=" + os.path.basename(path)})
+            except Exception as e:
+                self.send_json({"error": "تعذر تجهيز المعاينة: " + str(e)[:140]}, 400)
+        elif path == "/api/quran":
+            data = self.read_body()
+            try:
+                s = int(data["surah"]); a = int(data["from"]); b = int(data["to"])
+                rec = data["reciter"]
+                assert 1 <= s <= 114 and 1 <= a <= b and b - a < 15
+                import mp3quran
+                mp3quran.validate_range(rec, s, a, b)
+            except Exception as e:
+                return self.send_json({"error": "بيانات أو توقيتات غير صالحة: " + str(e)[:120]}, 400)
+            if QPROC["p"] is not None and QPROC["p"].poll() is None:
+                return self.send_json({"error": "فيه فيديو قرآن شغال بالفعل"}, 409)
+            if data.get("save") is False and not (data.get("fb") or data.get("yt") or data.get("tt") or data.get("ig")):
+                return self.send_json({"error": "فعّل حفظ على الجهاز أو اختر منصة نشر"}, 400)
+            QPROC["t0"] = time.time()
+            QPROC["p"] = subprocess.Popen(
+                [sys.executable, "-u", os.path.join(BASE, "quran_video.py"), str(s), str(a), str(b), rec] + (["--fb"] if data.get("fb") else []) + (["--yt"] if data.get("yt") else []) + (["--tt"] if data.get("tt") else []) + (["--ig"] if data.get("ig") else []) + (["--nosave"] if data.get("save") is False else []),
+                cwd=BASE, stdout=open(QLOG, "w"), stderr=subprocess.STDOUT)
+            self.send_json({"ok": True})
+        elif path == "/api/adhkar_generate":
+            data = self.read_body()
+            try:
+                if not isinstance(data, dict) or not adhkar_api:
+                    raise ValueError("بيانات التوليد غير صالحة")
+                cat = int(data.get("cat"))
+                dhikr = int(data.get("dhikr"))
+
+                # التسجيل المحلي المتاح مخصص لأذكار النوم فقط
+                if cat != 1:
+                    raise ValueError("التسجيل المتاح حاليًا مخصص لأذكار النوم فقط")
+
+                library = adhkar_api.items(cat)
+                if not any(x["id"] == dhikr for x in library["items"]):
+                    raise ValueError("الذكر غير موجود في التصنيف")
+
+                oldp = ADKPROC.get("p")
+                if oldp is not None and oldp.poll() is None:
+                    return self.send_json({"error": "يوجد فيديو أذكار قيد التوليد بالفعل"}, 409)
+
+                cmd = [
+                    sys.executable, "-u",
+                    os.path.join(BASE, "adhkar_reel_video.py"),
+                    "--cat", str(cat), "--dhikr", str(dhikr)
+                ]
+                with open(ADKLOG, "w", encoding="utf-8") as log:
+                    proc = subprocess.Popen(
+                        cmd, cwd=BASE, stdout=log, stderr=subprocess.STDOUT
+                    )
+                ADKPROC.update(
+                    p=proc, cat=cat, dhikr=dhikr,
+                    platforms=[], started=time.time()
+                )
+                return self.send_json({
+                    "ok": True,
+                    "message": "بدأ التوليد والحفظ محليًا فقط — لا يوجد نشر"
+                })
+            except Exception as e:
+                return self.send_json({"error": str(e)[:160]}, 400)
+
+        elif path == "/api/adhkar_platforms":
+            data = self.read_body()
+            self.send_json(adhkar_platforms(data) if isinstance(data, dict) else {"error": "bad"})
+        elif path == "/api/adhkar_set":
+            data = self.read_body()
+            if data is None:
+                return self.send_json({"error": "bad request"}, 400)
+            result = adhkar_api.handle(self.path, data) if adhkar_api else {"error": "no module"}
+            self.send_json(result, 200 if result.get("ok") else 400)
+        elif path == "/api/adhkar_scheduler_start":
+            ok, message = adhkar_scheduler_start()
+            self.send_json(
+                {"ok": ok, "message": message,
+                 "scheduler": adhkar_scheduler_status()},
+                200 if ok else 409
+            )
+        elif path == "/api/adhkar_scheduler_stop":
+            status = adhkar_scheduler_stop()
+            self.send_json({
+                "ok": True,
+                "message": "تم إيقاف الجدولة؛ قد ينتهي الفيديو الجاري فقط",
+                "scheduler": status
+            })
+        elif path == "/api/notify":
+            data = self.read_body() or {}
+            msg = str(data.get("msg", ""))[:300]
+            try:
+                subprocess.Popen(["termux-notification", "--title", "AutoVideo", "--content", msg,
+                                  "--priority", "high", "--sound", "--vibrate", "400,200,400"],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except Exception:
+                pass
+            self.send_json({"ok": True})
+        elif path == "/api/qsched_set":
+            data = self.read_body()
+            try:
+                import quran_auto
+                s, a, n = int(data["surah"]), int(data["ayah"]), int(data["count"])
+                assert 1 <= s <= 114 and 1 <= a <= quran_auto.AYAT[s - 1] and 1 <= n <= 15
+                import mp3quran
+                if not data.get("random"):
+                    mp3quran.resolve(data["reciter"])
+                days = {}
+                for d in range(7):
+                    e = data["days"][str(d)]
+                    h, m = int(e["h"]), int(e["m"])
+                    assert 0 <= h <= 23 and 0 <= m <= 59
+                    days[str(d)] = {"on": bool(e["on"]), "h": h, "m": m, "mins": max(0, min(30, float(e.get("mins") or 0))), "save": bool(e.get("save")), "fb": bool(e.get("fb")), "yt": bool(e.get("yt")), "tt": bool(e.get("tt"))}
+                cfg = {"surah": s, "ayah": a, "count": n, "reciter": data["reciter"], "days": days}
+                for k in ("save", "fb", "yt", "tt", "random"):
+                    cfg[k] = bool(data.get(k))
+            except Exception:
+                return self.send_json({"error": "راجع السورة والآية وعدد الآيات (من 1 لـ 15) والمواعيد"}, 400)
+            if any(days[k]["on"] and not (days[k]["save"] or days[k]["fb"] or days[k]["yt"] or days[k]["tt"]) for k in days):
+                return self.send_json({"error": "اختار حفظ على الجهاز أو منصة نشر"}, 400)
+            try:
+                out = subprocess.run(["crontab", "-l"], capture_output=True, text=True, timeout=5).stdout
+                keep = [l for l in out.splitlines() if l.strip() and "quran_cron.sh" not in l]
+                keep += ["%d %d * * %d %s/quran_cron.sh" % (days[str(d)]["m"], days[str(d)]["h"], d, BASE)
+                         for d in range(7) if days[str(d)]["on"]]
+                write_json(QSCHED_FILE, cfg)
+                subprocess.run(["crontab", "-"], input="\n".join(keep) + "\n", text=True, timeout=10, check=True)
+            except Exception as e:
+                return self.send_json({"error": "تعذر تحديث الجدولة: " + str(e)[:60]}, 500)
+            self.send_json({"ok": True})
+        elif path == "/api/quran_stop":
+            if quran_running():
+                kill_quran()
+                try:
+                    open(QLOG, "a", encoding="utf-8").write("\n--- STOPPED ---\n")
+                except Exception:
+                    pass
+            _cache.clear()
+            self.send_json({"ok": True})
+        elif path == "/api/stop":
+            if quran_running() and not main_running():   # القرآن بس: منلمسش الفيديو العادي
+                kill_quran()
+                try:
+                    open(QLOG, "a", encoding="utf-8").write("\n--- STOPPED ---\n")
+                except Exception:
+                    pass
+                _cache.clear()
+                return self.send_json({"status": "stopped"})
+            kill_any()
+            kill_quran()
+            try:
+                open(LOG_FILE, "a", encoding="utf-8").write("\n--- STOPPED ---\n")
+            except Exception:
+                pass
+            reset_state()
+            _cache.clear()
+            self.send_json({"status": "stopped"})
+
+        else:
+            self.send_json({"error": "not found"}, 404)
+
+
+class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        pass
+
+
+HTML = r"""<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<link rel="alternate" type="application/atom+xml" title="AutoVideo" href="/feed.xml">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>اتوميشن يوت يوب</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #151515; }
+body { font-family: sans-serif; color: #fff; padding: 15px 15px 120px; min-height: 100vh; overflow-y: auto; }
+.header { display: flex; justify-content: space-between; align-items: center; font-size: 22px; font-weight: bold; margin-bottom: 16px; }
+.hl { display: flex; align-items: center; gap: 8px; }
+.ib { background: #2a2a2a; border: 1px solid #3a3a3a; color: #fff; border-radius: 12px; font-size: 20px; padding: 6px 10px; line-height: 1; }
+.chip { background: #333; padding: 5px 12px; border-radius: 15px; font-size: 12px; color: #aaa; }
+.seg { display: flex; background: #222; border-radius: 8px; overflow: hidden; margin-bottom: 12px; }
+.seg button { flex: 1; padding: 12px; background: none; border: none; color: #aaa; font-size: 16px; font-weight: bold; }
+.seg button.on { background: #333; color: #fff; }
+.fields { display: none; gap: 8px; margin-bottom: 12px; }
+.fields.show { display: grid; }
+.fields label { font-size: 13px; color: #aaa; display: block; margin-bottom: 4px; }
+.fields input, .fields textarea { width: 100%; padding: 10px 12px; border-radius: 8px; border: none; background: #2a2a2a; color: #fff; font-family: inherit; font-size: 15px; }
+.fields textarea { resize: none; }
+.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; align-items: center; background: #2a2a2a; padding: 12px; border-radius: 8px; margin-bottom: 12px; }
+.opts label { display: flex; align-items: center; gap: 6px; color: #ccc; font-size: 14px; }
+.opts input[type="checkbox"] { width: 18px; height: 18px; accent-color: #1e88e5; }
+.row { display: flex; flex-direction: column; gap: 10px; }
+.b { width: 100%; padding: 14px; border-radius: 10px; border: none; font-size: 16px; font-weight: bold; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; }
+.b-go { background: #1e88e5; } .b-pr { background: #43a047; } .b-lg { background: #666; } .b-st { background: #e53935; } .b-nt { background: #7b4fd1; }
+.card { background: #222; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+.sched { direction: rtl; color: #ccc; font-size: 14px; margin: 0 0 12px; padding: 8px 12px; background: #1c2230; border-radius: 10px; }
+.conn { display: none; background: #4a1f1f; color: #ffab91; padding: 8px 12px; border-radius: 10px; margin-bottom: 10px; font-size: 14px; }
+.ov { display: none; position: fixed; inset: 0; background: #151515; z-index: 50; flex-direction: column; direction: rtl; color: #fff; }
+.ov.open { display: flex; }
+.ovtop { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid #2d2d2d; background: #181818; }
+.ovtop h2 { margin: 0; font-size: 19px; }
+.xb { font-size: 15px; padding: 8px 14px; border-radius: 10px; border: 0; background: #e53935; color: #fff; }
+.ovbody { flex: 1; overflow-y: auto; padding: 12px 14px 40px; }
+.ovnote { padding: 6px 16px; font-size: 12px; color: #888; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.stat { background: #222; border-radius: 12px; padding: 10px; text-align: center; }
+.stat small { display: block; color: #9a9a9a; font-size: 12px; margin-bottom: 4px; }
+.stat b { font-size: 20px; }
+.pct { font-size: 56px; font-weight: 800; text-align: center; line-height: 1.1; }
+.bar { height: 14px; background: #333; border-radius: 8px; overflow: hidden; margin: 8px 0 6px; }
+.fill { height: 100%; width: 0%; background: linear-gradient(90deg, #43a047, #9ccc65); transition: width .5s; }
+.cur { text-align: center; color: #ffc107; min-height: 22px; font-size: 15px; }
+.badges { display: flex; gap: 8px; margin: 10px 0; }
+.bd { flex: 1; text-align: center; padding: 8px 4px; border-radius: 10px; background: #222; font-size: 13px; color: #888; }
+.bd.done { background: #1f3322; color: #9ccc65; } .bd.want { background: #2a2a1c; color: #ffc107; } .bd.fail { background: #3a1f1f; color: #ff8a80; }
+.warn { display: none; background: #3a1f1f; color: #ff8a80; border-radius: 10px; padding: 8px 10px; margin: 8px 0; font-size: 14px; }
+.sr { display: flex; justify-content: space-between; padding: 7px 4px; border-bottom: 1px solid #2f2f2f; font-size: 15px; }
+.mini { font-size: 13px; color: #aaa; margin-top: 4px; }
+.btn2 { background: #2f3a52; color: #fff; border: 0; border-radius: 9px; padding: 8px 12px; font-size: 14px; }
+.btn2.g { background: #2e5a34; }
+</style>
+<style id="glow">
+body{background:radial-gradient(900px 520px at 90% -8%,rgba(139,92,246,.38),transparent 60%),radial-gradient(800px 520px at -10% 25%,rgba(0,210,255,.26),transparent 58%),radial-gradient(700px 500px at 60% 110%,rgba(255,64,129,.22),transparent 60%),#070a1a;background-attachment:fixed;color:#eef2ff}
+h1,h2,h3{background:linear-gradient(90deg,#7cf7ff,#a78bfa,#ff7eb6);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
+.sched{background:linear-gradient(135deg,rgba(0,210,255,.14),rgba(139,92,246,.18));border:1px solid rgba(124,247,255,.35);box-shadow:0 0 22px -6px rgba(0,210,255,.5);color:#e6f6ff;border-radius:14px}
+.seg{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:4px;overflow:hidden}
+.seg button{border:0;border-radius:12px;background:transparent;color:#b8c4ff;font-weight:700}
+.seg button.on{background:linear-gradient(135deg,#00d2ff,#7b5cff);color:#fff;box-shadow:0 6px 18px -4px rgba(0,210,255,.7)}
+#f input,#f textarea{background:rgba(255,255,255,.07);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:14px;box-shadow:inset 0 0 0 0 transparent;transition:border-color .2s,box-shadow .2s}
+#f input:focus,#f textarea:focus{outline:none;border-color:#7cf7ff;box-shadow:0 0 0 3px rgba(124,247,255,.25),0 0 18px -4px rgba(124,247,255,.6)}
+#f label{color:#b8c4ff;font-weight:700}
+.opts{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:18px;backdrop-filter:blur(8px)}
+.opts label{color:#eef2ff;font-weight:600}
+.opts input[type=checkbox]{accent-color:#00d2ff;width:20px;height:20px}
+button.b{border:0;border-radius:16px;color:#fff;font-weight:800;letter-spacing:.3px;text-shadow:0 1px 2px rgba(0,0,0,.35);transition:transform .15s,box-shadow .2s}
+button.b:active{transform:scale(.97)}
+button.b.b-go{background:linear-gradient(135deg,#00d2ff,#3a7bd5);box-shadow:0 10px 26px -8px rgba(0,190,255,.85)}
+button.b.b-pr{background:linear-gradient(135deg,#2af598,#009efd);box-shadow:0 10px 26px -8px rgba(42,245,152,.7)}
+button.b.b-lg{background:linear-gradient(135deg,#ffd200,#f7971e);color:#2b1b00;text-shadow:none;box-shadow:0 10px 26px -8px rgba(255,190,0,.75)}
+button.b.b-st{background:linear-gradient(135deg,#ff5f6d,#ff2d75);box-shadow:0 10px 26px -8px rgba(255,45,117,.8)}
+button.b.b-nt{background:linear-gradient(135deg,#b24bf3,#5b3df5);box-shadow:0 10px 26px -8px rgba(139,92,246,.85)}
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);border-radius:18px;backdrop-filter:blur(10px);box-shadow:0 8px 28px -12px rgba(0,0,0,.7),0 0 20px -10px rgba(124,247,255,.4);color:#eef2ff}
+.btn2{background:linear-gradient(135deg,#7b5cff,#00b4ff);color:#fff;border:0;border-radius:12px;font-weight:700;box-shadow:0 6px 16px -6px rgba(0,180,255,.7)}
+</style>
+<style id="glow2">
+.ovtop h2{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#eaf0ff}
+.stat{background:linear-gradient(145deg,rgba(255,255,255,.08),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.14);border-radius:18px;box-shadow:0 8px 24px -12px rgba(0,0,0,.7),0 0 18px -10px rgba(124,247,255,.5)}
+.stat small{color:#b8c4ff}
+.fill{background:linear-gradient(90deg,#00d2ff,#7b5cff,#ff5fa2);box-shadow:0 0 14px rgba(0,210,255,.7)}
+.bar{background:rgba(255,255,255,.1);border-radius:999px;overflow:hidden}
+.xb{background:linear-gradient(135deg,#ff5f6d,#ff2d75);color:#fff;border:0;border-radius:12px;font-weight:700;box-shadow:0 6px 16px -6px rgba(255,45,117,.8)}
+</style>
+<style id="glow3">
+.row{display:grid!important;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.row .b{width:100%;margin:0!important;min-height:58px;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px}
+.row #go{grid-column:1/-1;min-height:70px;font-size:21px;border-radius:20px;background:linear-gradient(135deg,#00e0ff,#3a6bff 55%,#8a4dff);box-shadow:0 14px 34px -10px rgba(58,107,255,.9),inset 0 1px 0 rgba(255,255,255,.35)}
+.row #qr{grid-column:1/-1}
+.row #pr{background:linear-gradient(135deg,#34f5a4,#00b4d8)}
+.row #lg{background:linear-gradient(135deg,#ffd54a,#ff8a00);color:#2b1600}
+.row #st{background:linear-gradient(135deg,#ff6b81,#e8174f)}
+.row #nt{background:linear-gradient(135deg,#c06bff,#6a3df0)}
+#f{display:grid!important;grid-template-columns:1fr 1fr;gap:12px}
+#f>div:first-child{grid-column:1/-1}
+#f label{display:block;margin:0 0 6px;font-size:14px}
+#f input,#f textarea{width:100%;box-sizing:border-box;padding:13px 14px;font-size:17px}
+.opts{display:grid!important;grid-template-columns:1fr 1fr;gap:10px;padding:12px}
+.opts label{display:flex!important;align-items:center;gap:10px;padding:13px 12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);font-size:15px;transition:all .2s}
+.opts label:has(input:checked){border-color:#00e0ff;background:rgba(0,224,255,.14);box-shadow:0 0 16px -4px rgba(0,224,255,.65)}
+.seg{display:grid!important;grid-template-columns:1fr 1fr;gap:6px}
+.seg button{padding:13px;font-size:16px}
+#curtopic{background:linear-gradient(135deg,rgba(138,77,255,.22),rgba(0,224,255,.12))!important;border:1px solid rgba(138,77,255,.45);border-radius:14px!important;color:#f0e9ff!important}
+</style>
+<style id="glow4">
+#tabs{position:sticky;top:0;z-index:50;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px;margin:8px 0 14px;background:rgba(10,14,32,.88);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.12);border-radius:20px;box-shadow:0 10px 30px -12px rgba(0,0,0,.8)}
+#tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 2px;border:0;border-radius:14px;background:transparent;color:#aab6ee;font-size:20px;font-family:inherit}
+#tabs button span{font-size:12px;font-weight:700}
+#tabs button.on{background:linear-gradient(135deg,#00d2ff,#7b5cff);color:#fff;box-shadow:0 8px 20px -8px rgba(0,210,255,.85)}
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 14px}
+.sbtn{display:flex;flex-direction:column;align-items:center;gap:4px;padding:18px 8px;border-radius:20px;border:1px solid rgba(124,247,255,.4);background:linear-gradient(145deg,rgba(0,210,255,.18),rgba(123,92,255,.22));color:#fff;font-size:30px;font-family:inherit}
+.sbtn b{font-size:16px}
+.sbtn small{font-size:12px;color:#b8c4ff}
+.sbtn.q{border-color:#d4af37;background:linear-gradient(145deg,rgba(212,175,55,.28),rgba(11,93,59,.6))}
+#sc_open,#qs_open,#qr{display:none!important}
+#t_quran #qbox{display:block!important;margin-top:0}
+#qs_box{background:linear-gradient(160deg,#08261e,#0d3b2c);border:2px solid #d4af37;border-radius:16px;padding:14px}
+#keycards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#keysec .card{margin:0;padding:12px}
+#keycards .card>div:first-child{font-size:15px!important;font-weight:700}
+#keycards .card>div:nth-child(2){font-size:13px!important}
+#keycards .card>div:nth-child(3){flex-wrap:wrap;gap:8px}
+#keycards .card button{padding:8px 10px;font-size:13px}
+.header{background:linear-gradient(135deg,rgba(0,210,255,.10),rgba(139,92,246,.16));border-bottom:1px solid rgba(255,255,255,.12);border-radius:0 0 20px 20px}
+.ib{background:linear-gradient(135deg,rgba(0,210,255,.25),rgba(123,92,255,.3));border:1px solid rgba(124,247,255,.4);border-radius:14px;box-shadow:0 0 16px -4px rgba(0,210,255,.6)}
+.chip{background:rgba(255,255,255,.08);border:1px solid rgba(124,247,255,.4);border-radius:999px;padding:6px 14px}
+.ov{background:radial-gradient(800px 480px at 90% -5%,rgba(139,92,246,.3),transparent 60%),radial-gradient(700px 480px at -10% 30%,rgba(0,210,255,.22),transparent 58%),#070a1a}
+.ovtop{background:rgba(255,255,255,.04);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.12)}
+.ovnote{color:#b8c4ff;background:rgba(255,255,255,.05);border-radius:12px}
+#lm_body>*,#hm_body>*{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:16px}
+#lm .ovtop h2{color:#ffb4a8}
+
+#qs_box label{color:#e8d48b;font-size:14px;display:block;margin:14px 0 6px}
+#qs_box span{color:#e8d48b;font-size:14px}
+#qs_box input:not([type=checkbox]),#qs_box select{padding:13px 14px!important;font-size:17px;color:#fff6d6!important;background:rgba(0,0,0,.30)!important;border:1px solid rgba(212,175,55,.55)!important;border-radius:14px!important;outline:none;font-family:inherit;color-scheme:dark}
+#q_s,#q_r{width:100%;box-sizing:border-box}
+#qs_box input:focus,#qs_box select:focus{border-color:#d4af37!important;box-shadow:0 0 0 3px rgba(212,175,55,.28)}
+#qs_box input::placeholder{color:#9fae9a}
+#qs_box option{background:#0d3b2c;color:#fff}
+#qs_box input[type=checkbox]{accent-color:#d4af37;width:20px;height:20px;margin:0}
+#qs_box div>label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;margin:0;padding:9px 14px;border:1px solid rgba(212,175,55,.5);border-radius:999px;background:rgba(0,0,0,.25);color:#f6e7b0;font-size:15px}
+#q_sug{border:1px solid rgba(212,175,55,.5);background:#0a2a20!important;border-radius:14px!important}
+#q_sug div{border-bottom:1px solid rgba(212,175,55,.15)!important;color:#fff6d6;font-size:16px}
+#q_sug div:active{background:rgba(212,175,55,.2)}
+#q_info{color:#9be08a!important}
+#q_st{color:#cdbf86!important;background:rgba(0,0,0,.22);border-radius:12px;padding:8px 10px}
+#q_st:empty{display:none}
+#q_st{max-width:100%;box-sizing:border-box;overflow:hidden;overflow-wrap:anywhere;word-break:break-all;text-align:right;direction:rtl}
+
+#qs_box #qs_rows .sc_time input,#qs_box #qs_rows .sc_time select{padding:10px 4px!important}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <span style="display:inline-block;line-height:1.3">اتوميشن يوت يوب<small style="display:block;font-size:13px;font-weight:400;color:#aaa;margin-top:2px">صنع/ عبدالفتاح سعد❤️🫡</small></span>
+  <span class="hl"><button class="ib" id="hist" title="سجل الفيديوهات">📄</button><span class="chip" id="chip">جاهز</span></span>
+</div>
+<div class="conn" id="conn">⚠️ انقطع الاتصال بالسيرفر. لو ترمكس اتقفل افتحه، وهنعيد الاتصال تلقائياً.</div>
+<div id="curtopic" style="direction:rtl;text-align:right;color:#ddd;font-size:15px;margin:6px 0 10px;padding:8px 12px;background:#222;border-radius:10px">الموضوع الحالي: لا يوجد</div>
+<div id="tabs">
+  <button data-t="home" class="on">🏠<span>الرئيسية</span></button>
+  <button data-t="quran">🕌<span>القرآن</span></button>
+  <button data-t="sched">⏰<span>الجدولة</span></button>
+  <button data-t="keys">🔑<span>المفاتيح</span></button>
+</div>
+<style>
+#sc_ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:9999;align-items:center;justify-content:center;padding:14px}
+#sc_card{width:100%;max-width:520px;max-height:92vh;overflow:auto;direction:rtl;background:linear-gradient(160deg,#141a2b,#1c2438);border:1px solid #3a4a7a;border-radius:18px;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.sc_row{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.sc_row.on{border-color:#4f8cff;background:rgba(79,140,255,.10)}
+.sc_top{display:flex;justify-content:space-between;align-items:center}
+.sc_time{display:flex;gap:6px;align-items:center;margin-top:8px}
+.sc_time input,.sc_time select{padding:10px;font-size:17px;color:#fff;background:#0f1422;border:1px solid #3a4a7a;border-radius:10px;font-family:inherit;text-align:center}
+.sc_time input{width:60px}
+.sc_left{margin-top:8px;font-size:13px;color:#9db7ff}
+</style>
+<button id="sc_open" style="width:100%;margin:0 0 12px;padding:14px;border:1px solid #4f8cff;border-radius:12px;background:linear-gradient(135deg,#1d2b55,#26398a);color:#fff;font-size:16px;font-family:inherit;font-weight:bold">⏰ جدولة النشر التلقائي</button>
+<div id="sc_ov"><div id="sc_card">
+  <div style="text-align:center;font-size:20px;font-weight:bold;color:#9db7ff;margin-bottom:12px">⏰ جدولة النشر التلقائي</div>
+  <div id="sc_rows"></div>
+  <div id="sc_msg" style="min-height:20px;text-align:center;font-size:14px;color:#9be08a;margin-bottom:8px"></div>
+  <div style="display:flex;gap:8px">
+    <button id="sc_save" style="flex:1;padding:14px;border:0;border-radius:12px;background:#3d7bff;color:#fff;font-size:16px;font-family:inherit;font-weight:bold">💾 حفظ الجدولة</button>
+    <button id="sc_close" style="flex:1;padding:14px;border:1px solid #555;border-radius:12px;background:#2a2a2a;color:#ddd;font-size:16px;font-family:inherit">إغلاق</button>
+  </div>
+</div></div>
+
+
+<div id="t_home" class="tabp">
+<div class="seg">
+  <button id="man">يدوي</button>
+  <button id="auto" class="on">تلقائي</button>
+</div>
+
+<div class="fields" id="f">
+  <div><label>موضوع الفيديو</label><textarea id="topic" rows="2" placeholder="اتركه فارغاً للاختيار التلقائي..."></textarea></div>
+  <div><label>عدد المشاهد</label><input id="scenes" type="number" inputmode="numeric" min="1" max="60" value="4"></div>
+  <div><label>مدة الفيديو (بالدقائق)</label><input id="mins" type="number" inputmode="decimal" min="0.5" max="60" value="3"></div>
+</div>
+
+<div class="opts">
+  <label><input type="checkbox" id="opt_save" checked> حفظ على الجهاز</label>
+  <label><input type="checkbox" id="opt_upload" checked> رفع على يوتيوب</label>
+  <label><input type="checkbox" id="opt_ig"> رفع على إنستجرام</label>
+  <label><input type="checkbox" id="opt_fb"> رفع على فيسبوك</label>
+  <label><input type="checkbox" id="opt_tt"> رفع على تيك توك</label>
+</div>
+
+<div class="row">
+  <button id="go" class="b b-go">🔵 ابدأ</button>
+  <button id="pr" class="b b-pr">🟢 التقدم</button>
+  <button id="lg" class="b b-lg">⚪ السجل</button>
+  <button id="st" class="b b-st">🔴 إيقاف</button>
+  <button id="nt" class="b b-nt">🔔 تفعيل الإشعارات</button>
+  <button id="qr" class="b b-lg" style="background:linear-gradient(135deg,#0b5d3b,#14804f);border:2px solid #d4af37;color:#f6e7b0;font-weight:bold;box-shadow:0 0 12px rgba(212,175,55,.35)">🕌 فيديوهات القرآن الكريم</button>
+</div>
+</div>
+<div id="t_quran" class="tabp">
+<style>
+#qbox label{color:#e8d48b;font-size:14px;display:block;margin:14px 0 6px}
+#qbox span{color:#e8d48b;font-size:14px}
+#qbox input:not([type=checkbox]),#qbox select{padding:13px 14px!important;font-size:17px;color:#fff6d6!important;background:rgba(0,0,0,.30)!important;border:1px solid rgba(212,175,55,.55)!important;border-radius:14px!important;outline:none;font-family:inherit;color-scheme:dark}
+#q_s,#q_r{width:100%;box-sizing:border-box}
+#qbox input:focus,#qbox select:focus{border-color:#d4af37!important;box-shadow:0 0 0 3px rgba(212,175,55,.28)}
+#qbox input::placeholder{color:#9fae9a}
+#qbox option{background:#0d3b2c;color:#fff}
+#qbox input[type=checkbox]{accent-color:#d4af37;width:20px;height:20px;margin:0}
+#qbox div>label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;margin:0;padding:9px 14px;border:1px solid rgba(212,175,55,.5);border-radius:999px;background:rgba(0,0,0,.25);color:#f6e7b0;font-size:15px}
+#q_sug{border:1px solid rgba(212,175,55,.5);background:#0a2a20!important;border-radius:14px!important}
+#q_sug div{border-bottom:1px solid rgba(212,175,55,.15)!important;color:#fff6d6;font-size:16px}
+#q_sug div:active{background:rgba(212,175,55,.2)}
+#q_info{color:#9be08a!important}
+#q_st{color:#cdbf86!important;background:rgba(0,0,0,.22);border-radius:12px;padding:8px 10px}
+#q_st:empty{display:none}
+#q_st{max-width:100%;box-sizing:border-box;overflow:hidden;overflow-wrap:anywhere;word-break:break-all;text-align:right;direction:rtl}
+</style>
+<div id="qbox" style="display:none;direction:rtl;text-align:right;background:linear-gradient(160deg,#08261e,#0d3b2c);border:2px solid #d4af37;border-radius:16px;padding:14px;margin:10px 0;box-shadow:0 0 18px rgba(212,175,55,.25)">
+  <div style="text-align:center;color:#d4af37;font-size:20px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid rgba(212,175,55,.4)">۞ ﴿ تلاوات القرآن الكريم ﴾ ۞</div>
+  <label>1) القارئ والرواية (دوس على الخانة واختار، أو اكتب للبحث)</label>
+  <input id="q_r_search" type="text" autocomplete="off" placeholder="👇 دوس هنا واختار القارئ" style="width:100%;box-sizing:border-box;padding:10px;margin:5px 0;background:#333;color:#fff;border:0;border-radius:8px">
+  <datalist id="q_r_list"></datalist>
+  <select id="q_r" style="display:none"></select>
+  <div id="q_r_box" style="display:none;max-height:300px;overflow:auto;background:#0a2a20;border:1px solid #b98a32;border-radius:14px;margin-top:4px"></div>
+  <div style="margin-top:8px;padding:10px;color:#ffcc80;background:#392b12;border:1px solid #b98a32;border-radius:9px;font-size:13px">⚠️ تنبيه حقوق: السماح بالاستماع وإنشاء الفيديو والنشر لا يعني أن التسجيل مرخّص لإعادة النشر. قد تتعرض التلاوة لكتم الصوت أو مطالبة حقوق أو حظر الفيديو أو التأثير على تحقيق الربح. تأكد من إذن صاحب التسجيل قبل النشر.</div>
+  <label>2) السورة (اكتب للبحث)</label>
+  <input id="q_s" placeholder="ابحث عن السورة..." style="width:100%;box-sizing:border-box;padding:10px;background:#333;color:#fff;border:0;border-radius:8px">
+  <div id="q_sug" style="display:none;max-height:230px;overflow:auto;background:#2b2b2b;border-radius:8px;margin-top:4px"></div>
+  <div id="q_info" style="font-size:13px;color:#8bc34a;margin-top:6px"></div>
+  <label style="display:block;margin-top:10px">3) تحديد الآيات</label>
+  <div style="display:flex;gap:8px;align-items:center">
+    <span>من آية</span><input id="q_a" type="text" inputmode="numeric" maxlength="3" value="1" style="flex:1;min-width:0;box-sizing:border-box;padding:10px;background:#333;color:#fff;border:0;border-radius:8px;text-align:center">
+    <span>إلى آية</span><input id="q_b" type="text" inputmode="numeric" maxlength="3" value="3" style="flex:1;min-width:0;box-sizing:border-box;padding:10px;background:#333;color:#fff;border:0;border-radius:8px;text-align:center">
+  </div>
+  <div style="margin-top:12px;padding:10px 12px;border:1px solid rgba(212,175,55,.35);border-radius:12px;background:rgba(0,0,0,.18)">
+    <label style="margin:0 0 4px">مؤشر بداية الآيات</label>
+    <input id="q_ra" type="range" min="1" max="7" value="1" step="1" style="width:100%;accent-color:#d4af37">
+    <label style="margin:8px 0 4px">مؤشر نهاية الآيات</label>
+    <input id="q_rb" type="range" min="1" max="7" value="3" step="1" style="width:100%;accent-color:#d4af37">
+  </div>
+  <div style="margin-top:12px;display:flex;gap:18px;flex-wrap:wrap">
+    <label><input type="checkbox" id="q_sv" checked> حفظ على الجهاز</label>
+    <label><input type="checkbox" id="q_fb"> نشر على فيسبوك</label>
+    <label><input type="checkbox" id="q_yt"> نشر على يوتيوب</label>
+    <label><input type="checkbox" id="q_tt"> رفع على تيك توك (مسودة)</label>
+    <label><input type="checkbox" id="q_ig"> نشر على إنستجرام (ريلز)</label>
+  </div>
+  <div style="margin-top:12px;padding:12px;background:#17251f;border:1px solid #b98a32;border-radius:12px">
+    <div style="color:#d4af37;font-weight:bold;margin-bottom:8px">🎧 مشغّل التلاوة</div>
+    <audio id="q_player" controls preload="metadata" style="width:100%;height:48px"></audio>
+  </div>
+
+  <div style="display:flex;gap:8px;margin-top:12px">
+    <button id="q_go" style="flex:1;min-width:0;padding:14px;border:0;border-radius:12px;color:#1b1b1b;font-size:16px;font-family:inherit;font-weight:bold;background:#d4af37">إنشاء فيديو القرآن</button>
+    <button id="q_stop" style="flex:1;min-width:0;padding:14px;border:0;border-radius:12px;color:#fff;font-size:16px;font-family:inherit;background:#e53935">إيقاف</button>
+  </div>
+  <div id="q_st" style="margin-top:8px;color:#aaa;font-size:14px"></div>
+  <button id="qs_open" style="width:100%;margin-top:14px;padding:14px;border:1px solid #777;border-radius:12px;background:#333;color:#aaa;font-size:16px;font-family:inherit;font-weight:bold">🗓️ إعداد جدولة القرآن</button>
+
+</div>
+<div>
+</div>
+
+</div>
+<div id="t_sched" class="tabp">
+<div class="sched" id="sched">🕒 جاري قراءة الجدولة...</div>
+<div class="sgrid">
+  <button id="sg_main" class="sbtn">⏰<b>فيديو المنصة</b><small>الأيام والساعات</small></button>
+  <button id="sg_q" class="sbtn q">🗓️<b>جدولة القرآن</b><small>مواعيد نشر التلاوات</small></button>
+</div>
+<div id="qs_box" style="display:none;margin-top:12px">
+    <div style="font-size:13px;color:#cdbf86">الشيخ والمنصات بيتاخدوا من اختياراتك فوق وقت الحفظ. كل ميعاد بينشر الآيات اللي عليها الدور وبعدها يكمّل.</div>
+    <label>البداية: السورة</label><select id="qs_s" style="width:100%"></select>
+    <label>البداية: رقم الآية</label><input id="qs_a" type="number" min="1" value="1" style="width:100%;box-sizing:border-box">
+    <label>عدد الآيات في كل فيديو (1 - 15)</label><input id="qs_n" type="number" min="1" max="15" value="5" style="width:100%;box-sizing:border-box">
+    <style>#qbox #qs_rows .sc_time input,#qbox #qs_rows .sc_time select{padding:10px 4px!important}</style>
+    <div id="qs_rows" style="margin-top:12px"></div>
+    <div id="qs_msg" style="min-height:20px;text-align:center;font-size:14px;color:#9be08a;margin:8px 0"></div>
+    <button id="qs_save" style="width:100%;padding:14px;border:0;border-radius:12px;background:#14804f;color:#fff;font-size:16px;font-family:inherit;font-weight:bold">حفظ جدولة القرآن</button>
+  </div>
+</div>
+<div id="keysec" class="tabp" style="direction:rtl;margin:24px 0 40px">
+  <div style="font-size:18px;font-weight:700;margin-bottom:10px;color:#ddd">المفاتيح والتوكنات</div>
+  <div id="keycards"></div>
+</div>
+
+<div class="ov" id="pm">
+  <div class="ovtop"><h2>📊 التقدم المباشر</h2><button class="xb" data-close="pm">إغلاق ✕</button></div>
+  <div class="ovbody">
+    <div class="card" id="pm_title" style="text-align:center;color:#ddd">لا يوجد فيديو شغال</div>
+    <div class="pct" id="pm_pct">0%</div>
+    <div class="bar"><div class="fill" id="pm_fill"></div></div>
+    <div class="cur" id="pm_cur"></div>
+    <div class="grid">
+      <div class="stat"><small>⏱ الوقت المنقضي</small><b id="s_el">--</b></div>
+      <div class="stat"><small>⏳ المتبقي تقريباً</small><b id="s_eta">--</b></div>
+      <div class="stat"><small>📶 سرعة النت</small><b id="s_net">--</b><div class="mini" id="s_netq"></div></div>
+      <div class="stat"><small>🎬 المشهد</small><b id="s_scene">--</b></div>
+      <div class="stat"><small>💾 المساحة الفارغة</small><b id="s_free">--</b></div>
+      <div class="stat"><small>⚙️ الحالة</small><b id="s_state" style="font-size:16px">--</b></div>
+    </div>
+    <div class="badges" id="pm_badges"></div>
+    <div class="warn" id="pm_warn"></div>
+    <div id="pm_list"></div>
+  </div>
+</div>
+
+<div class="ov" id="lm">
+  <div class="ovtop"><h2>⚠️ سجل المشاكل</h2><button class="xb" data-close="lm">إغلاق ✕</button></div>
+  <div class="ovnote" id="lm_note"></div>
+  <div class="ovbody" id="lm_body"></div>
+</div>
+
+<div class="ov" id="hm">
+  <div class="ovtop"><h2>📄 سجل الفيديوهات</h2><button class="xb" data-close="hm">إغلاق ✕</button></div>
+  <div class="ovnote" id="hm_note"></div>
+  <div class="ovbody" id="hm_body"></div>
+</div>
+
+<script>
+window.onerror = (m, s, l) => { try { console.log(m + ' @ ' + l); } catch (e) {} };
+const $ = id => document.getElementById(id);
+let mode = 'auto';
+let lastKey = null;
+let fails = 0;
+
+function el(tag, css, text) {
+  const e = document.createElement(tag);
+  if (css) e.style.cssText = css;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function fmt(t) {
+  t = Math.max(0, t | 0);
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  const p = n => (n < 10 ? '0' : '') + n;
+  return h ? h + ':' + p(m) + ':' + p(s) : m + ':' + p(s);
+}
+async function api(path, body, ms) {
+  const ctl = new AbortController();
+  const tm = setTimeout(() => ctl.abort(), ms || 8000);
+  try {
+    const opt = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};
+    opt.signal = ctl.signal;
+    const res = await fetch(path, opt);
+    const j = await res.json();
+    fails = 0; $('conn').style.display = 'none';
+    return j;
+  } catch (e) {
+    fails++;
+    if (fails >= 3) $('conn').style.display = 'block';
+    throw e;
+  } finally { clearTimeout(tm); }
+}
+async function notify(msg) {
+  if (!window.Notification) { try { await api('/api/notify', { msg: msg }); } catch (e) {} return; }
+  try {
+    if (!window.Notification || Notification.permission !== 'granted') return;
+    if ('serviceWorker' in navigator) {
+      const reg = (await navigator.serviceWorker.getRegistration()) || (await navigator.serviceWorker.register('/sw.js'));
+      await navigator.serviceWorker.ready;
+      await reg.showNotification('AutoVideo', { body: msg });
+      return;
+    }
+    new Notification('AutoVideo', { body: msg });
+  } catch (e) {}
+}
+function openOv(id) { $(id).classList.add('open'); }
+function closeOv(id) { $(id).classList.remove('open'); }
+document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => closeOv(b.getAttribute('data-close')); });
+
+function setMode(m) {
+  mode = m;
+  $('auto').classList.toggle('on', m === 'auto');
+  $('man').classList.toggle('on', m === 'man');
+  $('f').classList.toggle('show', m === 'man');
+}
+$('auto').onclick = () => setMode('auto');
+$('man').onclick = () => setMode('man');
+
+function platforms() {
+  return { save_local: $('opt_save').checked, upload_yt: $('opt_upload').checked,
+           upload_facebook: $('opt_fb').checked, upload_tiktok: $('opt_tt').checked,
+           upload_instagram: $('opt_ig').checked };
+}
+
+$('go').onclick = async () => {
+  const pf = platforms();
+  if (!pf.save_local && !pf.upload_yt && !pf.upload_facebook && !pf.upload_tiktok && !pf.upload_instagram) { alert('اختر حفظ أو رفع على الأقل'); return; }
+  const topic = $('topic').value.trim();
+  if (mode === 'man' && !topic) { alert('اكتب موضوع الفيديو أولا'); return; }
+  let q = 'هل تريد بدء إنشاء الفيديو الآن؟';
+  if (pf.upload_tiktok && (pf.upload_yt || pf.upload_facebook)) q += ' (هيتعمل فيديو أفقي ليوتيوب/فيسبوك، وبعده نسخة عمودية خاصة بتيك توك)';
+  if (!confirm(q)) return;
+  const body = Object.assign({ mode: mode, topic: mode === 'man' ? topic : '',
+    scenes: parseInt($('scenes').value) || 4, minutes: parseFloat($('mins').value) || 3 }, pf);
+  try {
+    const r = await api('/api/start', body);
+    if (r.error) { alert(r.msg || 'تعذر البدء'); return; }
+    notify('بدأ إنشاء الفيديو');
+    refresh();
+  } catch (e) { alert('تعذر الاتصال بالسيرفر'); }
+};
+
+$('st').onclick = async () => {
+  if (!confirm('هل تريد إيقاف العمل؟')) return;
+  try { await api('/api/stop', {}); } catch (e) {}
+  setTimeout(refresh, 300);
+};
+
+$('nt').onclick = async () => {
+  if (!window.Notification) { try { await api('/api/notify', { msg: 'الإشعارات شغالة ✅ (إشعارات Termux)' }); } catch (e) {} alert('تم إرسال إشعار تجريبي من Termux'); return; }
+  const p = await Notification.requestPermission();
+  if (p === 'granted') { alert('تم تفعيل الإشعارات'); notify('الإشعارات تعمل'); }
+  else alert('تم رفض الإذن من المتصفح');
+};
+
+/* ---------- الحالة العامة ---------- */
+async function refresh() {
+  try {
+    const s = await api('/api/status');
+    const chip = $('chip');
+    if (s.result === 'running') { chip.textContent = 'جاري العمل...'; chip.style.color = '#4caf50'; }
+    else if (s.result === 'error') { chip.textContent = 'توقف'; chip.style.color = '#f44336'; }
+    else if (s.result === 'done') { chip.textContent = 'تم ✅'; chip.style.color = '#66bb6a'; }
+    else { chip.textContent = 'وضع الاستعداد'; chip.style.color = '#ffc107'; }
+    const t = (s.title || '').trim();
+    $('curtopic').textContent = t ? 'الموضوع الحالي: ' + t
+      : (s.result === 'running' ? 'الموضوع الحالي: جاري اختيار الموضوع...' : 'الموضوع الحالي: لا يوجد');
+    const key = s.result + '|' + s.stage;
+    if (lastKey !== null && key !== lastKey) {
+      if (s.result === 'done') notify('تم الانتهاء من الفيديو ونشره');
+      else if (s.result === 'error') notify('حدثت مشكلة، راجع السجل');
+      else if (s.stage) notify('المرحلة: ' + s.stage);
+    }
+    lastKey = key;
+  } catch (e) {}
+}
+setInterval(refresh, 2000);
+
+/* ---------- شاشة التقدم ---------- */
+const ICON = { done: '✅', running: '⏳', waiting: '⚪', error: '❌', stopped: '⛔' };
+const COLOR = { done: '#9ccc65', running: '#ffc107', waiting: '#777', error: '#f44336', stopped: '#f44336' };
+let pmBusy = false;
+async function loadStages() {
+  if (!$('pm').classList.contains('open') || pmBusy) return;
+  pmBusy = true;
+  try {
+    const s = await api('/api/stages');
+    $('pm_pct').textContent = s.percent + '%';
+    $('pm_fill').style.width = s.percent + '%';
+    $('pm_title').textContent = s.title ? '🎬 ' + s.title : (s.alive ? 'جاري اختيار الموضوع...' : 'لا يوجد فيديو شغال');
+    $('pm_cur').textContent = s.alive ? (s.current ? '⏳ ' + s.current : '') : '';
+    $('s_el').textContent = s.elapsed !== undefined ? fmt(s.elapsed) : '--';
+    $('s_eta').textContent = s.eta !== undefined ? fmt(s.eta) : '--';
+    $('s_scene').textContent = s.scene ? s.scene + ' / ' + s.scenes_total : '--';
+    $('s_free').textContent = s.free_gb != null ? s.free_gb + ' GB' : '--';
+    const net = $('s_net'), nq = $('s_netq');
+    if (s.mbps == null) { net.textContent = '--'; net.style.color = '#aaa'; nq.textContent = 'جاري القياس...'; }
+    else {
+      net.textContent = s.mbps + ' Mbps';
+      const c = s.mbps < 1 ? ['#ef5350', 'ضعيفة جداً'] : s.mbps < 3 ? ['#ffb300', 'متوسطة'] : ['#66bb6a', 'جيدة'];
+      net.style.color = c[0]; nq.textContent = c[1];
+    }
+    const stt = $('s_state');
+    if (s.alive) { stt.textContent = s.external ? 'تشغيل تلقائي' : 'يعمل'; stt.style.color = '#66bb6a'; }
+    else if (s.rc !== null && s.rc !== undefined && s.rc !== 0) { stt.textContent = 'توقف بخطأ'; stt.style.color = '#ef5350'; }
+    else { stt.textContent = 'متوقف'; stt.style.color = '#ffc107'; }
+
+    const bw = $('pm_badges'); bw.textContent = '';
+    [['yt', 'يوتيوب'], ['fb', 'فيسبوك'], ['tt', 'تيك توك']].forEach(p => {
+      let cls = 'bd', txt = p[1] + ' ➖';
+      if (s.done_flags[p[0]]) { cls += ' done'; txt = p[1] + ' ✅'; }
+      else if (s.alive && s.selected[p[0]]) { cls += ' want'; txt = p[1] + ' ⏳ بالانتظار'; }
+      const b = el('div', '', txt); b.className = cls; bw.appendChild(b);
+    });
+    const w = $('pm_warn');
+    if (s.problem) { w.textContent = '⚠️ ' + s.problem; w.style.display = 'block'; } else w.style.display = 'none';
+
+    const list = $('pm_list'); list.textContent = '';
+    let runRow = null;
+    for (const it of s.stages) {
+      const row = el('div', 'color:' + COLOR[it.state]);
+      row.className = 'sr';
+      row.appendChild(el('span', '', ICON[it.state] + ' ' + it.name));
+      row.appendChild(el('span', 'color:#aaa', (it.secs === null || it.secs === undefined) ? '' : it.secs + ' ث'));
+      list.appendChild(row);
+      if (it.state === 'running') runRow = row;
+    }
+  } catch (e) {}
+  pmBusy = false;
+}
+$('pr').onclick = () => { openOv('pm'); loadStages(); };
+setInterval(loadStages, 1500);
+
+/* ---------- سجل المشاكل ---------- */
+let lmCache = null, lmBusy = false;
+const SEV = { err: ['#f44336', '❌'], warn: ['#ffb300', '⚠️'], info: ['#42a5f5', 'ℹ️'] };
+function renderProblems(r) {
+  const body = $('lm_body'); body.textContent = '';
+  const items = r.items || [];
+  if (!items.length) { body.appendChild(el('div', 'text-align:center;margin-top:50px;font-size:18px;color:#9ccc65', '✅ لا توجد مشاكل في السجل')); return; }
+  for (const it of items) {
+    const sv = SEV[it.sev] || SEV.err;
+    const c = el('div', 'background:#222;border-radius:12px;padding:12px;margin-bottom:10px;border-right:4px solid ' + sv[0]);
+    const top = el('div', 'display:flex;justify-content:space-between;gap:8px');
+    top.appendChild(el('div', 'font-size:16px;color:' + sv[0], sv[1] + ' ' + it.msg));
+    if (it.count > 1) top.appendChild(el('span', 'background:#333;border-radius:10px;padding:2px 8px;font-size:12px;height:20px', '×' + it.count));
+    c.appendChild(top);
+    if (it.hint) c.appendChild(el('div', 'color:#cfd8dc;font-size:14px;margin-top:6px', '💡 ' + it.hint));
+    if (it.time) c.appendChild(el('div', 'color:#777;font-size:12px;margin-top:4px', '🕒 ' + it.time));
+    const raw = el('div', 'display:none;color:#999;font-size:12px;margin-top:6px;direction:ltr;text-align:left;word-break:break-all', it.raw);
+    c.appendChild(raw);
+    c.onclick = () => { raw.style.display = raw.style.display === 'none' ? 'block' : 'none'; };
+    body.appendChild(c);
+  }
+}
+async function loadProblems() {
+  if (!$('lm').classList.contains('open') || lmBusy) return;
+  lmBusy = true;
+  try {
+    const r = await api('/api/problems');
+    lmCache = r; renderProblems(r);
+    $('lm_note').textContent = 'تحديث تلقائي كل 3 ثواني · آخر تحديث ' + r.time + ' · اضغط على أي مشكلة لعرض السطر الأصلي';
+  } catch (e) { $('lm_note').textContent = lmCache ? 'تعذر التحديث، هذه آخر نتيجة' : 'تعذر قراءة السجل، جاري إعادة المحاولة...'; }
+  lmBusy = false;
+}
+$('lg').onclick = () => {
+  openOv('lm');
+  if (lmCache) renderProblems(lmCache); else { $('lm_body').textContent = ''; $('lm_note').textContent = 'جاري التحميل...'; }
+  loadProblems();
+};
+setInterval(loadProblems, 3000);
+
+/* ---------- سجل الفيديوهات ---------- */
+function badge(label, id, want, made) {
+  let t = label + ' ➖', col = '#777';
+  if (id) { t = label + ' ✅'; col = '#9ccc65'; }
+  else if (want) { t = label + ' ❌'; col = '#ff8a80'; }
+  return el('span', 'font-size:13px;color:' + col, t);
+}
+async function loadHistory() {
+  try {
+    const r = await api('/api/history');
+    const body = $('hm_body'); body.textContent = '';
+    $('hm_note').textContent = r.items.length + ' فيديو محفوظ';
+    if (!r.items.length) { body.appendChild(el('div', 'text-align:center;margin-top:50px;color:#aaa;font-size:16px', 'لا توجد فيديوهات محفوظة بعد. أي فيديو يكتمل هيظهر هنا.')); return; }
+    for (const v of r.items) {
+      const c = el('div', ''); c.className = 'card';
+      c.appendChild(el('div', 'font-size:16px;font-weight:700', v.title || v.topic));
+      c.appendChild(el('div', 'color:#999;font-size:13px;margin:4px 0', '📅 ' + v.date + ' · ' + v.scenes + ' مشهد' + (v.redo_of ? ' · إعادة إنتاج' : '')));
+      const bs = el('div', 'display:flex;gap:12px;margin:6px 0 8px;flex-wrap:wrap');
+      const w = v.want || {};
+      const pc = v.platform_copy || {};
+      const copyPanel = el('div', 'display:none;margin:8px 0;padding:12px;background:#20283a;border:1px solid #46516b;border-radius:10px;font-size:13px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere');
+      function addPlatformCopy(key, label, id, want) {
+        const group = el('div', 'display:flex;flex-direction:column;align-items:flex-start;gap:5px');
+        const b = el('button', 'padding:4px 10px;font-size:11px;border:1px solid #6476a0;border-radius:7px;background:#303d59;color:#fff', 'الوصف');
+        b.type = 'button';
+        b.onclick = () => {
+          if (copyPanel.style.display !== 'none' && copyPanel.dataset.platform === key) {
+            copyPanel.style.display = 'none';
+            return;
+          }
+          const d = pc[key] || {};
+          let content = '';
+          if (key === 'youtube') {
+            content = 'العنوان:\n' + (d.title || '') +
+              '\n\nالوصف والهاشتاجات:\n' + (d.description || '') +
+              '\n\nالكلمات المفتاحية:\n' + ((d.tags || []).join('، ') || 'لا توجد');
+          } else if (key === 'facebook') {
+            content = 'العنوان:\n' + (d.title || '') +
+              '\n\nالوصف والهاشتاجات:\n' + (d.description || '');
+          } else if (key === 'instagram') {
+            content = 'Caption إنستجرام:\n' + (d.caption || '');
+          } else {
+            content = 'النص الكامل لتيك توك:\n' + (d.text || '');
+          }
+          copyPanel.textContent = content;
+          copyPanel.dataset.platform = key;
+          copyPanel.style.display = 'block';
+        };
+        group.appendChild(b);
+        group.appendChild(badge(label, id, want));
+        bs.appendChild(group);
+      }
+      addPlatformCopy('youtube', 'يوتيوب', v.yt, w.yt);
+      addPlatformCopy('facebook', 'فيسبوك', v.fb, w.fb);
+      addPlatformCopy('tiktok', 'تيك توك', v.tt, w.tt);
+      addPlatformCopy('instagram', 'إنستجرام', v.ig || v.ig_media_id, w.ig);
+      c.appendChild(bs);
+      c.appendChild(copyPanel);
+      const act = el('div', 'display:flex;gap:8px;flex-wrap:wrap');
+      if (v.quran && v.q) {
+        c.firstChild.textContent = '🕌 ' + (v.title || v.topic);
+        const qb = el('button', '', '🔁 إعادة بنفس الإعدادات'); qb.className = 'btn2 g';
+        qb.onclick = async () => { await qRecordingsReady;
+          closeOv('hm');
+          $('qbox').style.display = 'block';
+          const tb = document.querySelector('#tabs [data-t=quran]'); if (tb) tb.click();
+          $('q_s').value = v.q.surah + ' - ' + QN[v.q.surah - 1];
+          $('q_a').value = v.q.from; $('q_b').value = v.q.to; qSetRecording(v.q.reciter);
+          $('qbox').scrollIntoView();
+        };
+        act.appendChild(qb);
+        c.appendChild(act);
+        body.appendChild(c);
+        continue;
+      }
+      const re = el('button', '', '🔁 إعادة إنتاج نفس الفيديو'); re.className = 'btn2 g';
+      re.onclick = async () => {
+        const pf = platforms();
+        if (!confirm('سيتم إنتاج نفس الفيديو من جديد ورفعه حسب الاختيارات الحالية في الشاشة الرئيسية. متأكد؟')) return;
+        try {
+          const rr = await api('/api/redo', Object.assign({ id: v.id }, pf));
+          if (rr.error) { alert(rr.msg || 'تعذر البدء'); return; }
+          closeOv('hm'); notify('بدأت إعادة إنتاج الفيديو'); refresh();
+        } catch (e) { alert('تعذر الاتصال بالسيرفر'); }
+      };
+      act.appendChild(re);
+      if (v.yt && v.yt !== 'unknown') {
+        const a = el('a', 'text-decoration:none', '▶️ فتح على يوتيوب'); a.className = 'btn2';
+        a.href = 'https://youtu.be/' + v.yt; a.target = '_blank'; act.appendChild(a);
+      }
+      c.appendChild(act);
+      body.appendChild(c);
+    }
+  } catch (e) { $('hm_note').textContent = 'تعذر تحميل السجل'; }
+}
+$('hist').onclick = () => { openOv('hm'); loadHistory(); };
+
+/* ---------- الجدولة ---------- */
+async function loadSched() {
+  try {
+    const s = await api('/api/schedule');
+    const d = $('sched');
+    if (!s.cron) { d.textContent = '🕒 لا توجد جدولة تلقائية (crontab فاضي)'; d.style.color = '#ffb300'; return; }
+    let t = '🕒 التشغيل التلقائي القادم: ' + (s.label || '؟');
+    if (s.in_secs !== null && s.in_secs !== undefined) {
+      const dd = Math.floor(s.in_secs / 86400), hh = Math.floor((s.in_secs % 86400) / 3600), mm = Math.floor((s.in_secs % 3600) / 60);
+      t = '🕒 التشغيل التلقائي القادم: ' + s.label + ' — بعد ' + (dd ? dd + ' يوم ' : '') + hh + ' ساعة ' + mm + ' دقيقة';
+    }
+    if (s.days) t += ' · الأيام: ' + s.days.join('، ');
+    if (!s.crond) t += ' ⚠️ خدمة crond متوقفة، الجدولة لن تعمل (نفّذ: crond)';
+    d.textContent = t; d.style.color = s.crond ? '#ccc' : '#ffab91';
+  } catch (e) {}
+}
+setInterval(loadSched, 30000); loadSched();
+
+(function () {
+  try {
+    const ids = { home: 't_home', quran: 't_quran', sched: 't_sched', keys: 'keysec' };
+    function show(t) {
+      for (const k in ids) { const e = document.getElementById(ids[k]); if (e) e.style.display = (k === t) ? 'block' : 'none'; }
+      document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+      try { localStorage.setItem('tab', t); } catch (e) {}
+      window.scrollTo(0, 0);
+    }
+    document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => show(b.dataset.t)));
+    let t = 'home'; try { t = localStorage.getItem('tab') || 'home'; } catch (e) {}
+    if (!ids[t]) t = 'home';
+    show(t);
+    const sg = document.getElementById('sg_main');
+    if (sg) sg.onclick = () => { const o = document.getElementById('sc_open'); if (o) o.click(); };
+    const sq = document.getElementById('sg_q');
+    if (sq) sq.onclick = () => {
+      const b = document.getElementById('qs_box'), o = document.getElementById('qs_open');
+      if (b && o && b.style.display === 'none') o.click(); else if (b) b.scrollIntoView({ behavior: 'smooth' });
+    };
+  } catch (e) {}
+})();
+
+/* ---------- عداد السرعة (مستقل) ---------- */
+(function () {
+  try {
+    const nb = document.getElementById('s_net');
+    if (!nb || !nb.parentNode) return;
+    const host = document.createElement('div');
+    nb.parentNode.insertBefore(host, nb.nextSibling);
+    const R = 50, cx = 60, cy = 60;
+    const pt = f => { const t = Math.PI * (1 - f); return [cx + R * Math.cos(t), cy - R * Math.sin(t)]; };
+    const arc = (a, b, c) => {
+      const p1 = pt(a), p2 = pt(b);
+      return '<path d="M' + p1[0].toFixed(2) + ' ' + p1[1].toFixed(2) + ' A50 50 0 0 1 ' + p2[0].toFixed(2) + ' ' + p2[1].toFixed(2) + '" stroke="' + c + '" stroke-width="9" fill="none" style="filter:drop-shadow(0 0 3px ' + c + ')"/>';
+    };
+    host.innerHTML = '<svg viewBox="0 0 120 78" style="width:100%;max-width:160px;display:block;margin:6px auto 0">'
+      + '<path d="M10 60 A50 50 0 0 1 110 60" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/>'
+      + arc(0, 0.1, '#ef5350') + arc(0.1, 0.3, '#ffb300') + arc(0.3, 1, '#2af598')
+      + '<g id="g_nd" style="transform-origin:60px 60px;transition:transform .9s cubic-bezier(.3,1.4,.5,1);transform:rotate(-90deg)"><line x1="60" y1="60" x2="60" y2="20" stroke="#fff" stroke-width="3" stroke-linecap="round" style="filter:drop-shadow(0 0 3px #7cf7ff)"/></g>'
+      + '<circle cx="60" cy="60" r="6" fill="#0b1026" stroke="#7cf7ff" stroke-width="2"/>'
+      + '<text x="6" y="75" font-size="9" fill="#8a93b8">0</text><text x="56" y="14" font-size="9" fill="#8a93b8">5</text><text x="101" y="75" font-size="9" fill="#8a93b8">10+</text></svg>';
+    const set = () => {
+      const g = document.getElementById('g_nd'); if (!g) return;
+      const v = parseFloat(nb.textContent);
+      const x = isNaN(v) ? 0 : Math.max(0, Math.min(10, v));
+      g.style.transform = 'rotate(' + (-90 + 18 * x) + 'deg)';
+    };
+    new MutationObserver(set).observe(nb, { childList: true, characterData: true, subtree: true });
+    set();
+  } catch (e) {}
+})();
+
+/* ---------- المفاتيح ---------- */
+const DOT = { ok: '🟢', bad: '🔴', missing: '🟤', offline: '🟤' };
+const COL = { ok: '#9ccc65', bad: '#ff8a80', missing: '#bcaaa4', offline: '#bcaaa4' };
+async function loadKeys() {
+  try {
+    const r = await api('/api/keys');
+    const cards = $('keycards'); cards.textContent = '';
+    if (r.checking && !(r.items || []).length) { cards.appendChild(el('div', 'color:#aaa', 'جاري فحص المفاتيح...')); return; }
+    const itemsList = Array.isArray(r.items) ? r.items : [];
+  for (const it of itemsList) {
+      const c = el('div', ''); c.className = 'card';
+      c.appendChild(el('div', 'font-size:16px', it.name));
+      c.appendChild(el('div', 'font-size:15px;margin-top:6px;color:' + (COL[it.state] || '#ccc'), (DOT[it.state] || '') + ' ' + (it.msg || '')));
+      let line = 'لم يُحدد تاريخ انتهاء', col = '#888';
+      if (it.expires) {
+        line = 'ينتهي: ' + it.expires;
+        if (it.days_left !== null && it.days_left !== undefined) {
+          if (it.days_left < 0) { line += ' — انتهى منذ ' + (-it.days_left) + ' يوم'; col = '#ef5350'; }
+          else { line += ' — باقي ' + it.days_left + ' يوم'; col = it.days_left <= 7 ? '#ef5350' : it.days_left <= 30 ? '#ffb300' : '#aaa'; }
+          if (it.days_left <= 7) {
+            const nk = 'kn_' + it.name + it.expires + new Date().toDateString();
+            try { if (!localStorage.getItem(nk)) { localStorage.setItem(nk, '1'); notify('تنبيه: ' + it.name + ' ينتهي بعد ' + Math.max(it.days_left, 0) + ' يوم'); } } catch (e) {}
+          }
+        }
+      }
+      const row = el('div', 'display:flex;justify-content:space-between;align-items:center;margin-top:6px');
+      row.appendChild(el('span', 'font-size:13px;color:' + col, '📅 ' + line));
+      const eb = el('button', '', it.expires ? 'تعديل' : 'إضافة'); eb.className = 'btn2';
+      eb.onclick = async () => {
+        const v = prompt('تاريخ انتهاء "' + it.name + '" (بصيغة 2026-12-31) — اتركه فاضي للمسح', it.expires || '');
+        if (v === null) return;
+        try {
+          const rr = await api('/api/key_expiry', { name: it.name, date: v.trim() });
+          if (rr.error) alert(rr.msg || 'خطأ'); else loadKeys();
+        } catch (e) { alert('تعذر الحفظ'); }
+      };
+      row.appendChild(eb);
+      c.appendChild(row);
+      if (true) {
+        const rb = el('button', 'margin-top:8px', '🔃 إعادة تنشيط المفتاح'); rb.className = 'btn2';
+        rb.onclick = async () => {
+          rb.textContent = 'جاري التنشيط...'; rb.disabled = true;
+          try { await api('/api/key_refresh'); } catch (e) {}
+          setTimeout(loadKeys, 5500);
+        };
+        c.appendChild(rb);
+      }
+      cards.appendChild(c);
+    }
+  } catch (e) {}
+}
+setInterval(loadKeys, 15000); loadKeys();
+$('qr').onclick = () => { const b = $('qbox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; };
+const QN = ['الفاتحة','البقرة','آل عمران','النساء','المائدة','الأنعام','الأعراف','الأنفال','التوبة','يونس','هود','يوسف','الرعد','إبراهيم','الحجر','النحل','الإسراء','الكهف','مريم','طه','الأنبياء','الحج','المؤمنون','النور','الفرقان','الشعراء','النمل','القصص','العنكبوت','الروم','لقمان','السجدة','الأحزاب','سبأ','فاطر','يس','الصافات','ص','الزمر','غافر','فصلت','الشورى','الزخرف','الدخان','الجاثية','الأحقاف','محمد','الفتح','الحجرات','ق','الذاريات','الطور','النجم','القمر','الرحمن','الواقعة','الحديد','المجادلة','الحشر','الممتحنة','الصف','الجمعة','المنافقون','التغابن','الطلاق','التحريم','الملك','القلم','الحاقة','المعارج','نوح','الجن','المزمل','المدثر','القيامة','الإنسان','المرسلات','النبأ','النازعات','عبس','التكوير','الانفطار','المطففين','الانشقاق','البروج','الطارق','الأعلى','الغاشية','الفجر','البلد','الشمس','الليل','الضحى','الشرح','التين','العلق','القدر','البينة','الزلزلة','العاديات','القارعة','التكاثر','العصر','الهمزة','الفيل','قريش','الماعون','الكوثر','الكافرون','النصر','المسد','الإخلاص','الفلق','الناس'];
+const QC = [7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
+function qNorm(s) { return s.replace(/[\u064B-\u0652\u0670]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي'); }
+function qShow() {
+  const v = qNorm($('q_s').value.trim()); const box = $('q_sug'); box.textContent = ''; let n = 0;
+  QN.forEach((nm, i) => {
+    if (v && !qNorm(nm).includes(v) && !String(i + 1).startsWith(v)) return;
+    n++; if (n > 60) return;
+    const d = document.createElement('div');
+    d.style.cssText = 'padding:10px 12px;border-bottom:1px solid #333;cursor:pointer';
+    d.textContent = (i + 1) + ' - ' + nm + '  (' + QC[i] + ' آية)';
+    d.onclick = () => qPick(i + 1);
+    box.appendChild(d);
+  });
+  box.style.display = n ? 'block' : 'none';
+}
+function qSyncRanges() {
+  const m = qsurah($('q_s').value);
+  const c = m ? QC[m - 1] : 286;
+  ['q_ra','q_rb'].forEach(id => { $(id).max = c; });
+  $('q_ra').value = $('q_a').value || 1;
+  $('q_rb').value = $('q_b').value || 1;
+}
+function qPick(n) {
+  const c = QC[n - 1];
+  $('q_s').value = n + ' - ' + QN[n - 1]; $('q_sug').style.display = 'none';
+  $('q_info').textContent = 'عدد آيات سورة ' + QN[n - 1] + ': ' + c + ' آية';
+  $('q_a').max = c; $('q_b').max = c;
+  if (!$('q_a').value || +$('q_a').value > c) $('q_a').value = 1;
+  if (!$('q_b').value || +$('q_b').value > c) $('q_b').value = Math.min(c, +$('q_a').value + 2);
+  qSyncRanges();
+}
+function qApplySurah() {
+  const m = qsurah($('q_s').value);
+  if (!m || !QC[m - 1]) return;
+  const c = QC[m - 1];
+  $('q_info').textContent = 'عدد آيات سورة ' + QN[m - 1] + ': ' + c + ' آية';
+  $('q_a').max = c; $('q_b').max = c;
+  let a = Math.max(1, Math.min(c, parseInt($('q_a').value) || 1));
+  let b = Math.max(1, Math.min(c, parseInt($('q_b').value) || Math.min(c, a + 2)));
+  if (a > b) b = a;
+  $('q_a').value = a; $('q_b').value = b;
+  qSyncRanges();
+}
+$('q_s').onfocus = () => { $('q_s').select(); qShow(); };
+$('q_s').oninput = () => { qShow(); qApplySurah(); };
+$('q_s').onchange = qApplySurah;
+function qDigits(t) {
+  return String(t).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 0x6F0).replace(/\D/g, '');
+}
+/* بتتنادى بعد ما تخلص كتابة بس. edited = الخانة اللي انت غيرتها، ومبنغيرش غير التانية لو لازم */
+function qFix(edited) {
+  const a = $('q_a'), b = $('q_b'), m = qsurah($('q_s').value), c = m ? QC[m - 1] : 286;
+  let x = parseInt(a.value) || 0, y = parseInt(b.value) || 0;
+  if (edited === 'a') {
+    x = Math.max(1, Math.min(c, x || 1));
+    y = Math.max(x, Math.min(c, y || x, x + 14));
+  } else {
+    y = Math.max(1, Math.min(c, y || x || 1));
+    x = Math.max(1, y - 14, Math.min(x || y, y));
+  }
+  a.value = x; b.value = y;
+  qSyncRanges();
+}
+for (const k of ['a', 'b']) {
+  const el = $('q_' + k);
+  let dirty = false;
+  const done = () => { if (dirty) { dirty = false; qFix(k); } };
+  el.onfocus = () => setTimeout(() => el.select(), 50);
+  el.oninput = () => { const v = qDigits(el.value).slice(0, 3); if (v !== el.value) el.value = v; dirty = true; qSyncRanges(); };
+  el.onchange = done;
+  el.onblur = done;
+  el.onkeydown = e => { if (e.key === 'Enter') el.blur(); };
+  $('q_r' + k).oninput = () => { el.value = $('q_r' + k).value; dirty = false; qFix(k); };
+}
+document.addEventListener('click', (e) => { if (e.target !== $('q_s')) $('q_sug').style.display = 'none'; });
+function qsurah(v) {
+  v = (v || '').trim();
+  const m = v.match(/^\d+/);
+  if (m) return parseInt(m[0]);
+  const i = QN.indexOf(v);
+  return i >= 0 ? i + 1 : 0;
+}
+const qRecordingsReady = (async () => {
+  try {
+    const r = await api('/api/quran_reciters');
+    const sel = $('q_r'), search = $('q_r_search'), list = $('q_r_list');
+    window.qRecordingItems = r.recordings || [];
+    const norm = t => String(t || '').toLocaleLowerCase()
+      .replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/عبد ال/g, 'عبدال').replace(/[—·()\-]/g, ' ').replace(/\s+/g, ' ').trim();
+    const box = $('q_r_box'), labels = new Set(), all = [];
+    sel.innerHTML = '<option value=""></option>';
+    for (const x of window.qRecordingItems) {
+      let label = x.reciter + ' — ' + x.rewaya + (x.timed < 114 ? ' (' + x.timed + ' سورة بس)' : '');
+      if (labels.has(label)) label += ' · ' + x.id;
+      labels.add(label);
+      const o = document.createElement('option');
+      o.value = 'mp3q:' + x.id;
+      o.textContent = label;
+      o.dataset.label = label;
+      sel.appendChild(o);
+      all.push({ value: o.value, label: label, h: norm(x.reciter + ' ' + x.rewaya) });
+    }
+    const find = t => { const w = norm(t).split(' ').filter(Boolean); return all.filter(x => w.every(k => x.h.includes(k))); };
+    function pick(x) { sel.value = x.value; search.value = x.label; box.style.display = 'none'; search.blur(); }
+    function render(t) {
+      const items = find(t);
+      box.textContent = '';
+      for (const x of items) {
+        const d = document.createElement('div');
+        d.className = 'q_r_item';
+        d.textContent = x.label;
+        d.style.cssText = 'padding:14px 12px;border-bottom:1px solid rgba(212,175,55,.15);color:#fff6d6;font-size:16px';
+        d.onclick = e => { e.stopPropagation(); pick(x); };
+        box.appendChild(d);
+      }
+      if (!items.length) box.innerHTML = '<div style="padding:14px;color:#ffcc80">مفيش قارئ بالاسم ده</div>';
+      box.style.display = 'block';
+    }
+    function close() {
+      if (box.style.display === 'none') return;
+      box.style.display = 'none';
+      if (!sel.value) { const m = find(search.value); if (search.value.trim() && m.length === 1) pick(m[0]); }
+      else search.value = sel.selectedOptions[0].dataset.label;
+    }
+    search.onfocus = () => { search.select(); render(''); };
+    search.onclick = () => { if (box.style.display === 'none') render(''); };
+    search.addEventListener('input', () => { sel.value = ''; render(search.value); });
+    document.addEventListener('click', e => { if (e.target !== search && !box.contains(e.target)) close(); });
+    if (sel.options.length < 2) throw new Error('قائمة التسجيلات فارغة');
+    return true;
+  } catch (e) {
+    $('q_st').textContent = 'تعذر تحميل قائمة التسجيلات';
+    return false;
+  }
+})();
+function qSetRecording(v) {
+  if (!v || !String(v).startsWith('mp3q:')) return;
+  const sel = $('q_r');
+  sel.value = v;
+  if (sel.selectedIndex < 0) sel.value = '';
+  $('q_r_search').value = sel.value ? sel.selectedOptions[0].dataset.label : '';
+}
+let qAud = null, qPlaying = false, qPaused = false, qRun = 0;
+let qKey = '', qSeen = '', qSince = 0, qBusy = false;
+function qSay(t) { if (!qWasRunning) $('q_st').textContent = t; }
+function qWant() {
+  const rec = $('q_r').value, s = qsurah($('q_s').value), a = parseInt($('q_a').value), b = parseInt($('q_b').value);
+  return rec && s && a && b && b >= a ? [rec, s, a, b].join('|') : '';
+}
+function qClearPlayer() {
+  const p = $('q_player');
+  if (!p.getAttribute('src')) return;
+  p.pause(); p.removeAttribute('src'); p.load();
+}
+async function qLoad(k) {
+  const [rec, s, a, b] = k.split('|');
+  qKey = k;
+  qClearPlayer();
+  if (b - a >= 15) { qSay('❌ أقصى حاجة 15 آية في الفيديو'); return; }
+  qBusy = true;
+  const t0 = Date.now();
+  const tick = () => qSay('⏳ بجهز التلاوة... ' + Math.round((Date.now() - t0) / 1000) + ' ثانية (أول مرة للسورة بيتحمل ملفها، والسور الطويلة بتاخد وقت)');
+  tick();
+  const timer = setInterval(tick, 1000);
+  let msg;
+  try {
+    const r = await api('/api/quran_preview', { surah: +s, from: +a, to: +b, reciter: rec }, 600000);
+    if (r.error) throw new Error(r.error);
+    if (qWant() !== k) { qKey = ''; msg = ''; }
+    else {
+      const p = $('q_player');
+      p.src = r.url; p.load();
+      p.onerror = () => { if (p.getAttribute('src')) { qSay('❌ تعذر تشغيل ملف الصوت — دوس هنا للمحاولة تاني'); } };
+      msg = '✅ جاهزة — اضغط ▶ في المشغل لسماع الآيات ' + a + ' إلى ' + b;
+    }
+  } catch (e) {
+    msg = '❌ ' + (e.name === 'AbortError' ? 'التحميل طول جدًا' : (e.message || e)) + ' — دوس هنا للمحاولة تاني، أو اختار قارئ تاني';
+  }
+  clearInterval(timer);
+  qBusy = false;
+  qSay(msg);
+}
+setInterval(() => {
+  const k = qWant();
+  if (k !== qSeen) { qSeen = k; qSince = Date.now(); if (k !== qKey && !qBusy) qClearPlayer(); return; }
+  if (k && k !== qKey && !qBusy && Date.now() - qSince >= (['q_a', 'q_b'].includes((document.activeElement || {}).id) ? 3500 : 1200) && $('q_player').offsetParent) qLoad(k);
+}, 400);
+$('q_st').addEventListener('click', () => { if (!qBusy && $('q_st').textContent.startsWith('❌')) qKey = ''; });
+let qWasRunning = false;
+async function qpoll() {
+  try {
+    const r = await api('/api/quran_status');
+    if (r.running || qWasRunning) $('q_st').textContent = (r.running ? '⏳ جاري العمل... ' : '') + (r.log || '');
+    qWasRunning = r.running;
+  } catch (e) {}
+}
+$('q_go').onclick = async () => {
+    if (!(await qRecordingsReady)) { alert('تعذر تحميل قائمة القراء'); return; }
+  if (!$('q_r').value) { alert('اختر القارئ من القائمة الأول'); $('q_r').scrollIntoView({ block: 'center' }); return; }
+  if (!qsurah($('q_s').value)) { alert('اختر السورة الأول'); $('q_s').scrollIntoView({ block: 'center' }); return; }
+  const pl = [$('q_fb').checked ? 'فيسبوك' : '', $('q_yt').checked ? 'يوتيوب' : '', $('q_tt').checked ? 'تيك توك' : '', $('q_ig').checked ? 'إنستجرام' : ''].filter(Boolean);
+  if (pl.length && !confirm('سيتم إنشاء الفيديو ونشره على: ' + pl.join('، ') + ' — هل سمعت التلاوة وراجعت السورة والآيات والشيخ؟')) return;
+  $('q_go').disabled = true; $('q_st').textContent = '⏳ جاري البدء...';
+  try {
+    const r = await api('/api/quran', { surah: qsurah($('q_s').value), from: $('q_a').value, to: $('q_b').value, reciter: $('q_r').value, save: $('q_sv').checked, fb: $('q_fb').checked, yt: $('q_yt').checked, tt: $('q_tt').checked, ig: $('q_ig').checked }, 120000);
+    if (r.error) { $('q_st').textContent = '❌ ' + r.error; alert(r.error); }
+    else { qWasRunning = true; setTimeout(qpoll, 800); }
+  } catch (e) { $('q_st').textContent = '❌ تعذر البدء'; alert('تعذر البدء'); }
+  $('q_go').disabled = false;
+};
+$('q_stop').onclick = async () => { try { await api('/api/quran_stop', {}); } catch (e) {} qpoll(); };
+setInterval(qpoll, 3000);
+
+/* ---------- نافذة الجدولة ---------- */
+const SC_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+let scState = null;
+function scClamp(v, lo, hi, d) { v = parseInt(v, 10); return isNaN(v) ? d : Math.max(lo, Math.min(hi, v)); }
+function scLeftText(d, h, m) {
+  const now = new Date();
+  for (let k = 0; k < 8; k++) {
+    const t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k, h, m, 0);
+    if (t > now && t.getDay() === d) {
+      const mins = Math.floor((t - now) / 60000);
+      const dd = Math.floor(mins / 1440), hh = Math.floor((mins % 1440) / 60), mm = mins % 60;
+      return '⏳ باقي ' + (dd ? dd + ' يوم ' : '') + hh + ' ساعة ' + mm + ' دقيقة';
+    }
+  }
+  return '';
+}
+function scRead() {
+  const days = {};
+  document.querySelectorAll('#sc_rows .sc_row').forEach(row => {
+    const d = row.dataset.d;
+    const h12 = scClamp(row.querySelector('.sc_h').value, 1, 12, 12);
+    const m = scClamp(row.querySelector('.sc_m').value, 0, 59, 0);
+    const pm = row.querySelector('.sc_ap').value === 'pm';
+    days[d] = { on: row.querySelector('.sc_on').checked, h: (h12 % 12) + (pm ? 12 : 0), m: m, mins: (scState.days && scState.days[d] && scState.days[d].mins) || 0, yt: row.querySelector('.sc_yt').checked, fb: row.querySelector('.sc_fb').checked, tt: row.querySelector('.sc_tt').checked };
+  });
+  scState = { days: days };
+  document.querySelectorAll('#sc_rows .sc_row').forEach(row => {
+    const e = days[row.dataset.d];
+    row.classList.toggle('on', e.on);
+    row.querySelector('.sc_left').textContent = e.on ? scLeftText(parseInt(row.dataset.d, 10), e.h, e.m) : '';
+  });
+}
+function scRender() {
+  const box = $('sc_rows');
+  box.innerHTML = '';
+  for (let d = 0; d < 7; d++) {
+    const e = scState.days[String(d)];
+    const h12 = (e.h % 12) || 12, pm = e.h >= 12;
+    const row = document.createElement('div');
+    row.className = 'sc_row';
+    row.dataset.d = String(d);
+    row.innerHTML =
+      '<div class="sc_top"><b>' + SC_DAYS[d] + '</b>' +
+      '<label><input type="checkbox" class="sc_on"' + (e.on ? ' checked' : '') + '> تشغيل</label></div>' +
+      '<div class="sc_time"><label class="sc_f"><small>الساعة</small><input type="number" class="sc_h" min="1" max="12" inputmode="numeric" value="' + h12 + '"></label>' +
+      '<b>:</b><label class="sc_f"><small>الدقيقة</small><input type="number" class="sc_m" min="0" max="59" inputmode="numeric" value="' + String(e.m).padStart(2, '0') + '"></label>' +
+      '<label class="sc_f"><small>ص / م</small><select class="sc_ap"><option value="am"' + (pm ? '' : ' selected') + '>ص</option><option value="pm"' + (pm ? ' selected' : '') + '>م</option></select></label></div>' +
+      '<div class="sc_pf" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:#cfd8ff">' +
+      '<label><input type="checkbox" class="sc_yt"' + (e.yt !== false ? ' checked' : '') + '> يوتيوب</label>' +
+      '<label><input type="checkbox" class="sc_fb"' + (e.fb ? ' checked' : '') + '> فيسبوك</label>' +
+      '<label><input type="checkbox" class="sc_tt"' + (e.tt ? ' checked' : '') + '> تيك توك</label></div>' +
+      '<div class="sc_left"></div>';
+    box.appendChild(row);
+  }
+  scRead();
+}
+async function scCrondWarn() {
+  try {
+    const s = await api('/api/schedule');
+    if (!s.crond) $('sc_msg').textContent = '⚠️ خدمة crond متوقفة، الجدولة لن تعمل. نفّذ في Termux: crond';
+  } catch (e) {}
+}
+$('sc_rows').addEventListener('input', scRead);
+$('sc_rows').addEventListener('change', scRead);
+$('sc_open').onclick = async () => {
+  $('sc_ov').style.display = 'flex';
+  $('sc_msg').style.color = '#9be08a';
+  $('sc_msg').textContent = 'جاري التحميل...';
+  try {
+    const r = await api('/api/sched_get');
+    const days = {};
+    for (let d = 0; d < 7; d++) {
+      const e = (r.days || {})[String(d)] || {};
+      days[String(d)] = { on: !!e.on, h: scClamp(e.h, 0, 23, 22), m: scClamp(e.m, 0, 59, 0), mins: parseFloat(e.mins) || 0, yt: e.yt !== false, fb: !!e.fb, tt: !!e.tt };
+    }
+    scState = { days: days };
+    scRender();
+    $('sc_msg').textContent = '';
+    scCrondWarn();
+  } catch (e) {
+    $('sc_msg').style.color = '#ff8a80';
+    $('sc_msg').textContent = 'تعذر قراءة الجدولة';
+  }
+};
+$('sc_save').onclick = async () => {
+  scRead();
+  $('sc_msg').style.color = '#9be08a';
+  $('sc_msg').textContent = 'جاري الحفظ...';
+  try {
+    scAddMins();
+    const r = await api('/api/sched_set', scState);
+    if (r.error) { $('sc_msg').style.color = '#ff8a80'; $('sc_msg').textContent = r.error; return; }
+    $('sc_msg').textContent = '✅ تم حفظ الجدولة';
+    loadSched();
+    scCrondWarn();
+  } catch (e) {
+    $('sc_msg').style.color = '#ff8a80';
+    $('sc_msg').textContent = 'تعذر الحفظ';
+  }
+};
+$('sc_close').onclick = () => { $('sc_ov').style.display = 'none'; };
+$('sc_ov').onclick = (ev) => { if (ev.target === $('sc_ov')) $('sc_ov').style.display = 'none'; };
+
+/* ---------- جدولة القرآن ---------- */
+function qsRead() {
+  const days = {};
+  document.querySelectorAll('#qs_rows .sc_row').forEach(row => {
+    const h12 = scClamp(row.querySelector('.sc_h').value, 1, 12, 12);
+    const m = scClamp(row.querySelector('.sc_m').value, 0, 59, 0);
+    const pm = row.querySelector('.sc_ap').value === 'pm';
+    const e = { on: row.querySelector('.sc_on').checked, h: (h12 % 12) + (pm ? 12 : 0), m: m, mins: parseFloat((row.querySelector('.sc_mins') || {}).value) || 0, save: row.querySelector('.sc_sv').checked, fb: row.querySelector('.sc_fb').checked, yt: row.querySelector('.sc_yt').checked, tt: row.querySelector('.sc_tt').checked };
+    days[row.dataset.d] = e;
+    row.classList.toggle('on', e.on);
+    row.querySelector('.sc_left').textContent = e.on ? scLeftText(parseInt(row.dataset.d, 10), e.h, e.m) : '';
+  });
+  return days;
+}
+function qsRender(saved) {
+  const box = $('qs_rows');
+  box.innerHTML = '';
+  for (let d = 0; d < 7; d++) {
+    const e = (saved || {})[String(d)] || { on: false, h: 18, m: 0 };
+    const pm = e.h >= 12;
+    const row = document.createElement('div');
+    row.className = 'sc_row';
+    row.dataset.d = String(d);
+    row.innerHTML =
+      '<div class="sc_top"><b>' + SC_DAYS[d] + '</b>' +
+      '<label><input type="checkbox" class="sc_on"' + (e.on ? ' checked' : '') + '> تشغيل</label></div>' +
+      '<div class="sc_time"><label class="sc_f"><small>الساعة</small><input type="number" class="sc_h" min="1" max="12" value="' + ((e.h % 12) || 12) + '"></label>' +
+      '<b>:</b><label class="sc_f"><small>الدقيقة</small><input type="number" class="sc_m" min="0" max="59" value="' + String(e.m).padStart(2, '0') + '"></label>' +
+      '<label class="sc_f"><small>ص / م</small><select class="sc_ap"><option value="am"' + (pm ? '' : ' selected') + '>ص</option><option value="pm"' + (pm ? ' selected' : '') + '>م</option></select></label></div>' +
+      '<div class="sc_left"></div>';
+    row.insertAdjacentHTML('beforeend', '<div style="margin-top:8px;font-size:13px;color:#e8d48b">مدة الفيديو (دقائق) <input type="number" class="sc_mins" min="0" max="30" step="0.5" value="' + (e.mins || 0) + '" style="width:70px;padding:8px;border-radius:10px;background:#0f1422;color:#fff;border:1px solid #3a4a7a;text-align:center"> <small>0 = حسب عدد الآيات</small></div>');
+    const g = window.QS_G || {}; const pf = k => (k in e) ? !!e[k] : (k === 'save' ? g.save !== false : !!g[k]);
+    row.insertAdjacentHTML('beforeend', '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' + [['sv', 'save', '💾 جهاز'], ['fb', 'fb', 'فيسبوك'], ['yt', 'yt', 'يوتيوب'], ['tt', 'tt', 'تيك توك']].map(x => '<label><input type="checkbox" class="sc_' + x[0] + '"' + (pf(x[1]) ? ' checked' : '') + '> ' + x[2] + '</label>').join('') + '</div>');
+    box.appendChild(row);
+  }
+  qsRead();
+}
+QN.forEach((n, i) => { const o = document.createElement('option'); o.value = i + 1; o.textContent = (i + 1) + ' - ' + n; $('qs_s').appendChild(o); });
+$('qs_rows').addEventListener('input', qsRead);
+$('qs_rows').addEventListener('change', qsRead);
+$('qs_open').onclick = async () => {
+    await qRecordingsReady;
+  const box = $('qs_box');
+  if (box.style.display !== 'none') { box.style.display = 'none'; return; }
+  try {
+    const r = await api('/api/qsched_get');
+    if (r.surah) {
+      $('qs_s').value = r.surah; $('qs_a').value = r.ayah; $('qs_n').value = r.count; if (!$('q_r').value) qSetRecording(r.reciter);
+      if ($('qs_rand')) $('qs_rand').checked = !!r.random; window.QS_G = { save: r.save, fb: r.fb, yt: r.yt, tt: r.tt };
+    }
+    if (!$('qs_rand')) { $('qs_rows').insertAdjacentHTML('beforebegin', '<label style="display:block;margin:10px 0;color:#f6e7b0"><input type="checkbox" id="qs_rand"> 🎲 اختيار عشوائي (شيخ وسورة وآيات بدون تكرار)</label>'); if (r.random) $('qs_rand').checked = true; }
+    qsRender(r.days);
+    $('qs_msg').textContent = r.crond ? '' : '⚠️ خدمة crond متوقفة، الجدولة لن تعمل. نفّذ في Termux: crond';
+    box.style.display = 'block';
+  } catch (e) { alert('تعذر قراءة جدولة القرآن'); }
+};
+function qsAny(k) { return Object.values(qsRead()).some(x => x.on && x[k]); }
+$('qs_save').onclick = async () => {
+  const body = { surah: $('qs_s').value, ayah: $('qs_a').value, count: $('qs_n').value, reciter: $('q_r').value,
+    save: qsAny('save'), fb: qsAny('fb'), yt: qsAny('yt'), tt: qsAny('tt'), random: !!($('qs_rand') || {}).checked, days: qsRead() };
+  if (!body.random && !body.reciter) { $('qs_msg').style.color = '#ff8a80'; $('qs_msg').textContent = '❌ اختر القارئ من تبويب القرآن، أو فعّل الاختيار العشوائي'; return; }
+  const pl = [body.fb ? 'فيسبوك' : '', body.yt ? 'يوتيوب (عام)' : '', body.tt ? 'تيك توك (مسودة)' : ''].filter(Boolean);
+  if (pl.length && !confirm('هينشر تلقائياً في المواعيد دي من غير مراجعة على: ' + pl.join('، ') + ' — متأكد؟')) return;
+  try {
+    const r = await api('/api/qsched_set', body);
+    $('qs_msg').style.color = r.error ? '#ff8a80' : '#9be08a';
+    $('qs_msg').textContent = r.error || '✅ تم حفظ جدولة القرآن';
+  } catch (e) { $('qs_msg').textContent = 'تعذر الحفظ'; }
+};
+
+/* ---------- تسميات خانات الجدولة + مدة الفيديو للجدولة العادية ---------- */
+function scAddMins() {
+  document.querySelectorAll('#sc_rows .sc_row').forEach(row => {
+    const inp = row.querySelector('.sc_mins');
+    if (inp && typeof scState !== 'undefined' && scState && scState.days && scState.days[row.dataset.d]) {
+      scState.days[row.dataset.d].mins = parseFloat(inp.value) || 0;
+    }
+  });
+}
+(function () {
+  const st = document.createElement('style');
+  st.textContent = '.sc_f{display:inline-flex;flex-direction:column;align-items:center;gap:3px;margin:0 3px}' +
+    '.sc_f small{font-size:11px;color:#9aa3b8;white-space:nowrap}' +
+    '.sc_time{align-items:flex-end!important}.sc_time>b{padding-bottom:10px}';
+  document.head.appendChild(st);
+  const LBL = { sc_h: 'الساعة', sc_m: 'الدقيقة', sc_ap: 'ص / م' };
+  let busy = false;
+  function decorate(box, withMins) {
+    if (busy) return;
+    busy = true;
+    try {
+      box.querySelectorAll('.sc_row').forEach(row => {
+        Object.keys(LBL).forEach(c => {
+          const el = row.querySelector('.' + c);
+          if (el && !(el.parentNode.classList && el.parentNode.classList.contains('sc_f'))) {
+            const w = document.createElement('label');
+            w.className = 'sc_f';
+            const t = document.createElement('small');
+            t.textContent = LBL[c];
+            el.parentNode.insertBefore(w, el);
+            w.appendChild(t);
+            w.appendChild(el);
+          }
+        });
+        if (withMins && !row.querySelector('.sc_mins')) {
+          const sd = (typeof scState !== 'undefined' && scState && scState.days) ? scState.days : {};
+          const e = sd[row.dataset.d] || {};
+          row.insertAdjacentHTML('beforeend',
+            '<div style="margin-top:8px;font-size:13px;color:#cfd8dc">مدة الفيديو (دقائق) ' +
+            '<input type="number" class="sc_mins" min="0" max="60" step="0.5" value="' + (e.mins || 0) +
+            '" style="width:70px;padding:8px;border-radius:10px;background:#0f1422;color:#fff;border:1px solid #3a4a7a;text-align:center"> ' +
+            '<small>0 = حسب إعدادات اللوحة</small></div>');
+        }
+      });
+    } finally { busy = false; }
+  }
+  [['sc_rows', true], ['qs_rows', false]].forEach(p => {
+    const box = document.getElementById(p[0]);
+    if (!box) return;
+    new MutationObserver(() => decorate(box, p[1])).observe(box, { childList: true, subtree: true });
+    decorate(box, p[1]);
+  });
+})();
+
+setMode('auto');
+refresh();
+</script>
+
+<style id="adhkarcss">
+.adk_ov{position:fixed;inset:0;z-index:9998;overflow:auto;padding:14px;background:linear-gradient(145deg,#071d2a,#101a35 60%,#21152c);color:#f4f7fb;font-family:inherit}
+.adk_wrap{max-width:850px;margin:auto}
+.adk_top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.adk_top h2{margin:0;color:#f4d27b;font-size:22px}
+.adk_x,.adk_btn{border:1px solid #45647d;border-radius:12px;padding:11px 14px;background:#18364a;color:white;font-size:15px}
+.adk_btn.primary{background:#176b61;border-color:#4bbaa0}
+.adk_btn:disabled{opacity:.45}
+.adk_nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.adk_panel,.adk_card{background:#102b3d;border:1px solid #31536a;border-radius:16px;padding:14px;margin:10px 0}
+.adk_panel h3{margin:0 0 12px;color:#f4d27b;font-size:18px}
+.adk_notice{background:#263a2d;border:1px solid #63845c;border-radius:12px;padding:12px;line-height:1.8;margin:10px 0}
+.adk_field{display:block;width:100%;box-sizing:border-box;background:#091d2d;color:white;border:1px solid #42647b;border-radius:10px;padding:12px;font-size:16px;margin:7px 0}
+.adk_card{display:flex;gap:10px;align-items:flex-start}
+.adk_card input{width:20px;height:20px;flex-shrink:0}
+.adk_card .adk_txt{white-space:pre-wrap;line-height:1.9;overflow-wrap:anywhere}
+.adk_meta{color:#b8c9d7;font-size:12px;margin-top:7px}
+.adk_actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.adk_status{background:#0a2030;border:1px solid #36566b;border-radius:12px;padding:12px;line-height:1.8;margin:10px 0;overflow-wrap:anywhere}
+.adk_log{white-space:pre-wrap;direction:ltr;text-align:left;max-height:190px;overflow:auto;background:#050e17;color:#d5e5ed;padding:12px;border-radius:10px;font-size:12px}
+.adk_day{background:#102b3d;border:1px solid #31536a;border-radius:14px;padding:12px;margin:10px 0}
+.adk_day h3{color:#f4d27b;margin:0 0 10px}
+.adk_slot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid #29465a;padding:10px 0}
+.adk_slot input[type=time]{min-width:112px}
+.adk_slot input[type=checkbox]{width:20px;height:20px}
+.adk_slot .adk_info{flex:1;min-width:120px;line-height:1.7}
+.adk_del{background:#642f39;color:#fff;border:1px solid #a75b65;border-radius:9px;padding:9px 12px}
+.adk_muted{color:#b8c9d7;font-size:13px;line-height:1.8}
+.adk_empty{padding:14px;text-align:center;color:#b8c9d7}
+@media(max-width:520px){.adk_ov{padding:9px}.adk_top h2{font-size:19px}.adk_btn,.adk_x{font-size:14px;padding:10px}.adk_slot{gap:6px}}
+</style>
+<script id="adhkarjs">
+(function(){
+"use strict";
+try{
+var DAYS=[[5,"السبت"],[6,"الأحد"],[0,"الاثنين"],[1,"الثلاثاء"],[2,"الأربعاء"],[3,"الخميس"],[4,"الجمعة"]];
+var S=null,CATS=[],ov=null,selected=null,itemsCache=[],pollTimer=null,jobBusy=false;
+function node(tag,cls,txt){
+ var e=document.createElement(tag);
+ if(cls)e.className=cls;
+ if(txt!==undefined&&txt!==null)e.textContent=String(txt);
+ return e;
+}
+function request(url,opts){
+ return fetch(url,opts||{}).then(function(r){
+  return r.json().then(function(j){
+   if(!r.ok||j.error)throw Error(j.error||"فشل الطلب");
+   return j;
+  });
+ });
+}
+function save(){
+ return request("/api/adhkar_set",{
+  method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify(S)
+ });
+}
+function cname(i){
+ for(var k=0;k<CATS.length;k++)if(Number(CATS[k].i)===Number(i))return CATS[k].n;
+ return "تصنيف "+i;
+}
+function close(){
+ if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
+ if(ov){ov.remove();ov=null;}
+}
+function button(parent,label,fn,cls){
+ var b=node("button",cls||"adk_btn",label);
+ b.type="button";b.onclick=fn;parent.appendChild(b);return b;
+}
+function heading(title){
+ ov.textContent="";
+ var wrap=node("div","adk_wrap");
+ var top=node("div","adk_top");
+ top.appendChild(node("h2","","🌙 مركز الأذكار"));
+ button(top,"إغلاق ✕",close,"adk_x");
+ wrap.appendChild(top);
+ var nav=node("div","adk_nav");
+ button(nav,"📚 المكتبة والتوليد",library,"adk_btn");
+ button(nav,"📅 الجدولة الأسبوعية",function(){schedule(selected);},"adk_btn");
+ wrap.appendChild(nav);
+ wrap.appendChild(node("h3","",""+title));
+ ov.appendChild(wrap);
+ return wrap;
+}
+function library(){
+ if(!ov)return;
+ var wrap=heading("المكتبة والتوليد");
+ var notice=node("div","adk_notice","التوليد والحفظ محليان فقط. لا يوجد نشر تلقائي على فيسبوك أو يوتيوب أو تيك توك.");
+ wrap.appendChild(notice);
+
+ var cat=node("select","adk_field");
+ CATS.forEach(function(c){
+  var o=node("option","",c.n);o.value=c.i;cat.appendChild(o);
+ });
+ cat.value=selected?String(selected.cat):"1";
+ wrap.appendChild(cat);
+
+ var search=node("input","adk_field");
+ search.type="search";search.placeholder="ابحث عن ذكر...";
+ wrap.appendChild(search);
+
+ var list=node("div","");
+ wrap.appendChild(list);
+
+ var status=node("div","adk_status","جارٍ تجهيز حالة التوليد...");
+ wrap.appendChild(status);
+ var logView=node("pre","adk_log","");
+ wrap.appendChild(logView);
+
+ var actions=node("div","adk_actions");
+ var gen=button(actions,"🎬 توليد وحفظ محلي",generate,"adk_btn primary");
+ var add=button(actions,"📅 إضافة المحدد للجدول",function(){
+  if(!selected){alert("اختر ذكرًا أولًا");return;}
+  schedule(selected);
+ },"adk_btn");
+ wrap.appendChild(actions);
+
+ function render(){
+  list.textContent="";
+  var q=search.value.trim().toLowerCase();
+  var found=itemsCache.filter(function(x){
+   return !q||String(x.text||"").toLowerCase().indexOf(q)>=0;
+  });
+  if(!found.length){list.appendChild(node("div","adk_empty","لا توجد نتائج مطابقة"));return;}
+  found.forEach(function(item){
+   var card=node("div","adk_card");
+   var pick=node("input","");
+   pick.type="radio";pick.name="adk_pick";
+   pick.checked=!!selected&&Number(selected.cat)===Number(cat.value)&&Number(selected.id)===Number(item.id);
+   pick.onchange=function(){
+    selected={cat:Number(cat.value),id:Number(item.id),text:item.text,count:item.count};
+    render();
+   };
+   card.appendChild(pick);
+   var content=node("div","");
+   content.appendChild(node("div","adk_txt",item.text));
+   content.appendChild(node("div","adk_meta","التكرار: "+item.count+" · رقم الذكر: "+item.id));
+   card.appendChild(content);
+   list.appendChild(card);
+  });
+ }
+ function loadItems(){
+  selected=null;itemsCache=[];list.textContent="جارٍ تحميل الأذكار...";
+  request("/api/adhkar_items?cat="+encodeURIComponent(cat.value)).then(function(d){
+   itemsCache=d.items||[];render();
+  }).catch(function(e){list.textContent="تعذر تحميل المكتبة: "+e.message;});
+ }
+ function refreshJob(){
+  request("/api/adhkar_job").then(function(j){
+   logView.textContent=j.log||"لا يوجد سجل بعد";
+   if(j.result==="running"){
+    status.textContent="⏳ التوليد جارٍ محليًا · الزمن المنقضي: "+(j.elapsed||0)+" ثانية";
+    gen.disabled=true;jobBusy=true;
+    if(!pollTimer)pollTimer=setInterval(refreshJob,1500);
+   }else{
+    jobBusy=false;gen.disabled=Number(cat.value)!==1;
+    if(j.result==="done")status.textContent="✅ اكتمل التوليد والحفظ المحلي";
+    else if(j.result==="error")status.textContent="❌ فشل التوليد · رمز الخروج: "+j.exit_code;
+    else status.textContent="لا توجد مهمة توليد قيد التشغيل";
+    if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
+   }
+  }).catch(function(e){status.textContent="تعذر قراءة حالة المهمة: "+e.message;});
+ }
+ function generate(){
+  if(!selected){alert("اختر ذكرًا أولًا");return;}
+  if(Number(selected.cat)!==1){
+   status.textContent="التسجيل المحلي المتاح مخصص لأذكار النوم فقط.";
+   return;
+  }
+  if(jobBusy)return;
+  gen.disabled=true;
+  request("/api/adhkar_generate",{
+   method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({cat:selected.cat,dhikr:selected.id})
+  }).then(function(){
+   status.textContent="بدأ التوليد المحلي...";
+   refreshJob();
+  }).catch(function(e){
+   gen.disabled=false;status.textContent=e.message;
+  });
+ }
+ cat.onchange=function(){
+  selected=null;
+  loadItems();
+  gen.disabled=Number(cat.value)!==1||jobBusy;
+  if(Number(cat.value)!==1)status.textContent="التسجيل المتاح حاليًا مخصص لأذكار النوم فقط.";
+ };
+ search.oninput=render;
+ loadItems();refreshJob();
+}
+function schedule(preset){
+ if(!ov)return;
+ var wrap=heading("الجدولة الأسبوعية");
+ var notice=node("div","adk_notice","المواعيد محفوظة كما هي. التشغيل لا يبدأ إلا بزر التشغيل، والإيقاف يمنع بدء مواعيد جديدة. النشر التلقائي معطّل.");
+ wrap.appendChild(notice);
+
+ var control=node("div","adk_panel");
+ control.appendChild(node("h3","","التحكم في الجدولة"));
+ var schedStatus=node("div","adk_status","جارٍ قراءة حالة الجدولة...");
+ control.appendChild(schedStatus);
+
+ function refreshScheduler(){
+  request("/api/adhkar_scheduler_status").then(function(x){
+   if(x.enabled){
+    schedStatus.textContent="🟢 الجدولة تعمل · فحص كل دقيقة"+
+      (x.last_check?" · آخر فحص: "+x.last_check:"");
+   }else if(x.worker_running){
+    schedStatus.textContent="⏸ تم طلب الإيقاف · العملية الحالية تنتهي قبل التوقف";
+   }else{
+    schedStatus.textContent="⚪ الجدولة متوقفة";
+   }
+   if(x.last_error)schedStatus.textContent+=" · خطأ: "+x.last_error;
+   if(x.last_exit!==null&&x.last_exit!==undefined&&x.last_exit!==0)
+    schedStatus.textContent+=" · رمز آخر تشغيل: "+x.last_exit;
+   startBtn.disabled=!!x.enabled||!!x.worker_running;
+   stopBtn.disabled=!x.enabled;
+  }).catch(function(e){
+   schedStatus.textContent="تعذر قراءة حالة الجدولة: "+e.message;
+  });
+ }
+
+ var schedActions=node("div","adk_actions");
+ var startBtn=button(schedActions,"▶ تشغيل الجدولة",function(){
+  startBtn.disabled=true;
+  request("/api/adhkar_scheduler_start",{
+   method:"POST",headers:{"Content-Type":"application/json"},body:"{}"
+  }).then(function(){refreshScheduler();})
+   .catch(function(e){alert(e.message);refreshScheduler();});
+ },"adk_btn primary");
+ var stopBtn=button(schedActions,"⏸ إيقاف الجدولة",function(){
+  stopBtn.disabled=true;
+  request("/api/adhkar_scheduler_stop",{
+   method:"POST",headers:{"Content-Type":"application/json"},body:"{}"
+  }).then(function(){refreshScheduler();})
+   .catch(function(e){alert(e.message);refreshScheduler();});
+ },"adk_btn");
+ control.appendChild(schedActions);
+ wrap.appendChild(control);
+ refreshScheduler();
+
+ if(preset){
+  var addbox=node("div","adk_panel");
+  addbox.appendChild(node("h3","","إضافة موعد للذكر المحدد"));
+  addbox.appendChild(node("div","adk_muted",cname(preset.cat)+" · "+preset.text));
+  if(Number(preset.cat)===1){
+   var day=node("select","adk_field");
+   DAYS.forEach(function(d){
+    var o=node("option","",d[1]);o.value=d[0];day.appendChild(o);
+   });
+   var tm=node("input","adk_field");tm.type="time";tm.value="08:00";
+   addbox.appendChild(day);addbox.appendChild(tm);
+   button(addbox,"إضافة الموعد",function(){
+    if(!tm.value){alert("حدد وقت الموعد");return;}
+    var key=String(day.value),rows=S.days[key]||[];
+    if(rows.some(function(x){return x.t===tm.value;})){
+     alert("يوجد موعد في نفس الوقت بهذا اليوم");return;
+    }
+    rows.push({t:tm.value,c:Number(preset.cat),id:Number(preset.id),on:true});
+    S.days[key]=rows;
+    save().then(function(){alert("تم حفظ الموعد");schedule(preset);})
+     .catch(function(e){alert("تعذر الحفظ: "+e.message);});
+   },"adk_btn primary");
+  }else{
+   addbox.appendChild(node("div","adk_muted","إضافة ذكر محدد للجدول متاحة حاليًا لتصنيف أذكار النوم فقط بسبب مصدر التسجيل المحلي."));
+  }
+  wrap.appendChild(addbox);
+ }else{
+  wrap.appendChild(node("div","adk_muted","لإضافة موعد جديد، اختر ذكرًا من المكتبة أولًا."));
+ }
+
+ DAYS.forEach(function(d){
+  var key=String(d[0]),rows=S.days[key]||[];
+  var section=node("div","adk_day");
+  section.appendChild(node("h3","",d[1]+" · "+rows.length+" موعد"));
+  if(!rows.length)section.appendChild(node("div","adk_empty","لا توجد مواعيد"));
+  rows.forEach(function(z,ix){
+   var line=node("div","adk_slot");
+   var tm=node("input","adk_field");tm.type="time";tm.value=z.t;
+   tm.style.width="125px";tm.onchange=function(){if(tm.value)z.t=tm.value;};
+   line.appendChild(tm);
+
+   var info=node("div","adk_info");
+   info.appendChild(node("div","",cname(z.c)));
+   info.appendChild(node("div","adk_meta",z.id!==undefined&&z.id!==null?"ذكر محدد · رقم "+z.id:"كل أذكار التصنيف"));
+   line.appendChild(info);
+
+   var lab=node("label","adk_muted","مفعّل");
+   var cb=node("input","");cb.type="checkbox";cb.checked=!!z.on;
+   cb.onchange=function(){z.on=cb.checked;};
+   lab.prepend(cb);line.appendChild(lab);
+
+   button(line,"حذف",function(){
+    if(!confirm("حذف هذا الموعد؟"))return;
+    rows.splice(ix,1);S.days[key]=rows;
+    save().then(function(){schedule(preset);})
+     .catch(function(e){alert("تعذر الحفظ: "+e.message);});
+   },"adk_del");
+   section.appendChild(line);
+  });
+  wrap.appendChild(section);
+ });
+
+ button(wrap,"💾 حفظ كل تعديلات الجدول",function(){
+  save().then(function(){alert("تم حفظ الجدول بالكامل");})
+   .catch(function(e){alert("تعذر الحفظ: "+e.message);});
+ },"adk_btn primary");
+}
+function open(){
+ request("/api/adhkar_get").then(function(r){
+  S=r.sched;CATS=r.cats||[];
+  if(!S||!S.days)throw Error("بيانات الجدول غير مكتملة");
+  for(var i=0;i<7;i++)if(!Array.isArray(S.days[String(i)]))S.days[String(i)]=[];
+  if(typeof S.fb==="undefined")S.fb=true;
+  if(typeof S.save==="undefined")S.save=true;
+  ov=node("div","adk_ov");document.body.appendChild(ov);
+  library();
+ }).catch(function(e){alert("تعذر فتح مركز الأذكار: "+e.message);});
+}
+var q=document.getElementById("sg_q");
+var host=q?q.parentNode:document.getElementById("t_sched");
+if(host){
+ var openBtn=node("button",q?q.className:"","🌙 مركز الأذكار\nالمكتبة والتوليد والجدولة");
+ openBtn.type="button";openBtn.onclick=open;host.appendChild(openBtn);
+}
+}catch(e){console.error("Adhkar center:",e);alert("تعذر تشغيل مركز الأذكار: "+e.message);}
+})();
+</script>
+<script id="adk_open_new">
+(function(){
+  var found = false;
+  function inOverlay(e){ while(e){ if(e.classList && (e.classList.contains('adk_ov') || e.classList.contains('adk_md'))) return true; e = e.parentNode; } return false; }
+  function go(ev){ if(ev){ ev.preventDefault(); ev.stopPropagation(); } location.href = '/adhkar?v=' + Date.now(); }
+  function fix(){
+    var bs = document.querySelectorAll('button, a');
+    for (var i = 0; i < bs.length; i++){
+      var b = bs[i];
+      if (b.getAttribute('data-adk-new') || inOverlay(b)) continue;
+      if ((b.textContent || '').indexOf('الأذكار') < 0 || b.querySelector('button')) continue;
+      var nb = b.cloneNode(true);
+      nb.setAttribute('data-adk-new', '1');
+      nb.onclick = go;
+      b.parentNode.replaceChild(nb, b);
+      found = true;
+    }
+  }
+  function fab(){
+    if (found || document.getElementById('adk_fab')) return;
+    var f = document.createElement('button');
+    f.id = 'adk_fab';
+    f.textContent = '🌙 مركز الأذكار';
+    f.style.cssText = 'position:fixed;left:14px;bottom:14px;z-index:9990;padding:12px 16px;border:1px solid #d4af37;border-radius:14px;background:#0d2236;color:#f1d37a;font-size:16px;font-family:inherit';
+    f.onclick = go;
+    document.body.appendChild(f);
+  }
+  window.addEventListener('load', function(){ fix(); setTimeout(fix, 800); setTimeout(function(){ fix(); fab(); }, 2500); });
+})();
+</script>
+
+</body>
+</html>
+"""
+
+if __name__ == "__main__":
+    print(f"🚀 اللوحة شغالة على: http://127.0.0.1:{PORT}")
+    try:
+        subprocess.run(
+            ["true"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    except Exception:
+        pass
+    Server(("127.0.0.1", PORT), Handler).serve_forever()
+
+# fixquran-v1
+
+# fixquran-v2
+
+# fixquran-v4
+
+# fixquran-v5

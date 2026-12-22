@@ -1,0 +1,306 @@
+"""uploaders.py — منطق الرفع الموحد لكل المنصات.
+
+كل دالة تتبع نفس العقد:
+  - تضع علم *_uncertain قبل بدء الطلب.
+  - تمسحه فقط عند نجاح مؤكد أو رفض نهائي.
+  - تحفظ الحالة عبر st (dict) و save_callback.
+  - ترفع QuotaStop عند استنفاد الحصة.
+"""
+import json
+import os
+import time
+
+import requests
+
+
+# استيراد الدوال المساعدة من candidate (عشان مفيش تكرار)
+from auto_video_candidate import (
+    CFG, BASE, WORK, GEMINI_MODEL,
+    QuotaStop, PermanentError, GeminiTransientError,
+    _yt_headers, _find_uploaded, build_desc, save as _save_state,
+)
+
+
+from av.upload_base import (
+    persist as _save,
+    mark_uncertain as _mark_uncertain,
+    clear_uncertain as _clear_uncertain,
+)
+
+
+
+
+
+# ---------- YouTube ----------
+
+def upload_youtube(job, path, st=None, save_callback=None, build_desc_fn=None):
+    """رفع فيديو على يوتيوب. بيرفع QuotaStop لو الحصة خلصت، PermanentError لو رفض نهائي."""
+    if build_desc_fn is None:
+        build_desc_fn = build_desc
+    h = _yt_headers()
+    privacy = str(CFG.get("privacy", "public")).lower()
+    if privacy not in ("public", "private", "unlisted"):
+        privacy = "public"
+    meta = {"snippet": {"title": job["title"][:100],
+                        "description": build_desc_fn(job, "yt"),
+                        "tags": job.get("tags", [])[:15],
+                        "defaultLanguage": "ar", "defaultAudioLanguage": "ar",
+                        "categoryId": "27"},
+            "status": {"privacyStatus": privacy,
+                       "selfDeclaredMadeForKids": False,
+                       "containsSyntheticMedia": True}}
+    size = os.path.getsize(path)
+    _mark_uncertain(job, "yt_upload_uncertain", st, save_callback)
+    try:
+        init = requests.post(
+            "https://www.googleapis.com/upload/youtube/v3/videos",
+            params={"uploadType": "resumable", "part": "snippet,status"},
+            headers={**h, "X-Upload-Content-Type": "video/mp4",
+                     "X-Upload-Content-Length": str(size)},
+            json=meta, timeout=60)
+        if init.status_code in (403, 429):
+            _clear_uncertain(job, "yt_upload_uncertain", st, save_callback)
+            raise QuotaStop("YouTube quota")
+        init.raise_for_status()
+        location = init.headers.get("Location")
+        if not location:
+            return None
+        with open(path, "rb") as f:
+            r = requests.put(location, data=f,
+                             headers={"Content-Type": "video/mp4"}, timeout=3600)
+        if r.status_code in (403, 429):
+            _clear_uncertain(job, "yt_upload_uncertain", st, save_callback)
+            raise QuotaStop("YouTube quota")
+        r.raise_for_status()
+        try:
+            vid = r.json().get("id")
+        except Exception:
+            vid = _find_uploaded(h, job["title"])
+        if not vid:
+            print("WARNING: upload finished but id unknown; verify YouTube Studio")
+            return None
+        job["video_id"] = vid
+        _clear_uncertain(job, "yt_upload_uncertain", st, save_callback)
+        print("Uploaded:", vid)
+        return vid
+    except QuotaStop:
+        raise
+    except requests.HTTPError as e:
+        response = getattr(e, "response", None)
+        code = getattr(response, "status_code", None)
+        if code is not None and 400 <= code < 500 and code not in (408, 425, 429):
+            _clear_uncertain(job, "yt_upload_uncertain", st, save_callback)
+        raise
+
+
+# ---------- Facebook ----------
+
+def _fb_thumb_path(job):
+    """صورة غلاف فيسبوك من السكريبت الرئيسي (من غير import جديد) أو None."""
+    try:
+        import sys
+        for name in ("auto_video_candidate", "__main__"):
+            m = sys.modules.get(name)
+            fn = getattr(m, "make_thumb_fb", None) if m else None
+            if fn:
+                p = fn(job)
+                if p and os.path.isfile(p) and os.path.getsize(p) > 0:
+                    return p
+                return None
+    except Exception as e:
+        print("FB thumb skipped:", repr(e)[:100])
+    return None
+
+
+def upload_facebook(job, video_path, st=None, save_callback=None, build_desc_fn=None):
+    if build_desc_fn is None:
+        build_desc_fn = build_desc
+    page_id = CFG.get("fb_page_id")
+    page_token = CFG.get("fb_page_token")
+    if not page_id or not page_token:
+        print("تخطي فيسبوك: بيانات الصفحة غير موجودة")
+        return None
+    url = f"https://graph.facebook.com/v20.0/{page_id}/videos"
+    _mark_uncertain(job, "fb_upload_uncertain", st, save_callback)
+    try:
+        _tp = _fb_thumb_path(job)
+        response = None
+        for _use_thumb in ((True, False) if _tp else (False,)):
+            with open(video_path, "rb") as video_file:
+                files = {"source": (os.path.basename(video_path), video_file, "video/mp4")}
+                if _use_thumb:
+                    with open(_tp, "rb") as _tf:
+                        files["thumb"] = ("thumb.jpg", _tf.read(), "image/jpeg")
+                data = {"title": str(job.get("title", ""))[:250],
+                        "description": build_desc_fn(job, "fb"), "access_token": page_token}
+                response = requests.post(url, data=data, files=files, timeout=3600)
+            if not (_use_thumb and 400 <= response.status_code < 500
+                    and response.status_code not in (408, 425, 429)):
+                break
+            print("Facebook rejected the thumbnail; retrying without it:", response.status_code)
+        if 400 <= response.status_code < 500:
+            if response.status_code not in (408, 425, 429):
+                _clear_uncertain(job, "fb_upload_uncertain", st, save_callback)
+            print("Facebook rejection/uncertain response:", response.status_code)
+            return None
+        if response.status_code >= 500:
+            print("Facebook server error:", response.status_code)
+            return None
+        video_id = response.json().get("id")
+        if not video_id:
+            print("Facebook response missing video ID")
+            return None
+        job["fb_video_id"] = video_id
+        _clear_uncertain(job, "fb_upload_uncertain", st, save_callback)
+        print("Facebook uploaded:", video_id)
+        return video_id
+    except Exception as e:
+        print("Facebook upload uncertain:", repr(e)[:150])
+        return None
+
+
+# ---------- TikTok ----------
+
+def upload_tiktok(job, video_path, st=None, save_callback=None, build_desc_fn=None):
+    if build_desc_fn is None:
+        build_desc_fn = build_desc
+    import subprocess
+    import sys
+    print("📤 جاري رفع الفيديو على تيك توك...", flush=True)
+    _mark_uncertain(job, "tiktok_upload_uncertain", st, save_callback)
+    try:
+        args = [sys.executable, "-u", os.path.join(BASE, "tiktok_upload.py"), video_path]
+        try:
+            dpath = os.path.join(BASE, "tiktok_desc.txt")
+            txt = (str(job.get("title", "")) + "\n\n" + build_desc_fn(job, "tt")).strip()
+            with open(dpath, "w", encoding="utf-8") as f:
+                f.write(txt)
+            args.append(dpath)
+        except Exception as e:
+            print("تعذر تجهيز وصف تيك توك:", repr(e)[:100])
+        rc = subprocess.run(args, timeout=3600).returncode
+    except Exception as e:
+        _mark_uncertain(job, "tiktok_upload_uncertain", st, save_callback)
+        print("❌ نتيجة رفع تيك توك غير مؤكدة:", repr(e)[:150])
+        return None
+    if rc == 0:
+        job["tiktok_done"] = True
+        _clear_uncertain(job, "tiktok_upload_uncertain", st, save_callback)
+        print("TikTok upload completed")
+    elif rc == 75:
+        _mark_uncertain(job, "tiktok_upload_uncertain", st, save_callback)
+        print("TikTok upload uncertain - automatic retry blocked")
+    else:
+        _clear_uncertain(job, "tiktok_upload_uncertain", st, save_callback)
+        print("❌ TikTok upload rejected, exit code:", rc)
+    _save(st, save_callback)
+    return rc
+
+
+# ---------- Instagram ----------
+
+def upload_instagram(job, video_path, st=None, save_callback=None):
+    """يستخدم الدالة الآمنة من instagram_drive_uploader."""
+    from instagram_drive_uploader import upload_instagram as _ig_upload
+    return _ig_upload(job, video_path, st or {"job": job}, CFG,
+                      save_callback=save_callback or _save_state)
+
+
+
+
+# ---------- Photo Uploads (Quotes) ----------
+
+def upload_facebook_photo(job, image_path, st=None, save_callback=None):
+    """يرفع صورة على فيسبوك كبوست."""
+    page_id = CFG.get("fb_page_id")
+    page_token = CFG.get("fb_page_token")
+    if not page_id or not page_token:
+        print("تخطي صورة فيسبوك: بيانات الصفحة غير موجودة")
+        return None
+    
+    url = f"https://graph.facebook.com/v20.0/{page_id}/photos"
+    try:
+        with open(image_path, "rb") as f:
+            files = {"source": (os.path.basename(image_path), f, "image/jpeg")}
+            data = {
+                "message": job.get("quote_text", "حكمة اليوم"),
+                "access_token": page_token
+            }
+            r = requests.post(url, data=data, files=files, timeout=120)
+        if r.ok:
+            print("✅ Facebook quote photo uploaded:", r.json().get("id"))
+            return r.json().get("id")
+        else:
+            print("❌ Facebook photo upload failed:", r.status_code, r.text[:150])
+    except Exception as e:
+        print("❌ Facebook photo upload error:", repr(e)[:100])
+    return None
+
+
+def upload_instagram_photo(job, image_path, st=None, save_callback=None):
+    """يرفع صورة على إنستجرام كبوست (يحتاج رابط عام مؤقت)."""
+    ig_user_id = CFG.get("ig_user_id")
+    ig_token = CFG.get("page_token")
+    if not ig_user_id or not ig_token:
+        print("تخطي صورة إنستجرام: بيانات الحساب غير موجودة")
+        return None
+        
+    # 1. نرفع الصورة على استضافة مؤقتة (محاولات + احتياطي)
+    import time
+    print("⏳ جاري رفع الصورة على سيرفر مؤقت لإنستجرام...")
+    public_url, errs = None, []
+    hosts = [("https://catbox.moe/user/api.php", {"reqtype": "fileupload"}, "fileToUpload"),
+             ("https://catbox.moe/user/api.php", {"reqtype": "fileupload"}, "fileToUpload"),
+             ("https://litterbox.catbox.moe/resources/internals/api.php", {"reqtype": "fileupload", "time": "72h"}, "fileToUpload"),
+             ("https://0x0.st", {}, "file")]
+    for url, data, field in hosts:
+        try:
+            with open(image_path, "rb") as fh:
+                r_host = requests.post(url, data=data, files={field: fh}, timeout=60,
+                                       headers={"User-Agent": "Mozilla/5.0"})
+            t = r_host.text.strip()
+            if r_host.ok and t.startswith("http"):
+                public_url = t
+                break
+            errs.append("%s: %s %s" % (url.split("/")[2], r_host.status_code, t[:60]))
+        except Exception as e:
+            errs.append("%s: %s" % (url.split("/")[2], repr(e)[:60]))
+        time.sleep(2)
+    if not public_url:
+        print("❌ فشل رفع الصورة لكل الاستضافات:", " | ".join(errs))
+        return None
+
+    # 2. نطلب من إنستجرام ينشئ حاوية للصورة
+    version = str(CFG.get("ig_api_version") or "v20.0").strip()
+    if not version.startswith("v"): version = "v" + version
+    graph = "https://graph.facebook.com/" + version
+    
+    caption = job.get("quote_text", "حكمة اليوم") + "\n\n#تعلم_واكتشف"
+    
+    try:
+        r_media = requests.post(f"{graph}/{ig_user_id}/media", data={
+            "image_url": public_url,
+            "caption": caption,
+            "access_token": ig_token
+        }, timeout=60)
+        if not r_media.ok:
+            print("❌ إنستجرام رفض إنشاء حاوية الصورة:", r_media.text[:150])
+            return None
+        creation_id = r_media.json().get("id")
+        
+        # 3. ننشر الحاوية
+        import time
+        time.sleep(3) # نستنى شوية عشان إنستجرام يجهز الصورة
+        r_pub = requests.post(f"{graph}/{ig_user_id}/media_publish", data={
+            "creation_id": creation_id,
+            "access_token": ig_token
+        }, timeout=60)
+        if r_pub.ok:
+            print("✅ Instagram quote photo published:", r_pub.json().get("id"))
+            return r_pub.json().get("id")
+        else:
+            print("❌ إنستجرام رفض نشر الصورة:", r_pub.text[:150])
+    except Exception as e:
+        print("❌ Instagram photo upload error:", repr(e)[:100])
+    return None
+

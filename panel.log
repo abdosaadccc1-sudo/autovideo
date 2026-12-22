@@ -1,0 +1,110 @@
+
+--- STOPPED ---
+
+--- NEW JOB 2026-12-22 00:18:32 ---
+2026-12-22 00:18:32 ##### بداية التشغيل
+2026-12-22 00:18:32 == STAGE: health
+2026-12-22 00:18:34 Health check OK (disk 100.2 GB free)
+2026-12-22 00:18:34 == STAGE DONE: health (2s)
+2026-12-22 00:18:34 == مرحلة: بدء مهمة جديدة
+2026-12-22 00:18:44 Gemini temporary error (model=gemini-3.5-flash-lite): GeminiTransientError('Gemini HTTP 503')
+2026-12-22 00:18:54 Gemini temporary error (model=gemini-3.5-flash-lite): GeminiTransientError('Gemini HTTP 503')
+2026-12-22 00:19:10 Fact-check: 4 change(s)
+2026-12-22 00:19:10  - تعديل وصف الملايين من البشر إلى نسبة أو فئة قليلة من السكان لعدم وجود إحصاءات عالمية دقيقة.
+2026-12-22 00:19:10  - إزالة عبارة 'حالة رعب حقيقي' واستبدالها بوصف شكوى السكان لتجنب التهويل غير الموثق.
+2026-12-22 00:19:10  - تعديل عبارة 'لحيرت عقول المختصين لقرون عديدة' إلى 'لفتت انتباه المختصين في العصر الحديث' لأن الظاهرة مرتبطة بالعصر الحدي
+2026-12-22 00:19:10  - تعديل وصف تأثير الصوت من 'يدمر حياتهم' إلى 'يؤثر على حياتهم اليومية' لتوخي الدقة والموضوعية.
+2026-12-22 00:19:13 مراجعة الحقائق: 3 مرجع من ويكيبيديا
+2026-12-22 00:19:19 مراجعة الحقائق: 4 ادعاء، 0 منخفض الثقة
+2026-12-22 00:19:19  - high kept الهمهمة هي أصوات طنين أو قرقرة أو أزيز مستمر منخفض التردد واقتحامي وليس مسموعًا لكل الناس
+2026-12-22 00:19:19  - high kept انتشار تقارير همهمة تاوس في نيو مكسيكو
+2026-12-22 00:19:19  - medium softened حوالي اثنين بالمائة من السكان استطاعوا سماع همهمة تاوس
+2026-12-22 00:19:19  - high kept أسباب الهمهمة تتضمن مصادر ميكانيكية محلية أو طنين أو تأثيرات بيولوجية
+2026-12-22 00:19:23 Proofread: 4/4 scenes
+2026-12-22 00:19:35 Tashkeel: 4/4 scenes
+2026-12-22 00:19:36 Work cleanup: removed 25 known temporary files; preserved Quran, final.mp4 and unknown files.
+2026-12-22 00:19:41 ✅ تم إنشاء خلفية الافتتاحية باستخدام Cloudflare 4B ومرجع البومة
+2026-12-22 00:19:41 == STAGE DONE: new_job (67s)
+2026-12-22 00:19:41 Topic: ظاهرة أصوات التردد المنخفض الغامضة (The Hum Phenomenon)
+2026-12-22 00:19:41 Local notify failed: FileNotFoundError(2, 'The system cannot find the file specified', None, 2, None)
+2026-12-22 00:19:41 == مرحلة الصورة للمشهد 1/4 (parallel x4)
+C:\Users\Computec\Downloads\Telegram Desktop\autovideo\work/0.mp3: No such file or directory
+C:\Users\Computec\Downloads\Telegram Desktop\autovideo\work/2.mp3: No such file or directory
+C:\Users\Computec\Downloads\Telegram Desktop\autovideo\work/1.mp3: No such file or directory
+C:\Users\Computec\Downloads\Telegram Desktop\autovideo\work/3.mp3: No such file or directory
+2026-12-22 00:19:59 ✅ Scene 1: AI shots (Cloudflare)
+2026-12-22 00:19:59 == تمت مرحلة الصورة للمشهد 1/4 (17 ثانية)
+2026-12-22 00:20:01 ✅ Scene 3: AI shots (Cloudflare)
+2026-12-22 00:20:01 == تمت مرحلة الصورة للمشهد 3/4 (19 ثانية)
+2026-12-22 00:20:03 ✅ Scene 2: AI shots (Cloudflare)
+2026-12-22 00:20:03 == تمت مرحلة الصورة للمشهد 2/4 (22 ثانية)
+2026-12-22 00:20:05 ✅ Scene 4: AI shots (Cloudflare)
+2026-12-22 00:20:05 == تمت مرحلة الصورة للمشهد 4/4 (23 ثانية)
+2026-12-22 00:20:05 == مرحلة الصوت للمشهد 1/4 (parallel x3)
+2026-12-22 00:20:16 🎙️ Audio mastered for scene 2
+2026-12-22 00:20:16 الصوت: اتستخدم edge-tts للمشهد 2
+2026-12-22 00:20:16 == تمت مرحلة الصوت للمشهد 2/4 (11 ثانية)
+2026-12-22 00:20:17 🎙️ Audio mastered for scene 1
+2026-12-22 00:20:17 الصوت: اتستخدم edge-tts للمشهد 1
+2026-12-22 00:20:17 == تمت مرحلة الصوت للمشهد 1/4 (11 ثانية)
+2026-12-22 00:20:18 🎙️ Audio mastered for scene 3
+2026-12-22 00:20:18 الصوت: اتستخدم edge-tts للمشهد 3
+2026-12-22 00:20:18 == تمت مرحلة الصوت للمشهد 3/4 (12 ثانية)
+2026-12-22 00:20:28 🎙️ Audio mastered for scene 4
+2026-12-22 00:20:28 الصوت: اتستخدم edge-tts للمشهد 4
+2026-12-22 00:20:28 == تمت مرحلة الصوت للمشهد 4/4 (23 ثانية)
+2026-12-22 00:20:28 == مرحلة المقطع للمشهد 1/4 (parallel x2)
+🖼️ Scene 2: using image with zoom
+🖼️ Scene 1: using image with zoom
+2026-12-22 00:20:42 == تمت مرحلة المقطع للمشهد 1/4 (13 ثانية)
+🖼️ Scene 3: using image with zoom
+🖼️ Scene 4: using image with zoom
+2026-12-22 00:20:44 == تمت مرحلة المقطع للمشهد 2/4 (15 ثانية)
+2026-12-22 00:21:00 == تمت مرحلة المقطع للمشهد 3/4 (31 ثانية)
+2026-12-22 00:21:00 == تمت مرحلة المقطع للمشهد 4/4 (31 ثانية)
+2026-12-22 00:21:00 All scenes processed
+2026-12-22 00:21:00 == مرحلة: دمج المقاطع
+2026-12-22 00:21:02 Created intro from images
+2026-12-22 00:21:04 Created outro from images
+[AVFilterGraph @ 000001d9bcd64f40] No option name near '/Windows/Fonts/tahoma.ttf:text=تعلم واكتشف:fontcolor=white@0.7:fontsize=28:box=1:boxcolor=black@0.4:boxborderw=8:x=w-tw-20:y=h-th-20'
+[AVFilterGraph @ 000001d9bcd64f40] Error parsing a filter description around: 
+[AVFilterGraph @ 000001d9bcd64f40] Error parsing filterchain 'drawtext=fontfile=C\:/Windows/Fonts/tahoma.ttf:text='تعلم واكتشف':fontcolor=white@0.7:fontsize=28:box=1:boxcolor=black@0.4:boxborderw=8:x=w-tw-20:y=h-th-20' around: 
+Error opening output file C:\Users\Computec\Downloads\Telegram Desktop\autovideo\work/final.mp4.
+Error opening output files: Invalid argument
+2026-12-22 00:22:37 خطأ مؤقت (CalledProcessError) في subprocess.py سطر 571 داخل run - محاولة 1 من 8: Command '['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-i', 'C:\\Users\\Computec\\Downloads\\Telegram Desktop\\autovideo\\work/final_wm.mp4', '- - هعيد بعد 30 ثانية
+2026-12-22 00:23:07 == STAGE: health
+2026-12-22 00:23:09 Health check OK (disk 100.2 GB free)
+2026-12-22 00:23:09 == STAGE DONE: health (2s)
+2026-12-22 00:23:10 Topic: ظاهرة أصوات التردد المنخفض الغامضة (The Hum Phenomenon)
+2026-12-22 00:23:10 All scenes processed
+2026-12-22 00:23:10 == مرحلة: دمج المقاطع
+2026-12-22 00:23:11 Created intro from images
+2026-12-22 00:23:12 Created outro from images
+[AVFilterGraph @ 000001afb9335b80] No option name near '/Windows/Fonts/tahoma.ttf:text=تعلم واكتشف:fontcolor=white@0.7:fontsize=28:box=1:boxcolor=black@0.4:boxborderw=8:x=w-tw-20:y=h-th-20'
+[AVFilterGraph @ 000001afb9335b80] Error parsing a filter description around: 
+[AVFilterGraph @ 000001afb9335b80] Error parsing filterchain 'drawtext=fontfile=C\:/Windows/Fonts/tahoma.ttf:text='تعلم واكتشف':fontcolor=white@0.7:fontsize=28:box=1:boxcolor=black@0.4:boxborderw=8:x=w-tw-20:y=h-th-20' around: 
+Error opening output file C:\Users\Computec\Downloads\Telegram Desktop\autovideo\work/final.mp4.
+Error opening output files: Invalid argument
+2026-12-22 00:24:43 خطأ مؤقت (CalledProcessError) في subprocess.py سطر 571 داخل run - محاولة 2 من 8: Command '['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-i', 'C:\\Users\\Computec\\Downloads\\Telegram Desktop\\autovideo\\work/final_wm.mp4', '- - هعيد بعد 60 ثانية
+2026-12-22 00:25:43 == STAGE: health
+2026-12-22 00:25:45 Health check OK (disk 100.2 GB free)
+2026-12-22 00:25:45 == STAGE DONE: health (2s)
+2026-12-22 00:25:46 Topic: ظاهرة أصوات التردد المنخفض الغامضة (The Hum Phenomenon)
+2026-12-22 00:25:46 All scenes processed
+2026-12-22 00:25:46 == مرحلة: دمج المقاطع
+2026-12-22 00:25:47 Created intro from images
+2026-12-22 00:25:49 Created outro from images
+[AVFilterGraph @ 0000020246b34ec0] No option name near '/Windows/Fonts/tahoma.ttf:text=تعلم واكتشف:fontcolor=white@0.7:fontsize=28:box=1:boxcolor=black@0.4:boxborderw=8:x=w-tw-20:y=h-th-20'
+[AVFilterGraph @ 0000020246b34ec0] Error parsing a filter description around: 
+[AVFilterGraph @ 0000020246b34ec0] Error parsing filterchain 'drawtext=fontfile=C\:/Windows/Fonts/tahoma.ttf:text='تعلم واكتشف':fontcolor=white@0.7:fontsize=28:box=1:boxcolor=black@0.4:boxborderw=8:x=w-tw-20:y=h-th-20' around: 
+Error opening output file C:\Users\Computec\Downloads\Telegram Desktop\autovideo\work/final.mp4.
+Error opening output files: Invalid argument
+2026-12-22 00:27:17 خطأ مؤقت (CalledProcessError) في subprocess.py سطر 571 داخل run - محاولة 3 من 8: Command '['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-i', 'C:\\Users\\Computec\\Downloads\\Telegram Desktop\\autovideo\\work/final_wm.mp4', '- - هعيد بعد 120 ثانية
+2026-12-22 00:29:17 == STAGE: health
+2026-12-22 00:29:19 Health check OK (disk 100.2 GB free)
+2026-12-22 00:29:19 == STAGE DONE: health (2s)
+2026-12-22 00:29:20 Topic: ظاهرة أصوات التردد المنخفض الغامضة (The Hum Phenomenon)
+2026-12-22 00:29:20 All scenes processed
+2026-12-22 00:29:20 == مرحلة: دمج المقاطع
+2026-12-22 00:29:22 Created intro from images
+2026-12-22 00:29:23 Created outro from images

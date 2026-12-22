@@ -1,0 +1,70 @@
+import os
+import requests
+from auto_video_candidate import (
+    CFG, BASE, QuotaStop,
+    _yt_headers, _find_uploaded, build_desc, save as _save_state,
+)
+from av.upload_base import (
+    persist as _save,
+    mark_uncertain as _mark_uncertain,
+    clear_uncertain as _clear_uncertain,
+)
+
+def upload_youtube(job, path, st=None, save_callback=None, build_desc_fn=None):
+    """رفع فيديو على يوتيوب. بيرفع QuotaStop لو الحصة خلصت، PermanentError لو رفض نهائي."""
+    if build_desc_fn is None:
+        build_desc_fn = build_desc
+    h = _yt_headers()
+    privacy = str(CFG.get("privacy", "public")).lower()
+    if privacy not in ("public", "private", "unlisted"):
+        privacy = "public"
+    meta = {"snippet": {"title": job["title"][:100],
+                        "description": build_desc_fn(job, "yt"),
+                        "tags": job.get("tags", [])[:15],
+                        "defaultLanguage": "ar", "defaultAudioLanguage": "ar",
+                        "categoryId": "27"},
+            "status": {"privacyStatus": privacy,
+                       "selfDeclaredMadeForKids": False,
+                       "containsSyntheticMedia": True}}
+    size = os.path.getsize(path)
+    _mark_uncertain(job, "yt_upload_uncertain", st, save_callback)
+    try:
+        init = requests.post(
+            "https://www.googleapis.com/upload/youtube/v3/videos",
+            params={"uploadType": "resumable", "part": "snippet,status"},
+            headers={**h, "X-Upload-Content-Type": "video/mp4",
+                     "X-Upload-Content-Length": str(size)},
+            json=meta, timeout=60)
+        if init.status_code in (403, 429):
+            _clear_uncertain(job, "yt_upload_uncertain", st, save_callback)
+            raise QuotaStop("YouTube quota")
+        init.raise_for_status()
+        location = init.headers.get("Location")
+        if not location:
+            return None
+        with open(path, "rb") as f:
+            r = requests.put(location, data=f,
+                             headers={"Content-Type": "video/mp4"}, timeout=3600)
+        if r.status_code in (403, 429):
+            _clear_uncertain(job, "yt_upload_uncertain", st, save_callback)
+            raise QuotaStop("YouTube quota")
+        r.raise_for_status()
+        try:
+            vid = r.json().get("id")
+        except Exception:
+            vid = _find_uploaded(h, job["title"])
+        if not vid:
+            print("WARNING: upload finished but id unknown; verify YouTube Studio")
+            return None
+        job["video_id"] = vid
+        _clear_uncertain(job, "yt_upload_uncertain", st, save_callback)
+        print("Uploaded:", vid)
+        return vid
+    except QuotaStop:
+        raise
+    except requests.HTTPError as e:
+        response = getattr(e, "response", None)
+        code = getattr(response, "status_code", None)
+        if code is not None and 400 <= code < 500 and code not in (408, 425, 429):
+            _clear_uncertain(job, "yt_upload_uncertain", st, save_callback)
+        raise

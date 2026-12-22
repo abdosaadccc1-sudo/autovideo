@@ -1,0 +1,1769 @@
+=== Tue Dec  8 22:30:03 EET 2026 ===
+2026-12-08 22:30:04 ##### بداية التشغيل
+2026-12-08 22:30:04 == STAGE: health
+2026-12-08 22:30:05 Health check OK (disk 60.9 GB free)
+2026-12-08 22:30:05 == STAGE DONE: health (1s)
+2026-12-08 22:30:05 Topic: أسرار أعماق المحيطات (Deep Ocean Secrets)
+2026-12-08 22:30:05 == مرحلة المقطع للمشهد 1/10 (parallel x2)
+/data/data/com.termux/files/home/autovideo/work/0.mp3: No such file or directory
+2026-12-08 22:30:05   FAIL clip scene 1: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/0.mp3'])
+/data/data/com.termux/files/home/autovideo/work/1.mp3: No such file or directory
+2026-12-08 22:30:05   FAIL clip scene 2: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/1.mp3'])
+/data/data/com.termux/files/home/autovideo/work/3.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/2.mp3: No such file or directory
+2026-12-08 22:30:05   FAIL clip scene 4: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/3.mp3'])
+2026-12-08 22:30:05   FAIL clip scene 3: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/2.mp3'])
+/data/data/com.termux/files/home/autovideo/work/7.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/4.mp3: No such file or directory
+2026-12-08 22:30:06   FAIL clip scene 8: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/7.mp3'])
+2026-12-08 22:30:06   FAIL clip scene 5: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/4.mp3'])
+/data/data/com.termux/files/home/autovideo/work/9.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/8.mp3: No such file or directory
+2026-12-08 22:30:06   FAIL clip scene 10: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/9.mp3'])
+2026-12-08 22:30:06   FAIL clip scene 9: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/8.mp3'])
+2026-12-08 22:30:06 All scenes processed
+2026-12-08 22:30:06 == مرحلة: دمج المقاطع
+/data/data/com.termux/files/home/autovideo/work/0.mp4: No such file or directory
+2026-12-08 22:30:10 خطأ مؤقت (CalledProcessError) في subprocess.py سطر 578 داخل run - محاولة 1 من 8: Command '['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/0.mp4']' re - هعيد بعد 30 ثانية
+2026-12-08 22:30:40 == STAGE: health
+2026-12-08 22:30:41 Health check OK (disk 60.9 GB free)
+2026-12-08 22:30:41 == STAGE DONE: health (1s)
+2026-12-08 22:30:41 Topic: أسرار أعماق المحيطات (Deep Ocean Secrets)
+2026-12-08 22:30:41 == مرحلة المقطع للمشهد 1/10 (parallel x2)
+/data/data/com.termux/files/home/autovideo/work/0.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/1.mp3: No such file or directory
+2026-12-08 22:30:41   FAIL clip scene 1: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/0.mp3'])
+2026-12-08 22:30:41   FAIL clip scene 2: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/1.mp3'])
+/data/data/com.termux/files/home/autovideo/work/2.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/3.mp3: No such file or directory
+2026-12-08 22:30:41   FAIL clip scene 4: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/3.mp3'])
+2026-12-08 22:30:41   FAIL clip scene 3: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/2.mp3'])
+/data/data/com.termux/files/home/autovideo/work/7.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/4.mp3: No such file or directory
+2026-12-08 22:30:42   FAIL clip scene 5: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/4.mp3'])
+2026-12-08 22:30:42   FAIL clip scene 8: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/7.mp3'])
+/data/data/com.termux/files/home/autovideo/work/8.mp3: No such file or directory
+2026-12-08 22:30:42   FAIL clip scene 9: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/8.mp3'])
+/data/data/com.termux/files/home/autovideo/work/9.mp3: No such file or directory
+2026-12-08 22:30:42   FAIL clip scene 10: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/9.mp3'])
+2026-12-08 22:30:42 All scenes processed
+2026-12-08 22:30:42 == مرحلة: دمج المقاطع
+/data/data/com.termux/files/home/autovideo/work/0.mp4: No such file or directory
+2026-12-08 22:30:46 خطأ مؤقت (CalledProcessError) في subprocess.py سطر 578 داخل run - محاولة 2 من 8: Command '['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/0.mp4']' re - هعيد بعد 60 ثانية
+2026-12-08 22:31:46 == STAGE: health
+2026-12-08 22:31:51 Health check OK (disk 60.9 GB free)
+2026-12-08 22:31:51 == STAGE DONE: health (5s)
+2026-12-08 22:31:51 Topic: أسرار أعماق المحيطات (Deep Ocean Secrets)
+2026-12-08 22:31:51 == مرحلة المقطع للمشهد 1/10 (parallel x2)
+/data/data/com.termux/files/home/autovideo/work/0.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/1.mp3: No such file or directory
+2026-12-08 22:31:51   FAIL clip scene 1: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/0.mp3'])
+2026-12-08 22:31:51   FAIL clip scene 2: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/1.mp3'])
+/data/data/com.termux/files/home/autovideo/work/3.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/2.mp3: No such file or directory
+2026-12-08 22:31:51   FAIL clip scene 4: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/3.mp3'])
+2026-12-08 22:31:51   FAIL clip scene 3: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/2.mp3'])
+/data/data/com.termux/files/home/autovideo/work/4.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/7.mp3: No such file or directory
+2026-12-08 22:31:51   FAIL clip scene 8: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/7.mp3'])
+2026-12-08 22:31:51   FAIL clip scene 5: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/4.mp3'])
+/data/data/com.termux/files/home/autovideo/work/9.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/8.mp3: No such file or directory
+2026-12-08 22:31:52   FAIL clip scene 10: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/9.mp3'])
+2026-12-08 22:31:52   FAIL clip scene 9: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/8.mp3'])
+2026-12-08 22:31:52 All scenes processed
+2026-12-08 22:31:52 == مرحلة: دمج المقاطع
+/data/data/com.termux/files/home/autovideo/work/0.mp4: No such file or directory
+2026-12-08 22:31:56 خطأ مؤقت (CalledProcessError) في subprocess.py سطر 578 داخل run - محاولة 3 من 8: Command '['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/0.mp4']' re - هعيد بعد 120 ثانية
+2026-12-08 22:33:56 == STAGE: health
+2026-12-08 22:33:57 Health check OK (disk 60.9 GB free)
+2026-12-08 22:33:57 == STAGE DONE: health (1s)
+2026-12-08 22:33:57 Topic: أسرار أعماق المحيطات (Deep Ocean Secrets)
+2026-12-08 22:33:57 == مرحلة المقطع للمشهد 1/10 (parallel x2)
+/data/data/com.termux/files/home/autovideo/work/0.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/1.mp3: No such file or directory
+2026-12-08 22:33:58   FAIL clip scene 2: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/1.mp3'])
+2026-12-08 22:33:58   FAIL clip scene 1: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/0.mp3'])
+/data/data/com.termux/files/home/autovideo/work/2.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/3.mp3: No such file or directory
+2026-12-08 22:33:58   FAIL clip scene 3: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/2.mp3'])
+2026-12-08 22:33:58   FAIL clip scene 4: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/3.mp3'])
+/data/data/com.termux/files/home/autovideo/work/7.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/4.mp3: No such file or directory
+2026-12-08 22:33:58   FAIL clip scene 8: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/7.mp3'])
+2026-12-08 22:33:58   FAIL clip scene 5: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/4.mp3'])
+/data/data/com.termux/files/home/autovideo/work/8.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/9.mp3: No such file or directory
+2026-12-08 22:33:58   FAIL clip scene 10: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/9.mp3'])
+2026-12-08 22:33:58   FAIL clip scene 9: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/8.mp3'])
+2026-12-08 22:33:58 All scenes processed
+2026-12-08 22:33:59 == مرحلة: دمج المقاطع
+/data/data/com.termux/files/home/autovideo/work/0.mp4: No such file or directory
+2026-12-08 22:34:03 خطأ مؤقت (CalledProcessError) في subprocess.py سطر 578 داخل run - محاولة 4 من 8: Command '['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/0.mp4']' re - هعيد بعد 240 ثانية
+2026-12-08 22:38:03 == STAGE: health
+2026-12-08 22:38:04 Health check OK (disk 60.9 GB free)
+2026-12-08 22:38:04 == STAGE DONE: health (1s)
+2026-12-08 22:38:04 Topic: أسرار أعماق المحيطات (Deep Ocean Secrets)
+2026-12-08 22:38:04 == مرحلة المقطع للمشهد 1/10 (parallel x2)
+/data/data/com.termux/files/home/autovideo/work/1.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/0.mp3: No such file or directory
+2026-12-08 22:38:04   FAIL clip scene 2: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/1.mp3'])
+2026-12-08 22:38:04   FAIL clip scene 1: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/0.mp3'])
+/data/data/com.termux/files/home/autovideo/work/3.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/2.mp3: No such file or directory
+2026-12-08 22:38:04   FAIL clip scene 3: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/2.mp3'])
+2026-12-08 22:38:04   FAIL clip scene 4: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/3.mp3'])
+/data/data/com.termux/files/home/autovideo/work/4.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/7.mp3: No such file or directory
+2026-12-08 22:38:04   FAIL clip scene 8: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/7.mp3'])
+2026-12-08 22:38:04   FAIL clip scene 5: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/4.mp3'])
+/data/data/com.termux/files/home/autovideo/work/8.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/9.mp3: No such file or directory
+2026-12-08 22:38:04   FAIL clip scene 9: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/8.mp3'])
+2026-12-08 22:38:04   FAIL clip scene 10: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/9.mp3'])
+2026-12-08 22:38:04 All scenes processed
+2026-12-08 22:38:05 == مرحلة: دمج المقاطع
+/data/data/com.termux/files/home/autovideo/work/0.mp4: No such file or directory
+2026-12-08 22:38:09 خطأ مؤقت (CalledProcessError) في subprocess.py سطر 578 داخل run - محاولة 5 من 8: Command '['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/0.mp4']' re - هعيد بعد 480 ثانية
+2026-12-08 22:46:09 == STAGE: health
+2026-12-08 22:46:11 Health check OK (disk 60.9 GB free)
+2026-12-08 22:46:11 == STAGE DONE: health (2s)
+2026-12-08 22:46:11 Topic: أسرار أعماق المحيطات (Deep Ocean Secrets)
+2026-12-08 22:46:11 == مرحلة المقطع للمشهد 1/10 (parallel x2)
+/data/data/com.termux/files/home/autovideo/work/1.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/0.mp3: No such file or directory
+2026-12-08 22:46:11   FAIL clip scene 2: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/1.mp3'])
+2026-12-08 22:46:11   FAIL clip scene 1: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/0.mp3'])
+/data/data/com.termux/files/home/autovideo/work/3.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/2.mp3: No such file or directory
+2026-12-08 22:46:12   FAIL clip scene 4: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/3.mp3'])
+2026-12-08 22:46:12   FAIL clip scene 3: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/2.mp3'])
+/data/data/com.termux/files/home/autovideo/work/4.mp3: No such file or directory
+2026-12-08 22:46:12   FAIL clip scene 5: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/4.mp3'])
+/data/data/com.termux/files/home/autovideo/work/7.mp3: No such file or directory
+2026-12-08 22:46:12   FAIL clip scene 8: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/7.mp3'])
+/data/data/com.termux/files/home/autovideo/work/8.mp3: No such file or directory
+2026-12-08 22:46:12/data/data/com.termux/files/home/autovideo/work/9.mp3: No such file or directory
+   FAIL clip scene 9: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/8.mp3'])
+2026-12-08 22:46:12   FAIL clip scene 10: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/9.mp3'])
+2026-12-08 22:46:12 All scenes processed
+2026-12-08 22:46:12 == مرحلة: دمج المقاطع
+/data/data/com.termux/files/home/autovideo/work/0.mp4: No such file or directory
+2026-12-08 22:46:16 خطأ مؤقت (CalledProcessError) في subprocess.py سطر 578 داخل run - محاولة 6 من 8: Command '['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/0.mp4']' re - هعيد بعد 600 ثانية
+2026-12-08 22:56:16 == STAGE: health
+2026-12-08 22:56:18 Health check OK (disk 60.9 GB free)
+2026-12-08 22:56:18 == STAGE DONE: health (2s)
+2026-12-08 22:56:18 Topic: أسرار أعماق المحيطات (Deep Ocean Secrets)
+2026-12-08 22:56:18 == مرحلة المقطع للمشهد 1/10 (parallel x2)
+/data/data/com.termux/files/home/autovideo/work/0.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/1.mp3: No such file or directory
+2026-12-08 22:56:18   FAIL clip scene 1: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/0.mp3'])
+2026-12-08 22:56:18   FAIL clip scene 2: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/1.mp3'])
+/data/data/com.termux/files/home/autovideo/work/2.mp3: No such file or directory
+2026-12-08 22:56:18   FAIL clip scene 3: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/2.mp3'])
+/data/data/com.termux/files/home/autovideo/work/3.mp3: No such file or directory
+2026-12-08 22:56:18   FAIL clip scene 4: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/3.mp3'])
+/data/data/com.termux/files/home/autovideo/work/4.mp3: No such file or directory
+2026-12-08 22:56:18   FAIL clip scene 5: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/4.mp3'])
+/data/data/com.termux/files/home/autovideo/work/7.mp3: No such file or directory
+2026-12-08 22:56:19   FAIL clip scene 8: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/7.mp3'])
+/data/data/com.termux/files/home/autovideo/work/8.mp3: No such file or directory
+2026-12-08 22:56:19   FAIL clip scene 9: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/8.mp3'])
+/data/data/com.termux/files/home/autovideo/work/9.mp3: No such file or directory
+2026-12-08 22:56:19   FAIL clip scene 10: CalledProcessError(1, ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/9.mp3'])
+2026-12-08 22:56:19 All scenes processed
+2026-12-08 22:56:19 == مرحلة: دمج المقاطع
+/data/data/com.termux/files/home/autovideo/work/0.mp4: No such file or directory
+2026-12-08 22:56:23 خطأ مؤقت (CalledProcessError) في subprocess.py سطر 578 داخل run - محاولة 7 من 8: Command '['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', '/data/data/com.termux/files/home/autovideo/work/0.mp4']' re - هعيد بعد 600 ثانية
+2026-12-08 23:06:23 == STAGE: health
+2026-12-08 23:06:40 خطأ مؤقت (خطأ اتصال) في auto_video_candidate.py سطر 1801 داخل health_check - محاولة 8 من 8: health check: Gemini unreachable (ConnectionError) - هعيد بعد 600 ثانية
+2026-12-08 23:16:40 RESULT: FAILED after 8 attempts
+2026-12-08 23:16:43 ##### نهاية التشغيل (كود الخروج 1، المدة 2800 ثانية)
+=== Wed Dec  9 10:26:20 EET 2026 ===
+2026-12-09 10:26:21 ##### بداية التشغيل
+2026-12-09 10:26:21 == STAGE: health
+2026-12-09 10:26:23 Health check OK (disk 59.8 GB free)
+2026-12-09 10:26:23 == STAGE DONE: health (2s)
+state fix: scene 3 clip True -> False
+state fix: scene 6 clip True -> False
+2026-12-09 10:26:25 Topic: أسرار المحيطات (Ocean Secrets)
+2026-12-09 10:26:25 == مرحلة المقطع للمشهد 1/10 (parallel x2)
+2026-12-09 10:26:58 ⚠️ مراجعة المشهد 2 فشلت (محاولة 1/3): شاشة سودا 17.6 ثانية
+2026-12-09 10:27:00 == تمت مرحلة المقطع للمشهد 1/10 (35 ثانية)
+2026-12-09 10:27:32 ⚠️ مراجعة المشهد 2 فشلت (محاولة 2/3): شاشة سودا 17.6 ثانية
+2026-12-09 10:27:34 == تمت مرحلة المقطع للمشهد 3/10 (69 ثانية)
+2026-12-09 10:28:14 ⚠️ مراجعة المشهد 2 فشلت (محاولة 3/3): شاشة سودا 17.6 ثانية
+2026-12-09 10:28:14   FAIL clip scene 2: PermanentError('المشهد 2 فشل في المراجعة: شاشة سودا 17.6 ثانية')
+2026-12-09 10:28:18 ⚠️ مراجعة المشهد 4 فشلت (محاولة 1/3): شاشة سودا 18.5 ثانية
+2026-12-09 10:28:50 ⚠️ مراجعة المشهد 5 فشلت (محاولة 1/3): شاشة سودا 16.1 ثانية
+2026-12-09 10:29:02 ⚠️ مراجعة المشهد 4 فشلت (محاولة 2/3): شاشة سودا 18.5 ثانية
+2026-12-09 10:29:34 ⚠️ مراجعة المشهد 5 فشلت (محاولة 2/3): شاشة سودا 16.1 ثانية
+2026-12-09 10:30:03 ⚠️ مراجعة المشهد 4 فشلت (محاولة 3/3): شاشة سودا 18.5 ثانية
+2026-12-09 10:30:03   FAIL clip scene 4: PermanentError('المشهد 4 فشل في المراجعة: شاشة سودا 18.5 ثانية')
+2026-12-09 10:30:39 ⚠️ مراجعة المشهد 5 فشلت (محاولة 3/3): شاشة سودا 16.1 ثانية
+2026-12-09 10:30:39   FAIL clip scene 5: PermanentError('المشهد 5 فشل في المراجعة: شاشة سودا 16.1 ثانية')
+2026-12-09 10:30:51 == تمت مرحلة المقطع للمشهد 6/10 (266 ثانية)
+2026-12-09 10:31:18 ⚠️ مراجعة المشهد 7 فشلت (محاولة 1/3): شاشة سودا 17.4 ثانية
+2026-12-09 10:31:31 ⚠️ مراجعة المشهد 8 فشلت (محاولة 1/3): شاشة سودا 17.8 ثانية
+2026-12-09 10:31:55 ⚠️ مراجعة المشهد 7 فشلت (محاولة 2/3): شاشة سودا 17.4 ثانية
+2026-12-09 10:32:10 ⚠️ مراجعة المشهد 8 فشلت (محاولة 2/3): شاشة سودا 17.8 ثانية
+2026-12-09 10:32:32 ⚠️ مراجعة المشهد 7 فشلت (محاولة 3/3): شاشة سودا 17.4 ثانية
+2026-12-09 10:32:32   FAIL clip scene 7: PermanentError('المشهد 7 فشل في المراجعة: شاشة سودا 17.4 ثانية')
+2026-12-09 10:32:48 ⚠️ مراجعة المشهد 8 فشلت (محاولة 3/3): شاشة سودا 17.8 ثانية
+2026-12-09 10:32:48   FAIL clip scene 8: PermanentError('المشهد 8 فشل في المراجعة: شاشة سودا 17.8 ثانية')
+2026-12-09 10:33:13 == تمت مرحلة المقطع للمشهد 9/10 (408 ثانية)
+2026-12-09 10:33:14 ⚠️ مراجعة المشهد 10 فشلت (محاولة 1/3): شاشة سودا 10.6 ثانية
+2026-12-09 10:33:31 ⚠️ مراجعة المشهد 10 فشلت (محاولة 2/3): شاشة سودا 10.6 ثانية
+2026-12-09 10:33:48 ⚠️ مراجعة المشهد 10 فشلت (محاولة 3/3): شاشة سودا 10.6 ثانية
+2026-12-09 10:33:48   FAIL clip scene 10: PermanentError('المشهد 10 فشل في المراجعة: شاشة سودا 10.6 ثانية')
+2026-12-09 10:33:48 All scenes processed
+2026-12-09 10:33:48 scenes incomplete before concat: 2:clip,4:clip,5:clip,7:clip,8:clip,10:clip
+2026-12-09 10:33:48 RESULT: FAILED (non-retryable): RuntimeError scenes incomplete: 2:clip,4:clip,5:clip,7:clip,8:clip,10:clip at auto_video_candidate.py:2661 in main
+2026-12-09 10:33:51 ##### نهاية التشغيل (كود الخروج 1، المدة 451 ثانية)
+=== Wed Dec  9 10:47:06 EET 2026 ===
+2026-12-09 10:47:07 ##### بداية التشغيل
+2026-12-09 10:47:07 == STAGE: health
+2026-12-09 10:47:09 Health check OK (disk 59.8 GB free)
+2026-12-09 10:47:09 == STAGE DONE: health (2s)
+state fix: scene 2 image True -> False
+state fix: scene 4 image True -> False
+state fix: scene 5 image True -> False
+state fix: scene 7 image True -> False
+state fix: scene 8 image True -> False
+state fix: scene 10 image True -> False
+2026-12-09 10:47:15 Topic: أسرار المحيطات (Ocean Secrets)
+2026-12-09 10:47:15 == مرحلة الصورة للمشهد 2/10 (parallel x4)
+2026-12-09 10:47:17 CF 429 on token 1, cooldown 30s
+2026-12-09 10:47:19 CF 429 on token 1, cooldown 60s
+2026-12-09 10:50:222026-12-09 10:50:222026-12-09 10:50:22 CF network error (ChunkedEncodingError), retry 22026-12-09 10:50:22 CF network error (ChunkedEncodingError), retry 1
+
+ CF network error (ChunkedEncodingError), retry 1
+ CF network error (ChunkedEncodingError), retry 2
+2026-12-09 10:50:37 CF network error (ConnectionError), retry 3
+2026-12-09 10:50:37 CF network error (ConnectionError), retry 3
+2026-12-09 10:50:37 CF network error (ConnectionError), retry 2
+2026-12-09 10:50:37 CF network error (ConnectionError), retry 2
+2026-12-09 10:51:10 CF network error (ConnectionError), retry 4
+2026-12-09 10:51:13 CF network error (ConnectionError), retry 4
+2026-12-09 10:51:13 2026-12-09 10:51:13CF network error (ConnectionError), retry 3 
+CF network error (ConnectionError), retry 3
+2026-12-09 10:51:42 CF network error (ConnectionError), retry 5
+2026-12-09 10:51:45 CF network error (ConnectionError), retry 5
+2026-12-09 10:51:48 CF network error (ConnectionError), retry 4
+2026-12-09 10:51:48 CF network error (ConnectionError), retry 4
+2026-12-09 10:52:27 CF network error (ConnectionError), retry 6
+2026-12-09 10:52:29 CF network error (ConnectionError), retry 5
+2026-12-09 10:52:29 CF network error (ConnectionError), retry 6
+2026-12-09 10:52:42 CF network error (ConnectionError), retry 5
+2026-12-09 10:53:39 CF 429 on token 1, cooldown 120s
+2026-12-09 10:53:39 CF 429 on token 1, cooldown 240s
+2026-12-09 10:54:12 ✅ Scene 5: AI shots (Cloudflare)
+2026-12-09 10:54:12 == تمت مرحلة الصورة للمشهد 5/10 (416 ثانية)
+2026-12-09 10:54:19 ✅ Scene 7: AI shots (Cloudflare)
+2026-12-09 10:54:19 == تمت مرحلة الصورة للمشهد 7/10 (423 ثانية)
+2026-12-09 10:54:24 ✅ Scene 2: AI shots (Cloudflare)
+2026-12-09 10:54:24 == تمت مرحلة الصورة للمشهد 2/10 (428 ثانية)
+2026-12-09 10:54:27 ✅ Scene 4: AI shots (Cloudflare)
+2026-12-09 10:54:27 == تمت مرحلة الصورة للمشهد 4/10 (431 ثانية)
+2026-12-09 10:54:38 ✅ Scene 10: AI shots (Cloudflare)
+2026-12-09 10:54:38 == تمت مرحلة الصورة للمشهد 10/10 (442 ثانية)
+2026-12-09 10:54:38 ✅ Scene 8: AI shots (Cloudflare)
+2026-12-09 10:54:38 == تمت مرحلة الصورة للمشهد 8/10 (442 ثانية)
+2026-12-09 10:54:38 == مرحلة المقطع للمشهد 2/10 (parallel x2)
+2026-12-09 10:56:08 == تمت مرحلة المقطع للمشهد 2/10 (90 ثانية)
+2026-12-09 10:56:13 == تمت مرحلة المقطع للمشهد 4/10 (94 ثانية)
+2026-12-09 10:56:53 == تمت مرحلة المقطع للمشهد 5/10 (134 ثانية)
+2026-12-09 10:56:59 == تمت مرحلة المقطع للمشهد 7/10 (140 ثانية)
+2026-12-09 10:57:32 == تمت مرحلة المقطع للمشهد 10/10 (173 ثانية)
+2026-12-09 10:57:40 == تمت مرحلة المقطع للمشهد 8/10 (181 ثانية)
+2026-12-09 10:57:40 All scenes processed
+2026-12-09 10:57:40 == مرحلة: دمج المقاطع
+2026-12-09 11:06:24 SFX added (booms + whoosh)
+2026-12-09 11:06:34 Music added (enhanced ducking)
+تفاصيل الخطأ (آخر استدعاء في الآخر):
+  ملف "/data/data/com.termux/files/home/autovideo/auto_video_candidate.py" سطر 2882 في الدالة <module>
+    _rc = run_with_retry()
+  ملف "/data/data/com.termux/files/home/autovideo/auto_video_candidate.py" سطر 2839 في الدالة run_with_retry
+    main()
+    ~~~~^^
+  ملف "/data/data/com.termux/files/home/autovideo/auto_video_candidate.py" سطر 2669 في الدالة main
+    concat(job)
+    ~~~~~~^^^^^
+  ملف "/data/data/com.termux/files/home/autovideo/auto_video_candidate.py" سطر 1351 في الدالة concat
+    _finalize_audio(out)
+    ~~~~~~~~~~~~~~~^^^^^
+  ملف "/data/data/com.termux/files/home/autovideo/auto_video_candidate.py" سطر 1331 في الدالة _finalize_audio
+    subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", path,
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                    "-c:v", "copy", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                    "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                    "-movflags", "+faststart", tmp], check=True)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  ملف "/data/data/com.termux/files/usr/lib/python3.14/subprocess.py" سطر 557 في الدالة run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  ملف "/data/data/com.termux/files/usr/lib/python3.14/subprocess.py" سطر 1213 في الدالة communicate
+    self.wait()
+    ~~~~~~~~~^^
+  ملف "/data/data/com.termux/files/usr/lib/python3.14/subprocess.py" سطر 1279 في الدالة wait
+    return self._wait(timeout=timeout)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  ملف "/data/data/com.termux/files/usr/lib/python3.14/subprocess.py" سطر 2082 في الدالة _wait
+    (pid, sts) = self._try_wait(0)
+                 ~~~~~~~~~~~~~~^^^
+  ملف "/data/data/com.termux/files/usr/lib/python3.14/subprocess.py" سطر 2040 في الدالة _try_wait
+    (pid, sts) = os.waitpid(self.pid, wait_flags)
+                 ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+تم الإيقاف يدوياً (KeyboardInterrupt)
+=== Wed Dec  9 11:08:18 EET 2026 ===
+2026-12-09 11:08:18 ##### بداية التشغيل
+2026-12-09 11:08:18 == STAGE: health
+2026-12-09 11:08:20 Health check OK (disk 59.4 GB free)
+2026-12-09 11:08:20 == STAGE DONE: health (2s)
+تفاصيل الخطأ (آخر استدعاء في الآخر):
+  ملف "/data/data/com.termux/files/home/autovideo/auto_video_candidate.py" سطر 2882 في الدالة <module>
+    _rc = run_with_retry()
+  ملف "/data/data/com.termux/files/home/autovideo/auto_video_candidate.py" سطر 2839 في الدالة run_with_retry
+    main()
+    ~~~~^^
+  ملف "/data/data/com.termux/files/home/autovideo/auto_video_candidate.py" سطر 2639 في الدالة main
+    reconcile(job, WORK, os.path.join(WORK, "final.mp4"))
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  ملف "/data/data/com.termux/files/home/autovideo/state_guard.py" سطر 26 في الدالة reconcile
+    clip_ok = valid_clip("%s/%d.mp4" % (work, i), _dur("%s/%d.mp3" % (work, i)) + 0.4)
+  ملف "/data/data/com.termux/files/home/autovideo/shots.py" سطر 39 في الدالة valid_clip
+    chk = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror",
+                          "-i", path, "-f", "null", "-"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                         timeout=300)
+  ملف "/data/data/com.termux/files/usr/lib/python3.14/subprocess.py" سطر 557 في الدالة run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  ملف "/data/data/com.termux/files/usr/lib/python3.14/subprocess.py" سطر 1221 في الدالة communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  ملف "/data/data/com.termux/files/usr/lib/python3.14/subprocess.py" سطر 2151 في الدالة _communicate
+    ready = selector.select(timeout)
+  ملف "/data/data/com.termux/files/usr/lib/python3.14/selectors.py" سطر 398 في الدالة select
+    fd_event_list = self._selector.poll(timeout)
+تم الإيقاف يدوياً (KeyboardInterrupt)
+=== Wed Dec  9 11:09:10 EET 2026 ===
+2026-12-09 11:09:11 ##### بداية التشغيل
+2026-12-09 11:09:11 == STAGE: health
+2026-12-09 11:09:12 Health check OK (disk 59.4 GB free)
+2026-12-09 11:09:12 == STAGE DONE: health (1s)
+2026-12-09 11:09:53 Topic: أسرار المحيطات (Ocean Secrets)
+2026-12-09 11:09:53 All scenes processed
+2026-12-09 11:09:53 == مرحلة: دمج المقاطع
+تفاصيل الخطأ (آخر استدعاء في الآخر):
+  ملف "/data/data/com.termux/files/home/autovideo/auto_video_candidate.py" سطر 2882 في الدالة <module>
+    _rc = run_with_retry()
+  ملف "/data/data/com.termux/files/home/autovideo/auto_video_candidate.py" سطر 2839 في الدالة run_with_retry
+    main()
+    ~~~~^^
+  ملف "/data/data/com.termux/files/home/autovideo/auto_video_candidate.py" سطر 2669 في الدالة main
+    concat(job)
+    ~~~~~~^^^^^
+  ملف "/data/data/com.termux/files/home/autovideo/auto_video_candidate.py" سطر 1344 في الدالة concat
+    out = _concat_parts(job)
+  ملف "/data/data/com.termux/files/home/autovideo/auto_video_candidate.py" سطر 1234 في الدالة _concat_parts
+    subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                    "-i", wm_out, "-vf", drawtext_filter,
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                    "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                    "-c:a", "copy", out], check=True)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  ملف "/data/data/com.termux/files/usr/lib/python3.14/subprocess.py" سطر 557 في الدالة run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  ملف "/data/data/com.termux/files/usr/lib/python3.14/subprocess.py" سطر 1213 في الدالة communicate
+    self.wait()
+    ~~~~~~~~~^^
+  ملف "/data/data/com.termux/files/usr/lib/python3.14/subprocess.py" سطر 1279 في الدالة wait
+    return self._wait(timeout=timeout)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  ملف "/data/data/com.termux/files/usr/lib/python3.14/subprocess.py" سطر 2082 في الدالة _wait
+    (pid, sts) = self._try_wait(0)
+                 ~~~~~~~~~~~~~~^^^
+  ملف "/data/data/com.termux/files/usr/lib/python3.14/subprocess.py" سطر 2040 في الدالة _try_wait
+    (pid, sts) = os.waitpid(self.pid, wait_flags)
+                 ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+تم الإيقاف يدوياً (KeyboardInterrupt)
+=== Wed Dec  9 11:20:40 EET 2026 ===
+2026-12-09 11:20:41 ##### بداية التشغيل
+2026-12-09 11:20:41 == STAGE: health
+2026-12-09 11:20:42 Health check OK (disk 59.4 GB free)
+2026-12-09 11:20:42 == STAGE DONE: health (1s)
+2026-12-09 11:21:03 Topic: أسرار المحيطات (Ocean Secrets)
+2026-12-09 11:21:03 All scenes processed
+2026-12-09 11:21:03 == مرحلة: دمج المقاطع
+2026-12-09 11:26:55 SFX added (booms + whoosh)
+2026-12-09 11:27:05 Music added (enhanced ducking)
+2026-12-09 11:27:28 Loudness normalized + faststart
+2026-12-09 11:28:00 Video verified: 171.0 seconds
+2026-12-09 11:28:01 == تمت مرحلة دمج المقاطع (417 ثانية)
+2026-12-09 11:28:27 Video verified: 171.0 seconds
+2026-12-09 11:28:27 Saved copy to Downloads: /data/data/com.termux/files/home/storage/downloads/video_20261209_112827.mp4
+2026-12-09 11:28:27 == STAGE: youtube upload
+2026-12-09 11:28:33 YouTube upload failed, continuing: ConnectionError(MaxRetryError('HTTPSConnectionPool(host=\'oauth2.googleapis.com\', port=443): Max retries exceeded with url: /token (Caused by NameRes
+2026-12-09 11:28:33 == STAGE DONE: youtube upload (6s)
+2026-12-09 11:28:33 == STAGE: facebook upload
+2026-12-09 11:28:39 Gemini temporary error (model=gemini-3.5-flash-lite): ConnectionError(MaxRetryError('HTTPSConnectionPool(host=\'generativelanguage.googleapis.com\', port=443): Max retries ex
+2026-12-09 11:28:50 Gemini temporary error (model=gemini-3.5-flash-lite): ConnectionError(MaxRetryError('HTTPSConnectionPool(host=\'generativelanguage.googleapis.com\', port=443): Max retries ex
+2026-12-09 11:29:01 Gemini temporary error (model=gemini-3.5-flash-lite): ConnectionError(MaxRetryError('HTTPSConnectionPool(host=\'generativelanguage.googleapis.com\', port=443): Max retries ex
+2026-12-09 11:29:01 Gemini model gemini-3.5-flash-lite exhausted retries, switching to fallback
+2026-12-09 11:30:28 CF 429 on token 1, cooldown 30s
+2026-12-09 11:30:40 CF network error (ConnectionError), retry 2
+2026-12-09 11:36:57 Facebook uploaded: 1720745032870047
+2026-12-09 11:36:57 == STAGE DONE: facebook upload (504s)
+2026-12-09 11:36:57 TikTok not required for this job
+2026-12-09 11:36:57 Instagram not required for this job
+2026-12-09 11:36:57 RESULT: INCOMPLETE local_ok= True platforms_ok= False uncertain= False
+2026-12-09 11:37:03 ##### نهاية التشغيل (كود الخروج 0، المدة 982 ثانية)
+=== Wed Dec  9 12:11:09 EET 2026 ===
+2026-12-09 12:11:09 ##### بداية التشغيل
+2026-12-09 12:11:09 == STAGE: health
+2026-12-09 12:11:10 Health check OK (disk 59.4 GB free)
+2026-12-09 12:11:10 == STAGE DONE: health (1s)
+state fix: scene 1 image True -> False
+state fix: scene 1 audio True -> False
+state fix: scene 1 clip True -> False
+state fix: scene 2 image True -> False
+state fix: scene 2 audio True -> False
+state fix: scene 2 clip True -> False
+state fix: scene 3 image True -> False
+state fix: scene 3 audio True -> False
+state fix: scene 3 clip True -> False
+state fix: scene 4 image True -> False
+state fix: scene 4 audio True -> False
+state fix: scene 4 clip True -> False
+state fix: scene 5 image True -> False
+state fix: scene 5 audio True -> False
+state fix: scene 5 clip True -> False
+state fix: scene 6 image True -> False
+state fix: scene 6 audio True -> False
+state fix: scene 6 clip True -> False
+state fix: scene 7 image True -> False
+state fix: scene 7 audio True -> False
+state fix: scene 7 clip True -> False
+state fix: scene 8 image True -> False
+state fix: scene 8 audio True -> False
+state fix: scene 8 clip True -> False
+state fix: scene 9 image True -> False
+state fix: scene 9 audio True -> False
+state fix: scene 9 clip True -> False
+state fix: scene 10 image True -> False
+state fix: scene 10 audio True -> False
+state fix: scene 10 clip True -> False
+state fix: final=True but final video missing/invalid -> False
+2026-12-09 12:11:11 Topic: أسرار المحيطات (Ocean Secrets)
+2026-12-09 12:11:11 == مرحلة الصورة للمشهد 1/10 (parallel x4)
+/data/data/com.termux/files/home/autovideo/work/0.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/1.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/3.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/2.mp3: No such file or directory
+2026-12-09 12:13:37 CF network error (ChunkedEncodingError), retry 1
+2026-12-09 12:13:37 CF network error (ChunkedEncodingError), retry 1
+2026-12-09 12:13:372026-12-09 12:13:37 CF network error (ChunkedEncodingError), retry 1
+ CF network error (ChunkedEncodingError), retry 1
+2026-12-09 12:14:28 ✅ Scene 1: AI shots (Cloudflare)
+2026-12-09 12:14:28 == تمت مرحلة الصورة للمشهد 1/10 (197 ثانية)
+/data/data/com.termux/files/home/autovideo/work/4.mp3: No such file or directory
+2026-12-09 12:15:05 ✅ Scene 3: AI shots (Cloudflare)
+2026-12-09 12:15:05 == تمت مرحلة الصورة للمشهد 3/10 (234 ثانية)
+/data/data/com.termux/files/home/autovideo/work/5.mp3: No such file or directory
+2026-12-09 12:15:18 ✅ Scene 4: AI shots (Cloudflare)
+2026-12-09 12:15:18 == تمت مرحلة الصورة للمشهد 4/10 (247 ثانية)
+/data/data/com.termux/files/home/autovideo/work/6.mp3: No such file or directory
+2026-12-09 12:15:22 CF network error (ConnectionError), retry 1
+2026-12-09 12:15:22 CF network error (ConnectionError), retry 1
+2026-12-09 12:15:34 CF network error (SSLError), retry 1
+2026-12-09 12:15:35 CF network error (ReadTimeout), retry 1
+2026-12-09 12:15:44 CF network error (ConnectionError), retry 2
+2026-12-09 12:16:04 ✅ Scene 2: AI shots (Cloudflare)
+2026-12-09 12:16:04 == تمت مرحلة الصورة للمشهد 2/10 (293 ثانية)
+/data/data/com.termux/files/home/autovideo/work/7.mp3: No such file or directory
+2026-12-09 12:16:24 ✅ Scene 5: AI shots (Cloudflare)
+2026-12-09 12:16:24 == تمت مرحلة الصورة للمشهد 5/10 (313 ثانية)
+/data/data/com.termux/files/home/autovideo/work/8.mp3: No such file or directory
+2026-12-09 12:16:40 ✅ Scene 7: AI shots (Cloudflare)
+2026-12-09 12:16:40 == تمت مرحلة الصورة للمشهد 7/10 (329 ثانية)
+/data/data/com.termux/files/home/autovideo/work/9.mp3: No such file or directory
+2026-12-09 12:16:52 ✅ Scene 6: AI shots (Cloudflare)
+2026-12-09 12:16:52 == تمت مرحلة الصورة للمشهد 6/10 (341 ثانية)
+2026-12-09 12:16:53 ✅ Scene 8: AI shots (Cloudflare)
+2026-12-09 12:16:53 == تمت مرحلة الصورة للمشهد 8/10 (342 ثانية)
+2026-12-09 12:17:22 ✅ Scene 9: AI shots (Cloudflare)
+2026-12-09 12:17:22 == تمت مرحلة الصورة للمشهد 9/10 (371 ثانية)
+2026-12-09 12:17:45 ✅ Scene 10: AI shots (Cloudflare)
+2026-12-09 12:17:45 == تمت مرحلة الصورة للمشهد 10/10 (394 ثانية)
+2026-12-09 12:17:45 == مرحلة الصوت للمشهد 1/10 (parallel x3)
+2026-12-09 12:17:50 VTT split skipped: IndexError('list assignment index out of range')
+2026-12-09 12:17:51 🎙️ Audio mastered for scene 3
+2026-12-09 12:17:51 الصوت: اتستخدم edge-tts للمشهد 3
+2026-12-09 12:17:51 == تمت مرحلة الصوت للمشهد 3/10 (6 ثانية)
+2026-12-09 12:17:51 🎙️ Audio mastered for scene 2
+2026-12-09 12:17:51 الصوت: اتستخدم edge-tts للمشهد 2
+2026-12-09 12:17:51 == تمت مرحلة الصوت للمشهد 2/10 (6 ثانية)
+2026-12-09 12:17:52 🎙️ Audio mastered for scene 1
+2026-12-09 12:17:52 الصوت: اتستخدم edge-tts للمشهد 1
+2026-12-09 12:17:52 == تمت مرحلة الصوت للمشهد 1/10 (6 ثانية)
+2026-12-09 12:17:56 🎙️ Audio mastered for scene 5
+2026-12-09 12:17:56 الصوت: اتستخدم edge-tts للمشهد 5
+2026-12-09 12:17:56 == تمت مرحلة الصوت للمشهد 5/10 (11 ثانية)
+2026-12-09 12:17:56 🎙️ Audio mastered for scene 6
+2026-12-09 12:17:56 الصوت: اتستخدم edge-tts للمشهد 6
+2026-12-09 12:17:56 == تمت مرحلة الصوت للمشهد 6/10 (11 ثانية)
+=== Wed Dec  9 12:22:26 EET 2026 ===
+2026-12-09 12:22:26 ##### بداية التشغيل
+2026-12-09 12:22:26 == STAGE: health
+2026-12-09 12:22:27 Health check OK (disk 59.3 GB free)
+2026-12-09 12:22:27 == STAGE DONE: health (1s)
+state fix: scene 4 audio False -> True
+state fix: scene 7 audio False -> True
+state fix: scene 8 audio False -> True
+2026-12-09 12:22:29 Topic: أسرار المحيطات (Ocean Secrets)
+2026-12-09 12:22:29 == مرحلة الصوت للمشهد 9/10 (parallel x3)
+2026-12-09 12:22:33 🎙️ Audio mastered for scene 10
+2026-12-09 12:22:33 الصوت: اتستخدم edge-tts للمشهد 10
+2026-12-09 12:22:33 == تمت مرحلة الصوت للمشهد 10/10 (3 ثانية)
+2026-12-09 12:22:33 🎙️ Audio mastered for scene 9
+2026-12-09 12:22:33 الصوت: اتستخدم edge-tts للمشهد 9
+2026-12-09 12:22:33 == تمت مرحلة الصوت للمشهد 9/10 (4 ثانية)
+2026-12-09 12:22:33 == مرحلة المقطع للمشهد 1/10 (parallel x2)
+2026-12-09 12:23:26 == تمت مرحلة المقطع للمشهد 2/10 (53 ثانية)
+2026-12-09 12:23:32 == تمت مرحلة المقطع للمشهد 1/10 (58 ثانية)
+2026-12-09 12:24:19 == تمت مرحلة المقطع للمشهد 3/10 (106 ثانية)
+2026-12-09 12:24:21 == تمت مرحلة المقطع للمشهد 4/10 (107 ثانية)
+2026-12-09 12:25:03 == تمت مرحلة المقطع للمشهد 5/10 (149 ثانية)
+2026-12-09 12:25:05 == تمت مرحلة المقطع للمشهد 6/10 (151 ثانية)
+2026-12-09 12:25:56 == تمت مرحلة المقطع للمشهد 7/10 (202 ثانية)
+2026-12-09 12:26:00 == تمت مرحلة المقطع للمشهد 8/10 (206 ثانية)
+2026-12-09 12:27:05 == تمت مرحلة المقطع للمشهد 10/10 (272 ثانية)
+2026-12-09 12:27:13 == تمت مرحلة المقطع للمشهد 9/10 (280 ثانية)
+2026-12-09 12:27:13 All scenes processed
+2026-12-09 12:27:13 == مرحلة: دمج المقاطع
+2026-12-09 12:34:26 SFX added (booms + whoosh)
+2026-12-09 12:34:31 Music added (enhanced ducking)
+2026-12-09 12:34:46 Loudness normalized + faststart
+2026-12-09 12:35:04 Video verified: 171.1 seconds
+2026-12-09 12:35:04 == تمت مرحلة دمج المقاطع (470 ثانية)
+2026-12-09 12:35:25 Video verified: 171.1 seconds
+2026-12-09 12:35:25 HOLD: stopping before upload for manual review
+2026-12-09 12:35:25 RESULT: FAILED (permanent): hold_before_upload at auto_video_candidate.py:2696 in main
+2026-12-09 12:35:29 ##### نهاية التشغيل (كود الخروج 1، المدة 783 ثانية)
+=== Wed Dec  9 12:38:56 EET 2026 ===
+2026-12-09 12:38:57 ##### بداية التشغيل
+2026-12-09 12:38:57 == STAGE: health
+2026-12-09 12:38:59 Health check OK (disk 58.7 GB free)
+2026-12-09 12:38:59 == STAGE DONE: health (1s)
+2026-12-09 12:39:49 Topic: أسرار المحيطات (Ocean Secrets)
+2026-12-09 12:39:49 All scenes processed
+2026-12-09 12:40:13 Video verified: 171.1 seconds
+2026-12-09 12:40:13 == STAGE: youtube upload
+2026-12-09 13:02:02 Uploaded: qbE0A7x8NyM
+2026-12-09 13:02:02 == STAGE DONE: youtube upload (1309s)
+2026-12-09 13:02:02 TikTok not required for this job
+2026-12-09 13:02:02 Instagram not required for this job
+2026-12-09 13:02:12 YouTube token network error, retry 1 in 5s
+2026-12-09 13:02:30 YouTube token network error, retry 2 in 15s
+2026-12-09 13:02:56 YouTube token network error, retry 3 in 30s
+2026-12-09 13:03:37 YouTube token network error, retry 4 in 60s
+2026-12-09 13:04:47 Thumbnail skipped: SSLError(MaxRetryError("HTTPSConnectionPool(host='oauth2.googleapis.com', port=443): Max retries exc
+2026-12-09 13:04:50 History saved: أسرار أعماق المحيطات هل تعرف ماذا يخفي السواد الأعظم؟
+2026-12-09 13:04:51 Work cleanup: removed 42 known temporary files; preserved Quran, final.mp4 and unknown files.
+2026-12-09 13:04:51 RESULT: SUCCESS yt=qbE0A7x8NyM fb=1720745032870047 tt=False ig=skip
+2026-12-09 13:04:55 ##### نهاية التشغيل (كود الخروج 0، المدة 1557 ثانية)
+=== Wed Dec  9 15:29:29 EET 2026 ===
+2026-12-09 15:29:29 ##### بداية التشغيل
+2026-12-09 15:29:29 == STAGE: health
+2026-12-09 15:29:30 خطأ مؤقت (خطأ اتصال) في auto_video_candidate.py سطر 1778 داخل health_check - محاولة 1 من 8: health check: Gemini unreachable (ConnectionError) - هعيد بعد 30 ثانية
+2026-12-09 15:30:00 == STAGE: health
+2026-12-09 15:30:00 خطأ مؤقت (خطأ اتصال) في auto_video_candidate.py سطر 1778 داخل health_check - محاولة 2 من 8: health check: Gemini unreachable (ConnectionError) - هعيد بعد 60 ثانية
+2026-12-09 15:31:00 == STAGE: health
+2026-12-09 15:31:00 خطأ مؤقت (خطأ اتصال) في auto_video_candidate.py سطر 1778 داخل health_check - محاولة 3 من 8: health check: Gemini unreachable (ConnectionError) - هعيد بعد 120 ثانية
+2026-12-09 15:33:00 == STAGE: health
+2026-12-09 15:33:00 خطأ مؤقت (خطأ اتصال) في auto_video_candidate.py سطر 1778 داخل health_check - محاولة 4 من 8: health check: Gemini unreachable (ConnectionError) - هعيد بعد 240 ثانية
+2026-12-09 15:37:00 == STAGE: health
+2026-12-09 15:37:01 خطأ مؤقت (خطأ اتصال) في auto_video_candidate.py سطر 1778 داخل health_check - محاولة 5 من 8: health check: Gemini unreachable (ConnectionError) - هعيد بعد 480 ثانية
+2026-12-09 15:45:01 == STAGE: health
+2026-12-09 15:45:01 خطأ مؤقت (خطأ اتصال) في auto_video_candidate.py سطر 1778 داخل health_check - محاولة 6 من 8: health check: Gemini unreachable (ConnectionError) - هعيد بعد 600 ثانية
+2026-12-09 15:55:01 == STAGE: health
+2026-12-09 15:55:02 خطأ مؤقت (خطأ اتصال) في auto_video_candidate.py سطر 1778 داخل health_check - محاولة 7 من 8: health check: Gemini unreachable (ConnectionError) - هعيد بعد 600 ثانية
+2026-12-09 16:05:02 == STAGE: health
+2026-12-09 16:05:02 خطأ مؤقت (خطأ اتصال) في auto_video_candidate.py سطر 1778 داخل health_check - محاولة 8 من 8: health check: Gemini unreachable (ConnectionError) - هعيد بعد 600 ثانية
+2026-12-09 16:15:02 RESULT: FAILED after 8 attempts
+2026-12-09 16:15:05 ##### نهاية التشغيل (كود الخروج 1، المدة 2736 ثانية)
+=== Wed Dec  9 16:15:06 EET 2026 ===
+2026-12-09 16:15:07 ##### بداية التشغيل
+2026-12-09 16:15:07 == STAGE: health
+2026-12-09 16:15:07 خطأ مؤقت (خطأ اتصال) في auto_video_candidate.py سطر 1778 داخل health_check - محاولة 1 من 8: health check: Gemini unreachable (ConnectionError) - هعيد بعد 30 ثانية
+2026-12-09 16:15:37 == STAGE: health
+2026-12-09 16:15:38 خطأ مؤقت (خطأ اتصال) في auto_video_candidate.py سطر 1778 داخل health_check - محاولة 2 من 8: health check: Gemini unreachable (ConnectionError) - هعيد بعد 60 ثانية
+2026-12-09 16:16:38 == STAGE: health
+2026-12-09 16:16:38 خطأ مؤقت (خطأ اتصال) في auto_video_candidate.py سطر 1778 داخل health_check - محاولة 3 من 8: health check: Gemini unreachable (ConnectionError) - هعيد بعد 120 ثانية
+2026-12-09 16:18:38 == STAGE: health
+2026-12-09 16:18:38 خطأ مؤقت (خطأ اتصال) في auto_video_candidate.py سطر 1778 داخل health_check - محاولة 4 من 8: health check: Gemini unreachable (ConnectionError) - هعيد بعد 240 ثانية
+2026-12-09 16:22:38 == STAGE: health
+2026-12-09 16:22:39 خطأ مؤقت (خطأ اتصال) في auto_video_candidate.py سطر 1778 داخل health_check - محاولة 5 من 8: health check: Gemini unreachable (ConnectionError) - هعيد بعد 480 ثانية
+2026-12-09 16:30:39 == STAGE: health
+2026-12-09 16:31:26 Health check OK (disk 59.1 GB free)
+2026-12-09 16:31:26 == STAGE DONE: health (47s)
+2026-12-09 16:31:32 YouTube token network error, retry 1 in 5s
+2026-12-09 16:32:20 CF 429 on token 1, cooldown 30s
+2026-12-09 16:32:27 CF 429 on token 2, cooldown 30s
+2026-12-09 16:32:56 CF 429 on token 1, cooldown 60s
+2026-12-09 16:33:00 CF 429 on token 2, cooldown 60s
+2026-12-09 16:34:03 CF 429 on token 1, cooldown 120s
+2026-12-09 16:34:07 CF 429 on token 2, cooldown 120s
+2026-12-09 16:36:08 CF 429 on token 1, cooldown 240s
+2026-12-09 16:36:09 CF 429 on token 2, cooldown 240s
+2026-12-09 16:36:09 CF image gave up after retries
+2026-12-09 16:36:09 Thumb step failed, trying next: RuntimeError('thumb art generation failed')
+2026-12-09 16:36:20 Thumbnail uploaded: 200
+2026-12-09 16:36:20 == مرحلة: بدء مهمة جديدة
+2026-12-09 16:36:21 Gemini temporary error (model=gemini-3.5-flash-lite): GeminiTransientError('Gemini HTTP 503')
+2026-12-09 16:36:44 Gemini temporary error (model=gemini-3.5-flash-lite): GeminiTransientError('Gemini HTTP 503')
+2026-12-09 16:36:53 Fact-check: 9 change(s)
+2026-12-09 16:36:53  - تعديل نسبة استكشاف المحيطات لتصبح صيغة عامة بدلاً من الرقم المحدد.
+2026-12-09 16:36:53  - تعديل وصف الضغط ليشمل الأجسام غير المهيأة بدلاً من غواصة كاملة.
+2026-12-09 16:36:53  - تعديل عمق انعدام الضوء ليصبح على أعماق سحيقة بدلاً من ألف متر محددة.
+2026-12-09 16:36:53  - إضافة المصطلح العلمي الضوء البيولوجي.
+2026-12-09 16:36:53  - تعديل وصف التدخين الأسود والمعادن السامة إلى مياه ساخنة محملة بالمعادن والاعتماد على التخليق الكيميائي.
+2026-12-09 16:36:53  - تعديل مثال الحبار والحيتان إلى إشارة عامة للكائنات العملاقة.
+2026-12-09 16:36:53  - تعديل مقارنة جبل إيفرست في خندق ماريانا إلى تعبير مجازي دقيق عن العمق.
+2026-12-09 16:36:53  - تعديل ذكر المخلفات البلاستيكية إلى مخلفات بشرية عموماً.
+2026-12-09 16:36:55 مراجعة الحقائق: 3 مرجع من ويكيبيديا
+2026-12-09 16:36:58 Gemini temporary error (model=gemini-3.5-flash-lite): GeminiTransientError('Gemini HTTP 503')
+2026-12-09 16:38:37 Gemini temporary error (model=gemini-3.5-flash-lite): ConnectionError(MaxRetryError('HTTPSConnectionPool(host=\'generativelanguage.googleapis.com\', port=443): Max retries ex
+2026-12-09 16:38:52 Gemini temporary error (model=gemini-3.5-flash-lite): GeminiTransientError('Gemini HTTP 503')
+2026-12-09 16:38:52 Gemini model gemini-3.5-flash-lite exhausted retries, switching to fallback
+2026-12-09 16:38:56 مراجعة الحقائق: 2 ادعاء، 0 منخفض الثقة
+2026-12-09 16:38:56  - high kept خندق ماريانا أعمق نقطة معروفة على وجه الأرض
+2026-12-09 16:38:56  - high kept عمق خندق ماريانا نحو 11 كيلومتراً تحت سطح البحر
+2026-12-09 16:38:59 Proofread: 10/10 scenes
+2026-12-09 16:39:04 Tashkeel: 10/10 scenes
+2026-12-09 16:39:04 Work cleanup: removed 1 known temporary files; preserved Quran, final.mp4 and unknown files.
+2026-12-09 16:40:09 CF 429 on token 1, cooldown 480s
+2026-12-09 16:40:11 CF 429 on token 2, cooldown 480s
+2026-12-09 16:42:22 CF 429 on token 1, cooldown 900s
+2026-12-09 16:44:27 CF 429 on token 2, cooldown 900s
+2026-12-09 16:46:31 CF 429 on token 1, cooldown 900s
+2026-12-09 16:48:42 CF 429 on token 2, cooldown 900s
+2026-12-09 16:50:45 CF 429 on token 1, cooldown 900s
+2026-12-09 16:50:45 CF image gave up after retries
+2026-12-09 16:50:45 ❌ فشل إنشاء الخلفية عبر Cloudflare؛ لن يتم استخدام خدمة بديلة
+2026-12-09 16:50:45 == STAGE DONE: new_job (866s)
+2026-12-09 16:50:45 Topic: أسرار أعماق المحيطات (Deep Ocean Secrets)
+2026-12-09 16:50:48 == مرحلة الصورة للمشهد 1/10 (parallel x4)
+/data/data/com.termux/files/home/autovideo/work/3.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/1.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/2.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/0.mp3: No such file or directory
+2026-12-09 16:52:49 CF 429 on token 2, cooldown 900s
+2026-12-09 16:52:51 CF 429 on token 2, cooldown 900s
+2026-12-09 16:52:53 CF 429 on token 2, cooldown 900s
+2026-12-09 16:52:54 CF 429 on token 2, cooldown 900s
+2026-12-09 16:54:50 CF 429 on token 1, cooldown 900s
+2026-12-09 16:54:52 CF 429 on token 1, cooldown 900s
+2026-12-09 16:54:53 CF 429 on token 1, cooldown 900s
+2026-12-09 16:54:55 CF 429 on token 1, cooldown 900s
+2026-12-09 16:56:51 CF 429 on token 2, cooldown 900s
+2026-12-09 16:56:52 CF 429 on token 2, cooldown 900s
+2026-12-09 16:56:54 CF 429 on token 2, cooldown 900s
+2026-12-09 16:56:55 CF 429 on token 2, cooldown 900s
+=== Wed Dec  9 22:30:04 EET 2026 ===
+2026-12-09 22:30:05 ##### بداية التشغيل
+2026-12-09 22:30:05 == STAGE: health
+2026-12-09 22:30:06 Health check OK (disk 58.3 GB free)
+2026-12-09 22:30:06 == STAGE DONE: health (2s)
+2026-12-09 22:30:06 Topic: أسرار أعماق المحيطات (Deep Ocean Secrets)
+2026-12-09 22:30:06 == مرحلة الصورة للمشهد 1/10 (parallel x4)
+/data/data/com.termux/files/home/autovideo/work/0.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/2.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/1.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/3.mp3: No such file or directory
+2026-12-09 22:30:08 CF 429 on token 1, cooldown 30s
+2026-12-09 22:30:09 CF 429 on token 2, cooldown 30s
+2026-12-09 22:30:11 CF 429 on token 1, cooldown 60s
+2026-12-09 22:30:12 CF 429 on token 2, cooldown 60s
+2026-12-09 22:30:14 CF 429 on token 2, cooldown 120s
+2026-12-09 22:30:38 CF 429 on token 1, cooldown 120s
+2026-12-09 22:30:40 CF 429 on token 2, cooldown 240s
+2026-12-09 22:31:11 CF 429 on token 1, cooldown 240s
+2026-12-09 22:31:15 CF 429 on token 1, cooldown 480s
+2026-12-09 22:32:17 CF 429 on token 2, cooldown 480s
+2026-12-09 22:32:41 CF 429 on token 1, cooldown 900s
+2026-12-09 22:33:14 CF 429 on token 2, cooldown 900s
+2026-12-09 22:33:16 CF 429 on token 2, cooldown 900s
+2026-12-09 22:34:18 CF 429 on token 1, cooldown 900s
+2026-12-09 22:34:44 CF 429 on token 2, cooldown 900s
+2026-12-09 22:35:15 CF 429 on token 1, cooldown 900s
+2026-12-09 22:35:18 CF 429 on token 1, cooldown 900s
+2026-12-09 22:36:20 CF 429 on token 2, cooldown 900s
+2026-12-09 22:36:45 CF 429 on token 1, cooldown 900s
+2026-12-09 22:37:17 CF 429 on token 2, cooldown 900s
+2026-12-09 22:37:19 CF 429 on token 2, cooldown 900s
+2026-12-09 22:38:21 CF 429 on token 1, cooldown 900s
+2026-12-09 22:38:48 CF 429 on token 2, cooldown 900s
+2026-12-09 22:39:18 CF 429 on token 1, cooldown 900s
+2026-12-09 22:39:20 CF 429 on token 1, cooldown 900s
+2026-12-09 22:40:23 CF 429 on token 2, cooldown 900s
+2026-12-09 22:40:23 CF image gave up after retries
+2026-12-09 22:40:53 CF 429 on token 1, cooldown 900s
+2026-12-09 22:40:53 CF image gave up after retries
+2026-12-09 22:41:27 CF 429 on token 2, cooldown 900s
+2026-12-09 22:41:27 CF image gave up after retries
+2026-12-09 22:42:20 CF network error (ConnectionError), retry 8
+2026-12-09 22:42:23 CF network error (ConnectionError), retry 1
+2026-12-09 22:42:25 CF image gave up after retries
+2026-12-09 22:43:11 CF network error (ConnectionError), retry 1
+2026-12-09 22:44:07 CF 429 on token 1, cooldown 900s
+2026-12-09 22:44:29 CF 429 on token 1, cooldown 900s
+2026-12-09 22:44:33 CF 429 on token 1, cooldown 900s
+2026-12-09 22:45:18 CF 429 on token 1, cooldown 900s
+2026-12-09 22:46:08 CF 429 on token 2, cooldown 900s
+2026-12-09 22:46:35 CF 429 on token 2, cooldown 900s
+2026-12-09 22:46:35 CF 429 on token 2, cooldown 900s
+2026-12-09 22:47:19 CF 429 on token 2, cooldown 900s
+2026-12-09 22:48:09 CF 429 on token 1, cooldown 900s
+2026-12-09 22:48:36 CF 429 on token 1, cooldown 900s
+2026-12-09 22:48:39 CF 429 on token 1, cooldown 900s
+2026-12-09 22:49:20 CF 429 on token 1, cooldown 900s
+2026-12-09 22:50:10 CF 429 on token 2, cooldown 900s
+2026-12-09 22:50:37 CF 429 on token 2, cooldown 900s
+2026-12-09 22:50:37 CF image gave up after retries
+2026-12-09 22:50:37 Scene 3: AI shot 1 failed
+2026-12-09 22:50:41 CF 429 on token 2, cooldown 900s
+2026-12-09 22:51:23 CF 429 on token 2, cooldown 900s
+2026-12-09 22:51:23 CF image gave up after retries
+2026-12-09 22:51:23 Scene 2: AI shot 1 failed
+2026-12-09 22:52:11 CF 429 on token 1, cooldown 900s
+2026-12-09 22:52:11 CF image gave up after retries
+2026-12-09 22:52:11 Scene 4: AI shot 1 failed
+2026-12-09 22:52:38 CF 429 on token 1, cooldown 900s
+2026-12-09 22:52:42 CF 429 on token 1, cooldown 900s
+2026-12-09 22:52:42 CF image gave up after retries
+2026-12-09 22:52:42 Scene 1: AI shot 1 failed
+2026-12-09 22:53:24 CF 429 on token 1, cooldown 900s
+2026-12-09 22:54:12 CF 429 on token 2, cooldown 900s
+2026-12-09 22:54:41 CF 429 on token 2, cooldown 900s
+2026-12-09 22:54:42 CF 429 on token 2, cooldown 900s
+2026-12-09 22:55:25 CF 429 on token 2, cooldown 900s
+2026-12-09 22:56:17 CF 429 on token 1, cooldown 900s
+2026-12-09 22:56:44 CF 429 on token 1, cooldown 900s
+2026-12-09 22:56:44 CF 429 on token 1, cooldown 900s
+2026-12-09 22:57:25 CF 429 on token 1, cooldown 900s
+2026-12-09 22:58:19 CF 429 on token 2, cooldown 900s
+2026-12-09 22:58:45 CF 429 on token 2, cooldown 900s
+2026-12-09 22:58:46 CF 429 on token 2, cooldown 900s
+2026-12-09 22:59:27 CF 429 on token 2, cooldown 900s
+2026-12-09 23:00:20 CF 429 on token 1, cooldown 900s
+2026-12-09 23:00:47 CF 429 on token 1, cooldown 900s
+2026-12-09 23:00:47 CF 429 on token 1, cooldown 900s
+2026-12-09 23:00:47 CF image gave up after retries
+2026-12-09 23:01:30 CF 429 on token 1, cooldown 900s
+2026-12-09 23:01:30 CF image gave up after retries
+2026-12-09 23:02:22 CF 429 on token 2, cooldown 900s
+2026-12-09 23:02:22 CF image gave up after retries
+2026-12-09 23:02:48 CF 429 on token 2, cooldown 900s
+2026-12-09 23:02:48 CF image gave up after retries
+2026-12-09 23:02:49 CF 429 on token 2, cooldown 900s
+2026-12-09 23:03:31 CF 429 on token 2, cooldown 900s
+2026-12-09 23:04:23 CF 429 on token 1, cooldown 900s
+2026-12-09 23:04:49 CF 429 on token 1, cooldown 900s
+2026-12-09 23:04:51 CF 429 on token 1, cooldown 900s
+2026-12-09 23:05:32 CF 429 on token 1, cooldown 900s
+2026-12-09 23:06:24 CF 429 on token 2, cooldown 900s
+2026-12-09 23:06:50 CF 429 on token 2, cooldown 900s
+2026-12-09 23:06:52 CF 429 on token 2, cooldown 900s
+2026-12-09 23:07:34 CF 429 on token 2, cooldown 900s
+2026-12-09 23:08:26 CF 429 on token 1, cooldown 900s
+2026-12-09 23:08:50 CF 429 on token 1, cooldown 900s
+2026-12-09 23:08:53 CF 429 on token 1, cooldown 900s
+2026-12-09 23:09:35 CF 429 on token 1, cooldown 900s
+2026-12-09 23:10:26 CF 429 on token 2, cooldown 900s
+2026-12-09 23:10:51 CF 429 on token 2, cooldown 900s
+2026-12-09 23:10:53 CF 429 on token 2, cooldown 900s
+2026-12-09 23:10:53 CF image gave up after retries
+2026-12-09 23:10:53 Scene 3: AI shot 2 failed
+2026-12-09 23:11:36 CF 429 on token 2, cooldown 900s
+2026-12-09 23:11:36 CF image gave up after retries
+2026-12-09 23:11:36 Scene 2: AI shot 2 failed
+2026-12-09 23:12:27 CF 429 on token 1, cooldown 900s
+2026-12-09 23:12:27 CF image gave up after retries
+2026-12-09 23:12:27 Scene 4: AI shot 2 failed
+2026-12-09 23:12:52 CF 429 on token 1, cooldown 900s
+2026-12-09 23:12:52 CF image gave up after retries
+2026-12-09 23:12:52 Scene 1: AI shot 2 failed
+2026-12-09 23:12:54 CF 429 on token 1, cooldown 900s
+2026-12-09 23:13:37 CF 429 on token 1, cooldown 900s
+2026-12-09 23:14:29 CF 429 on token 2, cooldown 900s
+2026-12-09 23:14:53 CF 429 on token 2, cooldown 900s
+2026-12-09 23:14:55 CF 429 on token 2, cooldown 900s
+2026-12-09 23:15:38 CF 429 on token 2, cooldown 900s
+2026-12-09 23:16:30 CF 429 on token 1, cooldown 900s
+2026-12-09 23:16:54 CF 429 on token 1, cooldown 900s
+2026-12-09 23:16:56 CF 429 on token 1, cooldown 900s
+2026-12-09 23:17:39 CF 429 on token 1, cooldown 900s
+2026-12-09 23:18:31 CF 429 on token 2, cooldown 900s
+2026-12-09 23:18:55 CF 429 on token 2, cooldown 900s
+2026-12-09 23:19:15 CF 429 on token 2, cooldown 900s
+2026-12-09 23:19:41 CF 429 on token 2, cooldown 900s
+2026-12-09 23:20:31 CF 429 on token 1, cooldown 900s
+2026-12-09 23:20:55 CF 429 on token 1, cooldown 900s
+2026-12-09 23:21:19 CF 429 on token 1, cooldown 900s
+2026-12-09 23:21:19 CF image gave up after retries
+2026-12-09 23:21:42 CF 429 on token 1, cooldown 900s
+2026-12-09 23:21:42 CF image gave up after retries
+2026-12-09 23:22:43 CF 429 on token 2, cooldown 900s
+2026-12-09 23:22:43 CF image gave up after retries
+2026-12-09 23:22:59 CF 429 on token 2, cooldown 900s
+2026-12-09 23:22:59 CF image gave up after retries
+2026-12-09 23:23:20 CF 429 on token 2, cooldown 900s
+2026-12-09 23:23:50 CF 429 on token 2, cooldown 900s
+2026-12-09 23:24:43 CF 429 on token 1, cooldown 900s
+2026-12-09 23:25:00 CF 429 on token 1, cooldown 900s
+2026-12-09 23:25:22 CF 429 on token 1, cooldown 900s
+2026-12-09 23:25:51 CF 429 on token 1, cooldown 900s
+2026-12-09 23:26:45 CF 429 on token 2, cooldown 900s
+2026-12-09 23:27:01 CF 429 on token 2, cooldown 900s
+2026-12-09 23:27:23 CF 429 on token 2, cooldown 900s
+2026-12-09 23:27:52 CF 429 on token 2, cooldown 900s
+2026-12-09 23:28:47 CF 429 on token 1, cooldown 900s
+2026-12-09 23:29:02 CF 429 on token 1, cooldown 900s
+2026-12-09 23:29:24 CF 429 on token 1, cooldown 900s
+2026-12-09 23:29:53 CF 429 on token 1, cooldown 900s
+2026-12-09 23:30:47 CF 429 on token 2, cooldown 900s
+2026-12-09 23:31:03 CF 429 on token 2, cooldown 900s
+2026-12-09 23:31:24 CF 429 on token 2, cooldown 900s
+2026-12-09 23:31:24 CF image gave up after retries
+2026-12-09 23:31:24 Scene 3: AI shot 3 failed
+2026-12-09 23:31:54 CF 429 on token 2, cooldown 900s
+2026-12-09 23:31:54 CF image gave up after retries
+2026-12-09 23:31:54 Scene 2: AI shot 3 failed
+2026-12-09 23:32:48 CF 429 on token 1, cooldown 900s
+2026-12-09 23:32:48 CF image gave up after retries
+2026-12-09 23:32:48 Scene 4: AI shot 3 failed
+2026-12-09 23:33:03 CF 429 on token 1, cooldown 900s
+2026-12-09 23:33:03 CF image gave up after retries
+2026-12-09 23:33:03 Scene 1: AI shot 3 failed
+2026-12-09 23:33:25 CF 429 on token 1, cooldown 900s
+2026-12-09 23:33:55 CF 429 on token 1, cooldown 900s
+2026-12-09 23:34:48 CF 429 on token 2, cooldown 900s
+2026-12-09 23:35:05 CF 429 on token 2, cooldown 900s
+2026-12-09 23:35:28 CF 429 on token 2, cooldown 900s
+2026-12-09 23:35:56 CF 429 on token 2, cooldown 900s
+2026-12-09 23:36:51 CF 429 on token 1, cooldown 900s
+2026-12-09 23:37:06 CF 429 on token 1, cooldown 900s
+2026-12-09 23:37:30 CF 429 on token 1, cooldown 900s
+2026-12-09 23:37:56 CF 429 on token 1, cooldown 900s
+2026-12-09 23:38:52 CF 429 on token 2, cooldown 900s
+2026-12-09 23:39:07 CF 429 on token 2, cooldown 900s
+2026-12-09 23:39:31 CF 429 on token 2, cooldown 900s
+2026-12-09 23:40:00 CF 429 on token 2, cooldown 900s
+2026-12-09 23:40:54 CF 429 on token 1, cooldown 900s
+2026-12-09 23:41:09 CF 429 on token 1, cooldown 900s
+2026-12-09 23:41:32 CF 429 on token 1, cooldown 900s
+2026-12-09 23:41:32 CF image gave up after retries
+2026-12-09 23:42:01 CF 429 on token 1, cooldown 900s
+2026-12-09 23:42:01 CF image gave up after retries
+2026-12-09 23:42:55 CF 429 on token 2, cooldown 900s
+2026-12-09 23:42:55 CF image gave up after retries
+2026-12-09 23:43:13 CF 429 on token 2, cooldown 900s
+2026-12-09 23:43:13 CF image gave up after retries
+2026-12-09 23:43:33 CF 429 on token 2, cooldown 900s
+2026-12-09 23:44:02 CF 429 on token 2, cooldown 900s
+2026-12-09 23:45:00 CF 429 on token 1, cooldown 900s
+2026-12-09 23:45:21 CF 429 on token 1, cooldown 900s
+2026-12-09 23:45:35 CF 429 on token 1, cooldown 900s
+2026-12-09 23:46:04 CF 429 on token 1, cooldown 900s
+2026-12-09 23:47:01 CF 429 on token 2, cooldown 900s
+2026-12-09 23:47:32 CF 429 on token 2, cooldown 900s
+2026-12-09 23:47:36 CF 429 on token 2, cooldown 900s
+2026-12-09 23:48:05 CF 429 on token 2, cooldown 900s
+2026-12-09 23:49:03 CF 429 on token 1, cooldown 900s
+2026-12-09 23:49:34 CF 429 on token 1, cooldown 900s
+2026-12-09 23:49:37 CF 429 on token 1, cooldown 900s
+2026-12-09 23:50:06 CF 429 on token 1, cooldown 900s
+2026-12-09 23:51:04 CF 429 on token 2, cooldown 900s
+2026-12-09 23:51:35 CF 429 on token 2, cooldown 900s
+2026-12-09 23:51:39 CF 429 on token 2, cooldown 900s
+2026-12-09 23:51:39 CF image gave up after retries
+2026-12-09 23:51:39 Scene 3: AI shot 4 failed
+2026-12-09 23:52:06 CF 429 on token 2, cooldown 900s
+2026-12-09 23:52:06 CF image gave up after retries
+2026-12-09 23:52:06 Scene 2: AI shot 4 failed
+2026-12-09 23:53:05 CF 429 on token 1, cooldown 900s
+2026-12-09 23:53:05 CF image gave up after retries
+2026-12-09 23:53:05 Scene 4: AI shot 4 failed
+2026-12-09 23:53:36 CF 429 on token 1, cooldown 900s
+2026-12-09 23:53:36 CF image gave up after retries
+2026-12-09 23:53:36 Scene 1: AI shot 4 failed
+2026-12-09 23:53:40 CF 429 on token 1, cooldown 900s
+2026-12-09 23:54:08 CF 429 on token 1, cooldown 900s
+2026-12-09 23:55:06 CF 429 on token 2, cooldown 900s
+2026-12-09 23:55:37 CF 429 on token 2, cooldown 900s
+2026-12-09 23:55:41 CF 429 on token 2, cooldown 900s
+2026-12-09 23:56:09 CF 429 on token 2, cooldown 900s
+2026-12-09 23:57:16 CF 429 on token 1, cooldown 900s
+2026-12-09 23:57:38 CF 429 on token 1, cooldown 900s
+2026-12-09 23:57:42 CF 429 on token 1, cooldown 900s
+2026-12-09 23:58:09 CF 429 on token 1, cooldown 900s
+2026-12-09 23:59:17 CF 429 on token 2, cooldown 900s
+2026-12-09 23:59:39 CF 429 on token 2, cooldown 900s
+2026-12-09 23:59:43 CF 429 on token 2, cooldown 900s
+2026-12-10 00:00:10 CF 429 on token 2, cooldown 900s
+2026-12-10 00:01:18 CF 429 on token 1, cooldown 900s
+2026-12-10 00:01:40 CF 429 on token 1, cooldown 900s
+2026-12-10 00:01:44 CF 429 on token 1, cooldown 900s
+2026-12-10 00:01:44 CF image gave up after retries
+2026-12-10 00:02:11 CF 429 on token 1, cooldown 900s
+2026-12-10 00:02:11 CF image gave up after retries
+2026-12-10 00:03:19 CF 429 on token 2, cooldown 900s
+2026-12-10 00:03:19 CF image gave up after retries
+2026-12-10 00:03:40 CF 429 on token 2, cooldown 900s
+2026-12-10 00:03:40 CF image gave up after retries
+2026-12-10 00:03:44 CF 429 on token 2, cooldown 900s
+2026-12-10 00:04:13 CF 429 on token 2, cooldown 900s
+2026-12-10 00:05:21 CF 429 on token 1, cooldown 900s
+2026-12-10 00:05:41 CF 429 on token 1, cooldown 900s
+2026-12-10 00:05:45 CF 429 on token 1, cooldown 900s
+2026-12-10 00:06:15 CF 429 on token 1, cooldown 900s
+2026-12-10 00:07:22 CF 429 on token 2, cooldown 900s
+2026-12-10 00:07:42 CF 429 on token 2, cooldown 900s
+2026-12-10 00:07:46 CF 429 on token 2, cooldown 900s
+2026-12-10 00:08:16 CF 429 on token 2, cooldown 900s
+2026-12-10 00:09:22 CF 429 on token 1, cooldown 900s
+2026-12-10 00:09:43 CF 429 on token 1, cooldown 900s
+2026-12-10 00:09:47 CF 429 on token 1, cooldown 900s
+2026-12-10 00:10:17 CF 429 on token 1, cooldown 900s
+2026-12-10 00:11:24 CF 429 on token 2, cooldown 900s
+2026-12-10 00:11:44 CF 429 on token 2, cooldown 900s
+2026-12-10 00:11:47 CF 429 on token 2, cooldown 900s
+2026-12-10 00:11:47 CF image gave up after retries
+2026-12-10 00:11:47 Scene 3: AI shot 5 failed
+2026-12-10 00:12:18 CF 429 on token 2, cooldown 900s
+2026-12-10 00:12:18 CF image gave up after retries
+2026-12-10 00:12:18 Scene 2: AI shot 5 failed
+2026-12-10 00:13:24 CF 429 on token 1, cooldown 900s
+2026-12-10 00:13:24 CF image gave up after retries
+2026-12-10 00:13:24 Scene 4: AI shot 5 failed
+2026-12-10 00:13:45 CF 429 on token 1, cooldown 900s
+2026-12-10 00:13:45 CF image gave up after retries
+2026-12-10 00:13:45 Scene 1: AI shot 5 failed
+2026-12-10 00:13:49 CF 429 on token 1, cooldown 900s
+2026-12-10 00:14:19 CF 429 on token 1, cooldown 900s
+2026-12-10 00:15:25 CF 429 on token 2, cooldown 900s
+2026-12-10 00:15:46 CF 429 on token 2, cooldown 900s
+2026-12-10 00:15:50 CF 429 on token 2, cooldown 900s
+2026-12-10 00:16:20 CF 429 on token 2, cooldown 900s
+2026-12-10 00:17:26 CF 429 on token 1, cooldown 900s
+2026-12-10 00:17:47 CF 429 on token 1, cooldown 900s
+2026-12-10 00:17:51 CF 429 on token 1, cooldown 900s
+2026-12-10 00:18:25 CF 429 on token 1, cooldown 900s
+2026-12-10 00:19:29 CF 429 on token 2, cooldown 900s
+2026-12-10 00:19:50 CF 429 on token 2, cooldown 900s
+2026-12-10 00:19:51 CF 429 on token 2, cooldown 900s
+2026-12-10 00:20:26 CF 429 on token 2, cooldown 900s
+2026-12-10 00:21:30 CF 429 on token 1, cooldown 900s
+2026-12-10 00:21:51 CF 429 on token 1, cooldown 900s
+2026-12-10 00:21:53 CF 429 on token 1, cooldown 900s
+2026-12-10 00:21:53 CF image gave up after retries
+2026-12-10 00:21:55 حد الصور (503 - الخدمة مشغولة مؤقتاً) - هستنى 30 ثانية
+2026-12-10 00:22:26 حد الصور (402 - مطلوب دفع أو الرصيد خلص) - هستنى 30 ثانية
+2026-12-10 00:22:26 CF 429 on token 1, cooldown 900s
+2026-12-10 00:22:26 CF image gave up after retries
+2026-12-10 00:22:27 حد الصور (402 - مطلوب دفع أو الرصيد خلص) - هستنى 30 ثانية
+2026-12-10 00:22:58 حد الصور (402 - مطلوب دفع أو الرصيد خلص) - هستنى 30 ثانية
+2026-12-10 00:22:59 تم حفظ الصورة: /data/data/com.termux/files/home/autovideo/work/2.jpg
+2026-12-10 00:22:59 == تمت مرحلة الصورة للمشهد 3/10 (6772 ثانية)
+/data/data/com.termux/files/home/autovideo/work/4.mp3: No such file or directory
+2026-12-10 00:23:30 حد الصور (402 - مطلوب دفع أو الرصيد خلص) - هستنى 30 ثانية
+2026-12-10 00:23:31 CF 429 on token 2, cooldown 900s
+2026-12-10 00:23:31 CF image gave up after retries
+2026-12-10 00:23:32 حد الصور (402 - مطلوب دفع أو الرصيد خلص) - هستنى 30 ثانية
+2026-12-10 00:23:52 CF 429 on token 2, cooldown 900s
+2026-12-10 00:23:52 CF image gave up after retries
+2026-12-10 00:23:54 حد الصور (503 - الخدمة مشغولة مؤقتاً) - هستنى 30 ثانية
+2026-12-10 00:24:01 حد الصور (402 - مطلوب دفع أو الرصيد خلص) - هستنى 30 ثانية
+2026-12-10 00:24:03 حد الصور (402 - مطلوب دفع أو الرصيد خلص) - هستنى 30 ثانية
+2026-12-10 00:24:25 حد الصور (402 - مطلوب دفع أو الرصيد خلص) - هستنى 30 ثانية
+2026-12-10 00:24:32 حد الصور (402 - مطلوب دفع أو الرصيد خلص) - هستنى 30 ثانية
+2026-12-10 00:24:34 حد الصور (402 - مطلوب دفع أو الرصيد خلص) - هستنى 30 ثانية
+2026-12-10 00:24:57 حد الصور (503 - الخدمة مشغولة مؤقتاً) - هستنى 30 ثانية
+2026-12-10 00:25:00 CF 429 on token 2, cooldown 900s
+2026-12-10 00:25:02   FAIL image scene 2: Exception('فشل توليد الصور')
+/data/data/com.termux/files/home/autovideo/work/5.mp3: No such file or directory
+2026-12-10 00:25:05 حد الصور (402 - مطلوب دفع أو الرصيد خلص) - هستنى 30 ثانية
+2026-12-10 00:25:27 حد الصور (402 - مطلوب دفع أو الرصيد خلص) - هستنى 30 ثانية
+2026-12-10 00:25:36 حد الصور (402 - مطلوب دفع أو الرصيد خلص) - هستنى 30 ثانية
+2026-12-10 00:25:59 حد الصور (503 - الخدمة مشغولة مؤقتاً) - هستنى 30 ثانية
+2026-12-10 00:26:06 Scene 4: image failed, reused image of scene 3
+2026-12-10 00:26:06 == تمت مرحلة الصورة للمشهد 4/10 (6959 ثانية)
+/data/data/com.termux/files/home/autovideo/work/6.mp3: No such file or directory
+2026-12-10 00:26:29   FAIL image scene 1: Exception('فشل توليد الصور')
+/data/data/com.termux/files/home/autovideo/work/7.mp3: No such file or directory
+2026-12-10 00:27:02 CF 429 on token 1, cooldown 900s
+2026-12-10 00:27:03 CF 429 on token 1, cooldown 900s
+2026-12-10 00:28:07 CF 429 on token 1, cooldown 900s
+2026-12-10 00:28:30 CF 429 on token 1, cooldown 900s
+2026-12-10 00:29:03 CF 429 on token 2, cooldown 900s
+2026-12-10 00:29:04 CF 429 on token 2, cooldown 900s
+2026-12-10 00:30:08 CF 429 on token 2, cooldown 900s
+2026-12-10 00:30:31 CF 429 on token 2, cooldown 900s
+2026-12-10 00:31:04 CF 429 on token 1, cooldown 900s
+2026-12-10 00:31:06 CF 429 on token 1, cooldown 900s
+2026-12-10 00:32:08 CF 429 on token 1, cooldown 900s
+2026-12-10 00:32:31 CF 429 on token 1, cooldown 900s
+2026-12-10 00:33:05 CF 429 on token 2, cooldown 900s
+2026-12-10 00:33:05 CF image gave up after retries
+2026-12-10 00:33:07 CF 429 on token 2, cooldown 900s
+2026-12-10 00:34:09 CF 429 on token 2, cooldown 900s
+2026-12-10 00:34:32 CF 429 on token 2, cooldown 900s
+2026-12-10 00:35:06 CF 429 on token 1, cooldown 900s
+2026-12-10 00:35:07 CF 429 on token 1, cooldown 900s
+2026-12-10 00:35:07 CF image gave up after retries
+2026-12-10 00:36:11 CF 429 on token 1, cooldown 900s
+2026-12-10 00:36:11 CF image gave up after retries
+2026-12-10 00:36:33 CF 429 on token 1, cooldown 900s
+2026-12-10 00:36:33 CF image gave up after retries
+2026-12-10 00:37:07 CF 429 on token 2, cooldown 900s
+2026-12-10 00:37:08 CF 429 on token 2, cooldown 900s
+2026-12-10 00:38:11 CF 429 on token 2, cooldown 900s
+2026-12-10 00:38:34 CF 429 on token 2, cooldown 900s
+2026-12-10 00:39:08 CF 429 on token 1, cooldown 900s
+2026-12-10 00:39:10 CF 429 on token 1, cooldown 900s
+2026-12-10 00:40:12 CF 429 on token 1, cooldown 900s
+2026-12-10 00:40:35 CF 429 on token 1, cooldown 900s
+2026-12-10 00:41:09 CF 429 on token 2, cooldown 900s
+2026-12-10 00:41:11 CF 429 on token 2, cooldown 900s
+2026-12-10 00:42:13 CF 429 on token 2, cooldown 900s
+2026-12-10 00:42:36 CF 429 on token 2, cooldown 900s
+2026-12-10 00:43:10 CF 429 on token 1, cooldown 900s
+2026-12-10 00:43:10 CF image gave up after retries
+2026-12-10 00:43:10 Scene 5: AI shot 1 failed
+2026-12-10 00:43:12 CF 429 on token 1, cooldown 900s
+2026-12-10 00:44:14 CF 429 on token 1, cooldown 900s
+2026-12-10 00:44:37 CF 429 on token 1, cooldown 900s
+2026-12-10 00:45:12 CF 429 on token 2, cooldown 900s
+2026-12-10 00:45:13 CF 429 on token 2, cooldown 900s
+2026-12-10 00:45:13 CF image gave up after retries
+2026-12-10 00:45:13 Scene 6: AI shot 1 failed
+2026-12-10 00:46:15 CF 429 on token 2, cooldown 900s
+2026-12-10 00:46:15 CF image gave up after retries
+2026-12-10 00:46:15 Scene 7: AI shot 1 failed
+2026-12-10 00:46:38 CF 429 on token 2, cooldown 900s
+2026-12-10 00:46:38 CF image gave up after retries
+2026-12-10 00:46:38 Scene 8: AI shot 1 failed
+2026-12-10 00:47:12 CF 429 on token 1, cooldown 900s
+2026-12-10 00:47:14 CF 429 on token 1, cooldown 900s
+2026-12-10 00:48:16 CF 429 on token 1, cooldown 900s
+2026-12-10 00:48:39 CF 429 on token 1, cooldown 900s
+2026-12-10 00:49:13 CF 429 on token 2, cooldown 900s
+2026-12-10 00:49:15 CF 429 on token 2, cooldown 900s
+2026-12-10 00:50:17 CF 429 on token 2, cooldown 900s
+2026-12-10 00:50:39 CF 429 on token 2, cooldown 900s
+2026-12-10 00:51:14 CF 429 on token 1, cooldown 900s
+2026-12-10 00:51:16 CF 429 on token 1, cooldown 900s
+2026-12-10 00:52:18 CF 429 on token 1, cooldown 900s
+2026-12-10 00:52:40 CF 429 on token 1, cooldown 900s
+2026-12-10 00:53:15 CF 429 on token 2, cooldown 900s
+2026-12-10 00:53:15 CF image gave up after retries
+2026-12-10 00:53:17 CF 429 on token 2, cooldown 900s
+2026-12-10 00:54:19 CF 429 on token 2, cooldown 900s
+2026-12-10 00:54:41 CF 429 on token 2, cooldown 900s
+2026-12-10 00:55:15 CF 429 on token 1, cooldown 900s
+2026-12-10 00:55:18 CF 429 on token 1, cooldown 900s
+2026-12-10 00:55:18 CF image gave up after retries
+2026-12-10 00:56:20 CF 429 on token 1, cooldown 900s
+2026-12-10 00:56:20 CF image gave up after retries
+2026-12-10 00:56:42 CF 429 on token 1, cooldown 900s
+2026-12-10 00:56:42 CF image gave up after retries
+2026-12-10 00:57:16 CF 429 on token 2, cooldown 900s
+2026-12-10 00:57:19 CF 429 on token 2, cooldown 900s
+2026-12-10 00:58:21 CF 429 on token 2, cooldown 900s
+2026-12-10 00:58:42 CF 429 on token 2, cooldown 900s
+2026-12-10 00:59:17 CF 429 on token 1, cooldown 900s
+2026-12-10 00:59:20 CF 429 on token 1, cooldown 900s
+2026-12-10 01:00:22 CF 429 on token 1, cooldown 900s
+2026-12-10 01:00:43 CF 429 on token 1, cooldown 900s
+2026-12-10 01:01:18 CF 429 on token 2, cooldown 900s
+2026-12-10 01:01:21 CF 429 on token 2, cooldown 900s
+2026-12-10 01:02:22 CF 429 on token 2, cooldown 900s
+2026-12-10 01:02:47 CF 429 on token 2, cooldown 900s
+2026-12-10 01:03:19 CF 429 on token 1, cooldown 900s
+2026-12-10 01:03:19 CF image gave up after retries
+2026-12-10 01:03:19 Scene 5: AI shot 2 failed
+2026-12-10 01:03:23 CF 429 on token 1, cooldown 900s
+2026-12-10 01:04:24 CF 429 on token 1, cooldown 900s
+2026-12-10 01:04:48 CF 429 on token 1, cooldown 900s
+2026-12-10 01:05:19 CF 429 on token 2, cooldown 900s
+2026-12-10 01:05:23 CF 429 on token 2, cooldown 900s
+2026-12-10 01:05:23 CF image gave up after retries
+2026-12-10 01:05:23 Scene 6: AI shot 2 failed
+2026-12-10 01:06:25 CF 429 on token 2, cooldown 900s
+2026-12-10 01:06:25 CF image gave up after retries
+2026-12-10 01:06:25 Scene 7: AI shot 2 failed
+2026-12-10 01:06:49 CF 429 on token 2, cooldown 900s
+2026-12-10 01:06:49 CF image gave up after retries
+2026-12-10 01:06:49 Scene 8: AI shot 2 failed
+2026-12-10 01:07:27 CF 429 on token 1, cooldown 900s
+2026-12-10 01:07:27 CF 429 on token 1, cooldown 900s
+2026-12-10 01:08:26 CF 429 on token 1, cooldown 900s
+2026-12-10 01:08:54 CF 429 on token 1, cooldown 900s
+2026-12-10 01:09:28 CF 429 on token 2, cooldown 900s
+2026-12-10 01:09:30 CF 429 on token 2, cooldown 900s
+2026-12-10 01:10:29 CF 429 on token 2, cooldown 900s
+2026-12-10 01:10:55 CF 429 on token 2, cooldown 900s
+2026-12-10 01:11:29 CF 429 on token 1, cooldown 900s
+2026-12-10 01:11:31 CF 429 on token 1, cooldown 900s
+2026-12-10 01:12:30 CF 429 on token 1, cooldown 900s
+2026-12-10 01:12:56 CF 429 on token 1, cooldown 900s
+2026-12-10 01:13:29 CF 429 on token 2, cooldown 900s
+2026-12-10 01:13:32 CF 429 on token 2, cooldown 900s
+2026-12-10 01:13:32 CF image gave up after retries
+2026-12-10 01:14:30 CF 429 on token 2, cooldown 900s
+2026-12-10 01:14:56 CF 429 on token 2, cooldown 900s
+2026-12-10 01:15:30 CF 429 on token 1, cooldown 900s
+2026-12-10 01:15:30 CF image gave up after retries
+2026-12-10 01:15:32 CF 429 on token 1, cooldown 900s
+2026-12-10 01:16:32 CF 429 on token 1, cooldown 900s
+2026-12-10 01:16:32 CF image gave up after retries
+2026-12-10 01:16:57 CF 429 on token 1, cooldown 900s
+2026-12-10 01:16:57 CF image gave up after retries
+2026-12-10 01:17:31 CF 429 on token 2, cooldown 900s
+2026-12-10 01:17:33 CF 429 on token 2, cooldown 900s
+2026-12-10 01:18:33 CF 429 on token 2, cooldown 900s
+2026-12-10 01:18:58 CF 429 on token 2, cooldown 900s
+2026-12-10 01:19:32 CF 429 on token 1, cooldown 900s
+2026-12-10 01:19:34 CF 429 on token 1, cooldown 900s
+2026-12-10 01:20:33 CF 429 on token 1, cooldown 900s
+2026-12-10 01:20:59 CF 429 on token 1, cooldown 900s
+2026-12-10 01:21:33 CF 429 on token 2, cooldown 900s
+2026-12-10 01:21:35 CF 429 on token 2, cooldown 900s
+2026-12-10 01:22:34 CF 429 on token 2, cooldown 900s
+2026-12-10 01:23:00 CF 429 on token 2, cooldown 900s
+2026-12-10 01:23:37 CF 429 on token 1, cooldown 900s
+2026-12-10 01:23:37 CF image gave up after retries
+2026-12-10 01:23:37 Scene 5: AI shot 3 failed
+2026-12-10 01:23:37 CF 429 on token 1, cooldown 900s
+2026-12-10 01:24:42 CF 429 on token 1, cooldown 900s
+2026-12-10 01:25:02 CF 429 on token 1, cooldown 900s
+2026-12-10 01:25:38 CF 429 on token 2, cooldown 900s
+2026-12-10 01:25:39 CF 429 on token 2, cooldown 900s
+2026-12-10 01:25:39 CF image gave up after retries
+2026-12-10 01:25:39 Scene 6: AI shot 3 failed
+2026-12-10 01:26:43 CF 429 on token 2, cooldown 900s
+2026-12-10 01:26:43 CF image gave up after retries
+2026-12-10 01:26:43 Scene 7: AI shot 3 failed
+2026-12-10 01:27:03 CF 429 on token 2, cooldown 900s
+2026-12-10 01:27:03 CF image gave up after retries
+2026-12-10 01:27:03 Scene 8: AI shot 3 failed
+2026-12-10 01:27:39 CF 429 on token 1, cooldown 900s
+2026-12-10 01:27:41 CF 429 on token 1, cooldown 900s
+2026-12-10 01:28:44 CF 429 on token 1, cooldown 900s
+2026-12-10 01:29:03 CF 429 on token 1, cooldown 900s
+2026-12-10 01:29:41 CF 429 on token 2, cooldown 900s
+2026-12-10 01:29:43 CF 429 on token 2, cooldown 900s
+2026-12-10 01:30:45 CF 429 on token 2, cooldown 900s
+2026-12-10 01:31:04 CF 429 on token 2, cooldown 900s
+2026-12-10 01:31:43 CF 429 on token 1, cooldown 900s
+2026-12-10 01:31:44 CF 429 on token 1, cooldown 900s
+2026-12-10 01:32:51 CF 429 on token 1, cooldown 900s
+2026-12-10 01:33:05 CF 429 on token 1, cooldown 900s
+2026-12-10 01:33:45 CF 429 on token 2, cooldown 900s
+2026-12-10 01:33:45 CF image gave up after retries
+2026-12-10 01:33:45 CF 429 on token 2, cooldown 900s
+2026-12-10 01:34:52 CF 429 on token 2, cooldown 900s
+2026-12-10 01:35:06 CF 429 on token 2, cooldown 900s
+2026-12-10 01:35:46 CF 429 on token 1, cooldown 900s
+2026-12-10 01:35:48 CF 429 on token 1, cooldown 900s
+2026-12-10 01:35:48 CF image gave up after retries
+2026-12-10 01:36:57 CF 429 on token 1, cooldown 900s
+2026-12-10 01:36:57 CF image gave up after retries
+2026-12-10 01:37:07 CF 429 on token 1, cooldown 900s
+2026-12-10 01:37:07 CF image gave up after retries
+2026-12-10 01:37:47 CF 429 on token 2, cooldown 900s
+2026-12-10 01:37:49 CF 429 on token 2, cooldown 900s
+2026-12-10 01:38:58 CF 429 on token 2, cooldown 900s
+2026-12-10 01:39:08 CF 429 on token 2, cooldown 900s
+2026-12-10 01:39:48 CF 429 on token 1, cooldown 900s
+2026-12-10 01:39:50 CF 429 on token 1, cooldown 900s
+2026-12-10 01:41:03 CF 429 on token 1, cooldown 900s
+2026-12-10 01:41:10 CF 429 on token 1, cooldown 900s
+2026-12-10 01:41:49 CF 429 on token 2, cooldown 900s
+2026-12-10 01:41:50 CF 429 on token 2, cooldown 900s
+2026-12-10 01:43:04 CF 429 on token 2, cooldown 900s
+2026-12-10 01:43:10 CF 429 on token 2, cooldown 900s
+2026-12-10 01:43:50 CF 429 on token 1, cooldown 900s
+2026-12-10 01:43:50 CF image gave up after retries
+2026-12-10 01:43:50 Scene 5: AI shot 4 failed
+2026-12-10 01:43:52 CF 429 on token 1, cooldown 900s
+2026-12-10 01:45:21 CF network error (ConnectionError), retry 4
+2026-12-10 01:45:21 CF 429 on token 1, cooldown 900s
+2026-12-10 01:45:51 CF 429 on token 2, cooldown 900s
+2026-12-10 01:45:53 CF 429 on token 2, cooldown 900s
+2026-12-10 01:45:53 CF image gave up after retries
+2026-12-10 01:45:53 Scene 6: AI shot 4 failed
+2026-12-10 01:47:22 CF 429 on token 2, cooldown 900s
+2026-12-10 01:47:22 CF image gave up after retries
+2026-12-10 01:47:22 Scene 7: AI shot 4 failed
+2026-12-10 01:47:30 CF 429 on token 2, cooldown 900s
+2026-12-10 01:47:30 CF image gave up after retries
+2026-12-10 01:47:30 Scene 8: AI shot 4 failed
+2026-12-10 01:47:52 CF 429 on token 1, cooldown 900s
+2026-12-10 01:47:54 CF 429 on token 1, cooldown 900s
+2026-12-10 01:49:25 CF 429 on token 1, cooldown 900s
+2026-12-10 01:49:33 CF 429 on token 1, cooldown 900s
+2026-12-10 01:49:53 CF 429 on token 2, cooldown 900s
+2026-12-10 01:49:55 CF 429 on token 2, cooldown 900s
+2026-12-10 01:51:26 CF 429 on token 2, cooldown 900s
+2026-12-10 01:51:34 CF 429 on token 2, cooldown 900s
+2026-12-10 01:51:53 CF 429 on token 1, cooldown 900s
+2026-12-10 01:52:12 CF 429 on token 1, cooldown 900s
+2026-12-10 01:53:27 CF 429 on token 1, cooldown 900s
+2026-12-10 01:53:35 CF 429 on token 1, cooldown 900s
+2026-12-10 01:53:54 CF 429 on token 2, cooldown 900s
+2026-12-10 01:53:54 CF image gave up after retries
+2026-12-10 01:54:13 CF 429 on token 2, cooldown 900s
+2026-12-10 01:55:28 CF 429 on token 2, cooldown 900s
+2026-12-10 01:55:36 CF 429 on token 2, cooldown 900s
+2026-12-10 01:55:55 CF 429 on token 1, cooldown 900s
+2026-12-10 01:56:15 CF 429 on token 1, cooldown 900s
+2026-12-10 01:56:15 CF image gave up after retries
+2026-12-10 01:57:29 CF 429 on token 1, cooldown 900s
+2026-12-10 01:57:29 CF image gave up after retries
+2026-12-10 01:57:37 CF 429 on token 1, cooldown 900s
+2026-12-10 01:57:37 CF image gave up after retries
+2026-12-10 01:57:56 CF 429 on token 2, cooldown 900s
+2026-12-10 01:58:15 CF 429 on token 2, cooldown 900s
+2026-12-10 01:59:30 CF 429 on token 2, cooldown 900s
+2026-12-10 01:59:37 CF 429 on token 2, cooldown 900s
+2026-12-10 01:59:57 CF 429 on token 1, cooldown 900s
+2026-12-10 02:00:16 CF 429 on token 1, cooldown 900s
+2026-12-10 02:01:31 CF 429 on token 1, cooldown 900s
+2026-12-10 02:01:40 CF 429 on token 1, cooldown 900s
+2026-12-10 02:01:59 CF 429 on token 2, cooldown 900s
+2026-12-10 02:02:17 CF 429 on token 2, cooldown 900s
+2026-12-10 02:03:35 CF 429 on token 2, cooldown 900s
+2026-12-10 02:03:41 CF 429 on token 2, cooldown 900s
+2026-12-10 02:04:01 CF 429 on token 1, cooldown 900s
+2026-12-10 02:04:01 CF image gave up after retries
+2026-12-10 02:04:01 Scene 5: AI shot 5 failed
+2026-12-10 02:04:19 CF 429 on token 1, cooldown 900s
+2026-12-10 02:06:21 CF network error (ConnectionError), retry 4
+2026-12-10 02:06:21 CF 429 on token 2, cooldown 900s
+2026-12-10 02:06:21 CF image gave up after retries
+2026-12-10 02:06:21 Scene 6: AI shot 5 failed
+2026-12-10 02:06:21 CF 429 on token 2, cooldown 900s
+2026-12-10 02:06:21 CF 429 on token 1, cooldown 900s
+2026-12-10 02:08:22 CF 429 on token 1, cooldown 900s
+2026-12-10 02:08:23 CF 429 on token 1, cooldown 900s
+2026-12-10 02:08:25 CF 429 on token 2, cooldown 900s
+2026-12-10 02:08:25 CF image gave up after retries
+2026-12-10 02:08:25 Scene 8: AI shot 5 failed
+2026-12-10 02:08:27 CF 429 on token 2, cooldown 900s
+2026-12-10 02:08:27 CF image gave up after retries
+2026-12-10 02:08:27 Scene 7: AI shot 5 failed
+2026-12-10 02:10:30 CF 429 on token 2, cooldown 900s
+2026-12-10 02:10:30 CF 429 on token 2, cooldown 900s
+2026-12-10 02:10:31 CF 429 on token 1, cooldown 900s
+2026-12-10 02:10:31 CF 429 on token 1, cooldown 900s
+2026-12-10 02:12:31 CF 429 on token 1, cooldown 900s
+2026-12-10 02:12:32 CF 429 on token 1, cooldown 900s
+2026-12-10 02:12:35 CF 429 on token 2, cooldown 900s
+2026-12-10 02:12:35 CF 429 on token 2, cooldown 900s
+2026-12-10 02:14:33 CF 429 on token 2, cooldown 900s
+2026-12-10 02:14:34 CF 429 on token 2, cooldown 900s
+2026-12-10 02:14:34 CF image gave up after retries
+2026-12-10 02:14:36 CF 429 on token 1, cooldown 900s
+2026-12-10 02:14:38 CF 429 on token 1, cooldown 900s
+2026-12-10 02:14:38 تم حفظ الصورة: /data/data/com.termux/files/home/autovideo/work/4.jpg
+2026-12-10 02:14:38 == تمت مرحلة الصورة للمشهد 5/10 (13471 ثانية)
+/data/data/com.termux/files/home/autovideo/work/8.mp3: No such file or directory
+2026-12-10 02:16:33 CF 429 on token 1, cooldown 900s
+2026-12-10 02:16:33 CF image gave up after retries
+2026-12-10 02:16:36 تم حفظ الصورة: /data/data/com.termux/files/home/autovideo/work/5.jpg
+2026-12-10 02:16:36 == تمت مرحلة الصورة للمشهد 6/10 (13589 ثانية)
+/data/data/com.termux/files/home/autovideo/work/9.mp3: No such file or directory
+2026-12-10 02:16:36 CF 429 on token 2, cooldown 900s
+2026-12-10 02:16:41 CF 429 on token 2, cooldown 900s
+2026-12-10 02:16:42 CF 429 on token 2, cooldown 900s
+2026-12-10 02:18:41 CF 429 on token 1, cooldown 900s
+2026-12-10 02:18:41 CF image gave up after retries
+2026-12-10 02:18:41 CF 429 on token 2, cooldown 900s
+2026-12-10 02:18:43 CF 429 on token 1, cooldown 900s
+2026-12-10 02:18:43 CF 429 on token 1, cooldown 900s
+2026-12-10 02:18:43 CF image gave up after retries
+2026-12-10 02:18:44 حد الصور (402 - مطلوب دفع أو الرصيد خلص) - هستنى 30 ثانية
+2026-12-10 02:18:44 تم حفظ الصورة: /data/data/com.termux/files/home/autovideo/work/7.jpg
+2026-12-10 02:18:44 == تمت مرحلة الصورة للمشهد 8/10 (13717 ثانية)
+2026-12-10 02:19:17 حد الصور (402 - مطلوب دفع أو الرصيد خلص) - هستنى 30 ثانية
+2026-12-10 02:19:50 تم حفظ الصورة: /data/data/com.termux/files/home/autovideo/work/6.jpg
+2026-12-10 02:19:50 == تمت مرحلة الصورة للمشهد 7/10 (13783 ثانية)
+2026-12-10 02:20:41 CF 429 on token 1, cooldown 900s
+2026-12-10 02:20:44 CF 429 on token 2, cooldown 900s
+2026-12-10 02:22:42 CF 429 on token 2, cooldown 900s
+2026-12-10 02:22:45 CF 429 on token 1, cooldown 900s
+2026-12-10 02:24:43 CF 429 on token 1, cooldown 900s
+2026-12-10 02:24:46 CF 429 on token 2, cooldown 900s
+2026-12-10 02:24:46 CF image gave up after retries
+2026-12-10 02:26:46 CF 429 on token 2, cooldown 900s
+2026-12-10 02:26:46 CF image gave up after retries
+2026-12-10 02:26:47 CF 429 on token 1, cooldown 900s
+2026-12-10 02:29:02 CF network error (ConnectionError), retry 2
+2026-12-10 02:29:02 CF network error (ConnectionError), retry 1
+2026-12-10 02:31:08 CF 429 on token 2, cooldown 900s
+2026-12-10 02:31:09 CF 429 on token 2, cooldown 900s
+2026-12-10 02:33:19 CF 429 on token 1, cooldown 900s2026-12-10 02:33:19 CF 429 on token 1, cooldown 900s
+
+2026-12-10 02:35:20 CF 429 on token 2, cooldown 900s
+2026-12-10 02:35:22 CF 429 on token 2, cooldown 900s
+2026-12-10 02:35:22 CF image gave up after retries
+2026-12-10 02:35:22 Scene 9: AI shot 1 failed
+2026-12-10 02:37:21 CF 429 on token 1, cooldown 900s
+2026-12-10 02:37:21 CF image gave up after retries
+2026-12-10 02:37:21 Scene 10: AI shot 1 failed
+2026-12-10 02:37:23 CF 429 on token 1, cooldown 900s
+2026-12-10 02:39:22 CF 429 on token 2, cooldown 900s
+2026-12-10 02:39:23 CF 429 on token 2, cooldown 900s
+2026-12-10 02:41:22 CF 429 on token 1, cooldown 900s
+2026-12-10 02:41:24 CF 429 on token 1, cooldown 900s
+2026-12-10 02:43:23 CF 429 on token 2, cooldown 900s
+2026-12-10 02:43:25 CF 429 on token 2, cooldown 900s
+2026-12-10 02:45:24 CF 429 on token 1, cooldown 900s
+2026-12-10 02:45:27 CF 429 on token 1, cooldown 900s
+2026-12-10 02:45:27 CF image gave up after retries
+2026-12-10 02:47:25 CF 429 on token 2, cooldown 900s
+2026-12-10 02:47:25 CF image gave up after retries
+2026-12-10 02:47:28 CF 429 on token 2, cooldown 900s
+2026-12-10 02:49:27 CF 429 on token 1, cooldown 900s
+2026-12-10 02:49:28 CF 429 on token 1, cooldown 900s
+2026-12-10 02:51:27 CF 429 on token 2, cooldown 900s
+2026-12-10 02:51:29 CF 429 on token 2, cooldown 900s
+2026-12-10 02:53:28 CF 429 on token 1, cooldown 900s
+2026-12-10 02:53:30 CF 429 on token 1, cooldown 900s
+2026-12-10 02:55:29 CF 429 on token 2, cooldown 900s
+2026-12-10 02:55:31 CF 429 on token 2, cooldown 900s
+2026-12-10 02:55:31 CF image gave up after retries
+2026-12-10 02:55:31 Scene 9: AI shot 2 failed
+2026-12-10 02:57:30 CF 429 on token 1, cooldown 900s
+2026-12-10 02:57:30 CF image gave up after retries
+2026-12-10 02:57:30 Scene 10: AI shot 2 failed
+2026-12-10 02:57:32 CF 429 on token 1, cooldown 900s
+2026-12-10 02:59:31 CF 429 on token 2, cooldown 900s
+2026-12-10 02:59:33 CF 429 on token 2, cooldown 900s
+2026-12-10 03:01:32 CF 429 on token 1, cooldown 900s
+2026-12-10 03:01:34 CF 429 on token 1, cooldown 900s
+2026-12-10 03:03:33 CF 429 on token 2, cooldown 900s
+2026-12-10 03:03:35 CF 429 on token 2, cooldown 900s
+2026-12-10 03:05:34 CF 429 on token 1, cooldown 900s
+2026-12-10 03:05:35 CF 429 on token 1, cooldown 900s
+2026-12-10 03:05:35 CF image gave up after retries
+2026-12-10 03:07:35 CF 429 on token 2, cooldown 900s
+2026-12-10 03:07:35 CF image gave up after retries
+2026-12-10 03:07:36 CF 429 on token 2, cooldown 900s
+2026-12-10 03:09:36 CF 429 on token 1, cooldown 900s
+2026-12-10 03:09:37 CF 429 on token 1, cooldown 900s
+2026-12-10 03:11:37 CF 429 on token 2, cooldown 900s
+2026-12-10 03:11:38 CF 429 on token 2, cooldown 900s
+2026-12-10 03:13:37 CF 429 on token 1, cooldown 900s
+2026-12-10 03:13:39 CF 429 on token 1, cooldown 900s
+2026-12-10 03:15:39 CF 429 on token 2, cooldown 900s
+2026-12-10 03:15:40 CF 429 on token 2, cooldown 900s
+2026-12-10 03:15:40 CF image gave up after retries
+2026-12-10 03:15:40 Scene 9: AI shot 3 failed
+2026-12-10 03:17:40 CF 429 on token 1, cooldown 900s
+2026-12-10 03:17:40 CF image gave up after retries
+2026-12-10 03:17:40 Scene 10: AI shot 3 failed
+2026-12-10 03:17:41 CF 429 on token 1, cooldown 900s
+2026-12-10 03:19:41 CF 429 on token 2, cooldown 900s
+2026-12-10 03:19:42 CF 429 on token 2, cooldown 900s
+2026-12-10 03:21:41 CF 429 on token 1, cooldown 900s
+2026-12-10 03:21:43 CF 429 on token 1, cooldown 900s
+2026-12-10 03:23:42 CF 429 on token 2, cooldown 900s
+2026-12-10 03:23:44 CF 429 on token 2, cooldown 900s
+2026-12-10 03:25:43 CF 429 on token 1, cooldown 900s
+2026-12-10 03:25:45 CF 429 on token 1, cooldown 900s
+2026-12-10 03:25:45 CF image gave up after retries
+2026-12-10 03:27:45 CF 429 on token 2, cooldown 900s
+2026-12-10 03:27:45 CF image gave up after retries
+2026-12-10 03:27:45 CF 429 on token 2, cooldown 900s
+2026-12-10 03:29:46 CF 429 on token 1, cooldown 900s
+2026-12-10 03:29:47 CF 429 on token 1, cooldown 900s
+2026-12-10 03:31:46 CF 429 on token 2, cooldown 900s
+2026-12-10 03:31:48 CF 429 on token 2, cooldown 900s
+2026-12-10 03:33:47 CF 429 on token 1, cooldown 900s
+2026-12-10 03:33:49 CF 429 on token 1, cooldown 900s
+2026-12-10 03:35:48 CF 429 on token 2, cooldown 900s
+2026-12-10 03:35:50 CF 429 on token 2, cooldown 900s
+2026-12-10 03:35:50 CF image gave up after retries
+2026-12-10 03:35:50 Scene 9: AI shot 4 failed
+2026-12-10 03:37:49 CF 429 on token 1, cooldown 900s
+2026-12-10 03:37:49 CF image gave up after retries
+2026-12-10 03:37:49 Scene 10: AI shot 4 failed
+2026-12-10 03:37:51 CF 429 on token 1, cooldown 900s
+2026-12-10 03:39:50 CF 429 on token 2, cooldown 900s
+2026-12-10 03:39:51 CF 429 on token 2, cooldown 900s
+2026-12-10 03:41:50 CF 429 on token 1, cooldown 900s
+2026-12-10 03:41:52 CF 429 on token 1, cooldown 900s
+2026-12-10 03:43:51 CF 429 on token 2, cooldown 900s
+2026-12-10 03:43:53 CF 429 on token 2, cooldown 900s
+2026-12-10 03:45:52 CF 429 on token 1, cooldown 900s
+2026-12-10 03:45:54 CF 429 on token 1, cooldown 900s
+2026-12-10 03:45:54 CF image gave up after retries
+2026-12-10 03:47:53 CF 429 on token 2, cooldown 900s
+2026-12-10 03:47:53 CF image gave up after retries
+2026-12-10 03:47:55 CF 429 on token 2, cooldown 900s
+2026-12-10 03:49:54 CF 429 on token 1, cooldown 900s
+2026-12-10 03:49:56 CF 429 on token 1, cooldown 900s
+2026-12-10 03:51:56 CF 429 on token 2, cooldown 900s
+2026-12-10 03:51:57 CF 429 on token 2, cooldown 900s
+2026-12-10 03:53:57 CF 429 on token 1, cooldown 900s
+2026-12-10 03:53:58 CF 429 on token 1, cooldown 900s
+2026-12-10 03:55:58 CF 429 on token 2, cooldown 900s
+2026-12-10 03:55:59 CF 429 on token 2, cooldown 900s
+2026-12-10 03:55:59 CF image gave up after retries
+2026-12-10 03:55:59 Scene 9: AI shot 5 failed
+2026-12-10 03:57:58 CF 429 on token 1, cooldown 900s
+2026-12-10 03:57:58 CF image gave up after retries
+2026-12-10 03:57:58 Scene 10: AI shot 5 failed
+2026-12-10 03:58:00 CF 429 on token 1, cooldown 900s
+2026-12-10 04:00:00 CF 429 on token 2, cooldown 900s
+2026-12-10 04:00:01 CF 429 on token 2, cooldown 900s
+2026-12-10 04:02:00 CF 429 on token 1, cooldown 900s
+2026-12-10 04:02:02 CF 429 on token 1, cooldown 900s
+2026-12-10 04:04:01 CF 429 on token 2, cooldown 900s
+2026-12-10 04:04:03 CF 429 on token 2, cooldown 900s
+2026-12-10 04:06:02 CF 429 on token 1, cooldown 900s
+2026-12-10 04:06:04 CF 429 on token 1, cooldown 900s
+2026-12-10 04:06:04 CF image gave up after retries
+2026-12-10 04:06:06 حد الصور (503 - الخدمة مشغولة مؤقتاً) - هستنى 30 ثانية
+2026-12-10 04:06:36 حد الصور (402 - مطلوب دفع أو الرصيد خلص) - هستنى 30 ثانية
+2026-12-10 04:07:10 تم حفظ الصورة: /data/data/com.termux/files/home/autovideo/work/8.jpg
+2026-12-10 04:07:10 == تمت مرحلة الصورة للمشهد 9/10 (20223 ثانية)
+2026-12-10 04:08:03 CF 429 on token 2, cooldown 900s
+2026-12-10 04:08:03 CF image gave up after retries
+2026-12-10 04:08:06 تم حفظ الصورة: /data/data/com.termux/files/home/autovideo/work/9.jpg
+2026-12-10 04:08:06 == تمت مرحلة الصورة للمشهد 10/10 (20279 ثانية)
+2026-12-10 04:08:06 == مرحلة الصوت للمشهد 1/10 (parallel x3)
+2026-12-10 04:08:14 🎙️ Audio mastered for scene 2
+2026-12-10 04:08:14 الصوت: اتستخدم edge-tts للمشهد 2
+2026-12-10 04:08:14 🎙️ Audio mastered for scene 32026-12-10 04:08:14 == تمت مرحلة الصوت للمشهد 2/10 (7 ثانية)
+
+2026-12-10 04:08:14 الصوت: اتستخدم edge-tts للمشهد 3
+2026-12-10 04:08:14 == تمت مرحلة الصوت للمشهد 3/10 (7 ثانية)
+2026-12-10 04:08:16 🎙️ Audio mastered for scene 1
+2026-12-10 04:08:16 الصوت: اتستخدم edge-tts للمشهد 1
+2026-12-10 04:08:16 == تمت مرحلة الصوت للمشهد 1/10 (10 ثانية)
+2026-12-10 04:08:19 VTT split skipped: IndexError('list assignment index out of range')
+2026-12-10 04:08:20 🎙️ Audio mastered for scene 5
+2026-12-10 04:08:20 الصوت: اتستخدم edge-tts للمشهد 5
+2026-12-10 04:08:20 == تمت مرحلة الصوت للمشهد 5/10 (13 ثانية)
+2026-12-10 04:08:24 VTT split skipped: IndexError('list assignment index out of range')
+2026-12-10 04:08:24 🎙️ Audio mastered for scene 6
+2026-12-10 04:08:24 الصوت: اتستخدم edge-tts للمشهد 6
+2026-12-10 04:08:24 == تمت مرحلة الصوت للمشهد 6/10 (17 ثانية)
+2026-12-10 04:08:25 🎙️ Audio mastered for scene 4
+2026-12-10 04:08:25 الصوت: اتستخدم edge-tts للمشهد 4
+2026-12-10 04:08:25 == تمت مرحلة الصوت للمشهد 4/10 (18 ثانية)
+2026-12-10 04:08:27 🎙️ Audio mastered for scene 7
+2026-12-10 04:08:27 الصوت: اتستخدم edge-tts للمشهد 7
+2026-12-10 04:08:27 == تمت مرحلة الصوت للمشهد 7/10 (21 ثانية)
+2026-12-10 04:08:30 VTT split skipped: IndexError('list assignment index out of range')
+2026-12-10 04:08:31 🎙️ Audio mastered for scene 8
+2026-12-10 04:08:31 الصوت: اتستخدم edge-tts للمشهد 8
+2026-12-10 04:08:31 == تمت مرحلة الصوت للمشهد 8/10 (24 ثانية)
+2026-12-10 04:08:32 🎙️ Audio mastered for scene 9
+2026-12-10 04:08:32 الصوت: اتستخدم edge-tts للمشهد 9
+2026-12-10 04:08:32 == تمت مرحلة الصوت للمشهد 9/10 (25 ثانية)
+2026-12-10 04:08:34 🎙️ Audio mastered for scene 10
+2026-12-10 04:08:34 الصوت: اتستخدم edge-tts للمشهد 10
+2026-12-10 04:08:34 == تمت مرحلة الصوت للمشهد 10/10 (27 ثانية)
+2026-12-10 04:08:34 == مرحلة المقطع للمشهد 1/10 (parallel x2)
+2026-12-10 04:08:34   FAIL clip scene 2: FileNotFoundError('no valid image for scene 2')
+2026-12-10 04:08:34   FAIL clip scene 1: FileNotFoundError('no valid image for scene 1')
+2026-12-10 04:09:04 == تمت مرحلة المقطع للمشهد 3/10 (29 ثانية)
+2026-12-10 04:09:04 == تمت مرحلة المقطع للمشهد 4/10 (30 ثانية)
+2026-12-10 04:09:33 == تمت مرحلة المقطع للمشهد 6/10 (58 ثانية)
+2026-12-10 04:09:34 == تمت مرحلة المقطع للمشهد 5/10 (59 ثانية)
+2026-12-10 04:10:02 == تمت مرحلة المقطع للمشهد 7/10 (88 ثانية)
+2026-12-10 04:10:05 == تمت مرحلة المقطع للمشهد 8/10 (91 ثانية)
+2026-12-10 04:10:34 == تمت مرحلة المقطع للمشهد 10/10 (120 ثانية)
+2026-12-10 04:10:37 == تمت مرحلة المقطع للمشهد 9/10 (123 ثانية)
+2026-12-10 04:10:37 All scenes processed
+2026-12-10 04:10:37 scenes incomplete before concat: 1:image,1:clip,2:image,2:clip
+2026-12-10 04:10:37 RESULT: FAILED (non-retryable): RuntimeError scenes incomplete: 1:image,1:clip,2:image,2:clip at auto_video_candidate.py:2675 in main
+2026-12-10 04:10:41 ##### نهاية التشغيل (كود الخروج 1، المدة 20436 ثانية)
+=== Thu Dec 10 07:02:28 EET 2026 ===
+2026-12-10 07:02:29 ##### بداية التشغيل
+2026-12-10 07:02:29 == STAGE: health
+2026-12-10 07:02:30 Health check OK (disk 58.2 GB free)
+2026-12-10 07:02:30 == STAGE DONE: health (1s)
+2026-12-10 07:02:42 Topic: أسرار أعماق المحيطات (Deep Ocean Secrets)
+2026-12-10 07:02:42 == مرحلة الصورة للمشهد 1/10 (parallel x4)
+2026-12-10 07:02:44 CF 429 on token 2, cooldown 30s
+2026-12-10 07:03:14 ✅ Scene 2: AI shots (Cloudflare)
+2026-12-10 07:03:14 == تمت مرحلة الصورة للمشهد 2/10 (31 ثانية)
+2026-12-10 07:03:14 ✅ Scene 1: AI shots (Cloudflare)
+2026-12-10 07:03:14 == تمت مرحلة الصورة للمشهد 1/10 (31 ثانية)
+2026-12-10 07:03:14 == مرحلة المقطع للمشهد 1/10 (parallel x2)
+2026-12-10 07:03:53 == تمت مرحلة المقطع للمشهد 2/10 (38 ثانية)
+2026-12-10 07:03:55 == تمت مرحلة المقطع للمشهد 1/10 (40 ثانية)
+2026-12-10 07:03:55 All scenes processed
+2026-12-10 07:03:55 == مرحلة: دمج المقاطع
+2026-12-10 07:08:43 SFX added (booms + whoosh)
+2026-12-10 07:08:46 Music added (enhanced ducking)
+2026-12-10 07:09:01 Loudness normalized + faststart
+2026-12-10 07:09:18 Video verified: 160.2 seconds
+2026-12-10 07:09:18 == تمت مرحلة دمج المقاطع (323 ثانية)
+2026-12-10 07:09:39 Video verified: 160.2 seconds
+2026-12-10 07:09:39 Saved copy to Downloads: /data/data/com.termux/files/home/storage/downloads/video_20261210_070939.mp4
+2026-12-10 07:09:39 == STAGE: youtube upload
+2026-12-10 07:11:26 Uploaded: PE5bXEg7Tfk
+2026-12-10 07:11:26 == STAGE DONE: youtube upload (107s)
+2026-12-10 07:11:26 == STAGE: facebook upload
+2026-12-10 07:11:28 CF 429 on token 2, cooldown 60s
+2026-12-10 07:12:45 Facebook uploaded: 1868006667815277
+2026-12-10 07:12:45 == STAGE DONE: facebook upload (79s)
+2026-12-10 07:12:45 TikTok not required for this job
+2026-12-10 07:12:45 Instagram not required for this job
+2026-12-10 07:12:52 Thumbnail uploaded: 200
+2026-12-10 07:12:56 History saved: أسرار أعماق المحيطات.. ما الذي يختبئ في القاع؟
+2026-12-10 07:12:56 Work cleanup: removed 47 known temporary files; preserved Quran, final.mp4 and unknown files.
+2026-12-10 07:12:56 RESULT: SUCCESS yt=PE5bXEg7Tfk fb=1868006667815277 tt=False ig=skip
+2026-12-10 07:12:58 ##### نهاية التشغيل (كود الخروج 0، المدة 629 ثانية)
+=== Thu Dec 10 13:24:00 EET 2026 ===
+2026-12-10 13:24:03 ##### بداية التشغيل
+2026-12-10 13:24:03 == STAGE: health
+2026-12-10 13:24:17 خطأ مؤقت (خطأ اتصال) في auto_video_candidate.py سطر 1803 داخل health_check - محاولة 1 من 8: health check: Gemini unreachable (ConnectionError) - هعيد بعد 30 ثانية
+=== Thu Dec 10 22:30:02 EET 2026 ===
+2026-12-10 22:30:02 ##### بداية التشغيل
+2026-12-10 22:30:02 == STAGE: health
+2026-12-10 22:30:03 Health check OK (disk 84.2 GB free)
+2026-12-10 22:30:03 == STAGE DONE: health (1s)
+2026-12-10 22:30:24 Topic: ظاهرة أصوات الأبراج المحترقة (The Taos Hum)
+2026-12-10 22:30:24 All scenes processed
+2026-12-10 22:30:36 Video verified: 114.1 seconds
+2026-12-10 22:30:36 HOLD: stopping before upload for manual review
+2026-12-10 22:30:36 RESULT: FAILED (permanent): hold_before_upload at auto_video_candidate.py:2721 in main
+2026-12-10 22:30:38 ##### نهاية التشغيل (كود الخروج 1، المدة 36 ثانية)
+=== Fri Dec 11 22:30:03 EET 2026 ===
+2026-12-11 22:30:04 ##### بداية التشغيل
+2026-12-11 22:30:04 == STAGE: health
+2026-12-11 22:30:14 Health check OK (disk 85.3 GB free)
+2026-12-11 22:30:14 == STAGE DONE: health (10s)
+2026-12-11 22:30:14 == مرحلة: بدء مهمة جديدة
+2026-12-11 22:30:29 Fact-check: 3 change(s)
+2026-12-11 22:30:29  - حذف اسم ماريا بانيلي لعدم وجود توثيق دقيق للشخصية كقصة مؤكدة، وصياغة الجمل بشكل عام.
+2026-12-11 22:30:29  - تعديل عبارة فوق الخمسين مئوية إلى لمستويات قياسية لتجنب تحديد رقم دقيق غير موثق.
+2026-12-11 22:30:29  - تعديل تفاصيل اليوم الثالث وتفاصيل الإنقاذ لتكون بصيغة أكثر عمومية وتوافقا مع قصص النجاة المشابهة.
+2026-12-11 22:30:39 Fact-check2: no independent reference found
+2026-12-11 22:30:47 مراجعة الحقائق: 4 ادعاء، 2 منخفض الثقة
+2026-12-11 22:30:47  - medium softened ضياع امرأة في الصحراء الكبرى
+2026-12-11 22:30:47  - low removed نفاد زجاجة الماء خلال الساعات الأولى
+2026-12-11 22:30:47  - low softened ارتفاع درجات الحرارة لمستويات قياسية
+2026-12-11 22:30:47  - medium softened ظهور فريق بحث محلي لإنقاذها
+2026-12-11 22:30:50 Proofread: 7/7 scenes
+2026-12-11 22:30:54 Tashkeel: 7/7 scenes
+2026-12-11 22:30:54 Work cleanup: removed 44 known temporary files; preserved Quran, final.mp4 and unknown files.
+2026-12-11 22:31:07 ✅ تم إنشاء خلفية الافتتاحية باستخدام Cloudflare 4B ومرجع البومة
+2026-12-11 22:31:07 == STAGE DONE: new_job (53s)
+2026-12-11 22:31:07 Topic: معجزة نجاة ماريا بانيلي في الصحراء الكبرى (Maria Baanely Sahara Desert Survival)
+2026-12-11 22:31:09 == مرحلة الصورة للمشهد 1/7 (parallel x4)
+/data/data/com.termux/files/home/autovideo/work/1.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/2.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/0.mp3: No such file or directory
+/data/data/com.termux/files/home/autovideo/work/3.mp3: No such file or directory
+2026-12-11 22:31:51 ✅ Scene 2: AI shots (Cloudflare)
+2026-12-11 22:31:51 == تمت مرحلة الصورة للمشهد 2/7 (41 ثانية)
+/data/data/com.termux/files/home/autovideo/work/4.mp3: No such file or directory
+2026-12-11 22:31:54 ✅ Scene 3: AI shots (Cloudflare)
+2026-12-11 22:31:54 == تمت مرحلة الصورة للمشهد 3/7 (44 ثانية)
+/data/data/com.termux/files/home/autovideo/work/5.mp3: No such file or directory
+2026-12-11 22:31:58 ✅ Scene 4: AI shots (Cloudflare)
+2026-12-11 22:31:58 == تمت مرحلة الصورة للمشهد 4/7 (48 ثانية)
+/data/data/com.termux/files/home/autovideo/work/6.mp3: No such file or directory
+2026-12-11 22:32:01 ✅ Scene 1: AI shots (Cloudflare)
+2026-12-11 22:32:01 == تمت مرحلة الصورة للمشهد 1/7 (52 ثانية)
+2026-12-11 22:32:29 ✅ Scene 5: AI shots (Cloudflare)
+2026-12-11 22:32:29 == تمت مرحلة الصورة للمشهد 5/7 (79 ثانية)
+2026-12-11 22:32:34 ✅ Scene 6: AI shots (Cloudflare)
+2026-12-11 22:32:34 == تمت مرحلة الصورة للمشهد 6/7 (84 ثانية)
+2026-12-11 22:32:36 ✅ Scene 7: AI shots (Cloudflare)
+2026-12-11 22:32:36 == تمت مرحلة الصورة للمشهد 7/7 (86 ثانية)
+2026-12-11 22:32:36 == مرحلة الصوت للمشهد 1/7 (parallel x3)
+2026-12-11 22:32:46 VTT split skipped: IndexError('list assignment index out of range')
+2026-12-11 22:32:47 🎙️ Audio mastered for scene 3
+2026-12-11 22:32:47 الصوت: اتستخدم edge-tts للمشهد 3
+2026-12-11 22:32:47 == تمت مرحلة الصوت للمشهد 3/7 (11 ثانية)
+2026-12-11 22:32:48 🎙️ Audio mastered for scene 2
+2026-12-11 22:32:48 الصوت: اتستخدم edge-tts للمشهد 2
+2026-12-11 22:32:48 == تمت مرحلة الصوت للمشهد 2/7 (11 ثانية)
+2026-12-11 22:32:48 🎙️ Audio mastered for scene 1
+2026-12-11 22:32:48 الصوت: اتستخدم edge-tts للمشهد 1
+2026-12-11 22:32:48 == تمت مرحلة الصوت للمشهد 1/7 (12 ثانية)
+2026-12-11 22:32:54 VTT split skipped: IndexError('list assignment index out of range')
+2026-12-11 22:32:55 🎙️ Audio mastered for scene 4
+2026-12-11 22:32:55 الصوت: اتستخدم edge-tts للمشهد 4
+2026-12-11 22:32:55 == تمت مرحلة الصوت للمشهد 4/7 (19 ثانية)
+2026-12-11 22:32:56 🎙️ Audio mastered for scene 5
+2026-12-11 22:32:56 الصوت: اتستخدم edge-tts للمشهد 5
+2026-12-11 22:32:56 == تمت مرحلة الصوت للمشهد 5/7 (19 ثانية)
+2026-12-11 22:33:04 🎙️ Audio mastered for scene 6
+2026-12-11 22:33:04 الصوت: اتستخدم edge-tts للمشهد 6
+2026-12-11 22:33:04 == تمت مرحلة الصوت للمشهد 6/7 (28 ثانية)
+2026-12-11 22:33:05 🎙️ Audio mastered for scene 7
+2026-12-11 22:33:05 الصوت: اتستخدم edge-tts للمشهد 7
+2026-12-11 22:33:05 == تمت مرحلة الصوت للمشهد 7/7 (29 ثانية)
+2026-12-11 22:33:05 == مرحلة المقطع للمشهد 1/7 (parallel x2)
+2026-12-11 22:33:47 == تمت مرحلة المقطع للمشهد 2/7 (41 ثانية)
+2026-12-11 22:33:52 == تمت مرحلة المقطع للمشهد 1/7 (46 ثانية)
+2026-12-11 22:34:29 == تمت مرحلة المقطع للمشهد 3/7 (83 ثانية)
+2026-12-11 22:34:33 == تمت مرحلة المقطع للمشهد 4/7 (87 ثانية)
+2026-12-11 22:35:12 == تمت مرحلة المقطع للمشهد 5/7 (126 ثانية)
+2026-12-11 22:35:16 == تمت مرحلة المقطع للمشهد 6/7 (130 ثانية)
+2026-12-11 22:35:42 == تمت مرحلة المقطع للمشهد 7/7 (156 ثانية)
+2026-12-11 22:35:42 All scenes processed
+2026-12-11 22:35:42 == مرحلة: دمج المقاطع
+2026-12-11 22:40:48 SFX added (booms + whoosh)
+2026-12-11 22:40:55 Music added (enhanced ducking)
+2026-12-11 22:41:12 Loudness normalized + faststart
+2026-12-11 22:41:29 Video verified: 139.6 seconds
+2026-12-11 22:41:30 == تمت مرحلة دمج المقاطع (348 ثانية)
+2026-12-11 22:41:48 Video verified: 139.6 seconds
+2026-12-11 22:41:48 Saved copy to Downloads: /data/data/com.termux/files/home/storage/downloads/video_20261211_224148.mp4
+2026-12-11 22:41:48 == STAGE: youtube upload
+2026-12-11 23:35:25 YouTube upload failed, continuing: SSLError(MaxRetryError("HTTPSConnectionPool(host='www.googleapis.com', port=443): Max retries exceeded with url: /upload/youtube/v3/videos?uploadType=
+2026-12-11 23:35:25 == STAGE DONE: youtube upload (3217s)
+2026-12-11 23:35:25 == STAGE: facebook upload
+2026-12-11 23:37:42 Gemini temporary error (model=gemini-3.5-flash-lite): ReadTimeout(ReadTimeoutError("HTTPSConnectionPool(host='generativelanguage.googleapis.com', port=443): Read timed out. (
+2026-12-11 23:38:30 Gemini temporary error (model=gemini-3.5-flash-lite): ConnectionError(MaxRetryError('HTTPSConnectionPool(host=\'generativelanguage.googleapis.com\', port=443): Max retries ex
+2026-12-11 23:38:35 Gemini temporary error (model=gemini-3.5-flash-lite): ConnectionError(MaxRetryError('HTTPSConnectionPool(host=\'generativelanguage.googleapis.com\', port=443): Max retries ex
+2026-12-11 23:38:35 Gemini model gemini-3.5-flash-lite exhausted retries, switching to fallback
+2026-12-11 23:38:35 Gemini temporary error (model=gemini-flash-lite-latest): ConnectionError(MaxRetryError('HTTPSConnectionPool(host=\'generativelanguage.googleapis.com\', port=443): Max retries ex
+2026-12-11 23:38:40 Gemini temporary error (model=gemini-flash-lite-latest): ConnectionError(MaxRetryError('HTTPSConnectionPool(host=\'generativelanguage.googleapis.com\', port=443): Max retries ex
+2026-12-11 23:38:45 Gemini temporary error (model=gemini-flash-lite-latest): ConnectionError(MaxRetryError('HTTPSConnectionPool(host=\'generativelanguage.googleapis.com\', port=443): Max retries ex
+2026-12-11 23:38:45 thumb meta via Gemini skipped: GeminiTransientError("فشل Gemini بعد كل المحاولات: HTTPSConnectionPool(host='gen
+2026-12-11 23:38:45 CF network error (ConnectionError), retry 1
+2026-12-11 23:38:51 CF network error (ConnectionError), retry 2
+2026-12-11 23:39:01 CF network error (ConnectionError), retry 3
+2026-12-11 23:39:21 CF network error (ConnectionError), retry 4
+2026-12-11 23:41:58 Facebook upload uncertain: ConnectionError(ProtocolError('Connection aborted.', ConnectionAbortedError(103, 'Software caused connection abort')))
+2026-12-11 23:41:58 == STAGE DONE: facebook upload (393s)
+2026-12-11 23:41:58 == STAGE: tiktok inbox upload
+2026-12-11 23:41:58 📤 جاري رفع الفيديو على تيك توك...
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/urllib3/connection.py", line 239, in _new_conn
+    sock = connection.create_connection(
+        (self._dns_host, self.port),
+    ...<2 lines>...
+        socket_options=self.socket_options,
+    )
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/urllib3/util/connection.py", line 60, in create_connection
+    for res in socket.getaddrinfo(host, port, family, socket.SOCK_STREAM):
+               ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/socket.py", line 989, in getaddrinfo
+    for res in _socket.getaddrinfo(host, port, family, type, proto, flags):
+               ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+socket.gaierror: [Errno 7] No address associated with hostname
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/urllib3/connectionpool.py", line 793, in urlopen
+    response = self._make_request(
+        conn,
+    ...<10 lines>...
+        **response_kw,
+    )
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/urllib3/connectionpool.py", line 494, in _make_request
+    raise new_e
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/urllib3/connectionpool.py", line 470, in _make_request
+    self._validate_conn(conn)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/urllib3/connectionpool.py", line 1125, in _validate_conn
+    conn.connect()
+    ~~~~~~~~~~~~^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/urllib3/connection.py", line 827, in connect
+    self.sock = sock = self._new_conn()
+                       ~~~~~~~~~~~~~~^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/urllib3/connection.py", line 246, in _new_conn
+    raise NameResolutionError(self.host, self, e) from e
+urllib3.exceptions.NameResolutionError: HTTPSConnection(host='open.tiktokapis.com', port=443): Failed to resolve 'open.tiktokapis.com' ([Errno 7] No address associated with hostname)
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/requests/adapters.py", line 696, in send
+    resp = conn.urlopen(
+        method=request.method,
+    ...<9 lines>...
+        chunked=chunked,
+    )
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/urllib3/connectionpool.py", line 847, in urlopen
+    retries = retries.increment(
+        method, url, error=new_e, _pool=self, _stacktrace=sys.exc_info()[2]
+    )
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/urllib3/util/retry.py", line 555, in increment
+    raise MaxRetryError(_pool, url, reason) from reason  # type: ignore[arg-type]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+urllib3.exceptions.MaxRetryError: HTTPSConnectionPool(host='open.tiktokapis.com', port=443): Max retries exceeded with url: /v2/post/publish/inbox/video/init/ (Caused by NameResolutionError("HTTPSConnection(host='open.tiktokapis.com', port=443): Failed to resolve 'open.tiktokapis.com' ([Errno 7] No address associated with hostname)"))
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/home/autovideo/tiktok_upload.py", line 156, in <module>
+    upload(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None)
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/home/autovideo/tiktok_upload.py", line 99, in upload
+    r = requests.post(INIT_URL, timeout=30, headers={
+        "Authorization": "Bearer " + access_token(),
+        "Content-Type": "application/json; charset=UTF-8"},
+        json={"source_info": {"source": "FILE_UPLOAD", "video_size": size,
+                              "chunk_size": chunk, "total_chunk_count": count}})
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/requests/api.py", line 134, in post
+    return request("post", url, data=data, json=json, **kwargs)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/requests/api.py", line 71, in request
+    return session.request(method=method, url=url, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/requests/sessions.py", line 651, in request
+    resp = self.send(prep, **send_kwargs)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/requests/sessions.py", line 784, in send
+    r = adapter.send(request, **kwargs)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/requests/adapters.py", line 729, in send
+    raise ConnectionError(e, request=request)
+requests.exceptions.ConnectionError: HTTPSConnectionPool(host='open.tiktokapis.com', port=443): Max retries exceeded with url: /v2/post/publish/inbox/video/init/ (Caused by NameResolutionError("HTTPSConnection(host='open.tiktokapis.com', port=443): Failed to resolve 'open.tiktokapis.com' ([Errno 7] No address associated with hostname)"))
+2026-12-11 23:41:59 ❌ TikTok upload rejected, exit code: 1
+2026-12-11 23:41:59 == STAGE DONE: tiktok inbox upload (1s)
+2026-12-11 23:41:59 Instagram not required for this job
+2026-12-11 23:41:59 RESULT: INCOMPLETE local_ok= True platforms_ok= False uncertain= True
+2026-12-11 23:42:02 ##### نهاية التشغيل (كود الخروج 0، المدة 4317 ثانية)
+=== Sat Dec 12 22:30:04 EET 2026 ===
+2026-12-12 22:30:04 ##### بداية التشغيل
+2026-12-12 22:30:04 == STAGE: health
+2026-12-12 22:30:05 Health check OK (disk 82.6 GB free)
+2026-12-12 22:30:05 == STAGE DONE: health (1s)
+2026-12-12 22:30:05 Topic: أسرار أعماق المحيطات (Ocean Deep Secrets)
+2026-12-12 22:30:05 All scenes processed
+2026-12-12 22:30:05 == مرحلة: دمج المقاطع
+2026-12-12 22:34:11 SFX added (booms + whoosh)
+2026-12-12 22:34:17 Music added (enhanced ducking)
+2026-12-12 22:34:36 Loudness normalized + faststart
+2026-12-12 22:34:51 Video verified: 178.3 seconds
+2026-12-12 22:34:51 == تمت مرحلة دمج المقاطع (286 ثانية)
+2026-12-12 22:35:05 Video verified: 178.3 seconds
+2026-12-12 22:35:05 Saved copy to Downloads: /data/data/com.termux/files/home/storage/downloads/video_20261212_223505.mp4
+2026-12-12 22:35:05 YouTube not required for this job
+2026-12-12 22:35:05 Facebook not required for this job
+2026-12-12 22:35:05 TikTok not required for this job
+2026-12-12 22:35:05 Instagram not required for this job
+2026-12-12 22:35:07 History saved: ما الذي تخفيه أعماق المحيطات عنا حقاً؟
+2026-12-12 22:35:07 Work cleanup: removed 52 known temporary files; preserved Quran, final.mp4 and unknown files.
+2026-12-12 22:35:07 RESULT: SUCCESS yt=skip fb=skip tt=False ig=skip
+2026-12-12 22:35:11 ##### نهاية التشغيل (كود الخروج 0، المدة 306 ثانية)

@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""media/brand.py: اسم القناة والتوقيع على الصورة."""
+import os
+import tempfile
+import unittest
+
+import helpers  # noqa: F401
+
+from autovideo.media import brand
+
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+
+class BrandTests(unittest.TestCase):
+    def test_default_name(self):
+        self.assertEqual(brand.brand_name({}), brand.DEFAULT_NAME)
+        self.assertEqual(brand.brand_name({"brand_name": "قناتي"}), "قناتي")
+
+    @unittest.skipUnless(os.path.exists(FONT), "no local font")
+    def test_stamp_writes_in_place(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "img.jpg")
+            Image.new("RGB", (400, 600), (10, 20, 30)).save(p)
+            before = os.path.getsize(p)
+            out = brand.stamp(p, name="قناتي", font_path=FONT)
+            self.assertEqual(out, p)
+            self.assertTrue(os.path.exists(p))
+            self.assertNotEqual(os.path.getsize(p), before)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

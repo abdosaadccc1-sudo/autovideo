@@ -1,0 +1,110 @@
+
+========================================
+TEST: History + YouTube/Facebook
+========================================
+test_corrupt_history_is_not_treated_as_empty (test_history_recovery.HistoryRecoveryTests.test_corrupt_history_is_not_treated_as_empty) ... ok
+test_history_save_success (test_history_recovery.HistoryRecoveryTests.test_history_save_success) ... ok
+test_retry_same_id_does_not_duplicate (test_history_recovery.HistoryRecoveryTests.test_retry_same_id_does_not_duplicate) ... ok
+test_write_failure_keeps_pending_flag (test_history_recovery.HistoryRecoveryTests.test_write_failure_keeps_pending_flag) ... ok
+test_facebook_definite_rejection_clears_uncertain (test_upload_safety.UploadSafetyTests.test_facebook_definite_rejection_clears_uncertain) ... ok
+test_facebook_missing_id_keeps_uncertain (test_upload_safety.UploadSafetyTests.test_facebook_missing_id_keeps_uncertain) ... ok
+test_facebook_network_error_keeps_uncertain (test_upload_safety.UploadSafetyTests.test_facebook_network_error_keeps_uncertain) ... ok
+test_facebook_server_error_keeps_uncertain (test_upload_safety.UploadSafetyTests.test_facebook_server_error_keeps_uncertain) ... ok
+test_facebook_success_saves_id_and_clears_uncertain (test_upload_safety.UploadSafetyTests.test_facebook_success_saves_id_and_clears_uncertain) ... ok
+test_youtube_missing_id_keeps_uncertain (test_upload_safety.UploadSafetyTests.test_youtube_missing_id_keeps_uncertain) ... ok
+test_youtube_network_error_keeps_uncertain (test_upload_safety.UploadSafetyTests.test_youtube_network_error_keeps_uncertain) ... ok
+test_youtube_quota_rejection_clears_uncertain (test_upload_safety.UploadSafetyTests.test_youtube_quota_rejection_clears_uncertain) ... ok
+test_youtube_server_error_keeps_uncertain (test_upload_safety.UploadSafetyTests.test_youtube_server_error_keeps_uncertain) ... ok
+test_youtube_success_saves_id_and_clears_uncertain (test_upload_safety.UploadSafetyTests.test_youtube_success_saves_id_and_clears_uncertain) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.076s
+
+OK
+TEST_EXIT_CODE=0
+
+========================================
+TEST: Gemini retry
+========================================
+PASS valid JSON => dict | calls: 1
+Gemini temporary error: NetError('offline')
+Gemini temporary error: NetError('offline')
+Gemini temporary error: NetError('offline')
+PASS network failure => GeminiTransientError | calls: 3
+Gemini temporary error: GeminiTransientError('Gemini HTTP 500')
+Gemini temporary error: GeminiTransientError('Gemini HTTP 500')
+Gemini temporary error: GeminiTransientError('Gemini HTTP 500')
+PASS HTTP 500 => GeminiTransientError | calls: 3
+PASS quota 429 => QuotaStop | calls: 1
+PASS HTTP 400 => PermanentError | calls: 1
+Gemini temporary error: JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+Gemini temporary error: JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+Gemini temporary error: JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+PASS invalid JSON retries three times => GeminiTransientError | calls: 3
+Gemini temporary error: JSONDecodeError('Expecting value: line 1 column 1 (char 0)')
+PASS invalid JSON then valid JSON => dict | calls: 2
+ALL GEMINI TESTS PASSED
+TEST_EXIT_CODE=0
+
+========================================
+TEST: Retry loop
+========================================
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/home/autovideo/.repair_test/test_retry_loop.py", line 4, in <module>
+    source = (Path(__file__).resolve().parent.parent / "auto_video_candidate.py").read_text(encoding="utf-8")
+              ^^^^
+NameError: name 'Path' is not defined
+TEST_EXIT_CODE=1
+
+========================================
+TEST: TikTok safety
+========================================
+⚠️ نتيجة الرفع غير مؤكدة: HTTP 408 أثناء إرسال الجزء 1
+⚠️ نتيجة الرفع غير مؤكدة: HTTP 425 أثناء إرسال الجزء 1
+⚠️ نتيجة الرفع غير مؤكدة: HTTP 429 أثناء إرسال الجزء 1
+⚠️ نتيجة الرفع غير مؤكدة: HTTP 500 أثناء إرسال الجزء 1
+⚠️ نتيجة الرفع غير مؤكدة: HTTP 502 أثناء إرسال الجزء 1
+⚠️ نتيجة الرفع غير مؤكدة: اتصال الشبكة انقطع أثناء الجزء 1: ConnectionError
+⚠️ نتيجة الرفع غير مؤكدة: الأجزاء اتبعت، لكن TikTok لم يرجع publish_id؛ لا تعاود الرفع تلقائيًا
+اترفع جزء 1 من 1
+✅ الفيديو اتبعت. افتح إشعارات TikTok وكمّل النشر.
+publish_id: fake-publish-id
+PASS: HTTP 201 completes upload
+اترفع جزء 1 من 1
+✅ الفيديو اتبعت. افتح إشعارات TikTok وكمّل النشر.
+publish_id: fake-publish-id
+PASS: HTTP 206 completes upload
+PASS: HTTP 408 returns uncertain code 75
+PASS: HTTP 425 returns uncertain code 75
+PASS: HTTP 429 returns uncertain code 75
+PASS: HTTP 500 returns uncertain code 75
+PASS: HTTP 502 returns uncertain code 75
+PASS: HTTP 400 is a definite rejection
+PASS: HTTP 403 is a definite rejection
+PASS: network interruption returns code 75
+اترفع جزء 1 من 1
+PASS: missing publish_id returns code 75
+📤 جاري رفع الفيديو على تيك توك...
+TikTok upload completed
+PASS: wrapper rc 0 marks TikTok done
+PASS: wrapper rc 0 clears uncertain flag
+PASS: wrapper saves state before and after subprocess
+📤 جاري رفع الفيديو على تيك توك...
+TikTok upload uncertain - automatic retry blocked
+PASS: wrapper rc 75 does not mark done
+PASS: wrapper rc 75 keeps uncertain flag
+PASS: wrapper saves state before and after subprocess
+📤 جاري رفع الفيديو على تيك توك...
+❌ TikTok upload rejected, exit code: 1
+PASS: wrapper rc 1 does not mark done
+PASS: wrapper rc 1 clears uncertain flag
+PASS: wrapper saves state before and after subprocess
+PASS: main retry condition blocks uncertain TikTok uploads
+
+ALL TESTS PASSED: 21
+TEST_EXIT_CODE=0
+
+========================================
+ALL TESTS FINISHED
+========================================
+REPORT_PIPELINE_EXIT_CODE=0

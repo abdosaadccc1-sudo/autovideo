@@ -1,0 +1,24 @@
+{
+  "video_id": "c4bf32ecb85c4fd6a708d253ea3b91ce",
+  "created_at": "2026-12-02T01:40:10.793424+00:00",
+  "updated_at": "2026-12-02T01:40:10.793483+00:00",
+  "status": "in_progress",
+  "metadata": {},
+  "assets": [
+    {
+      "asset_type": "image",
+      "role": "thumbnail_background",
+      "provider": "pollinations_flux",
+      "model": "flux",
+      "source_id": "c4bf32ecb85c4fd6a708d253ea3b91ce:thumbnail_background:0:pollinations_flux",
+      "topic": "أمطار الزجاج الكربوني على كوكب تاو بوظيس (Carbon Glass Rain on Tau Boötis)",
+      "prompt": "Create an exceptionally professional, colorful, cinematic 16:9 YouTube thumbnail about: أمطار الزجاج الكربوني على كوكب تاو بوظيس (Carbon Glass Rain on Tau Boötis). Use the uploaded owl image as the exact character identity reference. Preserve the owl's recognizable original face, eyes, beak, feather colors and distinctive features. Do not redesign its face. Make this owl a large prominent main character, clearly visible from the waist up or full body, naturally integrated into the scene. Dress the owl in a beautiful topic-appropriate outfit, such as an astronaut suit for space, diving gear underwater, or suitable adventure clothing for other subjects. Show the topic's most striking visual environment behind it. Bright vivid cinematic colors, beautiful dramatic lighting, premium polished movie-poster quality, strong depth and contrast. Keep some clean negative space on one side for later Arabic title. Wide horizontal 1280x720 composition. Absolutely no text, letters, captions, logos or watermark.",
+      "output_file": "/data/data/com.termux/files/home/autovideo/work/thumb_bg.jpg",
+      "scene": null,
+      "license_status": "review_required",
+      "rights_note": "AI-generated image; provider terms and commercial reuse rights require review.",
+      "recorded_at": "2026-12-02T01:40:10.786460+00:00",
+      "asset_key": "080d77db59d6ff65bb379f02db1d98a055c02aaccf7dc9195b451071929b8b1f"
+    }
+  ]
+}

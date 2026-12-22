@@ -1,0 +1,95 @@
+{
+ "date": "2026-12-22",
+ "slots": [
+  {
+   "key": "adhkar_morning",
+   "type": "adhkar",
+   "desc": "أذكار الصباح (ريل + قصة)",
+   "status": "pending",
+   "note": "",
+   "t": "06:04"
+  },
+  {
+   "key": "quran_morning",
+   "type": "quran",
+   "desc": "قرآن بعد الفجر",
+   "status": "pending",
+   "note": "",
+   "t": "06:44"
+  },
+  {
+   "key": "quote_1",
+   "type": "quote",
+   "desc": "حكمة صباحية",
+   "status": "pending",
+   "note": "",
+   "t": "09:56"
+  },
+  {
+   "key": "short_1",
+   "type": "short",
+   "desc": "شورت/ريل",
+   "status": "pending",
+   "note": "",
+   "t": "11:36"
+  },
+  {
+   "key": "quote_2",
+   "type": "quote",
+   "desc": "حكمة بعد الظهر",
+   "status": "pending",
+   "note": "",
+   "t": "12:26"
+  },
+  {
+   "key": "adhkar_evening",
+   "type": "adhkar",
+   "desc": "أذكار المساء (ريل + قصة)",
+   "status": "pending",
+   "note": "",
+   "t": "15:16"
+  },
+  {
+   "key": "quote_3",
+   "type": "quote",
+   "desc": "حكمة المغرب",
+   "status": "pending",
+   "note": "",
+   "t": "17:53"
+  },
+  {
+   "key": "short_2",
+   "type": "short",
+   "desc": "شورت/ريل ذروة المساء",
+   "status": "pending",
+   "note": "",
+   "t": "20:07"
+  },
+  {
+   "key": "video_long",
+   "type": "video",
+   "desc": "فيديو طويل (ذروة المشاهدة)",
+   "status": "pending",
+   "note": "",
+   "t": "21:11"
+  },
+  {
+   "key": "quran_night",
+   "type": "quran",
+   "desc": "قرآن ليلي",
+   "status": "pending",
+   "note": "",
+   "t": "22:39"
+  },
+  {
+   "key": "adhkar_sleep",
+   "type": "adhkar",
+   "desc": "أذكار النوم",
+   "status": "pending",
+   "note": "",
+   "t": "23:32"
+  }
+ ],
+ "qi": 15,
+ "ri": 15
+}

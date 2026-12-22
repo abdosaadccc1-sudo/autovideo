@@ -1,0 +1,216 @@
+"""إنشاء المهمة: موضوع جديد أو إعادة إنتاج فيديو قديم، وسياسة التسليم.
+
+كل ما بيلمس الشبكة أو الملفات بيدخل كدالة من برّه (gemini_fn, wipe_fn,
+thumb_bg_fn)، عشان الملف ده يفضل قابل للاختبار من غير نت.
+"""
+import json
+import os
+import random
+import re
+
+from autovideo import config
+from autovideo import history
+from autovideo.errors import PermanentError
+from autovideo.media.images import IMAGE_STYLES
+from autovideo.script import factcheck, topics, writer
+
+
+def delivery_policy(job, custom=None):
+    """مين مطلوب النشر عليه في المهمة دي، وهل نحفظ نسخة محلية."""
+    custom = config.CUSTOM_CFG if custom is None else custom
+    required = job.get("required_uploads")
+    if not isinstance(required, dict):
+        required = {
+            "yt": bool(custom.get("upload_yt", True)),
+            "fb": bool(custom.get("upload_facebook", False)),
+            "tt": bool(custom.get("upload_tiktok", False)),
+            "ig": bool(custom.get("upload_instagram", False)),
+        }
+        job["required_uploads"] = required
+    job["save_local_required"] = bool(job.get("save_local_required",
+                                             custom.get("save_local", True)))
+    return required
+
+
+def minutes(custom, cfg=None):
+    """مدة الفيديو: من الكرون (AV_SCHED) من schedule.json، وإلا من إعدادات اللوحة."""
+    cfg = config.CFG if cfg is None else cfg
+    if os.environ.get("AV_SCHED"):
+        try:
+            with open(os.path.join(config.BASE, "schedule.json"), encoding="utf-8") as f:
+                d = json.load(f)
+            import time as _t
+            e = (d.get("days") or {}).get(str((_t.localtime().tm_wday + 1) % 7)) or {}
+            m = float(e.get("mins") or 0)
+            if m > 0:
+                return m
+        except Exception:
+            pass
+    return custom.get("minutes")
+
+
+def _int(v, default):
+    try:
+        n = int(float(v))
+        return n if n > 0 else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _write_custom(custom):
+    """يكتب custom_settings.json ذرياً (نفس أسلوب الحفظ في المشروع)."""
+    path = config.CUSTOM_FILE
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(custom, f, ensure_ascii=False)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def _consume_redo(custom, why):
+    c2 = dict(custom)
+    c2.pop("redo_id", None)
+    try:
+        _write_custom(c2)
+    except Exception as e:
+        raise PermanentError(why + str(e))
+    return c2
+
+
+def _redo_job(rec, custom, state, save):
+    """يبني مهمة إعادة إنتاج من سجل قديم: نفس المشاهد، من غير أي أثر رفع."""
+    j = json.loads(json.dumps(rec["job"]))
+    for sc in j["scenes"]:
+        sc["image"] = sc["audio"] = sc["clip"] = False
+    j["final"] = False
+    j["uploaded"] = False
+    j["history_pending"] = False
+    j["redo_of"] = rec["id"]
+    required = {
+        "yt": bool(custom.get("upload_yt", True)),
+        "fb": bool(custom.get("upload_facebook", False)),
+        "tt": bool(custom.get("upload_tiktok", False)),
+    }
+    # الشكل القديم بيفضل yt/fb/tt، وig بيتضاف بس لما يكون مطلوب.
+    if bool(custom.get("upload_instagram", False)):
+        required["ig"] = True
+    j["required_uploads"] = required
+    j["save_local_required"] = bool(custom.get("save_local", True))
+    j["hist_id"] = None
+    j["video_id"] = None
+    j["fb_video_id"] = None
+    j["tiktok_done"] = False
+    for key in ("ig_media_id", "ig_publish_uncertain", "ig_upload_uncertain",
+                "drive_file_id", "drive_cleanup_pending", "ig_creation_id", "ig_caption"):
+        j.pop(key, None)
+    for flag in ("yt_upload_uncertain", "fb_upload_uncertain", "tiktok_upload_uncertain"):
+        j.pop(flag, None)
+    delivery_policy(j, custom)
+    state["job"] = j
+    save(state)
+    return j
+
+
+def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
+            thumb_bg_fn=None, tashkeel_fn=None):
+    """يجهّز state["job"] جديدة (أو إعادة إنتاج) ويحفظها.
+
+    بيرمي PermanentError لو فيه مهمة سابقة غير مكتملة، عشان ما نضيعش شغل
+    ولا ننشر حاجة مرتين.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    custom = config.custom() if custom is None else custom
+    from autovideo.state import is_incomplete
+    if is_incomplete(state.get("job")):
+        raise PermanentError("هناك مهمة سابقة غير مكتملة؛ تم منع إنشاء مهمة جديدة حفاظًا على الملفات والحالة")
+
+    current = state.get("job")
+    topic = custom.get("topic")
+    manual = isinstance(topic, str) and bool(topic.strip())
+    rid = custom.get("redo_id")
+
+    # استكمال طلب Redo قديم اتحفظ قبل ما يتنفذ
+    if (rid and current and current.get("uploaded")
+            and not current.get("history_pending")
+            and str(current.get("redo_of")) == str(rid)):
+        custom = _consume_redo(custom, "تعذر استكمال استعادة طلب Redo القديم: ")
+        rid = None
+        print("تم استهلاك طلب Redo سابق؛ منعنا تكراره.")
+
+    if rid:
+        rec = next((h for h in history.load() if str(h.get("id")) == str(rid)), None)
+        if rec and rec.get("job") and rec["job"].get("scenes"):
+            j = _redo_job(rec, custom, state, save)
+            _consume_redo(custom, "تم حفظ مهمة Redo لكن تعذر تحديث الإعدادات: ")
+            if wipe_fn:
+                wipe_fn()
+            if thumb_bg_fn:
+                thumb_bg_fn(j.get("topic", ""))
+            print("إعادة إنتاج فيديو من السجل:", j.get("title"))
+            return j
+        print("Redo id not found in history - making a new video")
+        _consume_redo(custom, "تعذر تحديث إعداد إعادة الإنتاج: ")
+
+    used_list = history.recent_topics(60)
+    if manual:
+        topic = topic.strip()
+        head = "اكتب سيناريو فيديو وثائقي عن الموضوع المطلوب بأسلوب راوٍ مشوّق."
+        fmt = "قصة سردية متسلسلة"
+        scenes_count = _int(custom.get("scenes"), cfg.get("scenes", 15))
+        words = _int(custom.get("words"), _int(cfg.get("words"), 60))
+        words = writer.words_for(minutes(custom, cfg), scenes_count, words)
+    else:
+        head = "اختر موضوعا مثيرا وحقيقيا لفيديو معلومات وثائقي، موضوعا جديدا تماما."
+        fmt = topics.pick_format(state)
+        scenes_count = cfg.get("scenes", 15)
+        words = writer.words_for(minutes(custom, cfg), scenes_count,
+                                 _int(cfg.get("words"), 60))
+
+    if manual:
+        topic_line = "الموضوع المطلوب: " + topic
+    else:
+        topic_line = ("المجال المقترح هذه المرة: " + topics.pick_area(state) + "\n"
+                      "مواضيع سبق استخدامها (ممنوع تكرارها أو اختيار موضوع قريب منها): "
+                      + ("، ".join(used_list[-60:]) or "لا يوجد"))
+
+    def _repeat(t):
+        return (not manual) and topics.is_repeat(t, used_list)
+
+    data = writer.generate(head, topic_line, scenes_count, words, fmt,
+                           gemini_fn=gemini_fn, on_repeat=_repeat, cfg=cfg)
+
+    # الترتيب زي النسخة القديمة: مراجعة الحقائق، بعدها التدقيق اللغوي.
+    data = factcheck.fact_check(data, gemini_fn or writer.gemini, cfg=cfg)
+    data = writer.proofread(data, gemini_fn=gemini_fn, cfg=cfg)
+    if tashkeel_fn is not None:
+        data = tashkeel_fn(data)
+
+    scenes = [{"narration": s["narration"], "tts": s.get("tts", ""),
+               "image_prompt": s["image_prompt"], "search_query": s.get("search_query", ""),
+               "image": False, "audio": False, "clip": False} for s in data["scenes"]]
+    st_job = {
+        "topic": data["topic"],
+        "topic_en": (re.search(r"\(([^)]+)\)", data["topic"]) or [None, ""])[1],
+        "title": data["title"],
+        "thumb_text": data.get("thumb_text", ""),
+        "sources": data.get("sources", []), "style": random.choice(IMAGE_STYLES),
+        "description": data.get("description", ""), "tags": data.get("tags", []),
+        "hashtags": data.get("hashtags", []),
+        "chapters": [x.get("chapter", "") for x in data["scenes"]],
+        "scenes": scenes, "final": False, "uploaded": False,
+        "required_uploads": {
+            "yt": bool(custom.get("upload_yt", True)),
+            "fb": bool(custom.get("upload_facebook", False)),
+            "tt": bool(custom.get("upload_tiktok", False)),
+            "ig": bool(custom.get("upload_instagram", False)),
+        },
+        "save_local_required": bool(custom.get("save_local", True)),
+        "history_pending": False, "thumb_done": False, "quote_done": False}
+    state["job"] = st_job
+    save(state)
+    if wipe_fn:
+        wipe_fn()
+    if thumb_bg_fn:
+        thumb_bg_fn(data["topic"])
+    return st_job

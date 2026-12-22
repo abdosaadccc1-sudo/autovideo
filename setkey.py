@@ -1,0 +1,1 @@
+import json,sys,getpass; p="config.json"; c=json.load(open(p,encoding="utf-8")); v=getpass.getpass(sys.argv[1]+": ").strip(); assert v; c[sys.argv[1]]=v; json.dump(c,open(p,"w",encoding="utf-8"),ensure_ascii=False,indent=2); print("OK",len(v))

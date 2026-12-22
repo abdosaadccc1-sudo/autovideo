@@ -1,0 +1,48 @@
+{
+  "video_id": "adhkar_20261201_192845",
+  "created_at": "2026-12-01T17:34:40.020448+00:00",
+  "updated_at": "2026-12-01T17:34:40.049922+00:00",
+  "status": "complete",
+  "metadata": {
+    "content_type": "adhkar_reel",
+    "title": "سورة العصر",
+    "duration_seconds": 30,
+    "resolution": "1080x1920",
+    "fps": 25,
+    "audio_policy": "Full recitation; trailing silence only; no music or effects",
+    "output_path": "/data/data/com.termux/files/home/storage/downloads/Adhkar/adhkar_asr_20261201_192845.mp4",
+    "publishing": "not_attempted",
+    "recovered_from_validated_temp": true
+  },
+  "assets": [
+    {
+      "provider": "Wikimedia Commons",
+      "source_id": "Peaceful Lake Landscape with Lush Greenery",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Peaceful_Lake_Landscape_with_Lush_Greenery.jpg",
+      "download_url": "https://upload.wikimedia.org/wikipedia/commons/7/77/Peaceful_Lake_Landscape_with_Lush_Greenery.jpg",
+      "role": "background_image",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "license_status": "verified",
+      "sha1": "00f1c70985868957398bb6317bc90e513bb58b5d",
+      "recorded_at": "2026-12-01T17:34:40.018234+00:00",
+      "asset_key": "7abb04cfdaa0512342461e5ddc0918c2409bc102e75bbf183aaf5b10971864ab"
+    },
+    {
+      "provider": "Copyright Free Sadaqah",
+      "source_id": "103. Al Asr.mp3",
+      "source_url": "https://copyright-free-sadaqah.github.io/Surah/103.%20Al%20Asr.mp3",
+      "license_name": "CC0 1.0 Universal",
+      "license_url": "https://copyright-free-sadaqah.github.io/",
+      "license_status": "verified",
+      "role": "quran_recitation",
+      "surah": "Al-Asr",
+      "sha256": "fea6875e1ba043b7b46ed7c0d99406198451ff4a4287026a475b4a46ad890529",
+      "source_duration": 25.235011,
+      "silence_added_seconds": 4.764989,
+      "recorded_at": "2026-12-01T17:34:40.042685+00:00",
+      "asset_key": "12cdbb558fbaaa01623c15a7fc6da096b0cea0e6d484c66c5f6bb7d50801fc95"
+    }
+  ],
+  "completed_at": "2026-12-01T17:34:40.049953+00:00"
+}

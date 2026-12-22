@@ -1,0 +1,135 @@
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Cairo:wght@700&family=Tajawal:wght@700&family=Reem+Kufi:wght@700&family=Aref+Ruqaa:wght@700&display=swap" rel="stylesheet">
+<style>
+#qp{position:fixed;inset:0;background:#0b0f22;z-index:99999;display:none;overflow:auto;direction:rtl;color:#fff;font-family:inherit}
+#qp .bx{max-width:520px;margin:0 auto;padding:0 12px 40px}
+#qp .top{position:sticky;top:0;background:#0b0f22;z-index:5;padding:8px 0;border-bottom:1px solid #2a3a66;text-align:center}
+#qp .top h3{margin:0 0 6px;display:flex;justify-content:space-between;font-size:18px}
+#qp canvas{height:30vh;width:30vh;border-radius:10px;background:#000}
+#qp .hl{font-size:13px;margin-top:4px;min-height:18px}
+#qp .st{margin:10px 0;padding:10px;border-radius:12px;background:#182040}
+#qp .st b{display:block;margin-bottom:6px;color:#7fd8ff}
+#qp textarea{width:100%;height:80px;border-radius:10px;border:0;padding:8px;font-size:17px;box-sizing:border-box}
+#qp button,#qp select{border:0;border-radius:10px;padding:9px 12px;font-size:15px;color:#fff;background:#3a6bff;margin:2px;font-family:inherit}
+#qp select{background:#2a3358}
+#qp .r{background:#b3263a}#qp .gr{background:#2e9e45}
+#qp .g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:210px;overflow:auto;margin-bottom:6px}
+#qp .g img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;border:3px solid transparent}
+#qp .g img.on{border-color:#00d0ff}
+#qp .sw{display:inline-block;width:30px;height:30px;border-radius:50%;border:2px solid #888;margin:2px;vertical-align:middle}
+#qp .sw.on{border-color:#00d0ff;box-shadow:0 0 0 2px #00d0ff}
+#qp .row{display:flex;align-items:center;gap:8px;margin:6px 0}#qp .row span{min-width:62px}
+#qp input[type=range]{flex:1}
+#qp .ql{max-height:130px;overflow:auto}
+#qp .qi{display:flex;justify-content:space-between;padding:5px 6px;border-bottom:1px solid #2a3a66;font-size:14px}
+#qp .qi span{flex:1;cursor:pointer}
+</style>
+<div id="qp"><div class="bx">
+<div class="top"><h3><span>✍️ توليد الحكمة</span><span id="qpx" style="cursor:pointer">✖</span></h3>
+<canvas id="qpc" width="1080" height="1080"></canvas><div class="hl" id="qph"></div></div>
+
+<div class="st"><b>1) نص الحكمة</b><textarea id="qpt" placeholder="اكتب الحكمة هنا"></textarea>
+<button id="qpsave">💾 حفظ في قائمة الحكم</button>
+<details><summary>📚 قائمة الحكم المحفوظة (<span id="qpn">0</span>)</summary><div class="ql" id="qpq"></div></details></div>
+
+<div class="st"><b>2) توليد تلقائي</b><button id="qpauto">🎲 حكمة + خلفية عشوائية من القائمة</button><div id="qpam" style="font-size:13px"></div></div>
+
+<div class="st"><b>3) الخلفيات</b><div class="g" id="qpg"></div>
+<button id="qpdel" class="r">🗑 حذف المحددة</button>
+<button id="qpup">➕ رفع من الجهاز</button><input type="file" id="qpf" accept="image/*" multiple hidden>
+<button id="qpgen">🎨 خلفيات نظيفة</button>
+<button id="qpfet">🌄 صور طبيعة (إنترنت)</button><div id="qpbm" style="font-size:13px"></div></div>
+
+<div class="st"><b>🎛 التنسيق (يتحفظ لكل خلفية)</b>
+<div class="row"><span>الخط</span><select id="qpfont"><option>Cairo</option><option>Amiri</option><option>Tajawal</option><option>Reem Kufi</option><option>Aref Ruqaa</option><option value="Noto Naskh Arabic">Noto Naskh</option></select>
+<select id="qppos"><option value="top">أعلى</option><option value="center">وسط</option><option value="bottom">أسفل</option></select></div>
+<div class="row"><span>اللون</span><div id="qpsw"></div><input type="color" id="qpcol"></div>
+<div class="row"><span>الحجم</span><input type="range" id="qpsz" min="30" max="110"></div>
+<div class="row"><span>تعتيم</span><input type="range" id="qpov" min="0" max="80"></div>
+<label><input type="checkbox" id="qpfr"> إطار</label> &nbsp; <label><input type="checkbox" id="qpbox"> صندوق خلف النص</label><br>
+<button id="qpauto2">✨ تنسيق تلقائي حسب الصورة</button></div>
+
+<div class="st"><b>5) نشر</b>
+<b style="margin-top:6px">📝 الكابشن (احترافي + حساباتك)</b><textarea id="qpcap" style="height:150px;font-size:14px"></textarea><button id="qpcap2">🔄 كابشن جديد</button><br><label><input type="checkbox" id="qpfb" checked> فيسبوك</label> &nbsp; <label><input type="checkbox" id="qpig"> إنستجرام</label><br>
+<button id="qppub" class="gr" style="width:100%;margin-top:6px">🚀 نشر (ويتحفظ على الجهاز)</button><div id="qpm" style="margin-top:6px;font-size:14px"></div></div>
+</div></div>
+<script>
+(function(){
+var DEF={color:'#ffffff',size:64,pos:'center',ov:35,font:'Cairo',frame:false,box:false};
+var S={bgs:[],quotes:[],styles:{},sel:null,st:Object.assign({},DEF),imgs:{},lums:{},tok:0};
+var COLORS=['#ffffff','#fff1d0','#f5c86a','#1b1b1b','#0e5a4f'];
+function g(i){return document.getElementById(i)}
+function api(u,b){return fetch(u,b===undefined?{}:{method:'POST',body:JSON.stringify(b)}).then(function(r){return r.json()})}
+function clean(t){t=(t||'').normalize('NFKC').replace(/[​-‏‪-‮﻿�]/g,'').replace(/[ \t]+/g,' ');return t.split('\n').map(function(s){return s.trim()}).join('\n').trim()}
+function rl(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)}
+function Lum(r,gg,b){return .2126*rl(r)+.7152*rl(gg)+.0722*rl(b)}
+function hexL(h){return Lum(parseInt(h.substr(1,2),16),parseInt(h.substr(3,2),16),parseInt(h.substr(5,2),16))}
+function loadImg(n){if(!n)return Promise.resolve(null);if(S.imgs[n])return Promise.resolve(S.imgs[n]);
+ return new Promise(function(ok){var im=new Image();im.onload=function(){S.imgs[n]=im;
+  var c=document.createElement('canvas');c.width=c.height=24;var x=c.getContext('2d');x.drawImage(im,0,0,24,24);var d=x.getImageData(0,0,24,24).data,r=0,gg=0,b=0,k=d.length/4;
+  for(var i=0;i<d.length;i+=4){r+=d[i];gg+=d[i+1];b+=d[i+2]}S.lums[n]=Lum(r/k,gg/k,b/k);ok(im)};
+  im.onerror=function(){ok(null)};im.src='/api/qb/img?n='+encodeURIComponent(n)})}
+function autoStyle(){var L=S.lums[S.sel];if(L==null)return;var s=S.st;
+ if(L>.35){s.color='#1b1b1b';s.ov=6}else{s.color='#ffffff';s.ov=L<.05?15:35}}
+function sync(){var s=S.st;g('qpfont').value=s.font;g('qppos').value=s.pos;g('qpsz').value=s.size;g('qpov').value=s.ov;g('qpcol').value=s.color;
+ g('qpfr').checked=!!s.frame;g('qpbox').checked=!!s.box;[].forEach.call(document.querySelectorAll('#qpsw .sw'),function(e){e.classList.toggle('on',e.dataset.c===s.color)})}
+var capEdited=false;function capUpd(force){if(capEdited&&!force)return;var t=clean(g('qpt').value);if(!t)return;api('/api/qb/caption?t='+encodeURIComponent(t)).then(function(d){g('qpcap').value=d.caption;capEdited=false})}
+var saveT=null,drawT=null;
+function changed(){var s=S.st;s.font=g('qpfont').value;s.pos=g('qppos').value;s.size=+g('qpsz').value;s.ov=+g('qpov').value;s.color=g('qpcol').value;s.frame=g('qpfr').checked;s.box=g('qpbox').checked;
+ sync();later()}
+function later(){clearTimeout(drawT);drawT=setTimeout(draw,60);clearTimeout(saveT);saveT=setTimeout(function(){if(S.sel){S.styles[S.sel]=Object.assign({},S.st);api('/api/qb/style',{bg:S.sel,style:S.st})}},700)}
+function wrap(x,t,w){var out=[];t.split('\n').forEach(function(ln){var cur='';ln.split(' ').forEach(function(wd){var n=cur?cur+' '+wd:wd;if(x.measureText(n).width>w&&cur){out.push(cur);cur=wd}else cur=n});out.push(cur)});return out}
+function bal(x,t,W){var n=wrap(x,t,W).length,lo=0,hi=W;while(hi-lo>6){var m=(lo+hi)/2;if(wrap(x,t,m).length<=n)hi=m;else lo=m}return wrap(x,t,hi)}
+function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
+function draw(){var tk=++S.tok,raw=g('qpt').value,t=clean(raw)||'اكتب الحكمة هنا',s=S.st;
+ return document.fonts.load('700 40px "'+s.font+'"',t).catch(function(){}).then(function(){return loadImg(S.sel)}).then(function(im){
+ if(tk!==S.tok)return;var c=g('qpc'),x=c.getContext('2d');
+ x.shadowBlur=0;x.fillStyle='#1d2a4a';x.fillRect(0,0,1080,1080);
+ if(im){var r=Math.max(1080/im.width,1080/im.height),w=im.width*r,h=im.height*r;x.drawImage(im,(1080-w)/2,(1080-h)/2,w,h)}
+ var dark=hexL(s.color)<.3;x.fillStyle=(dark?'rgba(255,255,255,':'rgba(0,0,0,')+(s.ov/100)+')';x.fillRect(0,0,1080,1080);
+ x.direction='rtl';x.textAlign='center';x.textBaseline='middle';
+ var fs=s.size,L,lh;for(;fs>=26;fs-=2){x.font='700 '+fs+'px "'+s.font+'",sans-serif';L=bal(x,t,860);lh=fs*1.65;if(L.length*lh<=820)break}
+ var yc={top:.27,center:.5,bottom:.73}[s.pos]*1080,hh=L.length*lh,y0=Math.min(Math.max(yc-hh/2,100),980-hh)+lh/2;
+ if(s.frame){x.strokeStyle=s.color;x.globalAlpha=.7;x.lineWidth=3;x.strokeRect(36,36,1008,1008);x.lineWidth=1;x.strokeRect(50,50,980,980);x.globalAlpha=1}
+ if(s.box){var mw=0;L.forEach(function(l){mw=Math.max(mw,x.measureText(l).width)});x.fillStyle=dark?'rgba(255,255,255,.55)':'rgba(0,0,0,.4)';rr(x,540-mw/2-40,y0-lh/2-24,mw+80,hh+48,28);x.fill()}
+ x.fillStyle=s.color;if(!dark){x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=10}
+ L.forEach(function(l,i){x.fillText(l,540,y0+i*lh)});x.shadowBlur=0;
+ // فحص الجودة
+ var w=[];if(!document.fonts.check('700 30px "'+s.font+'"'))w.push('الخط غير محمّل (يحتاج إنترنت) — بيستخدم خط الجهاز');
+ if(!/[؀-ۿ]/.test(t))w.push('النص مفيهوش حروف عربية');
+ if(raw!==clean(raw)&&/[ﭐ-﷿ﹰ-﻿�]/.test(raw))w.push('اتصلّح تلقائيًا: حروف مفصولة/مقلوبة في النص');
+ if(L.length>7)w.push('الحكمة طويلة جدًا');if(fs<38)w.push('الخط صغير — قصّر النص');
+ var Lb=S.lums[S.sel];if(Lb!=null){var o=s.ov/100,lb=dark?Lb*(1-o)+o:Lb*(1-o),lt=hexL(s.color),cr=(Math.max(lb,lt)+.05)/(Math.min(lb,lt)+.05);if(cr<3.5)w.push('التباين ضعيف — غيّر اللون أو التعتيم')}
+ g('qph').innerHTML=w.length?'<span style="color:#ffb74d">⚠ '+w.join(' • ')+'</span>':'<span style="color:#7be08a">✅ الخط والتنسيق سليمين ('+L.length+' سطر، '+fs+'px)</span>'})}
+function renderGal(){var el=g('qpg');el.innerHTML='';if(!S.bgs.length){el.textContent='لا توجد خلفيات — اضغط «خلفيات نظيفة» أو ارفع من جهازك';return}
+ S.bgs.forEach(function(n){var im=new Image();im.loading='lazy';im.src='/api/qb/img?n='+encodeURIComponent(n);if(n===S.sel)im.className='on';im.onclick=function(){pick(n)};el.appendChild(im)})}
+function renderQ(){g('qpn').textContent=S.quotes.length;var el=g('qpq');el.innerHTML='';S.quotes.forEach(function(q,i){var d=document.createElement('div');d.className='qi';var s=document.createElement('span');s.textContent=q;s.onclick=function(){g('qpt').value=q;capUpd();draw()};
+ var x=document.createElement('a');x.textContent=' ✖';x.onclick=function(){api('/api/qb/quote_del',{i:i}).then(load)};d.appendChild(s);d.appendChild(x);el.appendChild(d)})}
+function pick(n){S.sel=n;S.st=Object.assign({},DEF,S.styles[n]||{});renderGal();
+ loadImg(n).then(function(){if(!S.styles[n])autoStyle();sync();draw()})}
+function load(){return api('/api/qb/list').then(function(d){S.bgs=d.bgs;S.quotes=d.quotes;S.styles=d.styles||{};renderQ();
+ if(S.sel&&S.bgs.indexOf(S.sel)<0)S.sel=null;if(!S.sel&&S.bgs.length)pick(S.bgs[0]);else{renderGal();draw()}})}
+function msg(id,t){g(id).textContent=t}
+g('qpx').onclick=function(){g('qp').style.display='none';document.body.style.overflow=''};
+g('qpt').oninput=function(){later();clearTimeout(S.ct);S.ct=setTimeout(capUpd,700)};g('qpcap').oninput=function(){capEdited=true};g('qpcap2').onclick=function(){capUpd(true)};
+['qpfont','qppos','qpsz','qpov','qpcol','qpfr','qpbox'].forEach(function(i){g(i).oninput=changed;g(i).onchange=changed});
+COLORS.forEach(function(c){var b=document.createElement('span');b.className='sw';b.style.background=c;b.dataset.c=c;b.onclick=function(){g('qpcol').value=c;changed()};g('qpsw').appendChild(b)});
+g('qpauto2').onclick=function(){S.st=Object.assign({},S.st,DEF);autoStyle();sync();later();draw()};
+g('qpsave').onclick=function(){var t=clean(g('qpt').value);if(!t)return;api('/api/qb/quote_add',{t:t}).then(function(d){msg('qpam',d.n?'✅ اتحفظت في القائمة':'موجودة بالفعل');load()})};
+g('qpauto').onclick=function(){msg('qpam','⏳ ...');api('/api/qb/auto').then(function(d){g('qpt').value=d.text;capUpd(true);
+ msg('qpam','المصدر: '+({list:'قائمة الحكم',gemini:'Gemini',builtin:'حكم جاهزة'}[d.source]||''));
+ if(d.bg)pick(d.bg);else{msg('qpam','لا توجد خلفيات — ولّد أو ارفع خلفيات أولًا');draw()}})};
+g('qpdel').onclick=function(){if(!S.sel||!confirm('حذف هذه الخلفية؟'))return;api('/api/qb/del',{n:S.sel}).then(function(){delete S.imgs[S.sel];S.sel=null;load()})};
+g('qpup').onclick=function(){g('qpf').click()};
+g('qpf').onchange=function(){var fs=[].slice.call(this.files),last=null,self=this;msg('qpbm','⏳ جاري الرفع...');
+ fs.reduce(function(p,f){return p.then(function(){return new Promise(function(ok){var im=new Image();im.onload=function(){var k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  api('/api/qb/upload',{data:c.toDataURL('image/jpeg',.9)}).then(function(d){last=d.name;ok()})};im.onerror=ok;im.src=URL.createObjectURL(f)})})},Promise.resolve()).then(function(){self.value='';msg('qpbm','✅ تم الرفع');S.sel=null;load().then(function(){if(last)pick(last)})})};
+g('qpgen').onclick=function(){msg('qpbm','⏳ جاري التوليد (قد يأخذ دقيقة)...');api('/api/qb/gen',{}).then(function(d){msg('qpbm','✅ أُضيف '+d.n+' خلفية');load()})};
+g('qpfet').onclick=function(){msg('qpbm','⏳ جاري التحميل...');api('/api/qb/fetch',{count:6}).then(function(d){msg('qpbm','✅ نُزّل '+d.n+' صورة (احذف اللي مش عاجباك)');load()})};
+g('qppub').onclick=function(){if(!clean(g('qpt').value)){msg('qpm','اكتب الحكمة أولًا');return}
+ msg('qpm','⏳ جاري النشر...');draw().then(function(){api('/api/qb/publish',{img:g('qpc').toDataURL('image/jpeg',.92),text:g('qpt').value,caption:g('qpcap').value,fb:g('qpfb').checked,ig:g('qpig').checked}).then(function(d){
+ var r=d.res||{};msg('qpm',d.ok?'✅ اتحفظت. فيسبوك: '+(r.fb||'—')+' | إنستجرام: '+(r.ig||'—'):'❌ '+(d.error||''))})})};
+document.addEventListener('click',function(e){var el=e.target;if(el.closest&&el.closest('#qp'))return;
+ while(el&&el!==document.body){if(el.textContent&&el.textContent.indexOf('توليد ورفع حكمة')>-1&&el.textContent.length<40){e.preventDefault();e.stopImmediatePropagation();
+ g('qp').style.display='block';document.body.style.overflow='hidden';load();return}el=el.parentNode}},true);
+})();
+</script>

@@ -1,0 +1,131 @@
+"""history.json: كل فيديو اتنشر بمعرّفاته، ومصدر تنويع المواضيع.
+
+الملف ده هو اللي بيمنع نشر نفس الفيديو مرتين ونفس الموضوع ورا بعضه.
+"""
+import json
+import os
+import re
+import time
+
+from autovideo import config
+from autovideo.publish.desc import build_desc
+
+HIST_FILE = os.path.join(config.BASE, "history.json")
+
+_JOB_KEEP = ("topic", "topic_en", "title", "thumb_text", "sources",
+             "style", "description", "tags", "hashtags", "chapters",
+             "required_uploads", "save_local_required", "ig_caption")
+
+
+def load(path=None):
+    """history.json كقائمة. بيرمي ValueError لو الملف مش قائمة (مش بيتعامل كفاضي)."""
+    path = path or HIST_FILE
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, list):
+        raise ValueError("history.json ليس قائمة صالحة")
+    return data
+
+
+def add(job, saved=None, tt_file=None, build_desc_fn=None, want=None, custom=None,
+        path=None):
+    """يسجل المهمة بمعرّف ثابت (hist_id) بدل ما يكررها لو اتنادت مرتين.
+
+    بيرجع True لو اتحفظ. أي فشل بيخلي job["history_pending"] = True عشان
+    التشغيل الجاي يعيد المحاولة، والملف القديم ما بيتلمسش.
+    """
+    build_desc_fn = build_desc_fn or build_desc
+    custom = config.CUSTOM_CFG if custom is None else custom
+    hist = path or HIST_FILE
+    rid = job.get("hist_id")
+    if rid is None:
+        rid = int(time.time() * 1000)
+        job["hist_id"] = rid
+    job["history_pending"] = True
+    try:
+        j = {k: job.get(k) for k in _JOB_KEEP if k in job}
+        j["scenes"] = [
+            {"narration": x.get("narration", ""), "tts": x.get("tts", ""),
+             "image_prompt": x.get("image_prompt", ""),
+             "search_query": x.get("search_query", ""),
+             "image": False, "audio": False, "clip": False}
+            for x in job.get("scenes", [])
+        ]
+        if not isinstance(want, dict):
+            src = job.get("required_uploads")
+            want = src if isinstance(src, dict) else {
+                "yt": bool(custom.get("upload_yt", True)),
+                "fb": bool(custom.get("upload_facebook", False)),
+                "tt": bool(custom.get("upload_tiktok", False)),
+            }
+        platform_copy = job.get("platform_copy")
+        if not isinstance(platform_copy, dict):
+            platform_copy = {}
+        platform_copy = dict(platform_copy)
+        platform_copy["instagram"] = {"caption": job.get("ig_caption", "")}
+        try:
+            _t = str(job.get("title") or job.get("topic") or "")
+            _kw = job.get("tags") or job.get("keywords") or []
+            if not isinstance(_kw, list):
+                _kw = []
+            if not platform_copy.get("youtube"):
+                platform_copy["youtube"] = {"title": _t, "description": build_desc_fn(job, "yt"),
+                                            "tags": [str(x) for x in _kw]}
+            if not platform_copy.get("facebook"):
+                platform_copy["facebook"] = {"title": _t, "description": build_desc_fn(job, "fb")}
+            if not platform_copy.get("tiktok"):
+                platform_copy["tiktok"] = {"text": (_t + "\n\n" + build_desc_fn(job, "tt")).strip()}
+        except Exception as _e:
+            print("platform_copy build failed:", repr(_e)[:100], flush=True)
+        rec = {
+            "id": rid, "date": time.strftime("%Y-%m-%d %H:%M"),
+            "title": job.get("title", ""), "topic": job.get("topic", ""),
+            "scenes": len(job.get("scenes", [])),
+            "yt": job.get("video_id") or None,
+            "fb": job.get("fb_video_id") or None,
+            "tt": bool(job.get("tiktok_done")),
+            "ig": job.get("ig_media_id") or None,
+            "ig_media_id": job.get("ig_media_id") or None,
+            "ig_caption": job.get("ig_caption", ""),
+            "want": {k: bool(want.get(k, False)) for k in ("yt", "fb", "tt", "ig")},
+            "platform_copy": platform_copy,
+            "save_local": bool(job.get("save_local_required", False)),
+            "saved": saved or job.get("saved_file"),
+            "tt_file": tt_file or job.get("tt_file"),
+            "redo_of": job.get("redo_of"), "job": j
+        }
+        h = [x for x in load(hist) if x.get("id") != rid]
+        h.append(rec)
+        tmp = hist + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(h[-200:], f, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, hist)
+        job["history_pending"] = False
+        print("History saved:", rec["title"])
+        return True
+    except Exception as e:
+        job["history_pending"] = True
+        print("History save failed:", repr(e)[:100])
+        return False
+
+
+def recent_topics(limit=60):
+    """آخر المواضيع المنشورة، من غير القرآن، لتنويع المواضيع الجديدة."""
+    try:
+        h = load()
+    except Exception:
+        return []
+    out = []
+    for x in (h if isinstance(h, list) else []):
+        t = str(x.get("topic") or "").strip()
+        if not t:
+            continue
+        n = re.sub(r"[\u064B-\u065F\u0670]", "", t)
+        if n.startswith("سورة") or "القرآن" in n or "Quran" in t:
+            continue
+        out.append(t)
+    return out[-limit:]

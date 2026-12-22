@@ -1,0 +1,20 @@
+{
+ "photo_103787.jpg": {
+  "color": "#ffffff",
+  "size": 64,
+  "pos": "center",
+  "ov": 15,
+  "font": "Cairo",
+  "frame": false,
+  "box": false
+ },
+ "photo_974663.jpg": {
+  "color": "#ffffff",
+  "size": 76,
+  "pos": "center",
+  "ov": 35,
+  "font": "Cairo",
+  "frame": false,
+  "box": false
+ }
+}

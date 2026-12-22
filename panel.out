@@ -1,0 +1,22 @@
+nohup: ignoring input
+[smart] 12-18 14:50:13 المنسّق الذكي شغال
+🚀 اللوحة شغالة على: http://127.0.0.1:8767
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/data/data/com.termux/files/home/autovideo/autovideo/panel/server.py", line 898, in <module>
+    serve()
+    ~~~~~^^
+  File "/data/data/com.termux/files/home/autovideo/autovideo/panel/server.py", line 894, in serve
+    return Server((host, port), Handler).serve_forever()
+           ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/socketserver.py", line 457, in __init__
+    self.server_bind()
+    ~~~~~~~~~~~~~~~~^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/http/server.py", line 148, in server_bind
+    socketserver.TCPServer.server_bind(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/socketserver.py", line 478, in server_bind
+    self.socket.bind(self.server_address)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 98] Address already in use
