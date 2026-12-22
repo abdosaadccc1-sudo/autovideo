@@ -17,7 +17,7 @@ from autovideo.media import text as media_text
 from autovideo.media import video as media_video
 from autovideo.notify import notify
 from autovideo.pipeline import job as job_mod
-from autovideo.pipeline import length, local, maintenance, verify
+from autovideo.pipeline import length, local, maintenance, review, verify
 from autovideo.pipeline import scenes
 from autovideo.pipeline.deliver import ig_deliver
 from autovideo.publish import facebook as facebook_publish
@@ -30,6 +30,37 @@ from autovideo.uncertain import resolve_uncertain
 
 STALE_JOB_HOURS = 6
 MAX_JOB_ATTEMPTS = 3
+STAGE_ENV = "AV_STAGE"
+
+# أعلام النشر عايشة في ملفين: الفيديو بيقرا custom_settings.json (upload_yt...)،
+# والإذكار والاقتباسات بيقروا config.json (upload_youtube...). لو اتنين منهم
+# اختلفوا، التشغيل بيطبع سطر يوضح كده بدل ما يفضل الفرق مخفي.
+FLAG_PAIRS = (("upload_yt", "upload_youtube"),
+              ("upload_facebook", "upload_facebook"),
+              ("upload_tiktok", "upload_tiktok"),
+              ("upload_instagram", "upload_instagram"))
+
+
+def flag_drift(custom, cfg):
+    """[(مفتاح الفيديو، قيمته، مفتاح config، قيمته)] للأعلام اللي اختلفت."""
+    out = []
+    for ckey, gkey in FLAG_PAIRS:
+        if ckey in (custom or {}) and gkey in (cfg or {}):
+            if bool(custom[ckey]) != bool(cfg[gkey]):
+                out.append((ckey, bool(custom[ckey]), gkey, bool(cfg[gkey])))
+    return out
+
+
+def stage(cfg=None):
+    """مرحلة البناء: "script" (السكربت وبس، للمراجعة) أو "full" (فيديو كامل).
+
+    الافتراضي full عشان التشغيل اليومي التلقائي ما يتغيرش. المصدر: متغير
+    البيئة AV_STAGE (اللي الوركفلو بيحطه من الـinput)، وإلا مفتاح stage في
+    الإعدادات.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    v = str(os.environ.get(STAGE_ENV) or cfg.get("stage") or "full").strip().lower()
+    return "script" if v == "script" else "full"
 
 
 def _discard_stale_job(st, work):
@@ -112,6 +143,10 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     _discard_stale_job(st, work)
     # إعدادات اللوحة بتتقري مرة واحدة هنا، وبتوصل للمهمة الجديدة وللسياسة مع بعض.
     custom = config.custom()
+    for ckey, cval, gkey, gval in flag_drift(custom, cfg):
+        print("FLAGS differ: custom_settings.%s=%s vs config.json.%s=%s "
+              "(the video run uses the first, adhkar/quotes the second)"
+              % (ckey, cval, gkey, gval), flush=True)
     t0 = scenes.stage("health")
     hooks.health_check()
     scenes.stage_end("health", t0)
@@ -145,6 +180,21 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     job["attempts"] = int(job.get("attempts") or 0) + 1
     job.setdefault("started_at", time.time())
     _save(st)
+
+    # مرحلة السكربت: نوقف هنا قبل أي شغل صور أو صوت، بعد ما السكربت اتكتب
+    # واتحفظ في state.json. التشغيل اللي بعده بـstage=full بيكمّل نفس المهمة.
+    if stage(cfg) == "script":
+        t0 = scenes.stage("script review")
+        print(review.review_text(job), flush=True)
+        try:
+            path = review.write(job)
+            print("Script saved for review: %s" % path, flush=True)
+        except Exception as e:
+            print("Could not write the review file:", repr(e)[:150], flush=True)
+        scenes.stage_end("script review", t0)
+        print("RESULT: SCRIPT ONLY (stage=script) - the job is kept in state.json; "
+              "run again with stage=full to build the video", flush=True)
+        return "SCRIPT"
     final = os.path.join(work, "final.mp4")
 
     # مطابقة الحالة مع الملفات قبل أي مرحلة، وبس لما الفيديو النهائي لسه ما اتعملش
