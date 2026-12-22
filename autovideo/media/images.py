@@ -35,6 +35,13 @@ SHOT_SUFFIX = ["", ", wide establishing shot", ", close-up detail",
 
 SHOT_LETTERS = ["", "_b", "_c", "_d", "_e", "_f", "_g", "_h"]
 
+# حدود محاولات الصور: من غيرها ممكن صورة واحدة تاخد 17 دقيقة (5 محاولات
+# × مهلة 180 ثانية + نوم) وتخلي التشغيل كله يتعلق من غير ما يبان ليه.
+IMAGE_ATTEMPTS = 2
+IMAGE_TIMEOUT = 60
+IMAGE_SLEEP = 10
+IMAGE_DEADLINE = 150
+
 
 def style_for(job_style=None, cfg=None):
     cfg = config.CFG if cfg is None else cfg
@@ -184,12 +191,18 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None):
 
     url = ("https://image.pollinations.ai/prompt/%s?width=%d&height=%d&nologo=true&seed=%d"
            % (urllib.parse.quote(prompt), vw, vh, random.randint(1, 9999999)))
-    for attempt in range(1, 6):
+    deadline = time.time() + IMAGE_DEADLINE
+    for attempt in range(1, IMAGE_ATTEMPTS + 1):
+        if time.time() > deadline:
+            print("Image scene %d: deadline %ds reached, giving up"
+                  % (i + 1, IMAGE_DEADLINE), flush=True)
+            break
         try:
-            r = requests.get(url, timeout=180)
+            r = requests.get(url, timeout=IMAGE_TIMEOUT)
             if r.status_code in (429, 402, 503):
-                print("Image limit (%d); waiting 30s..." % r.status_code)
-                time.sleep(30)
+                print("Image limit (%d); waiting %ds..." % (r.status_code, IMAGE_SLEEP),
+                      flush=True)
+                time.sleep(IMAGE_SLEEP)
                 continue
             if not r.ok:
                 raise ValueError("HTTP %d" % r.status_code)
@@ -209,8 +222,9 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None):
             print("Valid image saved: %s" % path)
             return path
         except Exception as e:
-            print("Image scene %d attempt %d/5 failed: %s" % (i + 1, attempt, e))
-            time.sleep(10)
+            print("Image scene %d attempt %d/%d failed: %s"
+                  % (i + 1, attempt, IMAGE_ATTEMPTS, e), flush=True)
+            time.sleep(IMAGE_SLEEP)
 
     for j in range(i - 1, -1, -1):
         prev = os.path.join(work, "%d.jpg" % j)
