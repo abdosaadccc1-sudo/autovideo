@@ -28,6 +28,44 @@ from autovideo.publish.instagram import upload_instagram
 from autovideo.uncertain import resolve_uncertain
 
 
+STALE_JOB_HOURS = 6
+MAX_JOB_ATTEMPTS = 3
+
+
+def _discard_stale_job(st, work):
+    """يمسح مهمة غير مكتملة قديمة عشان ما تتعادش كل تشغيل بنفس الموضوع.
+
+    من غير كده أي تشغيل فاشل بيسيب المهمة في state.json، والتشغيل اللي بعده
+    بيكمّل نفس المهمة: نفس الموضوع ونفس السكربت ونفس الصور.
+    """
+    job = st.get("job")
+    if not job or job.get("uploaded"):
+        return False
+    try:
+        hours = float(config.CFG.get("job_max_hours", STALE_JOB_HOURS))
+    except (TypeError, ValueError):
+        hours = STALE_JOB_HOURS
+    try:
+        max_tries = int(config.CFG.get("job_max_attempts", MAX_JOB_ATTEMPTS))
+    except (TypeError, ValueError):
+        max_tries = MAX_JOB_ATTEMPTS
+    started = float(job.get("started_at") or 0)
+    age = ((time.time() - started) / 3600.0) if started else 0.0
+    tries = int(job.get("attempts") or 0)
+    if age < hours and tries < max_tries:
+        return False
+    print("Discarding unfinished job (%.1fh old, %d attempt(s)): %s"
+          % (age, tries, str(job.get("topic") or "")[:60]), flush=True)
+    for name in os.listdir(work):
+        try:
+            os.remove(os.path.join(work, name))
+        except OSError:
+            pass
+    st["job"] = None
+    _save(st)
+    return True
+
+
 class Hooks:
     """الأجزاء اللي لسه بتتبني (الصور المصغرة، الحفظ المحلي، تنظيف work).
 
@@ -71,6 +109,7 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     work = config.WORK
 
     st = state.load() if st is None else st
+    _discard_stale_job(st, work)
     # إعدادات اللوحة بتتقري مرة واحدة هنا، وبتوصل للمهمة الجديدة وللسياسة مع بعض.
     custom = config.custom()
     t0 = scenes.stage("health")
@@ -103,6 +142,9 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         scenes.stage_end("new_job", t0)
 
     job = st["job"]
+    job["attempts"] = int(job.get("attempts") or 0) + 1
+    job.setdefault("started_at", time.time())
+    _save(st)
     final = os.path.join(work, "final.mp4")
 
     # مطابقة الحالة مع الملفات قبل أي مرحلة، وبس لما الفيديو النهائي لسه ما اتعملش
