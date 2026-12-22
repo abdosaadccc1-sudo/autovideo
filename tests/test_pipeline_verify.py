@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""التحقق من الفيديو النهائي: الفحص بيقرا الصورة والصوت نفسهما.
+
+الاختبار بيرسم مشهد حقيقي بترجمة محروقة وعلامة مائية، ويتأكد إن الفحص بيمرّ،
+وبعدها يشيل الترجمة أو العلامة ويتأكد إن الفحص بيفشل برسالة واضحة.
+"""
+import contextlib
+import io
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+import helpers  # noqa: F401
+
+from autovideo.errors import PermanentError
+from autovideo.media import video as V
+from autovideo.pipeline import verify
+
+HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+
+CFG = {"video_res": "1280x720", "subs": True, "ken_burns": False, "music": False,
+       "sfx": False, "loudnorm": False, "strict_review": False}
+
+VTT = """WEBVTT
+
+00:00:00.200 --> 00:00:02.000
+في قلب الصحراء تقف الأهرامات
+
+00:00:02.100 --> 00:00:04.000
+شامخة منذ أربعة آلاف عام
+"""
+
+
+def _stats(path, t, w, h, thr=200):
+    buf = verify._gray(path, t, w, h)
+    return verify._text_stats(buf, w, h, thr)
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
+class VerifyRealVideoTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.work = self.dir
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi",
+                        "-i", "gradients=s=1600x900:c0=0x9FB4C8:c1=0x5A6B7C:d=1",
+                        "-frames:v", "1", os.path.join(self.work, "0.jpg")], check=True)
+        # صوت حقيقي مسموع (نغمة)، مش صمت، عشان فحص الصوت يبقى له معنى
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi",
+                        "-i", "sine=f=300:d=4", "-af", "volume=18dB",
+                        os.path.join(self.work, "0.mp3")], check=True)
+        with open(os.path.join(self.work, "0.vtt"), "w", encoding="utf-8") as f:
+            f.write(VTT)
+        V.make_clip(0, work=self.work, cfg=CFG)
+        self.clip = os.path.join(self.work, "0.mp4")
+        self.final = os.path.join(self.work, "final.mp4")
+        wm = V._watermark_filter()
+        self.assertTrue(wm, "لا يوجد خط عربي للعلامة المائية")
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", self.clip,
+                        "-vf", wm, "-c:v", "libx264", "-preset", "ultrafast",
+                        "-crf", "20", "-c:a", "copy", self.final], check=True)
+        self.job = {"scenes": [{"narration": "نص"}], "scene_starts": [0.0],
+                    "target_secs": V.duration(self.final)}
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def _run(self, path=None, cfg=None):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            verify.verify_final(path or self.final, self.job, self.work, cfg or CFG)
+        return buf.getvalue()
+
+    def test_all_checks_pass_on_a_complete_video(self):
+        out = self._run()
+        self.assertIn("VERIFY duration:", out)
+        self.assertIn("VERIFY audio:", out)
+        self.assertIn("VERIFY captions:", out)
+        self.assertIn("VERIFY watermark:", out)
+        self.assertIn("all checks passed", out)
+        self.assertNotIn("FAIL", out)
+
+    def test_missing_captions_fail_the_build(self):
+        # نفس المشهد من غير ترجمة: الفحص لازم يلقطها
+        bare = os.path.join(self.work, "bare")
+        os.makedirs(bare, exist_ok=True)
+        for ext in ("jpg", "mp3"):
+            shutil.copy(os.path.join(self.work, "0." + ext), os.path.join(bare, "0." + ext))
+        V._render_from_media(bare, 0, 4.4, "", 1280, 720, 25, CFG)
+        with self.assertRaises(PermanentError) as ctx:
+            self._run(path=os.path.join(bare, "0.mp4"))
+        self.assertIn("captions", str(ctx.exception))
+
+    def test_missing_watermark_fails_the_build(self):
+        with self.assertRaises(PermanentError) as ctx:
+            self._run(path=self.clip)
+        self.assertIn("watermark", str(ctx.exception))
+
+    def test_silent_audio_fails(self):
+        quiet = os.path.join(self.work, "quiet.mp4")
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", self.final,
+                        "-af", "volume=-60dB", "-c:v", "copy", "-c:a", "aac", quiet],
+                       check=True)
+        with self.assertRaises(PermanentError) as ctx:
+            self._run(path=quiet)
+        self.assertIn("audio", str(ctx.exception))
+
+    def test_wrong_duration_fails(self):
+        self.job["target_secs"] = 40.0
+        with self.assertRaises(PermanentError) as ctx:
+            self._run()
+        self.assertIn("duration", str(ctx.exception))
+
+    def test_captions_disabled_by_config_is_not_a_failure(self):
+        cfg = dict(CFG)
+        cfg["subs"] = False
+        out = self._run(cfg=cfg)
+        self.assertIn("disabled by config", out)
+
+    def test_text_metric_separates_text_from_plain_background(self):
+        # الشريط فيه نص -> صفوف نص كتير، ونفس الشريط بدون نص -> صفر
+        bare = os.path.join(self.work, "bare2")
+        os.makedirs(bare, exist_ok=True)
+        for ext in ("jpg", "mp3"):
+            shutil.copy(os.path.join(self.work, "0." + ext), os.path.join(bare, "0." + ext))
+        V._render_from_media(bare, 0, 4.4, "", 1280, 720, 25, CFG)
+        _, _, rows_text = _stats(self.final, 1.0, 1280, 158)
+        _, _, rows_bare = _stats(os.path.join(bare, "0.mp4"), 1.0, 1280, 158)
+        self.assertGreaterEqual(rows_text, 12)
+        self.assertLess(rows_bare, 6)
+
+
+if __name__ == "__main__":
+    unittest.main()
