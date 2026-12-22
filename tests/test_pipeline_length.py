@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""فرض الطول: قياس الصوت الحقيقي ومحاولة توسيع واحدة.
+
+الاختبارات بتعمل ملفات mp3 حقيقية بأطوال معروفة، والنداء لـ Gemini بديل، عشان
+نتأكد إن القرار بيتاخد من المدد الفعلية مش من تقدير.
+"""
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+import helpers  # noqa: F401
+
+from autovideo.pipeline import length
+from autovideo.script import writer
+
+HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+
+
+def _mp3(path, secs):
+    subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi",
+                    "-i", "anullsrc=r=44100:cl=stereo", "-t", "%.2f" % secs, path],
+                   check=True)
+
+
+class AudioTotalTests(unittest.TestCase):
+    @unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
+    def test_total_is_sum_of_real_mp3_durations(self):
+        with tempfile.TemporaryDirectory() as d:
+            for i, secs in enumerate((2.0, 3.0, 4.0)):
+                _mp3(os.path.join(d, "%d.mp3" % i), secs)
+            job = {"scenes": [{}] * 3}
+            self.assertAlmostEqual(length.audio_total(job, d), 9.0, delta=0.4)
+
+    def test_missing_files_do_not_raise(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(length.audio_total({"scenes": [{}]}, d), 0.0)
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
+class ExpandTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.work = self.dir
+        self.texts = ["مشهد قصير عن الأهرامات", "مشهد عن النيل", "مشهد عن الصحراء"]
+        self.job = {"scenes": [{"narration": t, "tts": t, "audio": True, "clip": True}
+                               for t in self.texts]}
+        for i in range(3):
+            _mp3(os.path.join(self.work, "%d.mp3" % i), 3.0)
+            open(os.path.join(self.work, "%d.vtt" % i), "w").close()
+            open(os.path.join(self.work, "%d.mp4" % i), "w").close()
+        self.calls = []
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def _gemini(self, extra="تفاصيل وصفية إضافية عن المكان والزمان والناس"):
+        def fn(prompt):
+            self.calls.append(prompt)
+            return {"scenes": [{"i": i, "narration": self.texts[i] + " " + extra}
+                               for i in range(3)]}
+        return fn
+
+    def test_long_enough_is_left_alone(self):
+        self.assertFalse(length.expand(self.job, self.work, 9.0, {}, self._gemini()))
+        self.assertEqual(self.calls, [])
+        self.assertTrue(os.path.exists(os.path.join(self.work, "0.mp3")))
+
+    def test_short_video_gets_one_expansion_pass(self):
+        grew = length.expand(self.job, self.work, 20.0, {}, self._gemini())
+        self.assertTrue(grew)
+        self.assertEqual(len(self.calls), 1)
+        self.assertIn("تفاصيل", self.job["scenes"][0]["narration"])
+        for i in range(3):
+            self.assertFalse(os.path.exists(os.path.join(self.work, "%d.mp3" % i)))
+            self.assertFalse(os.path.exists(os.path.join(self.work, "%d.mp4" % i)))
+            self.assertFalse(self.job["scenes"][i]["audio"])
+            self.assertFalse(self.job["scenes"][i]["clip"])
+
+    def test_meaning_change_is_rejected(self):
+        def fn(prompt):
+            self.calls.append(prompt)
+            return {"scenes": [{"i": i, "narration": "كلام مختلف تماما عن حاجة تانية"}
+                               for i in range(3)]}
+        self.assertFalse(length.expand(self.job, self.work, 20.0, {}, fn))
+        self.assertEqual(self.job["scenes"][0]["narration"], self.texts[0])
+        self.assertTrue(os.path.exists(os.path.join(self.work, "0.mp3")))
+
+    def test_gemini_failure_keeps_the_video(self):
+        def fn(prompt):
+            raise RuntimeError("boom")
+        self.assertFalse(length.expand(self.job, self.work, 20.0, {}, fn))
+        self.assertTrue(os.path.exists(os.path.join(self.work, "0.mp3")))
+
+    def test_no_target_means_no_work(self):
+        self.assertFalse(length.expand(self.job, self.work, 0.0, {}, self._gemini()))
+        self.assertEqual(self.calls, [])
+
+
+class ExpandScenesTests(unittest.TestCase):
+    def test_rejects_shorter_text(self):
+        scenes = ["نص أصلي طويل بما يكفي للحكم"]
+        out = writer.expand_scenes(scenes, {0: 40},
+                                   gemini_fn=lambda p: {"scenes": [{"i": 0, "narration": "قصير"}]})
+        self.assertEqual(out, {})
+
+    def test_accepts_longer_text_with_same_words(self):
+        scenes = ["الأهرامات في الجيزة بناها المصريون"]
+        longer = scenes[0] + " قبل آلاف السنين، وما زالت شامخة حتى اليوم أمام الزوار"
+        out = writer.expand_scenes(scenes, {0: 30},
+                                   gemini_fn=lambda p: {"scenes": [{"i": 0, "narration": longer}]})
+        self.assertEqual(out.get(0), longer)
+
+    def test_ignores_unknown_index(self):
+        out = writer.expand_scenes(["نص"], {0: 20},
+                                   gemini_fn=lambda p: {"scenes": [{"i": 7, "narration": "نص طويل جدا"}]})
+        self.assertEqual(out, {})
+
+
+if __name__ == "__main__":
+    unittest.main()
