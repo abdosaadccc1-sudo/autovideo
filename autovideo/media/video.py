@@ -183,7 +183,21 @@ def review_scene(i, work=None):
             probs.append("المدة %.1f بعيدة عن الصوت %.1f" % (d, exp))
         from autovideo.media.audio import has_audio
         if not has_audio(out):
-            probs.append("مفيش صوت")
+            probs.append("مفيش صوت")    probs = []
+    if not os.path.exists(out) or os.path.getsize(out) < 50000:
+        return ["ملف المشهد ناقص أو صغير"]
+    try:
+        d = duration(out)
+        exp = duration(mp3) + 0.4
+    except Exception as e:
+        print("Scene review skipped:", repr(e)[:80])
+        return ["مقدرناش نقيس المشهد"]
+    if abs(d - exp) > 0.6:
+        probs.append("المدة %.1f بعيدة عن الصوت %.1f" % (d, exp))
+    from autovideo.media.audio import has_audio
+    if not has_audio(out):
+        probs.append("مفيش صوت")
+    try:
         r = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-i", out, "-vf",
                             "blackdetect=d=1.0:pix_th=0.10,freezedetect=n=0.001:d=2",
                             "-an", "-f", "null", "-"],
@@ -195,8 +209,7 @@ def review_scene(i, work=None):
         if frz > d * 0.9:
             probs.append("الصورة متجمدة")
     except Exception as e:
-        print("Scene review skipped:", repr(e)[:80])
-        return []
+        print("Scene review probe skipped:", repr(e)[:80])
     return probs
 
 
@@ -330,6 +343,63 @@ def _watermark_filter():
             "x=w-tw-20:y=h-th-20" % font_candidates[0])
 
 
+def _run_ffmpeg(cmd, what):
+    """يشغّل ffmpeg وبيرمي برسالة فيها آخر 800 حرف من stderr."""
+    try:
+        r = subprocess.run(cmd, check=False, capture_output=True, text=True)
+    except subprocess.CalledProcessError as e:
+        r = e
+    if r.returncode != 0:
+        tail = (r.stderr or "").strip()[-800:]
+        raise RuntimeError("%s failed (ffmpeg exit %s): %s"
+                           % (what, r.returncode, tail or str(cmd)))
+    if (r.stderr or "").strip():
+        print("ffmpeg (%s): %s" % (what, r.stderr.strip()[-500:]))
+    return r
+
+
+def _has_video(path):
+    """الملف فيه مسار صورة؟"""
+    try:
+        out = subprocess.check_output(
+            ["ffprobe", "-v", "error", "-select_streams", "v",
+             "-show_entries", "stream=codec_type", "-of", "csv=p=0", path])
+        return b"video" in out
+    except Exception:
+        return False
+
+
+def _check_part(path, idx, work):
+    """فحص جزء قبل الدمج: صورة + صوت. بيرجع مسار صالح للدمج.
+
+    الجزء اللي مالوش صوت بيتعمل له نسخة فيها صمت بنفس المدة، واللوج بيقول
+    أي جزء اتصلّح وليه. الجزء اللي مالوش صورة بيوقف الدمج برسالة واضحة.
+    """
+    from autovideo.media.audio import has_audio
+    name = os.path.basename(path)
+    d = duration_or_zero(path)
+    vid, aud = _has_video(path), has_audio(path)
+    print("concat input %d: %s (%.2fs) video=%s audio=%s"
+          % (idx, name, d, "yes" if vid else "NO", "yes" if aud else "NO"))
+    if not vid:
+        raise RuntimeError("concat input %d (%s) has no video stream" % (idx, name))
+    if aud:
+        return path
+    fixed = os.path.join(work, "_audiofix_" + name)
+    print("Repaired part with no audio stream: %s (%.2fs) -> added silence"
+          % (name, d))
+    try:
+        _run_ffmpeg(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", path,
+                     "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+                     "-map", "0:v:0", "-map", "1:a:0", "-shortest",
+                     "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
+                     "-ar", "44100", "-ac", "2", fixed],
+                    "audio repair of " + name)
+    except RuntimeError as e:
+        raise RuntimeError("cannot add audio to %s: %s" % (name, e))
+    return fixed
+
+
 def concat_parts(job, work=None, cfg=None, image_fn=None):
     """يدمج المشاهد (+ intro/outro) في work/final.mp4 مع النص على الفيديو."""
     work = work or config.WORK
@@ -359,6 +429,9 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
                     parts.append(n)
                 print("Created %s from images" % name)
 
+    # أي جزء بدون مسار صوت بيكسر سلسلة xfade برسالة "matches no streams"
+    parts = [_check_part(p, i, work) for i, p in enumerate(parts)]
+
     out = os.path.join(work, "final.mp4")
     wm_out = os.path.join(work, "final_wm.mp4")
     wm = _watermark_filter()
@@ -366,12 +439,12 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
     if len(parts) <= 1:
         with open(lst, "w") as f:
             f.write("".join("file '%s'\n" % x for x in parts))
-        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
-                        "-f", "concat", "-safe", "0", "-i", lst,
-                        "-r", str(rate), "-c:v", "libx264", "-preset", "veryfast",
-                        "-pix_fmt", "yuv420p",
-                        "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
-                        wm_out], check=True)
+        _run_ffmpeg(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+                     "-f", "concat", "-safe", "0", "-i", lst,
+                     "-r", str(rate), "-c:v", "libx264", "-preset", "veryfast",
+                     "-pix_fmt", "yuv420p",
+                     "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
+                     wm_out], "concat")
         if wm:
             subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
                             "-i", wm_out, "-vf", wm,
@@ -413,7 +486,7 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
             "-r", str(rate), "-c:v", "libx264", "-preset", "veryfast",
             "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2", wm_out]
-    subprocess.run(cmd, check=True)
+    _run_ffmpeg(cmd, "concat (%d parts)" % len(parts))
 
     if wm:
         subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
