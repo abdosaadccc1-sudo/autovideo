@@ -30,6 +30,12 @@ class DurationTests(unittest.TestCase):
     def test_duration_or_zero_on_missing_file(self):
         self.assertEqual(V.duration_or_zero("/nonexistent.mp4"), 0.0)
 
+    def test_wrap_lines_keeps_three_short_lines(self):
+        lines = V._wrap_lines("كلمة " * 40, 24)
+        self.assertLessEqual(len(lines), 3)
+        self.assertTrue(all(len(x) <= 24 for x in lines))
+        self.assertEqual(V._wrap_lines("عنوان قصير", 24), ["عنوان قصير"])
+
     def test_sub_filter_is_empty_without_vtt(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(V.sub_filter(0, work=d, cfg={"subs": True}), "")
@@ -78,6 +84,8 @@ class RealRenderTests(unittest.TestCase):
         # جذر المشروع بيتحوّل للمجلد المؤقت: وإلا intro.mp4 و outro.mp4
         # اللي في الريبو بيتدمجوا مع المشاهد وبيبقى طول الفيديو الضعف.
         self._orig_base = config.BASE
+        self._orig_subfont = V._SUBFONT
+        V._SUBFONT = None
         config.BASE = self.work
         for i in (0, 1):
             subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi",
@@ -89,6 +97,7 @@ class RealRenderTests(unittest.TestCase):
 
     def tearDown(self):
         config.BASE = self._orig_base
+        V._SUBFONT = self._orig_subfont
         self.tmp.cleanup()
 
     def test_clip_matches_its_audio(self):
@@ -177,6 +186,31 @@ class RealRenderTests(unittest.TestCase):
             V.subprocess.run = real
         self.assertTrue(cmds)
         self.assertIn("subtitles=" + vtt, " ".join(cmds[-1]))
+
+    def test_concat_generates_a_titled_intro(self):
+        font = os.path.join(self._orig_base, "font.ttf")
+        if not os.path.exists(font):
+            self.skipTest("no font.ttf in the repo")
+        shutil.copyfile(font, os.path.join(self.work, "font.ttf"))
+        job = {"scenes": [{"narration": "a"}, {"narration": "b"}],
+               "title": "الأهرامات: أسرار الحضارة المصرية القديمة"}
+        for i in (0, 1):
+            V.make_clip(i, work=self.work, cfg=CFG)
+        intro = V.make_title_clip("intro", job, work=self.work, cfg=CFG)
+        self.assertTrue(os.path.exists(intro))
+        self.assertAlmostEqual(V.duration(intro), 3.0, delta=0.3)
+        self.assertTrue(A.has_audio(intro))
+        # النص بيترسم بملف ASS عن طريق libass، مش drawtext
+        ass = os.path.join(self.work, "intro.ass")
+        self.assertTrue(os.path.exists(ass))
+        with open(ass, encoding="utf-8") as f:
+            body = f.read()
+        self.assertIn("الأهرامات", body)
+        self.assertIn("PlayResY: 360", body)
+        final = V.concat_parts(job, work=self.work, cfg=CFG)
+        self.assertAlmostEqual(job["intro_d"], 3.0, delta=0.3)
+        # 3s intro + 3.4 + 3.4 + 2.5s outro - crossfades
+        self.assertAlmostEqual(V.duration(final), 10.8, delta=0.5)
 
     def test_concat_is_a_single_ffmpeg_pass(self):
         job = {"scenes": [{"narration": "a"}, {"narration": "b"}]}
