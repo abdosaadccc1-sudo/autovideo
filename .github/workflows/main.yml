@@ -1,4 +1,4 @@
-
+name: autovideo
 
 on:
   workflow_dispatch:
@@ -15,5 +15,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: install deps
         run: pip install requests pillow beautifulsoup4 lxml google-api-python-client google-auth-oauthlib
+      - name: hide intro and outro
+        run: |
+          mv -f intro.mp4 /tmp/ 2>/dev/null || true
+          mv -f outro.mp4 /tmp/ 2>/dev/null || true
       - name: run tests
         run: python -m unittest discover -s tests -v
