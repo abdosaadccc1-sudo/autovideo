@@ -5,7 +5,10 @@
   python -m autovideo.adhkar.auto --test 1 --fb   ← نفس الشيء + ينشر على فيسبوك
 """
 import datetime
-import fcntl
+try:
+    import fcntl
+except ImportError:  # ويندوز
+    from autovideo.compat import fcntl_shim as fcntl
 import json
 import os
 import subprocess
