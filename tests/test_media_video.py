@@ -198,7 +198,7 @@ class RealRenderTests(unittest.TestCase):
             V.make_clip(i, work=self.work, cfg=CFG)
         intro = V.make_title_clip("intro", job, work=self.work, cfg=CFG)
         self.assertTrue(os.path.exists(intro))
-        self.assertAlmostEqual(V.duration(intro), 3.0, delta=0.3)
+        self.assertAlmostEqual(V.duration(intro), 2.0, delta=0.3)
         self.assertTrue(A.has_audio(intro))
         # النص بيترسم بملف ASS عن طريق libass، مش drawtext
         ass = os.path.join(self.work, "intro.ass")
@@ -208,9 +208,11 @@ class RealRenderTests(unittest.TestCase):
         self.assertIn("الأهرامات", body)
         self.assertIn("PlayResY: 360", body)
         final = V.concat_parts(job, work=self.work, cfg=CFG)
-        self.assertAlmostEqual(job["intro_d"], 3.0, delta=0.3)
-        # 3s intro + 3.4 + 3.4 + 2.5s outro - crossfades
-        self.assertAlmostEqual(V.duration(final), 10.8, delta=0.5)
+        self.assertAlmostEqual(job["intro_d"], 2.0, delta=0.3)
+        # 2s intro + 3.4 + 3.4 + 2.5s outro - 3 crossfades of 0.5s
+        self.assertAlmostEqual(V.duration(final), 9.8, delta=0.5)
+        # التعليق لازم يبدأ قبل 0:02 عشان أول جملة تسمع من الأول
+        self.assertLess(job["scene_starts"][0], 2.0)
 
     def test_concat_is_a_single_ffmpeg_pass(self):
         job = {"scenes": [{"narration": "a"}, {"narration": "b"}]}
