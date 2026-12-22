@@ -99,15 +99,20 @@ def gemini(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
                                % (names, str(last_error)[:150]))
 
 
-def words_for(minutes, scenes_count, default):
-    """كلمات المشهد الواحد من المدة المطلوبة (التعليق العربي ≈ 135 كلمة/دقيقة)."""
+def words_for(minutes, scenes_count, default, cfg=None):
+    """كلمات المشهد الواحد من المدة المطلوبة وسرعة الصوت (voice_wpm)."""
+    cfg = config.CFG if cfg is None else cfg
+    try:
+        wpm = float(cfg.get("voice_wpm", 100) or 100)
+    except (TypeError, ValueError):
+        wpm = 100.0
     try:
         m = float(minutes)
     except (TypeError, ValueError):
         return default
-    if m <= 0 or scenes_count <= 0:
+    if m <= 0 or scenes_count <= 0 or wpm <= 0:
         return default
-    return max(25, min(160, int(m * 135 / scenes_count)))
+    return max(12, min(160, int(m * wpm / scenes_count)))
 
 
 def script_prompt(head, topic_line, scenes_count, words, fmt, extra=""):
@@ -125,8 +130,10 @@ def script_prompt(head, topic_line, scenes_count, words, fmt, extra=""):
               'of THIS scene narration, with the same specific place, objects, and animals. '
               'Do not invent or substitute subjects. Photorealistic, no text"}]}')
     return (head + "\n" + topic_line + "\n"
-            "اكتب السيناريو بالعربية الفصحى المبسطة في " + str(scenes_count) +
+            "اكتب السيناريو بالعربية الفصحى المعاصرة في " + str(scenes_count) +
             " مشهدا، كل مشهد حوالي " + str(words) + " كلمة للتعليق الصوتي.\n"
+            "ممنوع أي كلمة عامية أو لهجة محلية (مصرية أو خليجية أو شامية)، وممنوع "
+            "الشرح بلغة أجنبية إلا لأسماء الأعلام والمواضع.\n"
             "شكل الفيديو: " + fmt + "\n"
             "اكتب جملا واضحة وقصيرة (حتى ١٥ كلمة) بعلامات ترقيم سليمة، بدون أقواس أو رموز، "
             "ليسهل نطقها بصوت آلي.\n"
