@@ -7,6 +7,14 @@ on:
         description: "true = انشر الفيديو، false = اعمله بس من غير نشر"
         required: true
         default: "false"
+      privacy:
+        description: "ظهور الفيديو على يوتيوب"
+        type: choice
+        options:
+          - unlisted
+          - public
+          - private
+        default: unlisted
 
 concurrency:
   group: autovideo
@@ -42,16 +50,22 @@ jobs:
         env:
           CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
           PUBLISH: ${{ inputs.publish }}
+          PRIVACY: ${{ inputs.privacy }}
         run: |
           printf '%s' "$CONFIG_JSON" > config.json
           if [ "$PUBLISH" != "true" ]; then
             jq '.upload_youtube=false | .upload_facebook=false | .upload_tiktok=false | .upload_instagram=false' config.json > c.json && mv c.json config.json
           fi
+          jq --arg p "$PRIVACY" '.privacy=$p' config.json > c.json && mv c.json config.json
           printf '{"mode":"auto","topic":"","scenes":10,"minutes":6,"save_local":false,"upload_yt":%s,"upload_facebook":%s,"upload_tiktok":false,"upload_instagram":false}' "$PUBLISH" "$PUBLISH" > custom_settings.json
           python -c "import json;json.load(open('config.json'));json.load(open('custom_settings.json'));print('config ok')"
 
       - name: build video
         run: python -m autovideo.pipeline.build
+
+      - name: Views report
+        continue-on-error: true
+        run: python report_views.py
 
       - name: upload the video
         if: always()
