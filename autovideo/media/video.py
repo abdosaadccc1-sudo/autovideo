@@ -484,7 +484,9 @@ def make_title_clip(kind, job, work=None, cfg=None, image_fn=None):
     n_scenes = len(job.get("scenes") or [])
     if kind == "intro":
         title = str(job.get("title") or job.get("topic") or "").strip()
-        secs = float(cfg.get("intro_sec", 3.0))
+        # ثانيتين بدل 3: أول كلمة تعليق تبدأ عند 0:01.5 (2.0 ناقص انتقال
+        # الـ0.5)، والعنوان يفضل لوحده ثانية ونص - من غير مقدمة صامتة طويلة
+        secs = float(cfg.get("intro_sec", 2.0))
         cands = [os.path.join(work, "0.jpg")]
     else:
         title = str(cfg.get("outro_text") or "اشترك في القناة").strip()
@@ -625,9 +627,11 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
     fade_dur = 0.5
     transitions = ["fade", "smoothleft", "smoothright", "circleopen",
                    "fadeblack", "slideup", "slidedown", "wipeleft"]
+    starts = [0.0]
     for i in range(1, len(parts)):
         next_v, next_a = "vx%d" % i, "ax%d" % i
         offset = curr_dur - fade_dur
+        starts.append(offset)
         trans = random.choice(transitions)
         filter_parts.append("[%s][v%d]xfade=transition=%s:duration=%s:offset=%.2f[%s];"
                             % (curr_v, i, trans, fade_dur, offset, next_v))
@@ -635,6 +639,11 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
                             % (curr_a, i, fade_dur, next_a))
         curr_v, curr_a = next_v, next_a
         curr_dur = curr_dur + durs[i] - fade_dur
+
+    # أوقات بداية كل مشهد في الفيديو النهائي، محسوبة من الدمج نفسه
+    # (بتفرق عن جمع المدد لأن كل انتقال بياكل 0.5 ثانية) - بقت بتستخدمها
+    # فحص الصوت في silent_scenes، ومحدش يحتاج يجمع المدد بإيده.
+    job["scene_starts"] = starts[:len(job.get("scenes") or [])]
 
     vlabel = curr_v
     if wm:
