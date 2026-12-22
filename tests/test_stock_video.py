@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""فيديو ستوك: القايمة البيضاء للأنواع، حدود الفحص، والنسبة في الوصف."""
+import json
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+import helpers  # noqa: F401
+
+from autovideo import config
+from autovideo.media import images as I
+from autovideo.media import stock_pick as S
+from autovideo.publish import desc
+
+
+class VideoOkTests(unittest.TestCase):
+    def test_nature_scene_is_allowed(self):
+        ok, why = S.video_ok({"search_query": "desert dunes",
+                              "image_prompt": "sand dunes under a golden sky"})
+        self.assertTrue(ok, why)
+
+    def test_people_and_battles_are_never_allowed(self):
+        for scene in ({"search_query": "battle of badr soldiers"},
+                      {"search_query": "mosque at night"},
+                      {"search_query": "prophet companion"},
+                      {"search_query": "crowd of people"}):
+            ok, why = S.video_ok(scene)
+            self.assertFalse(ok, scene)
+            self.assertTrue(why)
+
+    def test_unrelated_subject_is_not_allowed(self):
+        ok, _ = S.video_ok({"search_query": "ancient manuscript",
+                            "image_prompt": "old paper and ink"})
+        self.assertFalse(ok)
+
+
+class UsedListTests(unittest.TestCase):
+    def test_used_ids_live_on_the_job_list(self):
+        used = []
+        S._save_used(used, {"1", "2"})
+        S._save_used(used, {"2", "3"})
+        self.assertEqual(sorted(used), ["1", "2", "3"])
+        self.assertEqual(S._load_used(used), {"1", "2", "3"})
+
+    def test_the_list_is_capped(self):
+        used = []
+        S._save_used(used, {str(i) for i in range(500)})
+        self.assertLessEqual(len(used), 400)
+
+
+class PixabayPickTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.work = self.tmp.name
+        self.cfg = {"pixabay_key": "k", "video_res": "1920x1080"}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def hits(self, duration=20, n=8):
+        return [{"id": i, "tags": "desert dunes", "duration": duration,
+                 "pageURL": "https://pixabay.com/videos/%d" % i, "user": "u",
+                 "videos": {"large": {"url": "https://x/%d.mp4" % i}}} for i in range(n)]
+
+    def test_vision_checks_are_capped_at_three(self):
+        checked = []
+        with mock.patch.object(S, "_search", lambda k, q, n=30: self.hits()), \
+                mock.patch.object(S, "_thumb_bytes", lambda h: b"img"), \
+                mock.patch.object(S, "_vision_match",
+                                  lambda *a: checked.append(1) or False):
+            out = S._pick_pixabay(self.cfg, "m", self.work, "desert", "desert dunes",
+                                  os.path.join(self.work, "0_src.mp4"), log=lambda *a: None,
+                                  used=[], min_secs=11.0)
+        self.assertIsNone(out)
+        self.assertEqual(len(checked), 3)
+
+    def test_short_clips_are_skipped(self):
+        checked = []
+        with mock.patch.object(S, "_search", lambda k, q, n=30: self.hits(duration=5)), \
+                mock.patch.object(S, "_thumb_bytes", lambda h: b"img"), \
+                mock.patch.object(S, "_vision_match",
+                                  lambda *a: checked.append(1) or True):
+            out = S._pick_pixabay(self.cfg, "m", self.work, "desert", "desert dunes",
+                                  os.path.join(self.work, "0_src.mp4"), log=lambda *a: None,
+                                  used=[], min_secs=11.0)
+        self.assertIsNone(out)
+        self.assertEqual(checked, [])
+
+
+class MakeImageTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.work = self.tmp.name
+        self._orig = config.BASE
+        config.BASE = self.work
+
+    def tearDown(self):
+        config.BASE = self._orig
+        self.tmp.cleanup()
+
+    def test_nature_scene_prefers_a_clip(self):
+        calls = []
+
+        def fake_stock(query, path, **kw):
+            calls.append(kw)
+            with open(path, "wb") as f:
+                f.write(b"x" * 20000)
+            return path
+
+        scene = {"search_query": "desert dunes", "narration": "كلمات " * 25,
+                 "image_prompt": "sand dunes at sunset"}
+        kind = I.make_image(0, scene, work=self.work, cfg={},
+                            providers={"stock_video": fake_stock})
+        self.assertEqual(kind, "video")
+        self.assertIn("min_secs", calls[0])
+        self.assertGreater(calls[0]["min_secs"], 5)
+
+    def test_people_scene_falls_back_to_a_still(self):
+        called = []
+
+        def fake_stock(query, path, **kw):
+            called.append(1)
+            return None
+
+        def fake_cf(prompt, path):
+            with open(path, "wb") as f:
+                f.write(b"x" * 8000)
+            return True
+
+        scene = {"search_query": "battle soldiers", "narration": "كلمات " * 25,
+                 "image_prompt": "two armies fighting"}
+        with mock.patch.object(I, "img_ok", lambda p: True):
+            kind = I.make_image(0, scene, work=self.work, cfg={},
+                                providers={"stock_video": fake_stock, "cf_image": fake_cf})
+        self.assertEqual(kind, "image")
+        self.assertEqual(called, [])
+
+    def test_stock_video_key_off_skips_the_clip(self):
+        called = []
+
+        def fake_stock(query, path, **kw):
+            called.append(1)
+            return None
+
+        def fake_cf(prompt, path):
+            with open(path, "wb") as f:
+                f.write(b"x" * 8000)
+            return True
+
+        scene = {"search_query": "desert dunes", "image_prompt": "sand dunes"}
+        with mock.patch.object(I, "img_ok", lambda p: True):
+            kind = I.make_image(0, scene, work=self.work,
+                                cfg={"stock_video": False},
+                                providers={"stock_video": fake_stock, "cf_image": fake_cf})
+        self.assertEqual(kind, "image")
+        self.assertEqual(called, [])
+
+
+class CreditsTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self._orig = (config.BASE, config.WORK)
+        config.BASE = self.tmp.name
+        config.WORK = self.tmp.name
+
+    def tearDown(self):
+        (config.BASE, config.WORK) = self._orig
+        self.tmp.cleanup()
+
+    def test_clips_and_photos_get_their_own_headers(self):
+        with open(os.path.join(self.tmp.name, "credits.json"), "w",
+                  encoding="utf-8") as f:
+            json.dump([{"title": "Pyramids", "artist": "A", "license": "CC BY",
+                        "url": "https://commons/1"},
+                       {"title": "desert, dunes", "artist": "u",
+                        "license": "Pixabay Content License",
+                        "url": "https://pixabay.com/videos/7",
+                        "provider": "pixabay", "kind": "video"}], f)
+        out = desc._base_desc({"description": "وصف", "chapters": []})
+        self.assertIn("ويكيميديا", out)
+        self.assertIn("Pixabay", out)
+        self.assertIn("desert, dunes", out)
+        self.assertIn("Pyramids", out)
+
+    def test_a_clip_credit_has_a_title(self):
+        hit = {"tags": "desert, dunes", "user": "someone",
+               "pageURL": "https://pixabay.com/videos/7"}
+        S._add_video_credit(self.tmp.name, hit, "https://x/7.mp4")
+        with open(os.path.join(self.tmp.name, "credits.json"), encoding="utf-8") as f:
+            rec = json.load(f)[0]
+        self.assertEqual(rec["kind"], "video")
+        self.assertEqual(rec["title"], "desert, dunes")
+        self.assertEqual(rec["license"], "Pixabay Content License")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
