@@ -64,7 +64,9 @@ jobs:
         run: python -m unittest discover -s tests
 
       - name: build video
-        run: python -m autovideo.pipeline.build
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: python -u -m autovideo.pipeline.build
 
       - name: Views report
         continue-on-error: true
