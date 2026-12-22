@@ -60,6 +60,9 @@ jobs:
           printf '{"mode":"auto","topic":"","scenes":10,"minutes":6,"save_local":false,"upload_yt":%s,"upload_facebook":%s,"upload_tiktok":false,"upload_instagram":false}' "$PUBLISH" "$PUBLISH" > custom_settings.json
           python -c "import json;json.load(open('config.json'));json.load(open('custom_settings.json'));print('config ok')"
 
+      - name: tests
+        run: python -m unittest discover -s tests
+
       - name: build video
         run: python -m autovideo.pipeline.build
 
