@@ -171,7 +171,8 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     if not hooks.image_providers:
         hooks.image_providers = media_providers.build(
             cfg=cfg, work=work, scenes=job["scenes"], style=style,
-            topic_en=job.get("topic_en", ""))
+            topic_en=job.get("topic_en", ""),
+            used_stock=job.setdefault("used_stock", []))
     providers = hooks.image_providers
     # عدد عمال الصور أقل من باقي المراحل: مزود الصور بيرفض الطلبات المتوازية
     # بسرعة (429)، فالتوازي العالي بيحرق الحصة بدل ما يسرّع.
