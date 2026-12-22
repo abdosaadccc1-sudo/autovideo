@@ -1,5 +1,8 @@
 """النشر المجدول للقرآن: بياخد الآيات اللي عليها الدور، ولو نجح يتقدم للي بعدها."""
-import fcntl
+try:
+    import fcntl
+except ImportError:  # ويندوز
+    from autovideo.compat import fcntl_shim as fcntl
 import os
 import subprocess
 import sys
