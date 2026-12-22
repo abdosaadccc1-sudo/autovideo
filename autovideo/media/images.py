@@ -43,6 +43,35 @@ IMAGE_TIMEOUT = 60
 IMAGE_SLEEP = 15
 IMAGE_DEADLINE = 600
 
+# سياسة الصورة البديلة لما Cloudflare يفشل (429/حصة خلصت).
+# صور Pollinations فيها لوجو بتاعهم في الركن اليمين تحت، وهو نفس ركن العلامة
+# المائية بتاعتنا: اللوجو بيبان في الفيديو، وبيخلّي فحص العلامة يعدّي غلط.
+#   none          المشهد يفشل والبناء يوقف (الافتراضي: أي فيديو بيتنشر)
+#   pollinations  زي ما هي، للاختبار بس
+#   crop          نقص الشريط اللي تحت فيه اللوجو ونكبّر للطول المطلوب
+FALLBACK_MODES = ("none", "pollinations", "crop")
+FALLBACK_CROP = 0.10     # نسبة الشريط اللي بيتقص من تحت صورة Pollinations
+
+
+def fallback_mode(cfg=None):
+    """وضع الصورة البديلة من الإعدادات، مع رفض أي قيمة غير معروفة."""
+    cfg = config.CFG if cfg is None else cfg
+    mode = str(cfg.get("image_fallback") or "none").strip().lower()
+    if mode not in FALLBACK_MODES:
+        print("image_fallback=%r غير معروف؛ بنستخدم none" % mode, flush=True)
+        return "none"
+    return mode
+
+
+def _cover(im, vw, vh):
+    """يقصّر/يوسّع الصورة تغطي vw x vh بالظبط (زي force_original_aspect_ratio)."""
+    from PIL import Image as _I
+    scale = max(vw / float(im.width), vh / float(im.height))
+    w, h = max(vw, int(round(im.width * scale))), max(vh, int(round(im.height * scale)))
+    im = im.resize((w, h), _I.LANCZOS)
+    left, top = (w - vw) // 2, (h - vh) // 2
+    return im.crop((left, top, left + vw, top + vh))
+
 
 def style_for(job_style=None, cfg=None):
     cfg = config.CFG if cfg is None else cfg
@@ -182,7 +211,11 @@ def ai_shots(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
 
 
 def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor=None):
-    """صورة AI واحدة: Cloudflare الأول، وبعده Pollinations، وبعدها صورة المشهد السابق."""
+    """صورة AI واحدة: Cloudflare الأول، وبعده Pollinations حسب image_fallback.
+
+    none (افتراضي): مفيش بديل، المشهد يفشل. pollinations: زي ما هي (اختبار).
+    crop: نقص شريط اللوجو بتاعهم قبل الاستخدام.
+    """
     work = work or config.WORK
     cfg = config.CFG if cfg is None else cfg
     from PIL import Image
@@ -195,6 +228,18 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
               flush=True)
         return path
 
+    mode = fallback_mode(cfg)
+    if mode == "none":
+        print("Image scene %d: Cloudflare failed and image_fallback=none" % (i + 1),
+              flush=True)
+        raise RuntimeError("مفيش صورة للمشهد %d: Cloudflare فشل و image_fallback=none "
+                           "(زوّد توكن CF أو غيّر image_fallback)" % (i + 1))
+    if mode == "crop":
+        print("Image scene %d: falling back to Pollinations, cropping the bottom %d%% "
+              "(their logo) before use" % (i + 1, int(FALLBACK_CROP * 100)), flush=True)
+    else:
+        print("Image scene %d: falling back to Pollinations as is (test mode)"
+              % (i + 1), flush=True)
     url = ("https://image.pollinations.ai/prompt/%s?width=%d&height=%d&nologo=true&seed=%d"
            % (urllib.parse.quote(prompt), vw, vh, random.randint(1, 9999999)))
     deadline = time.time() + IMAGE_DEADLINE
@@ -219,13 +264,20 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
                 if im.width < 640 or im.height < 360:
                     raise ValueError("image too small: %s" % (im.size,))
                 out = BytesIO()
-                im.convert("RGB").save(out, format="JPEG", quality=92)
+                rgb = im.convert("RGB")
+                if mode == "crop":
+                    # الشريط اللي تحت فيه لوجو Pollinations: يتقص قبل أي استخدام
+                    keep = max(1, int(rgb.height * (1.0 - FALLBACK_CROP)))
+                    rgb = _cover(rgb.crop((0, 0, rgb.width, keep)), vw, vh)
+                rgb.save(out, format="JPEG", quality=92)
             data = out.getvalue()
             if len(data) < 5000:
                 raise ValueError("image file too small")
             with open(path, "wb") as w:
                 w.write(data)
             print("Valid image saved: %s | prompt: %s" % (path, prompt), flush=True)
+            # بيتسجل على المشهد عشان فحص العلامة المائية يعرف إن الصورة مش من CF
+            scene["fallback_image"] = mode
             return path
         except Exception as e:
             print("Image scene %d attempt %d/%d failed: %s"
@@ -233,6 +285,8 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
             time.sleep(IMAGE_SLEEP)
 
     for j in range(i - 1, -1, -1):
+        if mode == "none":
+            break
         prev = os.path.join(work, "%d.jpg" % j)
         if os.path.exists(prev) and os.path.getsize(prev) > 5000:
             shutil.copyfile(prev, path)
