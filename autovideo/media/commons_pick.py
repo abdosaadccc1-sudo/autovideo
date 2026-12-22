@@ -66,18 +66,19 @@ def _add_credit(work, c):
     json.dump(cur, open(path, "w", encoding="utf-8"), ensure_ascii=False)
 
 
-def pick_photo(cfg, model, work, topic_en, query, out_path, log=print, asset_callback=None):
+def pick_photo(cfg, model, work, topic_en, query, out_path, log=print,
+               asset_callback=None, used=None):
     if not cfg.get("commons", True) or not query:
         return False
     from PIL import Image, ImageOps
-    used = stock_pick._load_used(work)
+    used_ids = stock_pick._load_used(used)
     want = stock_pick._words(query) | stock_pick._words(topic_en)
     subject = stock_pick._words(topic_en)
     qs = [query] + ([(topic_en + " " + query)[:100], topic_en] if topic_en else [])
     seen, cands = set(), []
     for q in qs:
         for c in _search(q):
-            if c["id"] in seen or c["id"] in used:
+            if c["id"] in seen or c["id"] in used_ids:
                 continue
             seen.add(c["id"])
             score = len(c["words"] & want) + 2 * len(c["words"] & subject)
@@ -100,8 +101,8 @@ def pick_photo(cfg, model, work, topic_en, query, out_path, log=print, asset_cal
                 ImageOps.fit(im.convert("RGB"), (1280, 720)).save(buf, "JPEG", quality=92)
             with open(out_path, "wb") as f:
                 f.write(buf.getvalue())
-            used.add(c["id"])
-            stock_pick._save_used(work, used)
+            used_ids.add(c["id"])
+            stock_pick._save_used(used, used_ids)
             _add_credit(work, c)
             if asset_callback:
                 try:
