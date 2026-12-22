@@ -244,10 +244,14 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
 # ---------- اختيار مصدر المشهد ----------
 
 def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
-    """يجهّز ميديا المشهد: فيديو ستوك أو صورة. بيرجع "video" أو "image"."""
+    """يجهّز ميديا المشهد: مقطع ستوك لو نوعه مسموح، وإلا صورة مولّدة.
+
+    بيرجع "video" أو "image"، وبيطبع سطر واحد لكل مشهد باللي حصل وليه.
+    """
     work = work or config.WORK
     cfg = config.CFG if cfg is None else cfg
     providers = providers or {}
+    from autovideo.media import stock_pick
     cf = providers.get("cf_image")
     anchor = providers.get("anchor")
     style = style_for(job_style, cfg)
@@ -258,36 +262,53 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
     except OSError:
         pass
 
+    def _still(reason):
+        print("Scene %d media: still (%s)" % (i + 1, reason), flush=True)
+        return "image"
+
     vid = None
-    if not cfg.get("ai_first", True) and providers.get("stock_video"):
-        vid = providers["stock_video"](query, src_video)
+    why = "stock video off"
+    sv = providers.get("stock_video")
+    if sv is not None:
+        if not cfg.get("ai_first", True):
+            vid = sv(query, src_video)
+            why = "legacy stock-first path"
+        elif cfg.get("stock_video", True):
+            ok, why = stock_pick.video_ok(scene)
+            if ok:
+                # طول المشهد لسه مش معروف قبل الصوت، فبنقدّره من عدد كلمات التعليق
+                est = max(3.0, len(str(scene.get("narration") or "").split()) / 2.25)
+                vid = sv(query, src_video, used=providers.get("used_stock"),
+                         min_secs=est, scene=scene)
+                if not vid:
+                    why = "no clip passed the checks (%s)" % why
     if vid:
         try:
             os.remove(os.path.join(work, "%d.jpg" % i))
         except OSError:
             pass
-        print("✅ Scene %d: using stock video; skipping image search" % (i + 1))
+        print("Scene %d media: stock clip (%s)" % (i + 1, why), flush=True)
         return "video"
 
     if cfg.get("ai_first", True):
         try:
             if ai_shots(i, scene, work, cfg, style, cf, anchor=anchor):
                 print("✅ Scene %d: AI shots (Cloudflare)" % (i + 1))
-                return "image"
+                return _still(why)
         except Exception as e:
             print("AI shots failed, falling back:", repr(e)[:80])
         ai_image(i, scene, work, cfg, style, cf, anchor=anchor)
-        return "image"
+        return _still(why)
 
     photo = None
     if providers.get("commons_photo"):
         photo = providers["commons_photo"](query, os.path.join(work, "%d.jpg" % i))
     if not photo and try_pixabay(query, os.path.join(work, "%d.jpg" % i), cfg):
         print("✅ Scene %d: using Pixabay image" % (i + 1))
-        return "image"
+        return _still(why)
     if not photo and try_unsplash(query, os.path.join(work, "%d.jpg" % i), cfg):
         print("✅ Scene %d: using Unsplash image" % (i + 1))
-        return "image"
+        return _still(why)
     if not photo:
         try:
             ai_image(i, scene, work, cfg, style, cf)
@@ -296,4 +317,6 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
                 raise
             print("AI image failed, scene %d continues with stock video only: %s"
                   % (i + 1, repr(e)[:60]))
-    return "image"
+    return _still(why)
+
+
