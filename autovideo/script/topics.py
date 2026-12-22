@@ -86,6 +86,25 @@ def pick_area(state, rng=random, path=None):
     return a
 
 
+def record_attempt(state, topic, keep=60):
+    """يسجل الموضوع أول ما يتولد، عشان ما يتكررش حتى لو التشغيل فشل.
+
+    history.json بيتكتب بس بعد نجاح النشر، فمن غيره أي تشغيل فاشل كان
+    بيسيب الموضوع مفتوح للتكرار.
+    """
+    if not isinstance(state, dict):
+        return
+    t = str(topic or "").strip()
+    if not t:
+        return
+    lst = [str(x) for x in (state.get("attempted_topics") or [])]
+    k = topic_key(t)
+    if any(topic_key(x) == k for x in lst):
+        return
+    lst.append(t)
+    state["attempted_topics"] = lst[-keep:]
+
+
 def pick_format(state, rng=random):
     """صيغة سرد مختلفة عن آخر مرة."""
     fmts = [f for f in FORMATS if f != state.get("last_fmt")] or FORMATS
