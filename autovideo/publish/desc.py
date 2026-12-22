@@ -49,12 +49,16 @@ def _base_desc(job, plat=None):
         except Exception:
             pass
     home = config.BASE
-    intro_d = 0.0
-    if os.path.exists(f"{home}/intro.mp4"):
-        try:
-            intro_d = duration(f"{home}/intro.mp4")
-        except Exception:
-            pass
+    # طول المقدمة الفعلي: بيتسجل وقت الدمج، وإلا من الملفات لو موجودة
+    intro_d = float(job.get("intro_d") or 0.0)
+    if not intro_d:
+        for cand in (f"{config.WORK}/intro_n.mp4", f"{home}/intro.mp4"):
+            if os.path.exists(cand):
+                try:
+                    intro_d = duration(cand)
+                except Exception:
+                    pass
+                break
     t, lines = intro_d, []
     if intro_d >= 10:
         lines.append("0:00 المقدمة")
