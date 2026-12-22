@@ -33,6 +33,31 @@ class StyleTests(unittest.TestCase):
         self.assertIn("no text", p)
 
 
+class AiShotsTests(unittest.TestCase):
+    """صورة واحدة لكل مشهد، ومرساة الموضوع في أول البرومبت."""
+
+    def test_one_image_per_scene_with_the_anchor(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        calls = []
+
+        def fake_cf(prompt, path):
+            calls.append(prompt)
+            make_jpg(path)
+            return True
+
+        ok = I.ai_shots(0, {"image_prompt": "date palms by a river"}, work=tmp.name,
+                        cfg={}, style="STYLE", cf_image_fn=fake_cf, anchor="ANCHOR")
+        self.assertTrue(ok)
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(calls[0].startswith("ANCHOR"))
+        self.assertIn("date palms by a river", calls[0])
+
+    def test_prompt_anchor_goes_first(self):
+        p = I.prompt_for({"image_prompt": "a desert"}, "STYLE", anchor="TOPIC")
+        self.assertTrue(p.startswith("TOPIC. a desert"))
+
+
 class ImageRetryCapTests(unittest.TestCase):
     """صورة واحدة ما تقدرش تعلّق التشغيل كله: محاولتين بمهلة قصيرة."""
 
