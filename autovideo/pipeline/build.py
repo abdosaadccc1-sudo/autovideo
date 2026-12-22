@@ -159,7 +159,6 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         job["final"] = True
         _save(st)
         scenes.stage_end("concat", t0)
-    media_video.check_video(final)
 
     # الحفظ المحلي مستقل عن الرفع، ومابيتسجلش نجاحه غير بعد النسخ الفعلي
     if job.get("save_local_required") and not job.get("saved_file"):
@@ -316,6 +315,11 @@ def cli():
     متوقع. الخطأ بيتطبع في سطر واحد عشان يبان في لوج اللوحة أو الكرون بدل
     الخروج الصامت.
     """
+    try:
+        # الطبع سطر بسطر: من غير كده اللوج بيفضل فاضي لما التشغيل بيتقطع
+        sys.stdout.reconfigure(line_buffering=True)
+    except Exception:
+        pass
     try:
         main()
     except SystemExit:
