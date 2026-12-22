@@ -41,14 +41,19 @@ class MakeAudioEdgeTests(unittest.TestCase):
         return calls[0]
 
     def test_cfg_keyword_is_accepted_and_used(self):
-        cmd = self.run_edge({"voice": "ar-EG-SalmaNeural", "tts_rate": "+10%"})
+        cmd = self.run_edge({"voice": "ar-EG-SalmaNeural", "voice_rate": "+10%"})
         self.assertIn("ar-EG-SalmaNeural", cmd)
-        self.assertIn("+10%", cmd)
+        self.assertIn("--rate=+10%", cmd)
 
-    def test_defaults_when_cfg_is_empty(self):
+    def test_defaults_are_the_saudi_voice_at_a_slower_rate(self):
         cmd = self.run_edge({})
-        self.assertIn("ar-EG-ShakirNeural", cmd)
-        self.assertNotIn("--rate", cmd)
+        self.assertIn("ar-SA-HamedNeural", cmd)
+        self.assertIn("--rate=-20%", cmd)
+        self.assertIn("--pitch=-2Hz", cmd)
+
+    def test_legacy_tts_rate_key_still_works(self):
+        cmd = self.run_edge({"tts_rate": "+5%"})
+        self.assertIn("--rate=+5%", cmd)
 
     def test_explicit_voice_wins_over_cfg(self):
         cmd = self.run_edge({"voice": "from-cfg"}, voice="explicit")
