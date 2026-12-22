@@ -17,7 +17,7 @@ from autovideo.media import text as media_text
 from autovideo.media import video as media_video
 from autovideo.notify import notify
 from autovideo.pipeline import job as job_mod
-from autovideo.pipeline import local, maintenance
+from autovideo.pipeline import length, local, maintenance, verify
 from autovideo.pipeline import scenes
 from autovideo.pipeline.deliver import ig_deliver
 from autovideo.publish import facebook as facebook_publish
@@ -188,6 +188,25 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         job, "audio",
         lambda i: media_audio.make_audio_edge(i, job["scenes"][i], work, cfg=cfg),
         3, st, _save)
+
+    # فرض الطول: نقيس الصوت الفعلي، ولو الفيديو هيطلع أقصر من المطلوب بنعمل
+    # محاولة توسيع واحدة على المشاهد القصيرة، وبعدها صوتها بس بيتعاد.
+    t0 = scenes.stage("length")
+    try:
+        target = float(job_mod.minutes(custom, cfg) or 0) * 60.0
+        grew = length.expand(job, work, target, cfg, gemini_fn=gemini_fn)
+    except (QuotaStop, PermanentError):
+        raise
+    except Exception as e:
+        print("Length enforcement skipped:", repr(e)[:150], flush=True)
+        grew = False
+    scenes.stage_end("length", t0)
+    if grew:
+        _save(st)
+        scenes.parallel_phase(
+            job, "audio",
+            lambda i: media_audio.make_audio_edge(i, job["scenes"][i], work, cfg=cfg),
+            3, st, _save)
     scenes.parallel_phase(
         job, "clip",
         lambda i: media_video.make_clip(i, work, cfg,
@@ -205,6 +224,8 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         t0 = scenes.stage("concat")
         media_video.concat(job, work, cfg, image_fn=providers.get("image"))
         media_video.check_video(final, job, work)
+        # الفحص اللي بيقرا الفيديو نفسه: المدة، الصوت، الترجمة المحروقة، العلامة
+        verify.verify_final(final, job, work, cfg)
         job["final"] = True
         _save(st)
         scenes.stage_end("concat", t0)
