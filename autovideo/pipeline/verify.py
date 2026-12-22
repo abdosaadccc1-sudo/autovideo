@@ -188,6 +188,20 @@ def check_watermark(path, job, cfg):
     if not cfg.get("watermark", True):
         print("VERIFY watermark: disabled by config (watermark=false) skipped", flush=True)
         return True
+    # صور Pollinations غير المقصوصة فيها لوجو بتاعهم في نفس الركن، فالفحص مش
+    # قادر يفرّق بينه وبين علامتنا: بنقول كده بدل ما نعدّي على لوجو حد تاني.
+    raw = [k + 1 for k, sc in enumerate((job or {}).get("scenes") or [])
+           if sc.get("fallback_image") == "pollinations"]
+    if raw:
+        print("VERIFY watermark: scenes %s use an uncropped Pollinations image - "
+              "its logo sits in the same corner, so this check cannot tell theirs "
+              "from ours, skipped" % ",".join(str(x) for x in raw[:8]), flush=True)
+        return True
+    cropped = sum(1 for sc in (job or {}).get("scenes") or []
+                  if sc.get("fallback_image") == "crop")
+    if cropped:
+        print("VERIFY watermark: %d scenes use cropped fallback images (clean)"
+              % cropped, flush=True)
     try:
         d = _duration(path)
     except Exception:
