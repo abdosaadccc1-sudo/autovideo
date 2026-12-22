@@ -7,6 +7,8 @@ import glob
 import os
 import random
 import subprocess
+import threading
+import time
 
 from autovideo import config
 from autovideo.errors import PermanentError
@@ -128,7 +130,7 @@ def _render_from_media(work, i, d, subf, vw, vh, rate, cfg=None):
         print("🎬 Scene %d: using stock video" % (i + 1))
         src_d = duration_or_zero(src_video)
         vf = ("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,fps=%d,"
-              "setsar=1,format=yuv420p" % (vw, vh, vw, vh, rate))
+              "setsar=1,format=yuv420p%s" % (vw, vh, vw, vh, rate, subf))
         cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error"]
         # لو الستوك أقصر من الصوت نعمل لوب، لو أطول نقص منه
         if src_d < d:
@@ -152,9 +154,9 @@ def _render_from_media(work, i, d, subf, vw, vh, rate, cfg=None):
             name, z, x, y = ken_burns(i, frames)
             print("   حركة: %s" % name)
             vf = (head + "zoompan=z='%s':x='%s':y='%s':d=%d:s=%dx%d:fps=%d,"
-                  "setsar=1,format=yuv420p[v]" % (z, x, y, frames, vw, vh, rate))
+                  "setsar=1,format=yuv420p%s[v]" % (z, x, y, frames, vw, vh, rate, subf))
         else:
-            vf = head + "setsar=1,format=yuv420p[v]"
+            vf = head + "setsar=1,format=yuv420p%s[v]" % subf
         cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
                "-loop", "1", "-i", imgs[0], "-i", mp3,
                "-t", "%.3f" % d,
@@ -333,18 +335,36 @@ def _watermark_filter():
             "x=w-tw-20:y=h-th-20" % font_candidates[0])
 
 
-def _run_ffmpeg(cmd, what):
-    """يشغّل ffmpeg وبيرمي برسالة فيها آخر 800 حرف من stderr."""
+def _run_ffmpeg(cmd, what, every=30):
+    """يشغّل ffmpeg وبيرمي برسالة فيها آخر 800 حرف من stderr.
+
+    وبيطبع نبضة كل every ثانية عشان الأمر الطويل يبان شغال مش معلّق.
+    """
+    t0 = time.time()
+    stop = threading.Event()
+
+    def beat():
+        while not stop.wait(every):
+            print("... %s still running (%.0fs)" % (what, time.time() - t0),
+                  flush=True)
+
+    th = threading.Thread(target=beat, daemon=True)
+    th.start()
     try:
-        r = subprocess.run(cmd, check=False, capture_output=True, text=True)
-    except subprocess.CalledProcessError as e:
-        r = e
+        try:
+            r = subprocess.run(cmd, check=False, capture_output=True, text=True)
+        except subprocess.CalledProcessError as e:
+            r = e
+    finally:
+        stop.set()
+    dt = time.time() - t0
     if r.returncode != 0:
         tail = (r.stderr or "").strip()[-800:]
         raise RuntimeError("%s failed (ffmpeg exit %s): %s"
                            % (what, r.returncode, tail or str(cmd)))
     if (r.stderr or "").strip():
-        print("ffmpeg (%s): %s" % (what, r.stderr.strip()[-500:]))
+        print("ffmpeg (%s): %s" % (what, r.stderr.strip()[-500:]), flush=True)
+    print("ffmpeg (%s) done in %.1fs" % (what, dt), flush=True)
     return r
 
 
@@ -390,12 +410,38 @@ def _check_part(path, idx, work):
     return fixed
 
 
+def _music_input(cfg):
+    """مسار الموسيقى لو مفعّلة وموجودة، وإلا None."""
+    mus = os.path.join(config.BASE, "music.mp3")
+    if not cfg.get("music", True) or not os.path.exists(mus):
+        print("Music skipped (no music.mp3)", flush=True)
+        return None
+    return mus
+
+
+def _sfx_files(cfg):
+    """(boom, whoosh) لو المؤثرات مفعّلة وموجودة، وإلا (None, None)."""
+    if not cfg.get("sfx", False):
+        return None, None
+    boom = os.path.join(config.BASE, "sfx", "boom.wav")
+    whoosh = os.path.join(config.BASE, "sfx", "whoosh.wav")
+    if not os.path.exists(boom):
+        return None, None
+    return boom, (whoosh if os.path.exists(whoosh) else None)
+
+
 def concat_parts(job, work=None, cfg=None, image_fn=None):
-    """يدمج المشاهد (+ intro/outro) في work/final.mp4 مع النص على الفيديو."""
+    """يدمج المشاهد (+ intro/outro) في work/final.mp4 في تمريرة ffmpeg واحدة.
+
+    التمريرة الواحدة بتعمل كل حاجة: xfade بين المقاطع، النص على الفيديو،
+    المؤثرات، الموسيقى بالـducking، وتسوية الصوت، وكمان بتكتب
+    work/narration.m4a (صوت التعليق لوحده) عشان فحص ضياع التعليق يشتغل
+    قبل ما الموسيقى تتغطى عليه. قبل كده كان كل واحدة في أمر لوحدها، يعني
+    الفيديو كان بيتعاد ترميزه مرتين والأوديو تلات مرات.
+    """
     work = work or config.WORK
     cfg = config.CFG if cfg is None else cfg
     rate = fps(cfg)
-    lst = os.path.join(work, "list.txt")
     parts = [os.path.join(work, "%d.mp4" % i) for i in range(len(job["scenes"]))]
     for name in ("intro", "outro"):
         p = os.path.join(config.BASE, "%s.mp4" % name)
@@ -404,7 +450,7 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
             try:
                 normalize_clip(p, n, cfg)
             except Exception as e:
-                print(name, "skipped (normalize failed):", repr(e)[:80])
+                print(name, "skipped (normalize failed):", repr(e)[:80], flush=True)
                 continue
             if name == "intro":
                 parts.insert(0, n)
@@ -417,37 +463,37 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
                     parts.insert(0, n)
                 else:
                     parts.append(n)
-                print("Created %s from images" % name)
+                print("Created %s from images" % name, flush=True)
 
     # أي جزء بدون مسار صوت بيكسر سلسلة xfade برسالة "matches no streams"
     parts = [_check_part(p, i, work) for i, p in enumerate(parts)]
+    if not parts:
+        raise RuntimeError("nothing to concat: no scenes and no intro/outro")
 
     out = os.path.join(work, "final.mp4")
-    wm_out = os.path.join(work, "final_wm.mp4")
+    narr = os.path.join(work, "narration.m4a")
     wm = _watermark_filter()
-
-    if len(parts) <= 1:
-        with open(lst, "w") as f:
-            f.write("".join("file '%s'\n" % x for x in parts))
-        _run_ffmpeg(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
-                     "-f", "concat", "-safe", "0", "-i", lst,
-                     "-r", str(rate), "-c:v", "libx264", "-preset", "veryfast",
-                     "-pix_fmt", "yuv420p",
-                     "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
-                     wm_out], "concat")
-        if wm:
-            subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
-                            "-i", wm_out, "-vf", wm,
-                            "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-                            "-c:a", "copy", out], check=True)
-            os.remove(wm_out)
-        else:
-            os.replace(wm_out, out)
-        return out
+    music = _music_input(cfg)
+    boom, whoosh = _sfx_files(cfg)
 
     inputs = []
+    idx = 0
     for p in parts:
         inputs.extend(["-i", p])
+        idx += 1
+    music_idx = None
+    if music:
+        music_idx = idx
+        idx += 1
+        inputs += ["-stream_loop", "-1", "-i", music]
+    boom_idx = whoosh_idx = None
+    if boom:
+        boom_idx = idx
+        idx += 1
+        inputs += ["-i", boom]
+        if whoosh:
+            whoosh_idx = idx
+            inputs += ["-i", whoosh]
 
     filter_parts = []
     durs = [duration(p) for p in parts]
@@ -470,22 +516,73 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
         curr_v, curr_a = next_v, next_a
         curr_dur = curr_dur + durs[i] - fade_dur
 
+    vlabel = curr_v
+    if wm:
+        filter_parts.append("[%s]%s[vout];" % (curr_v, wm))
+        vlabel = "vout"
+
+    # الصوت: التعليق لوحده في ملف منفصل، وبعده المؤثرات فالموسيقى فالتسوية
+    a = curr_a
+    filter_parts.append("[%s]asplit=2[narr][am];" % a)
+    a = "am"
+    if boom_idx is not None:
+        scenes = sorted(glob.glob(os.path.join(work, "[0-9]*.mp4")),
+                        key=lambda x: int(os.path.basename(x).split(".")[0])
+                        if os.path.basename(x).split(".")[0].isdigit() else 9999)
+        t, delays, sdurs = 0.0, [], []
+        for sc in scenes:
+            delays.append(t)
+            d = duration(sc)
+            sdurs.append(d)
+            t += d
+        vol = float(cfg.get("sfx_vol", 0.55))
+        mixes = []
+        for i, dly in enumerate(delays):
+            filter_parts.append("[%d:a]adelay=%d|%d,volume=%s[b%d];"
+                                % (boom_idx, int(dly * 1000), int(dly * 1000), vol, i))
+            mixes.append("[b%d]" % i)
+            if whoosh_idx is not None and i < len(scenes) - 1:
+                w_time = dly + sdurs[i] - 1.0
+                if w_time > 0:
+                    filter_parts.append("[%d:a]adelay=%d|%d,volume=%s[w%d];"
+                                        % (whoosh_idx, int(w_time * 1000),
+                                           int(w_time * 1000), vol * 0.8, i))
+                    mixes.append("[w%d]" % i)
+        if mixes:
+            filter_parts.append("%samix=inputs=%d:duration=longest:normalize=0[sfx_all];"
+                                % ("".join(mixes), len(mixes)))
+            filter_parts.append("[%s][sfx_all]amix=inputs=2:duration=first:normalize=0[asfx];" % a)
+            a = "asfx"
+    if music_idx is not None:
+        filter_parts.append("[%s]asplit=2[sc][vo];[%d:a]volume=%s[m];"
+                            "[m][sc]sidechaincompress=threshold=0.05:ratio=10:"
+                            "attack=10:release=800[duck];"
+                            "[vo][duck]amix=inputs=2:duration=first:normalize=0[amus];"
+                            % (a, music_idx, cfg.get("music_vol", 0.3)))
+        a = "amus"
+    if cfg.get("loudnorm", True):
+        filter_parts.append("[%s]loudnorm=I=-16:TP=-1.5:LRA=11[aout];" % a)
+    else:
+        filter_parts.append("[%s]anull[aout];" % a)
+
     cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error"] + inputs
     cmd += ["-filter_complex", "".join(filter_parts).rstrip(";"),
-            "-map", "[%s]" % curr_v, "-map", "[%s]" % curr_a,
+            "-map", "[%s]" % vlabel, "-map", "[aout]",
             "-r", str(rate), "-c:v", "libx264", "-preset", "veryfast",
             "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2", wm_out]
+            "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
+            "-movflags", "+faststart", out,
+            "-map", "[narr]", "-c:a", "aac", "-b:a", "128k",
+            "-ar", "44100", "-ac", "2", narr]
     _run_ffmpeg(cmd, "concat (%d parts)" % len(parts))
-
     if wm:
-        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
-                        "-i", wm_out, "-vf", wm,
-                        "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-                        "-c:a", "copy", out], check=True)
-        os.remove(wm_out)
-    else:
-        os.replace(wm_out, out)
+        print("Watermark drawn in the same pass", flush=True)
+    if boom_idx is not None:
+        print("SFX added (booms + whoosh)", flush=True)
+    if music_idx is not None:
+        print("Music added (enhanced ducking)", flush=True)
+    if cfg.get("loudnorm", True):
+        print("Loudness normalized + faststart", flush=True)
     return out
 
 
@@ -599,13 +696,12 @@ def concat(job, work=None, cfg=None, image_fn=None):
     from autovideo.media.audio import silent_scenes
     work = work or config.WORK
     out = concat_parts(job, work, cfg, image_fn)
-    bad = silent_scenes(out, job, work)   # قبل الموسيقى، عشان ماتغطيش على صوت ضايع
+    # صوت التعليق بس (من غير موسيقى ولا مؤثرات) هو اللي بيتقاس هنا
+    narr = os.path.join(work, "narration.m4a")
+    bad = silent_scenes(narr if os.path.exists(narr) else out, job, work)
     if bad:
         raise PermanentError("صوت التعليق ضايع في الفيديو النهائي عند المشاهد: "
                              + ", ".join(str(i + 1) for i in bad))
-    add_sfx(out, work, cfg)
-    add_music(out, work, cfg)
-    finalize_audio(out, work, cfg)
     return out
 
 
