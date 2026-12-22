@@ -10,6 +10,15 @@ from autovideo.media.video import duration
 # مهلة edge-tts للمشهد الواحد: 600 ثانية كانت بتسيب المشهد معلّق 10 دقايق
 TTS_TIMEOUT = 120
 
+# الصوت الافتراضي: فصحى سعودية رجالية، بسرعة 100 كلمة/دقيقة تقريبًا.
+# المقاسات الحقيقية على عيّنة 119 كلمة فصحى:
+#   ar-EG-ShakirNeural (القديم) بدون تعديل: 146 كلمة/دقيقة
+#   ar-SA-HamedNeural بدون تعديل: 126، وبـ-20%: 101، وبـ-25%: 95
+DEFAULT_VOICE = "ar-SA-HamedNeural"
+VOICE_FALLBACK = "ar-EG-ShakirNeural"
+DEFAULT_RATE = "-20%"
+DEFAULT_PITCH = "-2Hz"
+
 
 def has_audio(path):
     """الملف فيه مسار صوت؟"""
@@ -48,16 +57,23 @@ def silent_scenes(path, job, work=None):
     بتتقاس قبل إضافة الموسيقى، عشان الموسيقى ماتغطيش على صوت ضايع.
     """
     work = work or config.WORK
+    scenes = job.get("scenes") or []
+    # أوقات بداية المشاهد في التايم لاين النهائي، محسوبة وقت الدمج بالظبط
+    # (بتفرق عن جمع المدد لأن كل انتقال بياكل 0.5 ثانية)
+    starts = job.get("scene_starts") or []
+    if len(starts) != len(scenes):
+        starts = []
     t = 0.0
     ip = os.path.join(work, "intro_n.mp4")
     if os.path.exists(ip):
         t += duration(ip)
     bad = []
-    for i in range(len(job["scenes"])):
+    for i in range(len(scenes)):
         d = duration(os.path.join(work, "%d.mp4" % i))
-        if not voice_ok(path, t + 0.3, max(0.5, d - 1.0)):
+        at = starts[i] if starts else t
+        if not voice_ok(path, at + 0.3, max(0.5, d - 1.0)):
             bad.append(i)
-        t += d
+        t += d - 0.5
     return bad
 
 
@@ -94,21 +110,41 @@ def make_audio_edge(i, scene, work=None, voice=None, rate=None, cfg=None):
     """
     work = work or config.WORK
     cfg = config.CFG if cfg is None else cfg
-    voice = voice or cfg.get("voice", "ar-EG-ShakirNeural")
-    rate = rate if rate is not None else cfg.get("tts_rate")
+    voice = voice or cfg.get("voice") or DEFAULT_VOICE
+    rate = rate if rate is not None else (cfg.get("voice_rate")
+                                          or cfg.get("tts_rate") or DEFAULT_RATE)
+    pitch = cfg.get("voice_pitch") or DEFAULT_PITCH
     mp3 = os.path.join(work, "%d.mp3" % i)
     vtt = os.path.join(work, "%d.vtt" % i)
     text = str(scene.get("tts") or scene.get("narration") or "").strip()
     if not text:
         raise PermanentError("مفيش نص للمشهد %d" % (i + 1))
-    cmd = ["edge-tts", "--voice", voice, "--text", text, "--write-media", mp3,
-           "--write-subtitles", vtt]
-    if rate:
-        cmd += ["--rate", str(rate)]
+
+    def _synth(v):
+        # لازم علامة = في --rate/--pitch، لأن argparse بياخد "-20%" كخيار
+        cmd = ["edge-tts", "--voice", v, "--text", text, "--write-media", mp3,
+               "--write-subtitles", vtt, "--rate=%s" % rate, "--pitch=%s" % pitch]
+        subprocess.run(cmd, check=True, capture_output=True, text=True,
+                       timeout=TTS_TIMEOUT)
+
     try:
-        subprocess.run(cmd, check=True, timeout=TTS_TIMEOUT)
+        _synth(voice)
     except FileNotFoundError:
         raise PermanentError("edge-tts مش متسطّب على الجهاز")
+    except subprocess.CalledProcessError as e:
+        err = ((e.stderr or e.stdout or "") if isinstance(e.stderr or e.stdout, str)
+               else "").strip()[-160:]
+        if voice == VOICE_FALLBACK:
+            raise PermanentError("edge-tts فشل بالصوت %s: %s" % (voice, err or e))
+        print("Voice %s failed (%s) - retrying with %s"
+              % (voice, err or "unknown error", VOICE_FALLBACK), flush=True)
+        try:
+            _synth(VOICE_FALLBACK)
+        except subprocess.CalledProcessError as e2:
+            err2 = ((e2.stderr or e2.stdout or "")
+                    if isinstance(e2.stderr or e2.stdout, str) else "").strip()[-160:]
+            raise PermanentError("edge-tts فشل بالصوتين %s و%s: %s"
+                                 % (voice, VOICE_FALLBACK, err2 or e2))
     if not os.path.exists(mp3) or os.path.getsize(mp3) < 1000:
         raise PermanentError("edge-tts ما أنتجش صوت للمشهد %d" % (i + 1))
     return mp3
