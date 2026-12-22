@@ -78,9 +78,12 @@ class ImageRetryCapTests(unittest.TestCase):
             return R()
 
         sleeps = []
+        # وضع pollinations: هو الوضع الوحيد اللي بيسمح بصورة بديلة أو إعادة
+        # استخدام صورة المشهد السابق (none بيفشّل المشهد، وهو الافتراضي)
         with mock.patch.object(I.requests, "get", fake_get), \
                 mock.patch.object(I.time, "sleep", sleeps.append):
-            path = I.ai_image(1, {"narration": "x"}, work=d, cfg={})
+            path = I.ai_image(1, {"narration": "x"}, work=d,
+                              cfg={"image_fallback": "pollinations"})
         self.assertEqual(len(seen), I.IMAGE_ATTEMPTS)
         self.assertTrue(all(t == I.IMAGE_TIMEOUT for t in seen))
         self.assertEqual(sleeps, [I.IMAGE_SLEEP] * I.IMAGE_ATTEMPTS)
