@@ -49,6 +49,29 @@ def minutes(custom, cfg=None):
     return custom.get("minutes")
 
 
+def scenes_for(minutes, cfg=None):
+    """عدد المشاهد من ثواني المشهد المطلوبة (scene_secs)، مع سقف أمان.
+
+    الافتراضي 11 ثانية للصورة، وسقف max_scenes عشان إعداد غلط ما يطلبش 300 مشهد.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    try:
+        secs = float(cfg.get("scene_secs", 11) or 11)
+    except (TypeError, ValueError):
+        secs = 11.0
+    try:
+        cap = int(cfg.get("max_scenes", 40))
+    except (TypeError, ValueError):
+        cap = 40
+    try:
+        m = float(minutes)
+    except (TypeError, ValueError):
+        return _int(cfg.get("scenes"), 15)
+    if m <= 0 or secs <= 0:
+        return _int(cfg.get("scenes"), 15)
+    return max(3, min(cap, int(round(m * 60.0 / secs))))
+
+
 def _int(v, default):
     try:
         n = int(float(v))
@@ -152,18 +175,20 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
         print("Redo id not found in history - making a new video")
         _consume_redo(custom, "تعذر تحديث إعداد إعادة الإنتاج: ")
 
-    used_list = history.recent_topics(60)
+    # المواضيع المحاولة (حتى الفاشلة) بتتحسب ضمن الممنوع تكراره
+    used_list = history.recent_topics(60) + [str(x) for x in
+                                             (state.get("attempted_topics") or [])]
     if manual:
         topic = topic.strip()
         head = "اكتب سيناريو فيديو وثائقي عن الموضوع المطلوب بأسلوب راوٍ مشوّق."
         fmt = "قصة سردية متسلسلة"
-        scenes_count = _int(custom.get("scenes"), cfg.get("scenes", 15))
+        scenes_count = _int(custom.get("scenes"), scenes_for(minutes(custom, cfg), cfg))
         words = _int(custom.get("words"), _int(cfg.get("words"), 60))
         words = writer.words_for(minutes(custom, cfg), scenes_count, words)
     else:
         head = "اختر موضوعا مثيرا وحقيقيا لفيديو معلومات وثائقي، موضوعا جديدا تماما."
         fmt = topics.pick_format(state)
-        scenes_count = cfg.get("scenes", 15)
+        scenes_count = scenes_for(minutes(custom, cfg), cfg)
         words = writer.words_for(minutes(custom, cfg), scenes_count,
                                  _int(cfg.get("words"), 60))
 
@@ -179,6 +204,13 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
 
     data = writer.generate(head, topic_line, scenes_count, words, fmt,
                            gemini_fn=gemini_fn, on_repeat=_repeat, cfg=cfg)
+    # الموضوع بيتسجل هنا فورًا: لو التشغيل فشل بعد كده مايتكررش تاني
+    topics.record_attempt(state, data.get("topic"))
+    try:
+        save(state)
+    except Exception:
+        pass
+    print("Scenes: %d, ~%d words each" % (scenes_count, words), flush=True)
 
     # الترتيب زي النسخة القديمة: مراجعة الحقائق، بعدها التدقيق اللغوي.
     data = factcheck.fact_check(data, gemini_fn or writer.gemini, cfg=cfg)
