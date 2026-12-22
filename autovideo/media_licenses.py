@@ -57,7 +57,10 @@ def _ensure():
 @contextmanager
 def _locked():
     _ensure()
-    import fcntl
+    try:
+        import fcntl
+    except ImportError:  # ويندوز
+        from autovideo.compat import fcntl_shim as fcntl
     with open(_lock_path(), "a+") as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
         try:
