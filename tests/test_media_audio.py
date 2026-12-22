@@ -55,6 +55,21 @@ class MakeAudioEdgeTests(unittest.TestCase):
         self.assertIn("explicit", cmd)
         self.assertNotIn("from-cfg", cmd)
 
+    def test_tts_timeout_is_capped(self):
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(kwargs)
+            out = cmd[cmd.index("--write-media") + 1]
+            with open(out, "wb") as f:
+                f.write(b"x" * 2000)
+            return mock.Mock(returncode=0)
+
+        with mock.patch.object(audio.subprocess, "run", fake_run):
+            audio.make_audio_edge(0, {"narration": "نص"}, self.work, cfg={})
+        self.assertEqual(calls[0]["timeout"], audio.TTS_TIMEOUT)
+        self.assertLessEqual(audio.TTS_TIMEOUT, 180)
+
     def test_missing_text_is_permanent(self):
         with self.assertRaises(PermanentError):
             audio.make_audio_edge(0, {}, self.work, cfg={})
