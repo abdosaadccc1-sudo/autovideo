@@ -173,10 +173,17 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
             cfg=cfg, work=work, scenes=job["scenes"], style=style,
             topic_en=job.get("topic_en", ""))
     providers = hooks.image_providers
+    # عدد عمال الصور أقل من باقي المراحل: مزود الصور بيرفض الطلبات المتوازية
+    # بسرعة (429)، فالتوازي العالي بيحرق الحصة بدل ما يسرّع.
+    try:
+        img_workers = int(cfg.get("image_workers", 2) or 2)
+    except (TypeError, ValueError):
+        img_workers = 2
+    img_workers = max(1, min(6, img_workers))
     scenes.parallel_phase(
         job, "image",
         lambda i: media_images.make_image(i, job["scenes"][i], work, cfg, style, providers),
-        4, st, _save)
+        img_workers, st, _save)
     scenes.parallel_phase(
         job, "audio",
         lambda i: media_audio.make_audio_edge(i, job["scenes"][i], work, cfg=cfg),
