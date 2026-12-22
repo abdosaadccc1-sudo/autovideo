@@ -35,6 +35,27 @@ class DurationTests(unittest.TestCase):
             self.assertEqual(V.sub_filter(0, work=d, cfg={"subs": True}), "")
 
 
+class FfmpegErrorTests(unittest.TestCase):
+    """فشل ffmpeg لازم يوصل برسالة فيها آخر stderr، مش بس الأمر."""
+
+    def test_failure_message_keeps_stderr_tail(self):
+        real = V.subprocess.run
+
+        def boom(cmd, *a, **k):
+            raise subprocess.CalledProcessError(234, cmd, "", "X" * 2000 + "TAILMARK")
+
+        V.subprocess.run = boom
+        try:
+            with self.assertRaises(RuntimeError) as cm:
+                V._run_ffmpeg(["ffmpeg", "-i", "a.mp4"], "concat (13 parts)")
+        finally:
+            V.subprocess.run = real
+        msg = str(cm.exception)
+        self.assertIn("TAILMARK", msg)
+        self.assertIn("concat (13 parts)", msg)
+        self.assertLess(len(msg), 900)
+
+
 @unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
 class RealRenderTests(unittest.TestCase):
     def setUp(self):
@@ -73,6 +94,53 @@ class RealRenderTests(unittest.TestCase):
         self.assertAlmostEqual(V.duration(final), 6.3, delta=0.4)
         self.assertEqual(A.silent_scenes(final, job, self.work), [])
         V.check_video(final, job, self.work)
+
+    def test_concat_repairs_part_without_audio(self):
+        job = {"scenes": [{"narration": "a"}, {"narration": "b"}]}
+        for i in (0, 1):
+            V.make_clip(i, work=self.work, cfg=CFG)
+        p0 = os.path.join(self.work, "0.mp4")
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+                        "-i", p0, "-an", "-c", "copy", p0 + ".mute.mp4"], check=True)
+        os.replace(p0 + ".mute.mp4", p0)
+        self.assertFalse(A.has_audio(p0))
+        final = V.concat_parts(job, work=self.work, cfg=CFG)
+        self.assertTrue(A.has_audio(final))
+        self.assertTrue(os.path.exists(os.path.join(self.work, "_audiofix_0.mp4")))
+        self.assertAlmostEqual(V.duration(final), 6.3, delta=0.5)
+
+    def test_concat_names_part_without_video(self):
+        job = {"scenes": [{"narration": "a"}, {"narration": "b"}]}
+        for i in (0, 1):
+            V.make_clip(i, work=self.work, cfg=CFG)
+        p0 = os.path.join(self.work, "0.mp4")
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+                        "-i", os.path.join(self.work, "0.mp3"),
+                        "-c:a", "aac", p0], check=True)
+        with self.assertRaises(RuntimeError) as cm:
+            V.concat_parts(job, work=self.work, cfg=CFG)
+        self.assertIn("0.mp4", str(cm.exception))
+        self.assertIn("no video stream", str(cm.exception))
+
+    def test_review_flags_audio_less_clip_even_when_probe_fails(self):
+        V.make_clip(0, work=self.work, cfg=CFG)
+        p0 = os.path.join(self.work, "0.mp4")
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+                        "-i", p0, "-an", "-c", "copy", p0 + ".mute.mp4"], check=True)
+        os.replace(p0 + ".mute.mp4", p0)
+        real = subprocess.run
+
+        def probe_boom(cmd, *a, **k):
+            if any("blackdetect" in str(x) for x in cmd):
+                raise subprocess.TimeoutExpired(cmd, 1)
+            return real(cmd, *a, **k)
+
+        V.subprocess.run = probe_boom
+        try:
+            probs = V.review_scene(0, self.work)
+        finally:
+            V.subprocess.run = real
+        self.assertIn("مفيش صوت", probs)
 
     def test_missing_media_raises(self):
         with self.assertRaises(FileNotFoundError):
