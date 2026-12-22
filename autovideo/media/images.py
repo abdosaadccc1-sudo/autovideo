@@ -35,12 +35,13 @@ SHOT_SUFFIX = ["", ", wide establishing shot", ", close-up detail",
 
 SHOT_LETTERS = ["", "_b", "_c", "_d", "_e", "_f", "_g", "_h"]
 
-# حدود محاولات الصور: من غيرها ممكن صورة واحدة تاخد 17 دقيقة (5 محاولات
-# × مهلة 180 ثانية + نوم) وتخلي التشغيل كله يتعلق من غير ما يبان ليه.
-IMAGE_ATTEMPTS = 2
+# حدود محاولات الصور: جودة الصورة أهم من السرعة، فبنسيب مجال للمحاولة
+# التالتة، بس بحد أقصى 10 دقايق للصورة الواحدة (3 × 60 ثانية + نوم 15).
+# من غير الحد ده صورة واحدة كانت ممكن تاخد 17 دقيقة (5 × 180 + نوم).
+IMAGE_ATTEMPTS = 3
 IMAGE_TIMEOUT = 60
-IMAGE_SLEEP = 10
-IMAGE_DEADLINE = 150
+IMAGE_SLEEP = 15
+IMAGE_DEADLINE = 600
 
 
 def style_for(job_style=None, cfg=None):
@@ -48,8 +49,15 @@ def style_for(job_style=None, cfg=None):
     return job_style or cfg.get("image_style") or IMAGE_STYLES[0]
 
 
-def prompt_for(scene, style):
-    return (str(scene.get("image_prompt") or "") + ", " + style
+def prompt_for(scene, style, anchor=None):
+    """البرومبت النهائي: مرساة الموضوع + وصف المشهد + الستايل.
+
+    المرساة بتمنع الصورة إنها تروح لمنطقة أو مناخ تاني غير اللي في التعليق.
+    """
+    base = str(scene.get("image_prompt") or "")
+    if anchor:
+        base = (anchor + ". " + base) if base else anchor
+    return (base + ", " + style
             + ", photorealistic, highly detailed, no text, no watermark")
 
 
@@ -126,7 +134,7 @@ def try_pixabay(query, out_path, cfg=None):
 
 # ---------- لقطات AI ----------
 
-def ai_shots(i, scene, work=None, cfg=None, style=None, cf_image_fn=None):
+def ai_shots(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor=None):
     """لقطات متعددة للمشهد (حوالي واحدة كل ai_shot_len ثانية، بحد أقصى 8).
 
     بيقف بدري لو لقطتين ورا بعض فشلوا (حصة خلصت مثلاً).
@@ -135,14 +143,9 @@ def ai_shots(i, scene, work=None, cfg=None, style=None, cf_image_fn=None):
     cfg = config.CFG if cfg is None else cfg
     if cf_image_fn is None:
         return False
-    base = prompt_for(scene, style or style_for(cfg=cfg))
-    shot_len = float(cfg.get("ai_shot_len", 5.0))
-    cap = max(2, min(int(cfg.get("ai_shots", 5)), 8))
-    n = cap
-    mp3 = os.path.join(work, "%d.mp3" % i)
-    if os.path.exists(mp3):
-        n = max(2, min(cap, int(round(duration_or_zero(mp3) / shot_len))))
-    n = min(n, len(SHOT_SUFFIX))
+    base = prompt_for(scene, style or style_for(cfg=cfg), anchor)
+    # صورة واحدة لكل مشهد: كان بيتولد لحد 8 لقطات والمشهد بيرسم أول واحدة بس
+    n = 1
     names = [os.path.join(work, "%d%s.jpg" % (i, l)) for l in SHOT_LETTERS]
     for p in names:
         try:
@@ -155,6 +158,8 @@ def ai_shots(i, scene, work=None, cfg=None, style=None, cf_image_fn=None):
         for _attempt in (1, 2):
             if cf_image_fn(base + SHOT_SUFFIX[k], names[k]) and img_ok(names[k]):
                 ok = True
+                print("Valid image saved (Cloudflare): %s | prompt: %s"
+                      % (names[k], base + SHOT_SUFFIX[k]), flush=True)
                 break
         if ok:
             good.append(names[k])
@@ -176,17 +181,18 @@ def ai_shots(i, scene, work=None, cfg=None, style=None, cf_image_fn=None):
     return True
 
 
-def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None):
+def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor=None):
     """صورة AI واحدة: Cloudflare الأول، وبعده Pollinations، وبعدها صورة المشهد السابق."""
     work = work or config.WORK
     cfg = config.CFG if cfg is None else cfg
     from PIL import Image
     path = os.path.join(work, "%d.jpg" % i)
-    prompt = prompt_for(scene, style or style_for(cfg=cfg))
+    prompt = prompt_for(scene, style or style_for(cfg=cfg), anchor)
     vw, vh = video_size(cfg)
 
     if cf_image_fn is not None and cf_image_fn(prompt, path):
-        print("Valid image saved (Cloudflare): %s" % path)
+        print("Valid image saved (Cloudflare): %s | prompt: %s" % (path, prompt),
+              flush=True)
         return path
 
     url = ("https://image.pollinations.ai/prompt/%s?width=%d&height=%d&nologo=true&seed=%d"
@@ -219,7 +225,7 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None):
                 raise ValueError("image file too small")
             with open(path, "wb") as w:
                 w.write(data)
-            print("Valid image saved: %s" % path)
+            print("Valid image saved: %s | prompt: %s" % (path, prompt), flush=True)
             return path
         except Exception as e:
             print("Image scene %d attempt %d/%d failed: %s"
@@ -243,6 +249,7 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
     cfg = config.CFG if cfg is None else cfg
     providers = providers or {}
     cf = providers.get("cf_image")
+    anchor = providers.get("anchor")
     style = style_for(job_style, cfg)
     query = _search_query(scene)
     src_video = os.path.join(work, "%d_src.mp4" % i)
@@ -264,12 +271,12 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
 
     if cfg.get("ai_first", True):
         try:
-            if ai_shots(i, scene, work, cfg, style, cf):
+            if ai_shots(i, scene, work, cfg, style, cf, anchor=anchor):
                 print("✅ Scene %d: AI shots (Cloudflare)" % (i + 1))
                 return "image"
         except Exception as e:
             print("AI shots failed, falling back:", repr(e)[:80])
-        ai_image(i, scene, work, cfg, style, cf)
+        ai_image(i, scene, work, cfg, style, cf, anchor=anchor)
         return "image"
 
     photo = None
