@@ -354,7 +354,10 @@ def _record_history(rec, path=None):
 
 
 def main(argv=None, **kw):
-    import fcntl
+    try:
+        import fcntl
+    except ImportError:  # ويندوز
+        from autovideo.compat import fcntl_shim as fcntl
     argv = sys.argv[1:] if argv is None else argv
     lock = open(LOCK_FILE, "w")
     try:
