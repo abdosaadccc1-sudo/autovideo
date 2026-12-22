@@ -79,10 +79,17 @@ def _base_desc(job, plat=None):
             "- %s: %s" % (x["title"], x["url"]) for x in srcs[:3])
     try:
         cr = json.load(open(f"{config.WORK}/credits.json", encoding="utf-8"))
-        if cr:
+        clips = [c for c in (cr or []) if str(c.get("kind")) == "video"]
+        pics = [c for c in (cr or []) if str(c.get("kind")) != "video"]
+        if pics:
             out += "\n\n📷 الصور من ويكيميديا كومنز:\n" + "\n".join(
                 "- %s%s (%s) %s" % (c["title"], " - " + c["artist"] if c.get("artist") else "",
-                                    c["license"], c["url"]) for c in cr[:12])
+                                    c["license"], c["url"]) for c in pics[:12])
+        if clips:
+            out += "\n\n🎬 مقاطع فيديو من Pixabay:\n" + "\n".join(
+                "- %s%s" % (c.get("title") or "مقطع",
+                            " - " + c["artist"] if c.get("artist") else "")
+                for c in clips[:8])
     except Exception:
         pass
     _cta = {"yt": "👍 لو الفيديو أفادك: لايك + اشتراك وفعّل زر الجرس 🔔\n💬 أكتر معلومة فاجأتك إيه؟ اكتبها في التعليقات",
