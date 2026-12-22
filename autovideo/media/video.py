@@ -174,16 +174,6 @@ def review_scene(i, work=None):
     out = os.path.join(work, "%d.mp4" % i)
     mp3 = os.path.join(work, "%d.mp3" % i)
     probs = []
-    try:
-        if not os.path.exists(out) or os.path.getsize(out) < 50000:
-            return ["ملف المشهد ناقص أو صغير"]
-        d = duration(out)
-        exp = duration(mp3) + 0.4
-        if abs(d - exp) > 0.6:
-            probs.append("المدة %.1f بعيدة عن الصوت %.1f" % (d, exp))
-        from autovideo.media.audio import has_audio
-        if not has_audio(out):
-            probs.append("مفيش صوت")    probs = []
     if not os.path.exists(out) or os.path.getsize(out) < 50000:
         return ["ملف المشهد ناقص أو صغير"]
     try:
