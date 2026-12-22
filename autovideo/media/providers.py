@@ -30,7 +30,7 @@ def cf_generate(cfg=None, vw=None, vh=None, ref_path=None):
 
 def build(cfg=None, work=None, scenes=None, style=None, ref_path=None, with_stock=None,
           with_commons=None, topic_en="", asset_callback=None, use_stock=True,
-          use_commons=True):
+          use_commons=True, used_stock=None):
     """dict المزودين اللي بيتوصل لـ images.make_image و build.py.
 
     with_stock / with_commons: دوال جاهزة (query, out_path) -> bool، وبتحل
@@ -48,18 +48,21 @@ def build(cfg=None, work=None, scenes=None, style=None, ref_path=None, with_stoc
                   "no snow, ice or polar scenery unless the narration mentions it"
                   % str(topic_en).strip())
     out["anchor"] = anchor
+    # قايمة معرفات المقاطع المستخدمة: عايشة على المهمة في state.json
+    out["used_stock"] = used_stock if isinstance(used_stock, list) else []
+    out["topic_en"] = str(topic_en or "")
     if with_stock is not None:
         out["stock_video"] = with_stock
     elif use_stock:
-        out["stock_video"] = lambda query, path: stock_pick.pick_video(
+        out["stock_video"] = lambda query, path, **kw: stock_pick.pick_video(
             cfg, model, work, topic_en, query, path, log=print,
-            asset_callback=asset_callback)
+            asset_callback=asset_callback, **kw)
     if with_commons is not None:
         out["commons_photo"] = with_commons
     elif use_commons:
         out["commons_photo"] = lambda query, path: commons_pick.pick_photo(
             cfg, model, work, topic_en, query, path, log=print,
-            asset_callback=asset_callback)
+            asset_callback=asset_callback, used=out["used_stock"])
 
     def _ai_fallback(i):
         """بديل المشهد اللي فيديو الستوك بتاعه اترفض: لقطات AI."""
