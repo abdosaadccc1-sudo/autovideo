@@ -106,10 +106,16 @@ class BuildWiringTests(unittest.TestCase):
 
     def run_build(self, do_upload=True):
         st = {"used_topics": [], "job": None}
-        return build.main(hooks=self.hooks(), cfg={"scenes": 2, "proofread": False,
-                                                   "words": 60},
-                          st=st, gemini_fn=lambda p: dict(SCRIPT),
-                          do_upload=do_upload), st
+        # الفحص النهائي بيقرا فيديو حقيقي؛ هنا الدمج نفسه بديل، فبنعدّيه.
+        orig = build.verify.verify_final
+        build.verify.verify_final = lambda *a, **k: True
+        try:
+            return build.main(hooks=self.hooks(), cfg={"scenes": 2, "proofread": False,
+                                                       "words": 60},
+                              st=st, gemini_fn=lambda p: dict(SCRIPT),
+                              do_upload=do_upload), st
+        finally:
+            build.verify.verify_final = orig
 
     def test_full_run_without_uploads_reaches_success_and_records_history(self):
         self.custom()
