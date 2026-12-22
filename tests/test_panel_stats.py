@@ -8,6 +8,7 @@ from pathlib import Path
 
 import helpers  # noqa: F401
 
+from autovideo import config
 from autovideo.panel import stats
 
 
@@ -25,8 +26,12 @@ class AnalyzeTests(unittest.TestCase):
         stats.CACHE = os.path.join(self.tmp.name, "stats_cache.json")
         stats.SCFG = os.path.join(self.tmp.name, "stats_cfg.json")
         stats.LOGF = os.path.join(self.tmp.name, "smart.log")
+        # stats.py reads config.CFG at runtime, so privacy from config.json leaks in.
+        self._orig_cfg = config.CFG
+        config.CFG = dict(self._orig_cfg, privacy="public")
 
     def tearDown(self):
+        config.CFG = self._orig_cfg
         (stats.CACHE, stats.SCFG, stats.LOGF) = self._orig
         self.tmp.cleanup()
 
