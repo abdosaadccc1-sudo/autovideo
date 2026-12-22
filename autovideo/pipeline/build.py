@@ -325,10 +325,10 @@ def cli():
         # نفسها طبعت سطر HOLD.
         if str(e) == "hold_before_upload":
             return 0
-        print("BUILD FAILED: PermanentError: " + str(e)[:300], flush=True)
+        print("BUILD FAILED: PermanentError: " + str(e)[:1500], flush=True)
         return 1
     except BaseException as e:
-        print("BUILD FAILED: %s: %s" % (type(e).__name__, str(e)[:300]), flush=True)
+        print("BUILD FAILED: %s: %s" % (type(e).__name__, str(e)[:1500]), flush=True)
         return 1
     return 0
 
