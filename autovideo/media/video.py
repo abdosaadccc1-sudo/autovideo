@@ -410,6 +410,124 @@ def _check_part(path, idx, work):
     return fixed
 
 
+def _wrap_lines(text, width, max_lines=3):
+    """يقسّم النص لأسطر بحد أقصى width حرف، وبيرجع على الأكثر max_lines سطر."""
+    words, lines, cur = str(text).split(), [], ""
+    for w in words:
+        if len(cur) + len(w) + 1 <= width:
+            cur = (cur + " " + w).strip()
+        else:
+            if cur:
+                lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return (lines[:max_lines] or [""])
+
+
+def _ass_title(work, kind, vw, vh, title, brand, secs):
+    """ملف ASS للمقدمة/الخاتمة: libass هو اللي بيشكّل العربي صح في كل نسخ ffmpeg.
+
+    drawtext مابيشكّلش العربي قبل ffmpeg 7.1 (ومحتاج بناء بـharfbuzz)، فالنص
+    هنا بيترسم عن طريق فلتر subtitles اللي بيستخدم libass زي الترجمة بالظبط.
+    """
+    ft = sub_font()
+    if not ft:
+        return None
+    family = ft[1]
+    tsize = int(vh * (0.060 if len(title) <= 2 else 0.050))
+    bsize = int(vh * 0.036)
+    ty = int(vh * 0.44)
+    by = int(vh * 0.63)
+    end = "0:%02d:%05.2f" % (int(secs) // 60, secs % 60)
+    lines = "\\N".join(title)
+    ass = (
+        "[Script Info]\n"
+        "ScriptType: v4.00+\n"
+        "PlayResX: %d\nPlayResY: %d\n"
+        "WrapStyle: 2\nScaledBorderAndShadow: yes\n\n"
+        "[V4+ Styles]\n"
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, "
+        "OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, "
+        "ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, "
+        "MarginL, MarginR, MarginV, Encoding\n"
+        "Style: Title,%s,%d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,"
+        "100,100,0,0,1,4,2,5,0,0,0,1\n"
+        "Style: Brand,%s,%d,&H007AC5E8,&H007AC5E8,&H00000000,&H64000000,-1,0,0,0,"
+        "100,100,0,0,1,3,2,5,0,0,0,1\n\n"
+        "[Events]\n"
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, "
+        "Effect, Text\n"
+        "Dialogue: 0,0:00:00.00,%s,Title,,0,0,0,,{\\an5\\pos(%d,%d)}%s\n"
+        "Dialogue: 0,0:00:00.00,%s,Brand,,0,0,0,,{\\an5\\pos(%d,%d)}%s\n"
+        % (vw, vh, family, tsize, family, bsize, end, vw // 2, ty, lines,
+           end, vw // 2, by, brand))
+    path = os.path.join(work, kind + ".ass")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(ass)
+    return path
+
+
+def make_title_clip(kind, job, work=None, cfg=None, image_fn=None):
+    """مقدمة/خاتمة بعنوان الفيديو واسم القناة.
+
+    الخلفية صورة المشهد الأول (أو الأخير للخاتمة) مموّهة ومظلمة، وعليها
+    النص بملف ASS عن طريق libass، وتحته اسم القناة. لو مفيش صورة بنستخدم
+    خلفية داكنة، ولو مفيش خط أو عنوان بنرجع None.
+    """
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    vw, vh = video_size(cfg)
+    rate = fps(cfg)
+    from autovideo.media.brand import brand_name
+    brand = brand_name(cfg)
+    n_scenes = len(job.get("scenes") or [])
+    if kind == "intro":
+        title = str(job.get("title") or job.get("topic") or "").strip()
+        secs = float(cfg.get("intro_sec", 3.0))
+        cands = [os.path.join(work, "0.jpg")]
+    else:
+        title = str(cfg.get("outro_text") or "اشترك في القناة").strip()
+        secs = float(cfg.get("outro_sec", 2.5))
+        cands = [os.path.join(work, "%d.jpg" % (n_scenes - 1))] if n_scenes else []
+    cands += sorted(glob.glob(os.path.join(config.BASE, "assets", kind, "*.jpg")))
+    bg = next((p for p in cands if os.path.exists(p) and os.path.getsize(p) > 5000), None)
+    if not title:
+        return None
+    ft = sub_font()
+    if not ft:
+        print("No font.ttf, skipping %s text" % kind, flush=True)
+        return None
+    lines = _wrap_lines(title, 24)
+    ass = _ass_title(work, kind, vw, vh, lines, brand, secs)
+    if not ass:
+        return None
+
+    vf = ""
+    if bg:
+        vf = ("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
+              "gblur=sigma=14," % (vw, vh, vw, vh))
+    vf += ("eq=brightness=-0.14:saturation=0.85,"
+           "drawbox=x=0:y=0:w=iw:h=ih:color=black@0.34:t=fill,"
+           "zoompan=z='min(zoom+0.0006,1.06)':d=%d:s=%dx%d:fps=%d,"
+           "setsar=1,format=yuv420p,subtitles=%s:fontsdir=%s"
+           % (int(secs * rate) + 1, vw, vh, rate, ass, ft[0]))
+    out = os.path.join(work, kind + "_n.mp4")
+    cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error"]
+    if bg:
+        cmd += ["-loop", "1", "-i", bg]
+    else:
+        cmd += ["-f", "lavfi", "-i", "color=c=0x1b2430:s=%dx%d:d=%.2f" % (vw, vh, secs)]
+    cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+            "-t", "%.2f" % secs, "-vf", vf, "-map", "0:v:0", "-map", "1:a:0",
+            "-shortest", "-c:v", "libx264", "-preset", "veryfast",
+            "-pix_fmt", "yuv420p", "-r", str(rate),
+            "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2", out]
+    _run_ffmpeg(cmd, "%s clip" % kind)
+    print("Made %s clip: %s" % (kind, " / ".join(lines)), flush=True)
+    return out
+
+
 def _music_input(cfg):
     """مسار الموسيقى لو مفعّلة وموجودة، وإلا None."""
     mus = os.path.join(config.BASE, "music.mp3")
@@ -444,26 +562,28 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
     rate = fps(cfg)
     parts = [os.path.join(work, "%d.mp4" % i) for i in range(len(job["scenes"]))]
     for name in ("intro", "outro"):
-        p = os.path.join(config.BASE, "%s.mp4" % name)
-        if os.path.exists(p):
-            n = os.path.join(work, "%s_n.mp4" % name)
-            try:
-                normalize_clip(p, n, cfg)
-            except Exception as e:
-                print(name, "skipped (normalize failed):", repr(e)[:80], flush=True)
-                continue
+        n = None
+        if cfg.get("gen_intro", True):
+            n = make_title_clip(name, job, work, cfg, image_fn)
+        if n is None:
+            p = os.path.join(config.BASE, "%s.mp4" % name)
+            if os.path.exists(p):
+                n = os.path.join(work, "%s_n.mp4" % name)
+                try:
+                    normalize_clip(p, n, cfg)
+                except Exception as e:
+                    print(name, "skipped (normalize failed):", repr(e)[:80], flush=True)
+                    n = None
+            else:
+                n = make_intro_outro_from_images(name, work, cfg, image_fn)
+                if n:
+                    print("Created %s from images" % name, flush=True)
+        if n:
             if name == "intro":
                 parts.insert(0, n)
+                job["intro_d"] = duration_or_zero(n)
             else:
                 parts.append(n)
-        else:
-            n = make_intro_outro_from_images(name, work, cfg, image_fn)
-            if n:
-                if name == "intro":
-                    parts.insert(0, n)
-                else:
-                    parts.append(n)
-                print("Created %s from images" % name, flush=True)
 
     # أي جزء بدون مسار صوت بيكسر سلسلة xfade برسالة "matches no streams"
     parts = [_check_part(p, i, work) for i, p in enumerate(parts)]
