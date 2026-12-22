@@ -231,6 +231,8 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
         "hashtags": data.get("hashtags", []),
         "chapters": [x.get("chapter", "") for x in data["scenes"]],
         "scenes": scenes, "final": False, "uploaded": False,
+        # الهدف بالثواني: بيستخدمه فرض الطول والتحقق من المدة النهائية
+        "target_secs": float(minutes(custom, cfg) or 0) * 60.0,
         "required_uploads": {
             "yt": bool(custom.get("upload_yt", True)),
             "fb": bool(custom.get("upload_facebook", False)),
