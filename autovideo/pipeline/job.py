@@ -184,13 +184,13 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
         fmt = "قصة سردية متسلسلة"
         scenes_count = _int(custom.get("scenes"), scenes_for(minutes(custom, cfg), cfg))
         words = _int(custom.get("words"), _int(cfg.get("words"), 60))
-        words = writer.words_for(minutes(custom, cfg), scenes_count, words)
+        words = writer.words_for(minutes(custom, cfg), scenes_count, words, cfg=cfg)
     else:
         head = "اختر موضوعا مثيرا وحقيقيا لفيديو معلومات وثائقي، موضوعا جديدا تماما."
         fmt = topics.pick_format(state)
         scenes_count = scenes_for(minutes(custom, cfg), cfg)
         words = writer.words_for(minutes(custom, cfg), scenes_count,
-                                 _int(cfg.get("words"), 60))
+                                 _int(cfg.get("words"), 60), cfg=cfg)
 
     if manual:
         topic_line = "الموضوع المطلوب: " + topic
