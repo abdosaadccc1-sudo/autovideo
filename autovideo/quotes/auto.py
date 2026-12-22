@@ -1,5 +1,8 @@
 """منفّذ الحكمة المجدولة: يولّد حكمة، يرسمها، ينشرها، ويسجلها في history.json."""
-import fcntl
+try:
+    import fcntl
+except ImportError:  # ويندوز
+    from autovideo.compat import fcntl_shim as fcntl
 import json
 import os
 import time
