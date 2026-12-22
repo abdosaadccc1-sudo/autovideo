@@ -41,6 +41,13 @@ def build(cfg=None, work=None, scenes=None, style=None, ref_path=None, with_stoc
     scenes = scenes or []
     model = cfg.get("gemini_model", "gemini-3.6-flash")
     out = {"cf_image": cf_generate(cfg, ref_path=ref_path)}
+    # مرساة الموضوع لكل برومبت صورة: تمنع الانحراف لمنطقة/مناخ تاني
+    anchor = ""
+    if str(topic_en or "").strip():
+        anchor = ("%s. Same region, same climate and season as the narration; "
+                  "no snow, ice or polar scenery unless the narration mentions it"
+                  % str(topic_en).strip())
+    out["anchor"] = anchor
     if with_stock is not None:
         out["stock_video"] = with_stock
     elif use_stock:
