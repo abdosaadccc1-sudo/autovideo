@@ -35,6 +35,20 @@ class DurationTests(unittest.TestCase):
             self.assertEqual(V.sub_filter(0, work=d, cfg={"subs": True}), "")
 
 
+class HeartbeatTests(unittest.TestCase):
+    """أمر ffmpeg طويل لازم يبان إنه شغال مش معلّق."""
+
+    def test_long_ffmpeg_prints_a_heartbeat(self):
+        import contextlib
+        import io
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            V._run_ffmpeg(["sleep", "0.45"], "nap", every=0.15)
+        out = buf.getvalue()
+        self.assertIn("still running", out)
+        self.assertIn("done in", out)
+
+
 class FfmpegErrorTests(unittest.TestCase):
     """فشل ffmpeg لازم يوصل برسالة فيها آخر stderr، مش بس الأمر."""
 
@@ -141,6 +155,55 @@ class RealRenderTests(unittest.TestCase):
         finally:
             V.subprocess.run = real
         self.assertIn("مفيش صوت", probs)
+
+    def test_render_applies_the_subtitle_filter(self):
+        # الفلتر كان بيتبني ويتنسي: subf كان باراميتر مش مستخدم، فالترجمة
+        # ماكانتش بتترسم على الفيديو خالص.
+        cmds = []
+        real = V.subprocess.run
+
+        def cap(cmd, *a, **k):
+            cmds.append(cmd)
+            return real(cmd, *a, **k)
+
+        vtt = os.path.join(self.work, "0.vtt")
+        with open(vtt, "w", encoding="utf-8") as f:
+            f.write("WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nhello\n")
+        V.subprocess.run = cap
+        try:
+            V._render_from_media(self.work, 0, 3.4, ",subtitles=" + vtt,
+                                 640, 360, 25, CFG)
+        finally:
+            V.subprocess.run = real
+        self.assertTrue(cmds)
+        self.assertIn("subtitles=" + vtt, " ".join(cmds[-1]))
+
+    def test_concat_is_a_single_ffmpeg_pass(self):
+        job = {"scenes": [{"narration": "a"}, {"narration": "b"}]}
+        for i in (0, 1):
+            V.make_clip(i, work=self.work, cfg=CFG)
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi",
+                        "-i", "sine=f=200:d=20", "-c:a", "libmp3lame",
+                        os.path.join(self.work, "music.mp3")], check=True)
+        cfg = dict(CFG, music=True)
+        calls = []
+        real = V._run_ffmpeg
+
+        def counting(cmd, what, **kw):
+            calls.append(what)
+            return real(cmd, what, **kw)
+
+        V._run_ffmpeg = counting
+        try:
+            final = V.concat(job, work=self.work, cfg=cfg)
+        finally:
+            V._run_ffmpeg = real
+        self.assertEqual(len(calls), 1, calls)      # تمريرة واحدة لكل التايم لاين
+        self.assertTrue(A.has_audio(final))
+        self.assertAlmostEqual(V.duration(final), 6.3, delta=0.4)
+        self.assertTrue(os.path.exists(os.path.join(self.work, "narration.m4a")))
+        for name in ("final_wm.mp4", "final_m.mp4", "final_ln.mp4", "final_sfx.mp4"):
+            self.assertFalse(os.path.exists(os.path.join(self.work, name)), name)
 
     def test_missing_media_raises(self):
         with self.assertRaises(FileNotFoundError):
