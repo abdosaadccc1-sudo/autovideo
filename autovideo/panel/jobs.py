@@ -65,7 +65,10 @@ def reset_state():
 def lock_pid():
     """لو فيه فيديو شغال (من اللوحة أو من الكرون) يرجّع رقم عمليته."""
     try:
-        import fcntl
+        try:
+            import fcntl
+        except ImportError:  # ويندوز
+            from autovideo.compat import fcntl_shim as fcntl
         f = open(LOCK_FILE, "a+")
         try:
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
