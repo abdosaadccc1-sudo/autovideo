@@ -3,6 +3,7 @@
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 import helpers  # noqa: F401
 
@@ -30,6 +31,35 @@ class StyleTests(unittest.TestCase):
         p = I.prompt_for({"image_prompt": "a desert"}, "STYLE")
         self.assertTrue(p.startswith("a desert, STYLE"))
         self.assertIn("no text", p)
+
+
+class ImageRetryCapTests(unittest.TestCase):
+    """صورة واحدة ما تقدرش تعلّق التشغيل كله: محاولتين بمهلة قصيرة."""
+
+    def test_retries_are_capped_and_fall_back(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        d = tmp.name
+        make_jpg(os.path.join(d, "0.jpg"))          # صورة المشهد السابق للاحتياطي
+
+        seen = []
+
+        class R:
+            status_code = 429
+            ok = False
+
+        def fake_get(url, timeout=None):
+            seen.append(timeout)
+            return R()
+
+        sleeps = []
+        with mock.patch.object(I.requests, "get", fake_get), \
+                mock.patch.object(I.time, "sleep", sleeps.append):
+            path = I.ai_image(1, {"narration": "x"}, work=d, cfg={})
+        self.assertEqual(len(seen), I.IMAGE_ATTEMPTS)
+        self.assertTrue(all(t == I.IMAGE_TIMEOUT for t in seen))
+        self.assertEqual(sleeps, [I.IMAGE_SLEEP] * I.IMAGE_ATTEMPTS)
+        self.assertTrue(os.path.isfile(path))
 
 
 class ImgOkTests(unittest.TestCase):
