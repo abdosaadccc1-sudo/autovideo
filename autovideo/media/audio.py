@@ -7,6 +7,9 @@ from autovideo import config
 from autovideo.errors import PermanentError
 from autovideo.media.video import duration
 
+# مهلة edge-tts للمشهد الواحد: 600 ثانية كانت بتسيب المشهد معلّق 10 دقايق
+TTS_TIMEOUT = 120
+
 
 def has_audio(path):
     """الملف فيه مسار صوت؟"""
@@ -103,7 +106,7 @@ def make_audio_edge(i, scene, work=None, voice=None, rate=None, cfg=None):
     if rate:
         cmd += ["--rate", str(rate)]
     try:
-        subprocess.run(cmd, check=True, timeout=600)
+        subprocess.run(cmd, check=True, timeout=TTS_TIMEOUT)
     except FileNotFoundError:
         raise PermanentError("edge-tts مش متسطّب على الجهاز")
     if not os.path.exists(mp3) or os.path.getsize(mp3) < 1000:
