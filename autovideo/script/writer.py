@@ -163,6 +163,53 @@ def generate(head, topic_line, scenes_count, words, fmt, gemini_fn=None, on_repe
     raise PermanentError("Gemini مرجّعش موضوع جديد بعد 4 محاولات")
 
 
+def expand_scenes(scenes, targets, gemini_fn=None, cfg=None):
+    """تطويل مشاهد قصيرة مرة واحدة: نفس المعلومات بكلمات أكتر.
+
+    scenes: النصوص الحالية، targets: {index: عدد الكلمات المطلوب}.
+    بيرجع {index: النص الجديد} للمشاهد اللي اتقبلت بس. بيرفض أي مشهد اتغيّر
+    معناه (كلمات الأصل لازم تفضل موجودة) أو ما طالش بفارق واضح.
+    """
+    gemini_fn = gemini_fn or gemini
+    if not targets:
+        return {}
+    items = [{"i": int(i), "words": int(targets[i]),
+              "narration": str(scenes[i] or "")} for i in sorted(targets)]
+    prompt = (
+        "أنت كاتب سيناريو عربي. عندك مشاهد فيديو قصيرة عن نفس الموضوع، والمطلوب "
+        "تطويل كل مشهد لعدد الكلمات المطلوب بنفس المعلومات بالظبط: زوّد تفاصيل "
+        "وصفية وسياق من نفس الموضوع، وما تحذفش أي معلومة موجودة، وما تضيفش رقم "
+        "أو اسم أو ادعاء جديد غير موجود أصلاً. نفس الأسلوب الفصيح، جمل قصيرة. "
+        'أعد JSON فقط بهذا الشكل: {"scenes": [{"i": 0, "narration": "..."}]}\n\n'
+        + json.dumps({"scenes": items}, ensure_ascii=False))
+    try:
+        res = gemini_fn(prompt)
+    except (QuotaStop, PermanentError):
+        raise
+    except Exception as e:
+        print("Expand skipped:", repr(e)[:100])
+        return {}
+    out = {}
+    for item in (res.get("scenes") or []) if isinstance(res, dict) else []:
+        if not isinstance(item, dict):
+            continue
+        try:
+            i = int(item.get("i"))
+        except (TypeError, ValueError):
+            continue
+        if i not in targets or i >= len(scenes):
+            continue
+        old = str(scenes[i] or "")
+        t = str(item.get("narration") or "").strip()
+        if not t or len(t) < len(old) * 1.15:
+            continue
+        if word_recall(old, t) < 0.5:
+            print("Expand rejected scene %d: meaning changed" % (i + 1))
+            continue
+        out[i] = t
+    return out
+
+
 def proofread(data, gemini_fn=None, cfg=None):
     """تدقيق لغوي: إملاء ونحو وترقيم، من غير تغيير المعنى.
 
