@@ -13,32 +13,112 @@ def _words(s):
     return {w for w in re.findall(r"[a-z]{3,}", str(s).lower()) if w not in STOP}
 
 
+# أنواع المشاهد اللي يسمح لها بفيديو ستوك: طبيعة وفضاء وعمارة عامة، من غير ناس
+VIDEO_OK = {"nature", "landscape", "sky", "cloud", "clouds", "sunset", "sunrise",
+            "water", "sea", "ocean", "waves", "river", "lake", "waterfall",
+            "desert", "sand", "dunes", "rain", "storm", "lightning", "fire",
+            "flames", "volcano", "mountain", "mountains", "forest", "trees",
+            "snow", "ice", "wind", "fog", "cave", "space", "stars", "galaxy",
+            "nebula", "moon", "planet", "architecture", "building", "buildings",
+            "ruins", "cityscape", "skyline", "aerial"}
+
+# أي كلمة من دول في المشهد => ممنوع فيديو، مهما كان النوع
+VIDEO_NEVER = {"people", "person", "man", "men", "woman", "women", "child",
+               "children", "crowd", "family", "face", "faces", "hands", "soldier",
+               "soldiers", "army", "battle", "war", "sword", "fight", "king",
+               "prophet", "messenger", "angel", "jesus", "mary", "moses",
+               "pharaoh", "dajjal", "mosque", "kaaba", "mecca", "medina",
+               "quran", "koran", "prayer", "praying", "worship", "church",
+               "temple", "statue", "idol", "grave", "tomb", "shrine",
+               "festival", "dance", "music", "alcohol", "wine", "blood",
+               "corpse", "skull", "caravan", "market", "bazaar", "street",
+               "procession", "pilgrim", "pilgrims", "worshippers", "monk",
+               "priest", "idols", "statues"}
+
+
+def video_ok(scene):
+    """هل نوع المشهد يسمح بفيديو ستوك؟ بيرجع (True/False, السبب).
+
+    قايمة بيضاء محافظة: طبيعة/فضاء/عمارة عامة بس، وأي إشارة لناس أو موضوع
+    ديني أو حدث تاريخي بترجّع المشهد للصورة المولّدة.
+    """
+    text = " ".join(str(scene.get(k) or "")
+                    for k in ("search_query", "image_prompt")).lower()
+    words = set(re.findall(r"[a-z]{3,}", text))
+    bad = sorted(words & VIDEO_NEVER)
+    if bad:
+        return False, "scene mentions " + ", ".join(bad[:3])
+    good = sorted(words & VIDEO_OK)
+    if not good:
+        return False, "scene type is not nature/space/architecture"
+    return True, "scene type: " + ", ".join(good[:3])
+
+
 def _used_path(work):
     return os.path.join(work, "used_stock.json")
 
 
-def _load_used(work):
+def _load_used(used):
+    """المعرفات المستخدمة: قايمة مشتركة على المهمة (state.json) أو ملف في work."""
+    if isinstance(used, list):
+        return set(str(x) for x in used)
     try:
-        return set(json.load(open(_used_path(work))))
+        return set(json.load(open(_used_path(used))))
     except Exception:
         return set()
 
 
-def _save_used(work, used):
+def _save_used(used, ids):
+    if isinstance(used, list):
+        have = set(str(x) for x in used)
+        for i in sorted(set(str(x) for x in ids) - have):
+            used.append(i)
+        del used[:-400]
+        return
     try:
-        json.dump(sorted(used), open(_used_path(work), "w"))
+        json.dump(sorted(ids), open(_used_path(used), "w"))
     except Exception:
         pass
 
 
+def _add_video_credit(work, hit, url):
+    """سطر نسبة لمقطع Pixabay في credits.json (بيظهر في وصف الفيديو)."""
+    path = os.path.join(work, "credits.json")
+    try:
+        cur = json.load(open(path, encoding="utf-8"))
+        if not isinstance(cur, list):
+            cur = []
+    except Exception:
+        cur = []
+    cur.append({"title": (hit.get("tags") or "Pixabay clip")[:80],
+                "artist": hit.get("user") or "",
+                "license": "Pixabay Content License",
+                "url": hit.get("pageURL") or url,
+                "provider": "pixabay", "kind": "video"})
+    try:
+        json.dump(cur, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+    except Exception:
+        pass
+
+
+# كاش للبحث في نفس التشغيل: المشاهد بتشارك نفس استعلامات الموضوع، ومن غير
+# الكاش الواحد كان بيبعت ~200 طلب لـPixabay في الفيديو الواحد وياخد 429.
+_SEARCH_CACHE = {}
+
+
 def _search(key, q, n=30):
+    ck = (str(key)[-8:], str(q).lower(), n)
+    if ck in _SEARCH_CACHE:
+        return _SEARCH_CACHE[ck]
     try:
         r = requests.get("https://pixabay.com/api/videos/", headers={"User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"},
                          params={"key": key, "q": q[:100], "per_page": n, "safesearch": "true"},
                          timeout=30)
-        return r.json().get("hits", []) if r.ok else []
+        hits = r.json().get("hits", []) if r.ok else []
     except Exception:
-        return []
+        hits = []
+    _SEARCH_CACHE[ck] = hits
+    return hits
 
 
 def _thumb_bytes(hit):
@@ -92,12 +172,13 @@ def _record_asset(callback, asset):
         print("media ledger record failed:", repr(e)[:160])
 
 
-def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print, asset_callback=None):
+def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print,
+                  asset_callback=None, used=None, min_secs=0.0, max_checks=3):
     """يرجع out_path لو لقى فيديو مطابق، وإلا None (والمشهد يكمل بصور AI)."""
     key = cfg.get("pixabay_key")
     if not key or not query:
         return None
-    used = _load_used(work)
+    used_ids = _load_used(used)
     scene_words = _words(query)
     subject = _words(topic_en)
     queries = [query]
@@ -107,25 +188,40 @@ def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print, asset_
         queries.append((topic_en + " cinematic")[:100])
         queries.append((topic_en + " background")[:100])
         queries.append("documentary b-roll " + topic_en)
+    queries = queries[:4]
     seen, cands = set(), []
     for q in queries:
         for h in _search(key, q):
-            if h["id"] in seen or h["id"] in used:
+            if h["id"] in seen or h["id"] in used_ids:
                 continue
             seen.add(h["id"])
             tags = _words(h.get("tags", ""))
             score = 3 * len(tags & scene_words) + len(tags & subject)
-            if score >= 0 and h.get("duration", 0) >= 3:
+            # لازم المقطع يغطي المشهد، عشان ما نلفّش مقطع 4 ثواني على 11 ثانية
+            need = max(3.0, float(min_secs or 0))
+            if score >= 0 and float(h.get("duration") or 0) >= need:
                 cands.append((score, h))
     cands.sort(key=lambda x: -x[0])
-    for score, h in cands[:8]:
+    if not cands:
+        log("no stock clip >= %.1fs for %r" % (max(3.0, float(min_secs or 0)), query))
+        return None
+    for score, h in cands[:max_checks]:
         img = _thumb_bytes(h)
         ok = _vision_match(cfg, model, img, topic_en, query) if img else None
         if ok is False:
             log("stock %s rejected: visual match not confirmed (tags: %s)" % (h["id"], h.get("tags", "")[:50]))
             continue
         v = h["videos"]
-        url = (v.get("medium") or v.get("large") or v.get("small") or {}).get("url")
+        try:
+            want_w = int(str(cfg.get("video_res", "1280x720")).lower().split("x")[0])
+        except Exception:
+            want_w = 1280
+        order = ("large", "medium", "small") if want_w >= 1280 else ("medium", "large", "small")
+        url = None
+        for key_name in order:
+            url = (v.get(key_name) or {}).get("url")
+            if url:
+                break
         if not url:
             continue
         try:
@@ -133,10 +229,12 @@ def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print, asset_
             if r.ok and len(r.content) > 10000:
                 with open(out_path, "wb") as f:
                     f.write(r.content)
+                _add_video_credit(work, h, url)
                 _record_asset(asset_callback, {
                     "asset_type": "video",
                     "role": "scene_background",
                     "provider": "pixabay",
+                    "title": (h.get("tags") or "Pixabay clip")[:80],
                     "source_id": str(h.get("id", "")),
                     "source_url": h.get("pageURL"),
                     "download_url": url,
@@ -148,30 +246,32 @@ def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print, asset_
                     "license_status": "review_required",
                     "rights_note": "يلزم مراجعة شروط Pixabay والحقوق الإضافية المحتملة للأشخاص والعلامات والممتلكات"
                 })
-                used.add(h["id"])
-                _save_used(work, used)
-                log("stock video %s accepted (score %d, vision=%s)" % (h["id"], score, ok))
+                used_ids.add(h["id"])
+                _save_used(used, used_ids)
+                log("stock video %s accepted (score %d, %ss, vision=%s)"
+                    % (h["id"], score, h.get("duration"), ok))
                 return out_path
         except Exception:
             continue
     return None
 
 
-def _pick_nasa(cfg, model, work, topic_en, query, out_path, log=print, asset_callback=None):
+def _pick_nasa(cfg, model, work, topic_en, query, out_path, log=print,
+               asset_callback=None, used=None, min_secs=0.0, max_checks=3):
     if not cfg.get("nasa_fallback", True) or not query:
         return None
     ua = {"User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"}
-    used = _load_used(work)
+    used_ids = _load_used(used)
     try:
         r = requests.get("https://images-api.nasa.gov/search",
                          params={"q": query[:100], "media_type": "video"}, headers=ua, timeout=30)
         items = (r.json().get("collection") or {}).get("items", []) if r.ok else []
     except Exception:
         return None
-    for it in items[:8]:
+    for it in items[:max(1, int(max_checks))]:
         d = (it.get("data") or [{}])[0]
         nid = "nasa_" + str(d.get("nasa_id", ""))
-        if nid in used:
+        if nid in used_ids:
             continue
         thumb = ((it.get("links") or [{}])[0]).get("href")
         img = None
@@ -228,8 +328,8 @@ def _pick_nasa(cfg, model, work, topic_en, query, out_path, log=print, asset_cal
                     "license_status": "review_required",
                     "rights_note": "NASA item-level rights must be checked; third-party material may have separate copyright restrictions."
                 })
-                used.add(nid)
-                _save_used(work, used)
+                used_ids.add(nid)
+                _save_used(used, used_ids)
                 log("nasa video %s accepted" % nid)
                 return out_path
         except Exception:
@@ -237,12 +337,17 @@ def _pick_nasa(cfg, model, work, topic_en, query, out_path, log=print, asset_cal
     return None
 
 
-def pick_video(cfg, model, work, topic_en, query, out_path, log=print, asset_callback=None):
-    res = _pick_pixabay(cfg, model, work, topic_en, query, out_path, log, asset_callback)
+def pick_video(cfg, model, work, topic_en, query, out_path, log=print,
+               asset_callback=None, used=None, min_secs=0.0, max_checks=3, scene=None):
+    res = _pick_pixabay(cfg, model, work, topic_en, query, out_path, log,
+                        asset_callback, used=used, min_secs=min_secs,
+                        max_checks=max_checks)
     if res:
         return res
     try:
-        return _pick_nasa(cfg, model, work, topic_en, query, out_path, log, asset_callback)
+        return _pick_nasa(cfg, model, work, topic_en, query, out_path, log,
+                          asset_callback, used=used, min_secs=min_secs,
+                          max_checks=max_checks)
     except Exception as e:
         log("nasa fallback failed: %r" % (e,))
         return None
