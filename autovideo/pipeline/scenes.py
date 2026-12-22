@@ -8,12 +8,12 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 
 def stage(name):
-    print("== STAGE:", name)
+    print("== STAGE:", name, flush=True)
     return time.time()
 
 
 def stage_end(name, t0):
-    print("== STAGE DONE: %s (%.0fs)" % (name, time.time() - t0))
+    print("== STAGE DONE: %s (%.0fs)" % (name, time.time() - t0), flush=True)
 
 
 def parallel_phase(job, phase_name, func, max_workers, st, save_fn):
@@ -23,7 +23,7 @@ def parallel_phase(job, phase_name, func, max_workers, st, save_fn):
     if not todo:
         return 0
     print("== STAGE: %s scene %d/%d (parallel x%d)"
-          % (phase_name, todo[0] + 1, total, max_workers))
+          % (phase_name, todo[0] + 1, total, max_workers), flush=True)
     t0 = time.time()
     done_count = 0
     try:
@@ -37,11 +37,11 @@ def parallel_phase(job, phase_name, func, max_workers, st, save_fn):
                     done_count += 1
                     save_fn(st)
                     print("== STAGE DONE: %s scene %d/%d (%ds)"
-                          % (phase_name, i + 1, total, int(time.time() - t0)))
+                          % (phase_name, i + 1, total, int(time.time() - t0)), flush=True)
                 except Exception as e:
-                    print("  FAIL %s scene %d: %r" % (phase_name, i + 1, e)[:200])
+                    print(("  FAIL %s scene %d: %r" % (phase_name, i + 1, e))[:200], flush=True)
     except Exception as e:
-        print("Parallel phase %s failed: %r" % (phase_name, e)[:150])
+        print(("Parallel phase %s failed: %r" % (phase_name, e))[:150], flush=True)
     return done_count
 
 
