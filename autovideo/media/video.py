@@ -91,8 +91,27 @@ def sub_filter(i, work=None, cfg=None):
 
 # ---------- تركيب المشهد ----------
 
-def _render_from_media(work, i, d, subf, vw, vh, rate):
-    """مشهد من فيديو ستوك (لو موجود) أو من صورة بزوم بطيء."""
+# حركة الكاميرا على الصور الثابتة (Ken Burns): زوم أو بان بسيط لكل مشهد.
+# الحركة بتتغيّر مع فهرس المشهد (i % len) عشان المشاهد المتتالية تختلف،
+# وثابتة لنفس الفهرس فإعادة نفس التشغيل بتطلع نفس الحركة.
+KEN_BURNS = (
+    ("زوم داخلي", "min(zoom+0.0012,1.30)", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"),
+    ("زوم خارجي", "if(lte(on,1),1.30,max(zoom-0.0012,1.0))", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"),
+    ("بان يمين", "1.15", "(iw-iw/zoom)*min(on/{n},1)", "ih/2-(ih/zoom/2)"),
+    ("بان لفوق", "1.15", "iw/2-(iw/zoom/2)", "(ih-ih/zoom)*max(1-on/{n},0)"),
+)
+
+
+def ken_burns(i, frames):
+    """(اسم الحركة, z, x, y) للمشهد رقم i بعدد فريمات معروف."""
+    name, z, x, y = KEN_BURNS[i % len(KEN_BURNS)]
+    n = str(max(1, int(frames)))
+    return name, z, x.replace("{n}", n), y.replace("{n}", n)
+
+
+def _render_from_media(work, i, d, subf, vw, vh, rate, cfg=None):
+    """مشهد من فيديو ستوك (لو موجود) أو من صورة بحركة Ken Burns."""
+    cfg = config.CFG if cfg is None else cfg
     mp3 = os.path.join(work, "%d.mp3" % i)
     out = os.path.join(work, "%d.mp4" % i)
     src_video = os.path.join(work, "%d_src.mp4" % i)
@@ -125,12 +144,17 @@ def _render_from_media(work, i, d, subf, vw, vh, rate):
         return out
 
     if imgs:
-        print("🖼️ Scene %d: using image with zoom" % (i + 1))
+        print("🖼️ Scene %d: using image" % (i + 1))
         frames = int(d * rate) + 1
-        motion = "z='min(zoom+0.0012,1.3)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-        vf = ("[0:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
-              "zoompan=%s:d=%d:s=%dx%d:fps=%d,setsar=1,format=yuv420p[v]"
-              % (vw, vh, vw, vh, motion, frames, vw, vh, rate))
+        head = ("[0:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
+                % (vw, vh, vw, vh))
+        if cfg.get("ken_burns", True):
+            name, z, x, y = ken_burns(i, frames)
+            print("   حركة: %s" % name)
+            vf = (head + "zoompan=z='%s':x='%s':y='%s':d=%d:s=%dx%d:fps=%d,"
+                  "setsar=1,format=yuv420p[v]" % (z, x, y, frames, vw, vh, rate))
+        else:
+            vf = head + "setsar=1,format=yuv420p[v]"
         cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
                "-loop", "1", "-i", imgs[0], "-i", mp3,
                "-t", "%.3f" % d,
@@ -206,14 +230,14 @@ def make_clip(i, work=None, cfg=None, fallback_fn=None):
             d = duration_or_zero(os.path.join(work, "%d.mp3" % i)) + 0.4
             if d < 0.5:
                 raise FileNotFoundError("audio for scene %d is empty" % (i + 1))
-            _render_from_media(work, i, d, sub_filter(i, work, cfg), vw, vh, rate)
+            _render_from_media(work, i, d, sub_filter(i, work, cfg), vw, vh, rate, cfg)
         except subprocess.CalledProcessError:
             vtt = os.path.join(work, "%d.vtt" % i)
             if os.path.exists(vtt):
                 print("Subtitles failed on scene", i + 1, "- retrying without")
                 os.rename(vtt, vtt + ".off")
                 d = duration_or_zero(os.path.join(work, "%d.mp3" % i)) + 0.4
-                _render_from_media(work, i, d, "", vw, vh, rate)
+                _render_from_media(work, i, d, "", vw, vh, rate, cfg)
             else:
                 raise
         probs = review_scene(i, work)
