@@ -1,0 +1,50 @@
+name: probe-models
+
+# فحص الموديلات المجانية على OpenRouter: نداء قصير واحد لكل موديل، بمفتاح
+# البايبلاين نفسه. مابيبنيش ومابينشرش ومابيكتبش على main.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# نفس طابور أي حاجة بتقرا/بتكتب على main: مفيش تشغيلين في نفس الوقت
+concurrency:
+  group: autovideo-state
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      # الفحص محتاج requests بس
+      - name: Requests
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests
+
+      - name: Config
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          python - <<'PY'
+          import os
+          open("config.json", "w", encoding="utf-8").write(os.environ.get("CONFIG_JSON") or "{}")
+          PY
+
+      - name: Credential overrides
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: python -m autovideo.ci_config
+
+      - name: Probe the free models
+        run: python -m autovideo.model_probe
