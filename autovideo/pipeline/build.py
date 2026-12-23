@@ -352,6 +352,28 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         scenes.stage_end("new_job", t0)
 
     job = st["job"]
+    # وضع سريع: أول N مشاهد بس. الوضع التلقائي بيحسب عدد المشاهد من الدقايق
+    # (scenes_for) وبيتجاهل custom_settings.scenes، فبنقص هنا بعد ما المهمة
+    # اتعملت وقبل أي صورة أو صوت. الشرط إن المشاهد لسه فاضية عشان ما نقصّش
+    # مهمة نصها مبني.
+    try:
+        want = int((custom or {}).get("scenes") or 0)
+    except (TypeError, ValueError):
+        want = 0
+    if want > 0 and len(job.get("scenes") or []) > want:
+        empty = not any(sc.get("image") or sc.get("audio") or sc.get("clip")
+                        for sc in job["scenes"])
+        if empty:
+            had = len(job["scenes"])
+            job["scenes"] = job["scenes"][:want]
+            for key in ("scene_starts", "chapters"):
+                if isinstance(job.get(key), list) and len(job[key]) > want:
+                    job[key] = job[key][:want]
+            print("QUICK MODE: keeping the first %d of %d scenes" % (want, had), flush=True)
+            _save(st)
+        else:
+            print("QUICK MODE: job already has media, keeping its %d scenes"
+                  % len(job["scenes"]), flush=True)
     job["attempts"] = int(job.get("attempts") or 0) + 1
     job.setdefault("started_at", time.time())
     _save(st)
