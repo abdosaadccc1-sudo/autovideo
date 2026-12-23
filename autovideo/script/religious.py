@@ -210,8 +210,60 @@ def check_and_fix(data, gemini_fn, cfg=None, log=print):
             return data
         log("Religious guard: %d issue(s) remain after correction" % len(left))
         issues = left
-    raise PermanentError("حارس الدقة الشرعية رفض السكربت (%d مخالفة): %s"
-                         % (len(issues), _report(issues)))
+    return _drop_or_fail(data, issues, cfg, log)
+
+
+def _strip(text, sentence):
+    """يشيل جملة واحدة من نص (للعنوان والوصف، اللي مش ممكن يتشالوا زي المشهد)."""
+    keep = [s for s in sentences(text) if s.strip() != sentence.strip()]
+    return " ".join(keep).strip()
+
+
+def _drop_or_fail(data, issues, cfg, log=print):
+    """يسقط المشاهد المخالفة ويكمل، ويقف بس لو الإسقاط زاد عن الحد.
+
+    القصة الواحدة اللي فيها حديث بلا مصدر مش سبب لضرب الفيديو كله، لكن لو
+    الإسقاط زاد عن نسبة من المشاهد (أو المشهد مطلوب) البناء بيقف.
+    """
+    scenes = data.get("scenes") or []
+    n = len(scenes)
+    if not n:
+        raise PermanentError("حارس الدقة الشرعية رفض السكربت: مفيش مشاهد")
+    # العنوان والوصف: نشيل الجملة المخالفة، مش المشهد
+    for v in issues:
+        if v.get("scene") is None:
+            field = v.get("field")
+            if field and isinstance(data.get(field), str):
+                data[field] = _strip(data[field], v["sentence"])
+    bad = sorted({v["scene"] for v in issues if v.get("scene") is not None})
+    if not bad:
+        return data
+    required = [i for i in bad if (scenes[i] or {}).get("required")]
+    if required:
+        raise PermanentError("حارس الدقة الشرعية رفض مشهد مطلوب: %s"
+                             % _report([v for v in issues if v.get("scene") in required]))
+    try:
+        limit = float(cfg.get("religious_guard_max_dropped_scenes", 0.2))
+    except (TypeError, ValueError):
+        limit = 0.2
+    if len(bad) >= n:
+        raise PermanentError("حارس الدقة الشرعية رفض كل المشاهد: %s" % _report(issues))
+    if len(bad) > limit * n:
+        raise PermanentError("حارس الدقة الشرعية: %d مشهد مخالف من %d، أكتر من الحد %.0f%%: %s"
+                             % (len(bad), n, limit * 100, _report(issues)))
+    by_scene = {}
+    for v in issues:
+        if v.get("scene") is not None:
+            by_scene.setdefault(v["scene"], v)
+    for i in bad:
+        log("Religious guard: dropped scene %d (%s): %s"
+            % (i + 1, by_scene[i]["kind"], by_scene[i]["sentence"][:80]))
+    drop = set(bad)
+    data["scenes"] = [sc for i, sc in enumerate(scenes) if i not in drop]
+    data["religious_dropped"] = [i + 1 for i in bad]
+    log("Religious guard: %d scene(s) dropped, continuing with %d"
+        % (len(bad), len(data["scenes"])))
+    return data
 
 
 def verify_or_raise(data, cfg=None, where="", log=print):
