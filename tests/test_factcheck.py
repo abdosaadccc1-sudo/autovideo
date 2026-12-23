@@ -80,11 +80,13 @@ class FactCheckV1Tests(unittest.TestCase):
         self.assertIn("FACTCHECK SKIPPED", buf.getvalue())
         self.assertEqual(out["scenes"][0]["narration"], "مشهد أول عن الأهرامات")
 
-    def test_quota_stop_still_stops_the_build(self):
+    def test_quota_stop_keeps_the_unchecked_text(self):
         def boom(p):
             raise QuotaStop("quota")
-        with self.assertRaises(QuotaStop):
-            factcheck.fact_check_v1(data(), boom, cfg={})
+        with contextlib.redirect_stdout(io.StringIO()):
+            out = factcheck.fact_check_v1(data(), boom, cfg={})
+        self.assertEqual(out["scenes"][0]["narration"], "مشهد أول عن الأهرامات")
+        self.assertIn("fact_check_skipped", out)
 
     def test_disabled_in_config(self):
         called = []
