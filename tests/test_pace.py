@@ -34,12 +34,15 @@ class PaceTests(unittest.TestCase):
         self.assertEqual((wpm, source), (100.0, "default"))
         self.assertEqual(rows, [])
 
-    def test_a_stored_pace_is_used_on_the_next_run(self):
+    def test_the_model_sets_the_estimate_and_the_history_is_display(self):
         pace.record(93.0, base=self.base, voice=VOICE, rate="-8%")
         cfg = dict(CFG)
-        wpm = pace.apply(cfg, base=self.base, log=lambda m: None)
-        self.assertEqual(wpm, 93.0)
-        self.assertEqual(cfg["voice_wpm"], 93.0, "بتتكتب في الإعدادات لكل المراحل")
+        lines = []
+        wpm = pace.apply(cfg, base=self.base, log=lines.append)
+        self.assertEqual(wpm, pace.model_wpm())
+        self.assertEqual(cfg["voice_wpm"], wpm, "بتتكتب في الإعدادات لكل المراحل")
+        self.assertIn("text model", lines[0])
+        self.assertIn("93 wpm from 1 sample", lines[1], "التاريخ المقاس بيتطبع للمقارنة")
 
     def test_the_median_of_five_runs_is_used(self):
         self._seed([92.6, 93.0, 96.0, 98.6, 109.0])
@@ -87,14 +90,52 @@ class PaceTests(unittest.TestCase):
     def test_the_log_line_names_the_source(self):
         lines = []
         pace.apply({}, base=self.base, log=lines.append)
-        self.assertIn("no measured pace yet", lines[0])
+        self.assertIn("text model", lines[0])
+        self.assertIn("no measured pace yet", lines[1])
         self._seed([93.0, 96.0, 99.0])
         lines.clear()
         pace.apply(dict(CFG), base=self.base, log=lines.append)
-        self.assertEqual(lines[0], "PACE: 96 wpm from 3 samples (%s, -8%%)" % VOICE)
+        self.assertEqual(lines[1], "PACE: 96 wpm from 3 samples (%s, -8%%)" % VOICE)
         lines.clear()
         pace.apply({"voice_wpm": 99}, base=self.base, log=lines.append)
-        self.assertIn("config voice_wpm pins it", lines[0])
+        self.assertEqual(lines[0],
+                         "PACE: 99 wpm (config voice_wpm pins it - the text model is off)")
+
+
+class TextModelTests(unittest.TestCase):
+    """التقدير من النص: حروف ونقط وفواصل، مش «كلمة في الدقيقة» واحدة."""
+
+    def test_the_arithmetic_on_known_text(self):
+        texts = ["ا" * 100 + ". " + "ب" * 50 + "،"]
+        st = pace.text_stats(texts)
+        self.assertEqual((st["chars"], st["words"], st["stops"], st["commas"]),
+                         (152, 2, 1, 1))
+        self.assertAlmostEqual(pace.text_secs(texts, {}),
+                               0.104 * 152 + 1.53 + 0.13, places=3)
+
+    def test_long_words_take_longer_than_short_ones(self):
+        short = [" ".join(["من"] * 20)]
+        long_ = [" ".join(["استراتيجية"] * 20)]
+        self.assertEqual(pace.text_stats(short)["words"],
+                         pace.text_stats(long_)["words"])
+        self.assertGreater(pace.text_secs(long_, {}), pace.text_secs(short, {}) * 1.5)
+
+    def test_punctuation_costs_time(self):
+        plain = [" ".join(["كلمة"] * 20)]
+        stopped = [" ".join(["كلمة"] * 10) + ". " + " ".join(["كلمة"] * 10) + "."]
+        self.assertGreater(pace.text_secs(stopped, {}),
+                           pace.text_secs(plain, {}) + 2.5)
+
+    def test_a_pinned_voice_wpm_wins(self):
+        texts = [" ".join(["كلمة"] * 100)]
+        self.assertAlmostEqual(pace.text_secs(texts, {"voice_wpm": 120}), 50.0, places=3)
+        self.assertEqual(pace.secs_to_words(60, {"voice_wpm": 120}), 120)
+
+    def test_the_word_target_comes_from_the_model(self):
+        # 0.104×4.8 + 1.53×0.0625 + 0.13×0.0833 = 0.6057 ثانية للكلمة
+        self.assertEqual(pace.secs_to_words(60, {}), 99)
+        self.assertEqual(pace.secs_to_words(180, {}), 297)
+        self.assertEqual(pace.secs_to_words(0, {}), 0)
 
 
 class VoicePaceTests(unittest.TestCase):
@@ -120,8 +161,8 @@ class VoicePaceTests(unittest.TestCase):
         lines = []
         cfg = dict(CFG)
         wpm = pace.apply(cfg, base=self.base, log=lines.append)
-        self.assertEqual(wpm, 101.0)
-        self.assertEqual(lines[0],
+        self.assertEqual(wpm, pace.model_wpm(), "التقدير من الموديل مش من تاريخ صوت تاني")
+        self.assertEqual(lines[1],
                          "PACE: no history for %s at -8%%, using 101 wpm from the "
                          "latest sample" % VOICE)
 
