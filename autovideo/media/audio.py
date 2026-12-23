@@ -53,6 +53,7 @@ def mean_volume(path, ss=None, t=None):
 
 
 QUIET_DB = -50.0     # أقل من كده = مفيش كلام فعلي في الملف
+SILENT_RETRIES = 2   # محاولات إضافية بنفس الصوت قبل ما نفكر في صوت تاني
 
 
 def voice_ok(path, ss=0.2, t=None):
@@ -72,6 +73,24 @@ def _is_silent(path):
     """(ساكت؟, المستوى). ملف صوت طوله سليم ومفيهوش كلام = ساكت."""
     v = _level(path)
     return (v is not None and v <= QUIET_DB), v
+
+
+def _text_probe(text):
+    """وصف قصير لنص المشهد: الطول وأول كلمة وأي حاجة غريبة في أولها."""
+    import unicodedata
+    t = str(text or "")
+    words = t.split()
+    first = words[0] if words else ""
+    flags = []
+    if first:
+        if unicodedata.combining(first[0]):
+            flags.append("starts with a diacritic")
+        if first[0].isdigit() or first[0] in "٠١٢٣٤٥٦٧٨٩":
+            flags.append("starts with a digit")
+        if first[0] in "،,.!?؟؛:«»\"'()-":
+            flags.append("starts with punctuation")
+    return "%d chars, first word %r%s" % (
+        len(t), first[:24], (" (" + ", ".join(flags) + ")") if flags else "")
 
 
 def make_audio(i, scene, work=None, cfg=None):
@@ -103,21 +122,47 @@ def make_audio(i, scene, work=None, cfg=None):
             else:
                 print("TTS azure failed on scene %d - falling back to edge-tts" % (i + 1),
                       flush=True)
+    text = str(scene.get("tts") or scene.get("narration") or "")
     path = make_audio_edge(i, scene, work, cfg=cfg)
     silent, level = _is_silent(path)
+    attempt = 1
+    # الأول بنعيد بنفس الصوت: فيديو بصوتين مش مقبول، والفشل غالبًا عابر
+    while silent and attempt <= SILENT_RETRIES:
+        attempt += 1
+        print("TTS SILENT: scene %d measured %.1f dB with %s (attempt %d/%d, %s) - "
+              "retrying the same voice"
+              % (i + 1, level, voice, attempt - 1, SILENT_RETRIES + 1, _text_probe(text)),
+              flush=True)
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        path = make_audio_edge(i, scene, work, cfg=cfg)
+        silent, level = _is_silent(path)
     if not silent:
+        if attempt > 1:
+            spoke = VOICE_FALLBACK if scene.get("voice_fallback") else voice
+            print("TTS SILENT: scene %d recovered with %s on attempt %d (%.1f dB)"
+                  % (i + 1, spoke, attempt, level), flush=True)
         return path
-    # ملف بطول سليم ومفيهوش كلام: صوت بايظ. بنعيد مرة واحدة بالصوت البديل.
-    print("TTS SILENT: scene %d measured %.1f dB with %s - re-synthesizing with %s"
-          % (i + 1, level, voice, VOICE_FALLBACK), flush=True)
+    # نفس الصوت فشل كل المحاولات: بنجرب صوت تاني، والفيديو بيبقى مختلط الصوت
+    print("TTS SILENT: scene %d measured %.1f dB with %s after %d attempts (%s) - "
+          "trying %s" % (i + 1, level, voice, attempt, _text_probe(text), VOICE_FALLBACK),
+          flush=True)
     path = make_audio_edge(i, scene, work, voice=VOICE_FALLBACK, cfg=cfg)
     silent, level = _is_silent(path)
     if silent:
         raise PermanentError(
-            "صوت المشهد %d ساكت: %.1f dB حتى بعد إعادة التوليد بصوت %s - البناء وقف "
-            "بدل ما يعمل فيديو من غير تعليق" % (i + 1, level, VOICE_FALLBACK))
-    print("TTS SILENT: scene %d recovered with %s (%.1f dB)"
-          % (i + 1, VOICE_FALLBACK, level), flush=True)
+            "صوت المشهد %d ساكت: %.1f dB حتى بعد %d محاولات بـ%s ومحاولة بـ%s - البناء "
+            "وقف بدل ما يعمل فيديو من غير تعليق"
+            % (i + 1, level, attempt, voice, VOICE_FALLBACK))
+    try:
+        scene["voice"] = VOICE_FALLBACK
+        scene["voice_fallback"] = True
+    except Exception:
+        pass
+    print("MIXED VOICE: scene %d narrated by %s after %d attempts with %s"
+          % (i + 1, VOICE_FALLBACK, attempt, voice), flush=True)
     return path
 
 
@@ -212,6 +257,7 @@ def make_audio_edge(i, scene, work=None, voice=None, rate=None, cfg=None):
             raise _BadVoice("edge-tts returned an empty file for %s" % v)
 
     used = voice
+    mixed = False
     try:
         _synth(voice)
     except FileNotFoundError:
@@ -223,6 +269,7 @@ def make_audio_edge(i, scene, work=None, voice=None, rate=None, cfg=None):
         print("TTS: voice %s failed on scene %d, using fallback %s"
               % (voice, i + 1, VOICE_FALLBACK), flush=True)
         used = VOICE_FALLBACK
+        mixed = True
         try:
             _synth(VOICE_FALLBACK)
         except (_BadVoice, subprocess.CalledProcessError) as e2:
@@ -233,6 +280,18 @@ def make_audio_edge(i, scene, work=None, voice=None, rate=None, cfg=None):
     # نفس سطر Azure بالظبط: الصوت اللي اتنطق فعلاً، الحروف، والثواني. من غير
     # السطر ده مفيش طريقة تعرف بيها هل فرق السرعة بين تشغيلين جه من الصوت ولا من
     # النص: حروف/ثانية بتتقارن بين التشغيلات.
+    # علامة على المشهد: الفيديو ده بقى بصوتين، والبناء مش هينشره لوحده
+    try:
+        if mixed:
+            scene["voice"] = VOICE_FALLBACK
+            scene["voice_fallback"] = True
+            print("MIXED VOICE: scene %d narrated by %s after %s failed"
+                  % (i + 1, VOICE_FALLBACK, voice), flush=True)
+        else:
+            scene.pop("voice_fallback", None)
+            scene.pop("voice", None)
+    except Exception:
+        pass
     try:
         secs = duration(mp3)
     except Exception:
