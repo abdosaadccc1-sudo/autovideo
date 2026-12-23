@@ -455,6 +455,7 @@ class RunResult:
     errors: list[str] = field(default_factory=list)
     failures: list[str] = field(default_factory=list)
     skipped_platforms: list[str] = field(default_factory=list)
+    read_platforms: list[str] = field(default_factory=list)
 
     @property
     def replies(self) -> list[Decision]:
@@ -467,6 +468,17 @@ class RunResult:
     @property
     def skipped(self) -> list[Decision]:
         return [d for d in self.decisions if d.action == "skip"]
+
+
+def exit_code(result: RunResult) -> int:
+    """0 لما منصة واحدة على الأقل اتقرت، و1 لما مفيش حاجة اتقرت أو رد فشل.
+
+    المنصة اللي بتتخطى مش سبب لفشل التشغيل: لو منصة واحدة قريت يبقى الأخضر
+    صح، والفشل الحقيقي هو رد بيحاول يطلع وماطلعش.
+    """
+    if result.failures:
+        return 1
+    return 0 if result.read_platforms else 1
 
 
 class CommentsError(RuntimeError):
@@ -1420,21 +1432,31 @@ def run(
     try:
         youtube = youtube or youtube_auth_from_config(cfg, session)
         comments.extend(collect_youtube(youtube, session, now))
+        result.read_platforms.append("youtube")
     except CommentsError as error:
         result.errors.append(f"youtube: {error}")
         result.skipped_platforms.append("youtube")
+        out("SKIP youtube %s" % error)
 
     try:
         facebook = facebook or facebook_auth_from_config(cfg)
+        before_facebook = len(result.errors)
         ids = list(
             post_ids
             if post_ids is not None
             else _get(cfg, "comments_facebook_post_ids", []) or []
         )
         comments.extend(collect_facebook(facebook, session, ids, now, errors=result.errors))
+        if len(result.errors) > before_facebook:
+            # النداء رجع بخطأ (صلاحية مثلًا): المنصة اتخطت باسمها مش اتقرت
+            result.skipped_platforms.append("facebook")
+            out("SKIP facebook %s" % result.errors[before_facebook])
+        else:
+            result.read_platforms.append("facebook")
     except CommentsError as error:
         result.errors.append(f"facebook: {error}")
         result.skipped_platforms.append("facebook")
+        out("SKIP facebook %s" % error)
 
     result.decisions = plan(comments, cfg, store, now)
 
