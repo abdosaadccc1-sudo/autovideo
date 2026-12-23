@@ -38,5 +38,17 @@ jobs:
           open("config.json", "w", encoding="utf-8").write(os.environ.get("CONFIG_JSON") or "{}")
           PY
 
+
+      # مفتاح واحد يتغيّر بسرّ واحد: الأسرار الفاضية مابتغيّرش حاجة
+      - name: Credential overrides
+        env:
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+        run: python -m autovideo.ci_config
+
       - name: Key check
         run: python -m autovideo.keys_check --summary "$GITHUB_STEP_SUMMARY"
