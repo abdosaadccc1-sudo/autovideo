@@ -70,6 +70,19 @@ def scenes_for(minutes, cfg=None):
         return _int(cfg.get("scenes"), 15)
     if m <= 0 or secs <= 0:
         return _int(cfg.get("scenes"), 15)
+    # عدد المشاهد من كلمات المشهد المطلوبة (words_per_scene) لو محددة، عشان
+    # الكاتب ياخد نصيب أكبر في كل مشهد بدل مشاهد كتير فقيرة.
+    try:
+        per = int(cfg.get("words_per_scene", 24) or 0)
+    except (TypeError, ValueError):
+        per = 24
+    try:
+        wpm = float(cfg.get("voice_wpm", 100) or 100)
+    except (TypeError, ValueError):
+        wpm = 100.0
+    if per > 0 and wpm > 0:
+        # سقف للأعلى: مشهد أقل معناه فيديو أقصر من المطلوب
+        return max(3, min(cap, int((m * wpm + per - 1) // per)))
     return max(3, min(cap, int(round(m * 60.0 / secs))))
 
 
