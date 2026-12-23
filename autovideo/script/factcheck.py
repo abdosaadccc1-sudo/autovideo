@@ -204,6 +204,6 @@ def fact_check(data, gemini_fn, cfg=None, http=requests):
     before = _words(data)
     data = fact_check_v1(data, gemini_fn, cfg)
     data = fact_check2(data, gemini_fn, cfg, http)
-    data = shrink_guard(data, before, cfg)
-    # حارس الدقة الشرعية آخر خطوة، عشان يشوف النص بعد أي تعديل تاني.
-    return religious.check_and_fix(data, gemini_fn, cfg)
+    # الحارس قبل فحص النقص: المشاهد اللي بتتشال لازم تتحسب في النقص
+    data = religious.check_and_fix(data, gemini_fn, cfg)
+    return shrink_guard(data, before, cfg)
