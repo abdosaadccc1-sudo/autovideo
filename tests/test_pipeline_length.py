@@ -327,3 +327,99 @@ class EnforceLoopTests(unittest.TestCase):
                                   {"length_expand_passes": 0}, gemini_fn=gem)
         self.assertFalse(grew)
         self.assertEqual(calls, [])
+
+class ToleranceTests(unittest.TestCase):
+    """التفاوت لازم يبقى في الاتجاهين: 169% من الهدف مش «within 3%»."""
+
+    def test_tolerance_is_two_sided(self):
+        self.assertTrue(length.within_tolerance(0.98, 0.03))
+        self.assertTrue(length.within_tolerance(1.03, 0.03))
+        self.assertFalse(length.within_tolerance(0.90, 0.03))
+        self.assertFalse(length.within_tolerance(1.69, 0.03))
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
+class OvershootTests(unittest.TestCase):
+    """الطول الزيادة بيفشل، والقريب من الهدف بيمشي، والتوسيع مايعديش السقف."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.work = self.dir
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def _job(self, secs_each, n=3, requested=105.0):
+        job = {"requested_secs": requested, "scenes": [{} for _ in range(n)]}
+        for i in range(n):
+            _mp3(os.path.join(self.work, "%d.mp3" % i), secs_each)
+        return job
+
+    def test_narration_far_over_the_target_fails_the_length_stage(self):
+        job = self._job(60.0)                       # 180 ثانية مقابل 105 = 171%
+        calls = []
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            with self.assertRaises(PermanentError):
+                length.enforce(job, self.work, 105.0, {},
+                               gemini_fn=lambda p: calls.append(p) or {})
+        self.assertEqual(calls, [], "مافيش توسيع لما إحنا فوق السقف أصلًا")
+        self.assertIn("LENGTH over:", out.getvalue())
+
+    def test_slight_overshoot_is_within_tolerance(self):
+        job = self._job(36.0)                       # 108 ثانية مقابل 105 = 103%
+        calls = []
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            grew = length.enforce(job, self.work, 105.0, {},
+                                  gemini_fn=lambda p: calls.append(p) or {})
+        self.assertFalse(grew)
+        self.assertEqual(calls, [])
+        self.assertIn("LENGTH ok:", out.getvalue())
+
+    def test_slightly_short_is_within_tolerance(self):
+        job = self._job(34.3)                       # 102.9 مقابل 105 = 98%
+        calls = []
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            grew = length.enforce(job, self.work, 105.0, {},
+                                  gemini_fn=lambda p: calls.append(p) or {})
+        self.assertFalse(grew)
+        self.assertEqual(calls, [])
+        self.assertIn("LENGTH ok:", out.getvalue())
+
+    def test_ten_percent_short_is_not_within_tolerance(self):
+        job = self._job(31.5)                       # 94.5 مقابل 105 = 90%
+        calls = []
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            length.enforce(job, self.work, 105.0, {},
+                           gemini_fn=lambda p: calls.append(p) or {})
+        self.assertTrue(calls, "لازم يحاول يوسّع")
+        self.assertNotIn("LENGTH ok:", out.getvalue())
+
+    def test_pass_is_skipped_when_already_above_the_requested_duration(self):
+        # هدف الهامش 130 ثانية والطول المطلوب 100، والتعليق 106: فوق المطلوب
+        # (فوق السقف 105) لكن أقل من هدف الهامش، فالمحاولة بتتخطى
+        job = self._job(35.33, requested=100.0)
+        calls = []
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            grew = length.enforce(job, self.work, 130.0, {},
+                                  gemini_fn=lambda p: calls.append(p) or {})
+        self.assertFalse(grew)
+        self.assertEqual(calls, [])
+        self.assertIn("pass skipped", out.getvalue())
+
+    def test_expansion_is_trimmed_to_stay_under_the_ceiling(self):
+        # 3 مشاهد × 2 ثانية = 6 ثواني، وكل مشهد بيتطوّل +4.2 ثانية تقديري
+        # والسقف 15: مشهدين يدخلوا (14.4) والتالت يتقص
+        job = {"requested_secs": 14.0,
+               "scenes": [{"narration": " ".join(["كلمة"] * 10), "tts": ""}
+                          for _ in range(3)]}
+        for i in range(3):
+            _mp3(os.path.join(self.work, "%d.mp3" % i), 2.0)
+        long_text = " ".join(["كلمة"] * 17)
+        fake = lambda p: {"scenes": [{"i": i, "narration": long_text} for i in range(3)]}
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            grew = length.expand(job, self.work, 30.0, {}, gemini_fn=fake, max_total=15.0)
+        text = out.getvalue()
+        self.assertTrue(grew)
+        self.assertIn("trimmed to stay under the requested duration", text)
+        self.assertIn("not expanded, it would push narration", text)
+        self.assertEqual(sum(1 for sc in job["scenes"] if sc.get("audio") is False), 2)
