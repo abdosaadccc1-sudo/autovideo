@@ -176,6 +176,16 @@ def _save(st):
     state.save(st)
 
 
+def _finish(st, rc):
+    """نهاية تشغيل: نقفل العلامة قبل أي return، عشان الجدولة تعرف إنه خلص."""
+    state.end_run(st)
+    try:
+        state.save(st)
+    except Exception as e:
+        print("state save failed at the end: %r" % (e,), flush=True)
+    return rc
+
+
 def set_youtube_thumbnail(job, video_id):
     """يرسم الغلاف ويرفعه ليوتيوب. بيرجع True/False."""
     from autovideo.media.thumbnails import make_thumb
@@ -201,6 +211,17 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     work = config.WORK
 
     st = state.load() if st is None else st
+    rid = state.run_id()
+    # تشغيل مجدول على حالة نصها ناقص = خطر نشر مكرر. بنرفض قبل أي شغل.
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+        why = state.mid_job_reason(st, rid)
+        if why:
+            raise PermanentError("تشغيل مجدول اترفض: " + why)
+    state.begin_run(st, rid)
+    try:
+        _save(st)
+    except Exception:
+        pass
     _discard_stale_job(st, work)
     # إعدادات اللوحة بتتقري مرة واحدة هنا، وبتوصل للمهمة الجديدة وللسياسة مع بعض.
     custom = config.custom()
@@ -394,7 +415,7 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         notify("المهمة غير مكتملة",
                "⏸ لم يتم تكرار أي منصة ناجحة. "
                "راجع حالات الرفع غير المؤكدة قبل إعادة المحاولة.")
-        return "INCOMPLETE"
+        return _finish(st, "INCOMPLETE")
 
     job["hist_id"] = job.get("hist_id") or int(time.time() * 1000)
     job["uploaded"] = True
@@ -423,7 +444,7 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     else:
         notify("تمت المهمة",
                "✅ اكتملت المهمة المطلوبة\n" + str(job.get("title", "")))
-    return "SUCCESS"
+    return _finish(st, "SUCCESS")
 
 
 def _upload_all(job, required, final, st, cfg, hooks):
