@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import helpers  # noqa: F401
@@ -58,9 +59,13 @@ class BgTests(unittest.TestCase):
             bg.pick({}, 1, self.work, used_path=self.used)
 
     def test_picks_alternating_video_and_photo(self):
+        # الترتيب بييجي من random.sample/shuffle، وكان بيخلي الاختبار يفشل مرة
+        # ويمرّ مرة من غير ما يتغير كود. بنثبّت العشوائية هنا بدل ما نغيّر الإنتاج.
         http = FakeHttp()
-        out = bg.pick({"pixabay_key": "k"}, 2, self.work, used_path=self.used, http=http,
-                      vision_fn=lambda c, t: True, log=lambda m: None)
+        with mock.patch.object(bg.random, "sample", lambda xs, n: list(xs)[:n]), \
+             mock.patch.object(bg.random, "shuffle", lambda xs: None):
+            out = bg.pick({"pixabay_key": "k"}, 2, self.work, used_path=self.used,
+                          http=http, vision_fn=lambda c, t: True, log=lambda m: None)
         self.assertEqual([k for _, k in out], ["video", "photo"])
         for p, _ in out:
             self.assertTrue(os.path.getsize(p) > 10000)
