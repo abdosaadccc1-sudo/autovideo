@@ -306,3 +306,63 @@ class SimplerQueryTests(unittest.TestCase):
                          ["desert ruins", "ruins", "desert"])
         self.assertEqual(S._simpler_queries("sand dunes at sunset", ""),
                          ["sand dunes at sunset", "sunset", "sand"])
+
+class ClimateGuardTests(unittest.TestCase):
+    """مقطع من مناخ تاني بيترفض: غابة ثلجية في فيديو صحراوي مش «طبيعة»."""
+
+    def setUp(self):
+        S._release_claims()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.work = self.tmp.name
+        self.cfg = {"pixabay_key": "k", "video_res": "1280x720"}
+
+    def tearDown(self):
+        S._release_claims()
+        self.tmp.cleanup()
+
+    def _hit(self, vid, tags):
+        return {"id": vid, "tags": tags, "duration": 20,
+                "pageURL": "https://pixabay.com/videos/%d" % vid, "user": "u",
+                "videos": {"large": {"url": "https://x/%d.mp4" % vid}}}
+
+    def _pick(self, scene, results, logs):
+        class R:
+            ok = True
+            content = b"x" * 20000
+
+        with mock.patch.object(S, "_search", lambda k, q, n=30: results.get(q, [])), \
+                mock.patch.object(S, "_thumb_bytes", lambda h: b"img"), \
+                mock.patch.object(S, "_vision_match", lambda *a: True), \
+                mock.patch.object(S.requests, "get", lambda url, **k: R()):
+            return S._pick_pixabay(self.cfg, "m", self.work, "Islamic history",
+                                   scene.get("search_query") or "desert dunes",
+                                   os.path.join(self.work, "0_src.mp4"),
+                                   log=logs.append, used=[], min_secs=5.0, index=3,
+                                   scene=scene)
+
+    def test_forest_clip_is_rejected_for_a_desert_scene(self):
+        # تشغيل #35: مشهد اتفسّر غابة ورجع مقطع غابة ثلجية لفيديو صحراوي
+        scene = {"narration": "قافلة تعبر الصحراء في الظهيرة", "search_query": "forest trees"}
+        logs = []
+        out = self._pick(scene, {"forest trees": [self._hit(1, "forest trees snow")],
+                                 "trees": [self._hit(2, "trees snow")]}, logs)
+        self.assertIsNone(out, "مفيش مقطع مناسب، المشهد يكمل بصورة")
+        text = " | ".join(logs)
+        self.assertIn("stock scene 4: type forest", text)
+        self.assertIn("rejected (climate mismatch)", text)
+        self.assertIn("trying trees", text)
+
+    def test_a_cold_candidate_is_skipped_and_the_arid_one_wins(self):
+        scene = {"narration": "قافلة تعبر الصحراء", "search_query": "desert dunes"}
+        logs = []
+        out = self._pick(scene, {"desert dunes": [self._hit(7, "forest trees snow"),
+                                                  self._hit(8, "desert dunes")]}, logs)
+        self.assertTrue(out)
+        self.assertTrue(any("accepted (query='desert dunes'" in m for m in logs), logs)
+
+    def test_a_cold_scene_may_use_a_forest_clip(self):
+        scene = {"narration": "في الشتاء القارس وسط الثلوج", "search_query": "forest trees"}
+        logs = []
+        out = self._pick(scene, {"forest trees": [self._hit(5, "forest trees snow")]}, logs)
+        self.assertTrue(out)
+        self.assertFalse(any("climate mismatch" in m for m in logs), logs)
