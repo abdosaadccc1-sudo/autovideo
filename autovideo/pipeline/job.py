@@ -328,6 +328,8 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
         "target_secs": target,
         "requested_secs": requested,
         "fact_check_shrink": float(data.get("fact_check_shrink") or 0.0),
+        # فيديو اتنشر من غير تدقيق حقائق: علامة واضحة في الحالة والسجل
+        "fact_check_skipped": bool(data.get("fact_check_skipped")),
         "required_uploads": {
             "yt": bool(custom.get("upload_yt", True)),
             "fb": bool(custom.get("upload_facebook", False)),
