@@ -30,6 +30,10 @@ on:
           - "false"
           - "true"
         default: "false"
+      scenes:
+        description: "عدد المشاهد (فاضي = كامل). 4 = تجربة سريعة"
+        type: string
+        default: ""
 
 env:
   AV_STAGE: ${{ inputs.stage || 'full' }}
@@ -78,6 +82,7 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
           PRIVACY: ${{ inputs.privacy }}
           DRIVE: ${{ inputs.drive }}
+          SCENES: ${{ inputs.scenes }}
         run: |
           printf '%s' "$CONFIG_JSON" > config.json
           if [ "$PUBLISH" != "true" ]; then
@@ -89,6 +94,13 @@ jobs:
           jq '.voice="ar-SA-HamedNeural" | .voice_rate="-8%" | .words_per_scene=16' config.json > c.json && mv c.json config.json
           cat pace_history.json 2>/dev/null || echo "pace_history: none"
           printf '{"mode":"auto","topic":"","scenes":10,"minutes":3.5,"save_local":false,"upload_yt":%s,"upload_facebook":%s,"upload_tiktok":false,"upload_instagram":false}' "$PUBLISH" "$PUBLISH" > custom_settings.json
+          # وضع سريع: أول N مشاهد بنفس المراحل كلها (صور، ترجمة، علامة، VERIFY،
+          # درايف) - الفاضي معناه التشغيل الكامل زي ما هو.
+          if [ -n "${SCENES:-}" ]; then
+            jq --argjson n "$SCENES" '.scenes=$n | .minutes=(((($n * 0.35) * 100) | round) / 100)' \
+              custom_settings.json > c.json && mv c.json custom_settings.json
+            echo "QUICK MODE: ${SCENES} scenes, $(jq -r .minutes custom_settings.json) minutes"
+          fi
           python -c "import json;json.load(open('config.json'));json.load(open('custom_settings.json'));print('config ok')"
 
       # مفتاح واحد يتغيّر بسرّ واحد: الأسرار الفاضية مابتغيّرش حاجة
