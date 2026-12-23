@@ -81,11 +81,41 @@ def audit(ids: Sequence[str], cfg: dict[str, Any], session: Any = None) -> int:
     return 0
 
 
+def delete_ids(ids: Sequence[str], cfg: dict[str, Any], session: Any = None) -> int:
+    """يمسح ردودنا واحدة واحدة. أول رفض بيوقف كل حاجة."""
+    session = session or C._default_session()
+    auth = C.youtube_auth_from_config(cfg, session)
+    for reply_id in ids:
+        response = session.delete(
+            f"{C.YOUTUBE_API}/comments",
+            params={"id": reply_id},
+            headers=auth.headers(),
+            timeout=30,
+        )
+        status = getattr(response, "status_code", None)
+        if status in (200, 204):
+            print("DELETED %s (HTTP %s)" % (reply_id, status))
+            continue
+        detail = ""
+        try:
+            detail = (response.json().get("error") or {}).get("message") or ""
+        except Exception:
+            detail = (getattr(response, "text", "") or "")[:200]
+        print("REFUSED %s (HTTP %s) %s" % (reply_id, status, detail))
+        print("STOPPED: first refusal, nothing else was attempted")
+        return 1
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Read every reply on a set of comments")
     parser.add_argument("--config", help="path to a config.json")
     parser.add_argument("--ids", help="comma separated comment ids")
     parser.add_argument("--file", help="JSON file with comment_id fields", default="comments_to_post.json")
+    parser.add_argument(
+        "--delete-ids",
+        help="comma separated REPLY ids to delete (our own replies only); stops at the first refusal",
+    )
     args = parser.parse_args(argv)
 
     ids: list[str] = []
@@ -101,6 +131,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not ids:
         print("no comment ids to audit", file=sys.stderr)
         return 2
+
+    if args.delete_ids:
+        delete_list = [part.strip() for part in args.delete_ids.split(",") if part.strip()]
+        print("DELETE AT %s" % datetime.now(timezone.utc).isoformat())
+        print("IDS: %s" % ", ".join(delete_list))
+        code = delete_ids(delete_list, dict(C._load_config(args.config)))
+        print("DELETE RESULT: %s" % ("ok" if code == 0 else "stopped"))
+        return code
 
     print("AUDIT AT %s" % datetime.now(timezone.utc).isoformat())
     print("IDS: %s" % ", ".join(ids))
