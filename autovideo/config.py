@@ -96,6 +96,26 @@ def page_id(cfg=None):
     return _first(CFG if cfg is None else cfg, PAGE_ID_KEYS)
 
 
+def adhkar_dir(cfg=None):
+    """مجلد فيديوهات الأذكار.
+
+    من adhkar_dir في الإعدادات لو موجود، وإلا Downloads/Adhkar على الموبايل
+    (Termux)، وإلا <BASE>/adhkar_out. المسار القديم كان ~/storage/downloads
+    دايمًا، وده مش موجود على runner فكان بيوقف الأذكار.
+    """
+    cfg = CFG if cfg is None else (cfg or {})
+    try:
+        pinned = str((cfg or {}).get("adhkar_dir") or "").strip()
+    except AttributeError:
+        pinned = ""
+    if pinned:
+        return os.path.expanduser(pinned)
+    legacy = os.path.expanduser("~/storage/downloads/Adhkar")
+    if os.path.isdir(os.path.dirname(legacy)):
+        return legacy
+    return os.path.join(BASE, "adhkar_out")
+
+
 def ig_user_id(cfg=None):
     return _first(CFG if cfg is None else cfg, IG_USER_KEYS)
 
