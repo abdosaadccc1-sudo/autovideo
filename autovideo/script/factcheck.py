@@ -75,7 +75,12 @@ def _run_attempts(name, cfg, call, check, log=print, soft_check=None):
     for attempt in range(1, attempts + 1):
         try:
             res = call()
-        except (QuotaStop, PermanentError):
+        except QuotaStop:
+            # الكوتة خلصت: مفيش إعادة ولا محاولة تانية، بنكمل بالنص اللي دخل المدقق.
+            why = "Gemini quota exhausted (429)"
+            log("QUOTA: %s skipped, continuing with the unchecked text" % name, flush=True)
+            return None, why
+        except PermanentError:
             raise
         except Exception as e:
             why = "call failed: %r" % (e,)
