@@ -9,7 +9,7 @@ import re
 
 from autovideo import config
 from autovideo import history
-from autovideo.errors import PermanentError
+from autovideo.errors import PermanentError, QuotaStop
 from autovideo.media.images import style_for as image_style
 from autovideo.pipeline import length
 from autovideo.script import factcheck, religious, topics, writer
@@ -83,6 +83,24 @@ def scenes_for(minutes, cfg=None):
         # سقف للأعلى: مشهد أقل معناه فيديو أقصر من المطلوب
         return max(3, min(cap, int((m * wpm + per - 1) // per)))
     return max(3, min(cap, int(round(m * 60.0 / secs))))
+
+
+def _min_fill(cfg):
+    """أقل نسبة ملء مقبولة من الطول المطلوب (fact_check_min_fill)."""
+    try:
+        v = float(cfg.get("fact_check_min_fill", length.DEFAULT_MIN_FILL))
+    except (TypeError, ValueError):
+        v = length.DEFAULT_MIN_FILL
+    return min(max(v, 0.0), 1.0)
+
+
+def _script_retries(cfg):
+    """كام مرة نعيد كتابة السكربت كامل لو طلع قصير (script_retries)."""
+    try:
+        n = int(cfg.get("script_retries", 1))
+    except (TypeError, ValueError):
+        n = 1
+    return max(0, min(3, n))
 
 
 def _int(v, default):
@@ -217,37 +235,76 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
     def _repeat(t):
         return (not manual) and topics.is_repeat(t, used_list)
 
-    data = writer.generate(head, topic_line, scenes_count, words, fmt,
-                           gemini_fn=gemini_fn, on_repeat=_repeat, cfg=cfg)
-    # الموضوع بيتسجل هنا فورًا: لو التشغيل فشل بعد كده مايتكررش تاني
-    topics.record_attempt(state, data.get("topic"))
-    try:
-        save(state)
-    except Exception:
-        pass
-    print("Scenes: %d, ~%d words each" % (scenes_count, words), flush=True)
+    requested = float(minutes(custom, cfg) or 0) * 60.0
 
-    # فرض طول السكربت قبل التدقيق: التعميق بعد التدقيق كان هيرجّع المعلومات
-    # اللي التدقيق شالها.
-    data = writer.enforce_length(data, minutes(custom, cfg), scenes_count, words,
-                                 gemini_fn=gemini_fn, cfg=cfg)
+    def _fill_secs(d):
+        """قد إيه من الثواني الكلام الحالي يقدر يملاه بنفس السرعة والمشاهد."""
+        return length.achievable_secs(
+            [{"narration": s["narration"], "tts": s.get("tts", "")}
+             for s in (d.get("scenes") or [])], cfg)
 
-    # الترتيب زي النسخة القديمة: مراجعة الحقائق، بعدها التدقيق اللغوي.
-    data = factcheck.fact_check(data, gemini_fn or writer.gemini, cfg=cfg)
-    before_proof = json.loads(json.dumps(data.get("scenes") or []))
-    data = writer.proofread(data, gemini_fn=gemini_fn, cfg=cfg)
-    # التدقيق اللغوي بيغيّر النص بعد الحارس: المشهد المخالف يرجع لنصه القديم
-    # (اللي عدّى الحارس خلاص)، والبناء بيكمل.
-    religious.guard_edit({"scenes": before_proof}, data, cfg=cfg, where="Proofread")
-    if tashkeel_fn is not None:
-        before_tash = json.loads(json.dumps(data.get("scenes") or []))
-        data = tashkeel_fn(data)
-        # النسخة المشكّلة هي اللي بتتقرا بصوت، فبتتفحص كمان
-        religious.guard_edit({"scenes": before_tash}, data, cfg=cfg, where="Tashkeel")
+    def _write_script():
+        """محاولة كتابة كاملة: توليد، فرض طول، تدقيق حقائق، تدقيق لغوي، تشكيل."""
+        d = writer.generate(head, topic_line, scenes_count, words, fmt,
+                            gemini_fn=gemini_fn, on_repeat=_repeat, cfg=cfg)
+        # الموضوع بيتسجل هنا فورًا: لو التشغيل فشل بعد كده مايتكررش تاني
+        topics.record_attempt(state, d.get("topic"))
+        try:
+            save(state)
+        except Exception:
+            pass
+        print("Scenes: %d, ~%d words each" % (scenes_count, words), flush=True)
+
+        # فرض طول السكربت قبل التدقيق: التعميق بعد التدقيق كان هيرجّع المعلومات
+        # اللي التدقيق شالها.
+        d = writer.enforce_length(d, minutes(custom, cfg), scenes_count, words,
+                                  gemini_fn=gemini_fn, cfg=cfg)
+
+        # الترتيب زي النسخة القديمة: مراجعة الحقائق، بعدها التدقيق اللغوي.
+        d = factcheck.fact_check(d, gemini_fn or writer.gemini, cfg=cfg)
+        before_proof = json.loads(json.dumps(d.get("scenes") or []))
+        d = writer.proofread(d, gemini_fn=gemini_fn, cfg=cfg)
+        # التدقيق اللغوي بيغيّر النص بعد الحارس: المشهد المخالف يرجع لنصه القديم
+        # (اللي عدّى الحارس خلاص)، والبناء بيكمل.
+        religious.guard_edit({"scenes": before_proof}, d, cfg=cfg, where="Proofread")
+        if tashkeel_fn is not None:
+            before_tash = json.loads(json.dumps(d.get("scenes") or []))
+            d = tashkeel_fn(d)
+            # النسخة المشكّلة هي اللي بتتقرا بصوت، فبتتفحص كمان
+            religious.guard_edit({"scenes": before_tash}, d, cfg=cfg, where="Tashkeel")
+        return d
+
+    # إنتاج الكاتب بيتفاوت كتير من تشغيل لتشغيل (409 كلمة مرة، 245 مرة)،
+    # فكتابة واحدة سيئة كانت بتوقف البناء كله عند بوابة الحد الأدنى. بنعيد
+    # كتابة السكربت كامل من الأول - مش توسيع، التوسيع هو اللي بيشبع - وبنمسك
+    # الأحسن بنسبة الملء. لو المحاولتين قصيرين، البناء بيوقف زي ما كان.
+    data = _write_script()
+    fill = _fill_secs(data)
+    for attempt in range(1, _script_retries(cfg) + 1):
+        if requested <= 0 or fill >= requested * _min_fill(cfg):
+            break
+        print("SCRIPT RETRY %d: %d words fill %.0fs of %.0f (%.0f%%) - writing again"
+              % (attempt, writer.count_words(data), fill, requested,
+                 (fill / requested * 100) if requested else 0), flush=True)
+        try:
+            again = _write_script()
+        except (QuotaStop, PermanentError):
+            raise
+        except Exception as e:
+            print("SCRIPT RETRY %d failed (%r) - keeping the first script"
+                  % (attempt, e), flush=True)
+            break
+        fill2 = _fill_secs(again)
+        keep_retry = fill2 > fill
+        print("SCRIPT RETRY %d: %d words fill %.0fs of %.0f (%.0f%%) - keeping the %s"
+              % (attempt, writer.count_words(again), fill2, requested,
+                 (fill2 / requested * 100) if requested else 0,
+                 "retry" if keep_retry else "first attempt"), flush=True)
+        if keep_retry:
+            data, fill = again, fill2
 
     # هدف الطول: لو التدقيق قلّل النص، بنحسب هدف من الكلام اللي فضل بدل ما
     # نمدّه بتفاصيل جديدة، وبنقف لو اللي فضل مش قادر يملأ الطول المطلوب.
-    requested = float(minutes(custom, cfg) or 0) * 60.0
     target = length.fit_target(
         [{"narration": s["narration"], "tts": s.get("tts", "")} for s in data["scenes"]],
         requested, cfg, shrink=float(data.get("fact_check_shrink") or 0.0))
