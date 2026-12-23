@@ -107,6 +107,46 @@ class EnforceLengthTests(unittest.TestCase):
         self.assertEqual(calls, [])
 
 
+class HeadroomTests(unittest.TestCase):
+    """الكاتب بيكتب زيادة بنسبة الشrink المتوقعة من التدقيق."""
+
+    def test_headroom_raises_the_target(self):
+        logs = []
+        writer.enforce_length(script(words_each=50, n=2), 1, 2, 50,
+                              gemini_fn=lambda p: {}, cfg={}, log=logs.append)
+        self.assertTrue(any("target 133 (100 for the duration + 25% fact-check headroom)" in m
+                            for m in logs), logs)
+
+    def test_headroom_is_configurable(self):
+        logs = []
+        writer.enforce_length(script(words_each=50, n=2), 1, 2, 50, gemini_fn=lambda p: {},
+                              cfg={"fact_check_expected_shrink": 0.5}, log=logs.append)
+        self.assertTrue(any("target 200" in m for m in logs), logs)
+
+    def test_a_25_percent_shrink_still_fills_the_length(self):
+        from autovideo.pipeline import length as L
+        # 6 دقايق: 600 كلمة للهدف، الكاتب بيكتب 800 (هامش 25%)، التدقيق بيشيل 25%
+        scenes = [{"narration": " ".join(["كلمة"] * 24)} for _ in range(33)]
+        got = L.fit_target(scenes, 360, {}, shrink=0.25)
+        self.assertGreaterEqual(got, 360 * 0.8)
+
+
+class NarrationRuleTests(unittest.TestCase):
+    def test_script_prompt_forbids_meta_and_self_argument(self):
+        p = writer.script_prompt("head", "topic", 3, 50, "قصة", "")
+        self.assertIn("التعليق سرد فقط", p)
+        self.assertIn("ممنوع أي كلام عن المصادر", p)
+        self.assertIn("فهل نعتبر", p)          # المثال اللي جه في التشغيل
+        self.assertIn("سؤال البداية وسؤال النهاية مطلوبين", p)
+
+    def test_expansion_prompt_forbids_new_questions(self):
+        prompts = []
+        writer.expand_script(script(), 100, 2,
+                             gemini_fn=lambda p: prompts.append(p) or longer(40),
+                             cfg={}, log=lambda m: None)
+        self.assertIn("ممنوع إضافة أسئلة للمشاهد", prompts[0])
+
+
 class OrderTests(unittest.TestCase):
     """التعميق لازم يحصل قبل التدقيق، مش بعده."""
 
