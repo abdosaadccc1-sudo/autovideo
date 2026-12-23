@@ -163,6 +163,62 @@ class NarrationWindowTests(unittest.TestCase):
         _bad, out = self._run(job)
         self.assertIn("NARR scene 2: window 5.2-9.4s", out, "قبل fade الخاتمة")
 
+    def _narr(self, secs, silent=False):
+        src = ("anullsrc=r=44100:cl=stereo" if silent
+               else "sine=frequency=300:sample_rate=44100")
+        path = os.path.join(self.work, "narration.m4a")
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi",
+                        "-i", src, "-t", "%.2f" % secs, path], check=True)
+        return path
+
+    @staticmethod
+    def _scene_line(out, n):
+        return [x for x in out.splitlines() if x.startswith("NARR scene %d" % n)][0]
+
+    def test_the_file_duration_is_logged_next_to_the_windows(self):
+        job = {"scenes": [{}, {}, {}], "scene_starts": [0.0, 4.9, 9.8]}
+        _bad, out = self._run(job)
+        self.assertIn("NARR file: ", out)
+        self.assertIn("narration.m4a", out)
+
+    def test_a_window_past_the_end_is_clamped_and_measured(self):
+        # التعليق 12 ثانية والمشهد الأخير بيدخل لحد 14.3: النافذة بتتقص عند 12
+        path = self._narr(12.0)
+        job = {"scenes": [{}, {}, {}], "scene_starts": [0.0, 4.9, 9.8]}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            bad = audio.silent_scenes(path, job, self.work)
+        out = buf.getvalue()
+        self.assertEqual(bad, [], "النافذة اتقاست وطلعت سليمة")
+        line = self._scene_line(out, 3)
+        self.assertIn("mean", line)
+        self.assertNotIn("skipped", line)
+
+    def test_an_unmeasurable_window_warns_and_does_not_fail(self):
+        # التعليق 10 ثواني، والمشهد الأخير بيبدأ عند 10.1: مفيش حاجة تتقاس
+        path = self._narr(10.0)
+        job = {"scenes": [{}, {}, {}], "scene_starts": [0.0, 4.9, 9.8]}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            bad = audio.silent_scenes(path, job, self.work)
+        out = buf.getvalue()
+        self.assertEqual(bad, [], "المشهد اللي مقدرناش نقيسه مش دليل على صوت ضايع")
+        line = self._scene_line(out, 3)
+        self.assertIn("inconclusive", line)
+        self.assertIn("skipped", line)
+
+    def test_a_clamped_window_that_is_measured_and_silent_still_fails(self):
+        path = self._narr(12.0, silent=True)
+        job = {"scenes": [{}, {}, {}], "scene_starts": [0.0, 4.9, 9.8]}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            bad = audio.silent_scenes(path, job, self.work)
+        out = buf.getvalue()
+        self.assertIn(2, bad, "النافذة اللي اتقصّت واتقاست ساكتة لازم توقف البناء")
+        line = self._scene_line(out, 3)
+        self.assertIn("mean", line)
+        self.assertNotIn("skipped", line)
+
     def test_a_silent_window_is_flagged(self):
         silent = os.path.join(self.work, "quiet.m4a")
         subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi",

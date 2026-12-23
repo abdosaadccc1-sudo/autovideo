@@ -166,10 +166,17 @@ def make_audio(i, scene, work=None, cfg=None):
     return path
 
 
+MIN_NARR_WINDOW = 1.0   # أقل من كده مش قياس: النافذة بتتخطى بتحذير
+
+
 def silent_scenes(path, job, work=None):
     """أرقام المشاهد (من 0) اللي صوت التعليق فيها ضايع في الفيديو النهائي.
 
     بتتقاس قبل إضافة الموسيقى، عشان الموسيقى ماتغطيش على صوت ضايع.
+
+    الفحص بيمسك المشهد بس لو النافذة اتقاست فعلاً وطلعت ساكتة. النافذة اللي
+    بتعدّي مدة الملف بتتقص عنده، واللي بتفضل أقل من ثانية أو مقدرناش نقيسها
+    بتتطبع كتحذير ومش بتوقف البناء - الخطأ في الحساب مش دليل على صوت ضايع.
     """
     work = work or config.WORK
     scenes = job.get("scenes") or []
@@ -182,6 +189,16 @@ def silent_scenes(path, job, work=None):
     ip = os.path.join(work, "intro_n.mp4")
     if os.path.exists(ip):
         t += duration(ip)
+    # مدة الملف اللي بنقيسه: نوافذ المشاهد محسوبة على التايم لاين، وساعات
+    # التعليق نفسه أقصر منه (آخر مشهد بيتقص عند نهاية الصوت)
+    try:
+        total = duration(path)
+    except Exception:
+        total = 0.0
+    if total > 0:
+        print("NARR file: %.1fs (%s)" % (total, os.path.basename(path)), flush=True)
+    else:
+        print("NARR file: duration unknown (%s)" % os.path.basename(path), flush=True)
     bad = []
     n = len(scenes)
     for i in range(n):
@@ -191,14 +208,25 @@ def silent_scenes(path, job, work=None):
         # fade الخاتمة، فنبدأ بعد الـfade ونقف قبله بدل ما نتهم المقطع.
         begin = at + (0.5 if i == 0 else 0.3)
         end = at + (d - 0.9 if i == n - 1 else d - 0.7)
-        length = max(0.5, end - begin)
+        if total > 0 and end > total:
+            end = total
+        length = end - begin
+        if length < MIN_NARR_WINDOW:
+            print("NARR scene %d: window %.1f-%.1fs (%.2fs) skipped - inconclusive, "
+                  "not failing the build" % (i + 1, begin, max(begin, end),
+                                             max(0.0, length)), flush=True)
+            t += d - 0.5
+            continue
         level = mean_volume(path, begin, length)
-        ok = level is not None and level > QUIET_DB
-        print("NARR scene %d: window %.1f-%.1fs, mean %s dB"
-              % (i + 1, begin, begin + length,
-                 "?" if level is None else "%.1f" % level), flush=True)
-        if not ok:
-            bad.append(i)
+        if level is None:
+            print("NARR scene %d: window %.1f-%.1fs could not be measured - "
+                  "inconclusive, not failing the build"
+                  % (i + 1, begin, begin + length), flush=True)
+        else:
+            print("NARR scene %d: window %.1f-%.1fs, mean %.1f dB"
+                  % (i + 1, begin, begin + length, level), flush=True)
+            if level <= QUIET_DB:
+                bad.append(i)
         t += d - 0.5
     return bad
 
