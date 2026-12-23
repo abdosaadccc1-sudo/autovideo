@@ -68,7 +68,7 @@ jobs:
           fi
           jq --arg p "$PRIVACY" '.privacy=$p' config.json > c.json && mv c.json config.json
           jq '.image_fallback="crop"' config.json > c.json && mv c.json config.json
-          jq '.voice="ar-SA-HamedNeural" | .voice_rate="-8%" | .voice_wpm=99' config.json > c.json && mv c.json config.json
+          jq '.voice="ar-SA-HamedNeural" | .voice_rate="-8%" | .voice_wpm=109 | .words_per_scene=16' config.json > c.json && mv c.json config.json
           printf '{"mode":"auto","topic":"","scenes":10,"minutes":3.5,"save_local":false,"upload_yt":%s,"upload_facebook":%s,"upload_tiktok":false,"upload_instagram":false}' "$PUBLISH" "$PUBLISH" > custom_settings.json
           python -c "import json;json.load(open('config.json'));json.load(open('custom_settings.json'));print('config ok')"
 
