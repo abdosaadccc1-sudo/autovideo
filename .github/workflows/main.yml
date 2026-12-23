@@ -82,6 +82,17 @@ jobs:
           printf '{"mode":"auto","topic":"","scenes":10,"minutes":3.5,"save_local":false,"upload_yt":%s,"upload_facebook":%s,"upload_tiktok":false,"upload_instagram":false}' "$PUBLISH" "$PUBLISH" > custom_settings.json
           python -c "import json;json.load(open('config.json'));json.load(open('custom_settings.json'));print('config ok')"
 
+      # مفتاح واحد يتغيّر بسرّ واحد: الأسرار الفاضية مابتغيّرش حاجة
+      - name: Credential overrides
+        env:
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+        run: python -m autovideo.ci_config
+
       - name: tests
         run: python -m unittest discover -s tests
 
