@@ -8,7 +8,7 @@ import re
 
 import requests
 
-from autovideo import config
+from autovideo import config, errors
 from autovideo.errors import PermanentError, QuotaStop
 from autovideo.script import religious
 
@@ -77,6 +77,7 @@ def _run_attempts(name, cfg, call, check, log=print, soft_check=None):
             res = call()
         except QuotaStop:
             # الكوتة خلصت: مفيش إعادة ولا محاولة تانية، بنكمل بالنص اللي دخل المدقق.
+            errors.note_quota()
             why = "Gemini quota exhausted (429)"
             log("QUOTA: %s skipped, continuing with the unchecked text" % name, flush=True)
             return None, why
@@ -427,7 +428,13 @@ def shrink_guard(data, before, cfg=None):
             "التدقيق شال %.0f%% من الكلام (%d -> %d كلمة)، والحد %.0f%% - البناء وقف"
             % (shrink * 100, before, after, limit * 100))
     data["fact_check_shrink"] = round(shrink, 4)
-    if shrink >= 0.02:
+    dropped = (data or {}).get("religious_dropped") or []
+    if shrink >= 0.02 and dropped:
+        # النقص هنا مش من التدقيق: الحارس الشرعي أسقط مشهد، والنص نفسه ما اتغيرش
+        print("Fact-check: net -%.0f%% (%d -> %d words) - %d scene(s) dropped by the "
+              "religious guard, no scene text changed"
+              % (shrink * 100, before, after, len(dropped)), flush=True)
+    elif shrink >= 0.02:
         print("Fact-check: text shrank %.0f%% (%d -> %d words), limit %.0f%%"
               % (shrink * 100, before, after, limit * 100), flush=True)
     if (data or {}).get("fact_check_skipped"):
