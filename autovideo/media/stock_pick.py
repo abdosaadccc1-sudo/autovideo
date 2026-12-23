@@ -5,6 +5,8 @@ config.json؛ غير كده صور AI هي المسار الأساسي.
 """
 import base64, json, os, re, threading, requests
 
+from autovideo.media import depiction
+
 STOP = {"the", "and", "with", "from", "that", "this", "ancient", "old", "view", "scene",
         "shot", "video", "footage", "aerial", "close", "background"}
 
@@ -270,6 +272,9 @@ def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print,
     if not key or not query:
         return None
     used_ids = _load_used(used)
+    # اسم النبي/الصحابي مايدخلش استعلام بحث، حتى في استعلامات الموضوع
+    topic_en = depiction.strip_names(topic_en)
+    query = depiction.strip_names(query) or depiction.safe_query({"search_query": ""})
     scene_words = _words(query)
     subject = _words(topic_en)
     queries = _simpler_queries(query, topic_en)
@@ -464,6 +469,7 @@ def _pick_nasa(cfg, model, work, topic_en, query, out_path, log=print,
 def pick_video(cfg, model, work, topic_en, query, out_path, log=print,
                asset_callback=None, used=None, min_secs=0.0, max_checks=3, scene=None,
                index=None):
+    query = depiction.strip_names(query)
     res = _pick_pixabay(cfg, model, work, topic_en, query, out_path, log,
                         asset_callback, used=used, min_secs=min_secs,
                         max_checks=max_checks, index=index, scene=scene)
