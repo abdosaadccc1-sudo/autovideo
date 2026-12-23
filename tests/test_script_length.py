@@ -117,7 +117,7 @@ class HeadroomTests(unittest.TestCase):
         logs = []
         writer.enforce_length(script(words_each=50, n=2), 1, 2, 50,
                               gemini_fn=lambda p: {}, cfg={}, log=logs.append)
-        self.assertTrue(any("target 133 (100 for the duration + 25% fact-check headroom)" in m
+        self.assertTrue(any("target 105 (100 for the duration + 5% fact-check headroom)" in m
                             for m in logs), logs)
 
     def test_headroom_is_configurable(self):
@@ -322,17 +322,53 @@ class YieldSummaryTests(unittest.TestCase):
 
     def test_summary_line_reports_words_and_models(self):
         writer.reset_stats()
-        d = script(words_each=50, n=2)
+        d = script(words_each=20, n=2)
         logs = []
 
         def gem(p):
             writer._note_model("gemini-3.6-flash")
-            return longer(80)
+            # 45 كلمة: جوّه سقف النمو (المشهد 20 كلمة والطلب 32، فالحد 48)
+            return longer(45)
 
         writer.enforce_length(d, 1, 2, 50, gemini_fn=gem, cfg={}, log=logs.append)
         lines = [m for m in logs if m.startswith("SCRIPT YIELD")]
         self.assertEqual(len(lines), 1)
-        self.assertIn("100 words written", lines[0])
-        self.assertIn("160 after expansion", lines[0])
+        self.assertIn("40 words written", lines[0])
+        self.assertIn("90 after expansion", lines[0])
         self.assertIn("gemini-3.6-flash", lines[0])
         self.assertIn("failed call", lines[0])
+
+class GrowthCapTests(unittest.TestCase):
+    """التوسيع بيطوّل المشهد، مش يضاعفه: سقف script_expand_max_growth."""
+
+    def test_scene_growing_more_than_half_is_rejected(self):
+        d = script(words_each=10, n=2)
+        logs = []
+        big = {"scenes": [{"i": i, "narration": " ".join(["كلمة"] * 40)}
+                          for i in range(2)]}
+        ok = writer.expand_script(d, 40, 2, gemini_fn=lambda p: big, cfg={},
+                                  log=logs.append)
+        self.assertFalse(ok)
+        self.assertTrue(any("grew 10 -> 40 words (limit" in m for m in logs), logs)
+        self.assertEqual(len(d["scenes"][0]["narration"].split()), 10)
+
+    def test_growth_within_the_limit_is_accepted(self):
+        d = script(words_each=10, n=2)
+        ok_text = " ".join(["كلمة"] * 25)
+        ok = writer.expand_script(d, 40, 2, cfg={}, log=lambda m: None,
+                                  gemini_fn=lambda p: {"scenes": [
+                                      {"i": 0, "narration": ok_text},
+                                      {"i": 1, "narration": ok_text}]})
+        self.assertTrue(ok)
+        self.assertEqual(len(d["scenes"][0]["narration"].split()), 25)
+
+    def test_the_limit_is_configurable(self):
+        d = script(words_each=10, n=2)
+        logs = []
+        ok_text = " ".join(["كلمة"] * 25)
+        ok = writer.expand_script(d, 40, 2, log=logs.append,
+                                  cfg={"script_expand_max_growth": 1.0},
+                                  gemini_fn=lambda p: {"scenes": [
+                                      {"i": 0, "narration": ok_text},
+                                      {"i": 1, "narration": ok_text}]})
+        self.assertTrue(ok)
