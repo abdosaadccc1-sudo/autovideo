@@ -28,6 +28,20 @@ IMAGE_STYLES = [
     'moody cinematic photography, desaturated earthy tones, volumetric light, film grain, wide angle',
     'high contrast cinematic photography, deep shadows, muted blue palette, realistic, sharp focus']
 
+# ستايل واحد لكل الصور. قبل كده كل فيديو كان بياخد ستايل عشوائي من اللي فوق،
+# فالصور في نفس الفيديو تطلع بمزاج وإضاءة مختلفة وتبان «مولّدة». الستايل هنا
+# وثائقي قصير عشان الموديلات المجانية ما تتوهش في وصف طويل.
+DEFAULT_IMAGE_STYLE = ("documentary photograph, cinematic natural light, "
+                       "muted warm palette, consistent color grade, 35mm lens")
+
+# قواعد ثابتة بتتضاف بعد قص الوصف، فمستحيل تتقطع بالقصر: من غيرها الصورة
+# بتطلع فيها وجوه أو كتابة، وحارس الدقة الشرعية بيعتمد على إن محدش بيتصوّر.
+HARD_RULES = ("no text", "no watermark", "no faces, no close-up people, crowds only as distant silhouettes seen from behind", "no modern objects")
+
+# أقصى طول لوصف المشهد اللي الموديل بيكتبه (image_prompt_max): الوصف الطويل
+# بيخلي الموديلات المجانية تسيب الموضوع الأساسي وتضيع في التفاصيل.
+PROMPT_MAX_CHARS = 200
+
 SHOT_SUFFIX = ["", ", wide establishing shot", ", close-up detail",
                ", different angle, dramatic lighting", ", low angle shot",
                ", aerial view", ", macro detail, shallow depth of field",
@@ -75,19 +89,47 @@ def _cover(im, vw, vh):
 
 def style_for(job_style=None, cfg=None):
     cfg = config.CFG if cfg is None else cfg
-    return job_style or cfg.get("image_style") or IMAGE_STYLES[0]
+    # image_style في الإعدادات بيكسب على ستايل المهمة: المطلوب شكل واحد ثابت
+    # لكل المشاهد وكل الفيديوهات، مش اختيار عشوائي لكل واحدة.
+    return (str(cfg.get("image_style") or "").strip()
+            or job_style or DEFAULT_IMAGE_STYLE)
 
 
-def prompt_for(scene, style, anchor=None):
-    """البرومبت النهائي: مرساة الموضوع + وصف المشهد + الستايل.
+def _cap(text, limit):
+    """يقص الوصف على حد الكلمات من غير ما يقطع كلمة. بيرجع (النص، اتقص؟)."""
+    if limit <= 0 or len(text) <= limit:
+        return text, False
+    cut = text[:limit]
+    if " " in cut:
+        cut = cut[:cut.rfind(" ")]
+    return cut.rstrip(" ,.;:-"), True
+
+
+def prompt_for(scene, style, anchor=None, cfg=None):
+    """البرومبت النهائي: مرساة الموضوع + وصف المشهد + ستايل واحد + قواعد ثابتة.
 
     المرساة بتمنع الصورة إنها تروح لمنطقة أو مناخ تاني غير اللي في التعليق.
+    الوصف بيتقص على image_prompt_max، والقواعد الثابتة (مفيش نص ولا وجوه)
+    بتتضاف بعده عشان تفضل موجودة مهما كان الوصف طويل.
     """
-    base = str(scene.get("image_prompt") or "")
+    cfg = config.CFG if cfg is None else cfg
+    try:
+        limit = int(cfg.get("image_prompt_max", PROMPT_MAX_CHARS))
+    except (TypeError, ValueError):
+        limit = PROMPT_MAX_CHARS
+    raw = " ".join(str(scene.get("image_prompt") or "").split())
+    base, cut = _cap(raw, limit)
+    if cut:
+        print("IMAGE prompt shortened: %d -> %d chars (image_prompt_max=%d)"
+              % (len(raw), len(base), limit), flush=True)
     if anchor:
         base = (anchor + ". " + base) if base else anchor
-    return (base + ", " + style
-            + ", photorealistic, highly detailed, no text, no watermark")
+    out = base
+    for piece in (str(style or ""),) + HARD_RULES:
+        piece = piece.strip()
+        if piece and piece.lower() not in out.lower():
+            out = (out + ", " + piece) if out else piece
+    return out
 
 
 def img_ok(path):
@@ -363,6 +405,8 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
         return "video"
 
     if cfg.get("ai_first", True):
+        print("IMAGE prompt scene %d: %s"
+              % (i + 1, prompt_for(scene, style, anchor, cfg)), flush=True)
         try:
             if ai_shots(i, scene, work, cfg, style, cf, anchor=anchor):
                 print("✅ Scene %d: AI shots (Cloudflare)" % (i + 1))
@@ -382,6 +426,8 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
         print("✅ Scene %d: using Unsplash image" % (i + 1))
         return _still(why)
     if not photo:
+        print("IMAGE prompt scene %d: %s"
+              % (i + 1, prompt_for(scene, style, anchor, cfg)), flush=True)
         try:
             ai_image(i, scene, work, cfg, style, cf)
         except Exception as e:
@@ -390,5 +436,4 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
             print("AI image failed, scene %d continues with stock video only: %s"
                   % (i + 1, repr(e)[:60]))
     return _still(why)
-
 
