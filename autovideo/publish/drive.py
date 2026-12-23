@@ -56,7 +56,7 @@ def upload_final(path, cfg=None, http=requests, log=print):
         with open(path, "rb") as f:
             r = http.post(UPLOAD_URL, params={"uploadType": "media"},
                           headers=dict(headers, **{"Content-Type": "video/mp4"}),
-                          data=f, timeout=(30, 1800))
+                          data=f, timeout=(15, 600))
     except requests.RequestException as e:
         raise DriveError("Drive upload request failed") from e
     if r.status_code not in (200, 201):
