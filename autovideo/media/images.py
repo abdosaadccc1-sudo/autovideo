@@ -13,6 +13,7 @@ media/ ما يعرفش حاجة عن باقي المشروع.
 import os
 import random
 import shutil
+import subprocess
 import time
 import urllib.parse
 from io import BytesIO
@@ -130,6 +131,107 @@ def prompt_for(scene, style, anchor=None, cfg=None):
         if piece and piece.lower() not in out.lower():
             out = (out + ", " + piece) if out else piece
     return out
+
+
+def _media_of(work, j):
+    """ميديا مشهد j: ("video", path) أو ("image", path) أو None."""
+    src = os.path.join(work, "%d_src.mp4" % j)
+    if os.path.exists(src) and os.path.getsize(src) > 10000:
+        return "video", src
+    for name in ("%d.jpg" % j, "%d_b.jpg" % j, "%d_c.jpg" % j):
+        p = os.path.join(work, name)
+        if os.path.exists(p) and os.path.getsize(p) > 5000:
+            return "image", p
+    return None
+
+
+def _neighbour(i, work, tries=1, wait=0.0):
+    """أقرب مشهد عنده ميديا: اللي قبله الأول، وبعده لو المشهد الأول."""
+    order = list(range(i - 1, -1, -1)) + list(range(i + 1, i + 50))
+    for attempt in range(max(1, tries)):
+        for j in order:
+            got = _media_of(work, j)
+            if got:
+                return j, got
+        if attempt + 1 < max(1, tries) and wait > 0:
+            # المشاهد بتتنفذ بالتوازي، فممكن الجار لسه ما خلصش
+            time.sleep(wait)
+    return None, None
+
+
+def _frame_from_video(src, dst):
+    """فريم من مقطع ستوك كصورة، عشان إعادة الاستخدام تبقى لقطة تانية."""
+    try:
+        r = subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+                            "-ss", "40%", "-i", src, "-frames:v", "1", dst],
+                           capture_output=True, timeout=120)
+        return r.returncode == 0 and os.path.exists(dst) and os.path.getsize(dst) > 5000
+    except Exception as e:
+        print("reuse frame failed: %r" % (e,), flush=True)
+        return False
+
+
+def _variant_image(src, dst, cfg=None, seed=1):
+    """نسخة من صورة مشهد تاني بقص وتكبير مختلفين، عشان ماتبانش نفس اللقطة."""
+    try:
+        from PIL import Image
+        vw, vh = video_size(cfg or {})
+        with Image.open(src) as im:
+            im = im.convert("RGB")
+            w, h = im.size
+            cw, ch = int(w * 0.82), int(h * 0.82)
+            span_x, span_y = max(1, w - cw), max(1, h - ch)
+            dx = span_x // 2 + ((int(seed) % 3) - 1) * (span_x // 2)
+            dy = span_y // 2 + (int(seed) % 2) * (span_y // 2)
+            dx = max(0, min(span_x, dx))
+            dy = max(0, min(span_y, dy))
+            im = im.crop((dx, dy, dx + cw, dy + ch)).resize((vw, vh), Image.LANCZOS)
+            im.save(dst, format="JPEG", quality=90)
+        return True
+    except Exception as e:
+        print("reuse crop failed: %r" % (e,), flush=True)
+        return False
+
+
+def reuse_neighbour(i, work=None, cfg=None):
+    """مفيش ميديا للمشهد: نعيد استخدام ميديا مشهد جار بقص/حركة مختلفة.
+
+    المشهد الأول بياخد من اللي بعده. لو مفيش أي ميديا في الفيديو كله،
+    بترجع False والبناء بيوقف.
+    """
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    try:
+        wait = float(cfg.get("image_reuse_wait", 5) or 0)
+    except (TypeError, ValueError):
+        wait = 5.0
+    j, got = _neighbour(i, work, tries=3 if wait > 0 else 1, wait=wait)
+    if not got:
+        return False
+    kind, path = got
+    dst_jpg = os.path.join(work, "%d.jpg" % i)
+    if kind == "video":
+        # فريم من المقطع: لقطة تانية خالص مش نفس الفيديو بيتكرر
+        if _frame_from_video(path, dst_jpg) and img_ok(dst_jpg):
+            if _variant_image(dst_jpg, dst_jpg, cfg, seed=i + 1):
+                print("IMAGE scene %d: no media of its own, reusing a frame from scene "
+                      "%d's clip (different crop)" % (i + 1, j + 1), flush=True)
+                return True
+        dst_src = os.path.join(work, "%d_src.mp4" % i)
+        try:
+            shutil.copyfile(path, dst_src)
+        except Exception as e:
+            print("IMAGE scene %d: reuse of scene %d's clip failed: %r"
+                  % (i + 1, j + 1, e), flush=True)
+            return False
+        print("IMAGE scene %d: no media of its own, reusing the clip from scene %d"
+              % (i + 1, j + 1), flush=True)
+        return True
+    if not _variant_image(path, dst_jpg, cfg, seed=i + 1):
+        return False
+    print("IMAGE scene %d: no media of its own, reusing the still from scene %d "
+          "(different crop)" % (i + 1, j + 1), flush=True)
+    return True
 
 
 def img_ok(path):
@@ -414,7 +516,13 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
                 return _still(why)
         except Exception as e:
             print("AI shots failed, falling back:", repr(e)[:80])
-        ai_image(i, scene, work, cfg, style, cf, anchor=anchor)
+        try:
+            ai_image(i, scene, work, cfg, style, cf, anchor=anchor)
+        except Exception:
+            # آخر حل مش مزود: ميديا مشهد جار بقص/حركة مختلفة
+            if not reuse_neighbour(i, work, cfg):
+                raise
+            return _still("reused a neighbour's media")
         return _still(why)
 
     photo = None
@@ -432,6 +540,8 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
         try:
             ai_image(i, scene, work, cfg, style, cf)
         except Exception as e:
+            if not vid and reuse_neighbour(i, work, cfg):
+                return _still("reused a neighbour's media")
             if not vid:
                 raise
             print("AI image failed, scene %d continues with stock video only: %s"
