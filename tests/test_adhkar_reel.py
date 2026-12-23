@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """adhkar/reel.py و reel_video.py: رسم الصورة وتجميع الريل."""
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -136,6 +138,36 @@ class BuildReelTests(unittest.TestCase):
                                   image_fn=image_fn)
         self.assertEqual(r["audio_source"], "category")
         self.assertIn("/a.mp3", fetched["url"])
+
+    def test_category_one_falls_back_when_the_local_file_is_missing(self):
+        # custom_audio.mp3 مش في الريبو: كان التصنيف 1 بيفشل على runner
+        fetched = {}
+
+        class FakeResp:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self): return b"ID3" + b"\x00" * 30000
+
+        def opener(url):
+            fetched["url"] = url
+            return FakeResp()
+
+        def image_fn(category, text, count, path):
+            Path(path).write_bytes(b"img")
+            return 2, 55
+        missing = os.path.join(self.tmp.name, "no-such-custom.mp3")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            r = reel_video.build_reel(1, dhikr_id=3, raw_path=self.raw,
+                                      outdir=os.path.join(self.tmp.name, "out"),
+                                      work_dir=os.path.join(self.tmp.name, "work"),
+                                      audio_default=missing, runner=self._runner,
+                                      opener=opener, image_fn=image_fn,
+                                      choose=lambda xs: xs[0])
+        self.assertNotEqual(r["audio_source"], "custom")
+        self.assertIn("/main", fetched["url"])
+        self.assertIn("custom_audio.mp3 not found - using the fetched recording", buf.getvalue())
+        self.assertIn("cat 1 dhikr 3", buf.getvalue())
 
     def test_unknown_dhikr_raises(self):
         with self.assertRaises(ValueError):

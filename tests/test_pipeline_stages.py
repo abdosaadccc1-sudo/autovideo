@@ -126,6 +126,11 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("workflow_dispatch", body)
         self.assertIn("--dry-run", body)
 
+    def test_the_default_adhkar_category_needs_nothing_local(self):
+        body = self._read("pipelines.yml")
+        self.assertIn('default: "2"', body)
+        self.assertNotIn('default: "1"', body)
+
     def test_the_full_build_workflow_is_untouched(self):
         body = self._read("scheduled-build.yml")
         self.assertIn("python -m autovideo.pipeline.build", body)

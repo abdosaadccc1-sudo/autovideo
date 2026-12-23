@@ -135,10 +135,28 @@ def build_reel(cat_index, dhikr_id=None, raw_path=None, outdir=None, work_dir=No
         raise ValueError("لا يوجد ذكر مطابق")
     item = choose(items)
 
-    audio, speed = audio_default or AUDIO_DEFAULT, "atempo=1.25"
+    custom = audio_default or AUDIO_DEFAULT
+    audio, speed = custom, "atempo=1.25"
     audio_source = "custom"
-    if cat_index != 1:
+    # التصنيف 1 كان بياخد ملف محلي ثابت (custom_audio.mp3) مش موجود في الريبو،
+    # فكان بيفشل على runner. لو الملف مش موجود: نفس مسار التنزيل المتحقق منه.
+    need_fetch = cat_index != 1
+    if cat_index == 1 and not os.path.isfile(custom):
+        print("ADHKAR: custom_audio.mp3 not found - using the fetched recording "
+              "for cat %d dhikr %s" % (cat_index, dhikr_id if dhikr_id is not None else "?"),
+              flush=True)
+        need_fetch = True
+    if need_fetch:
         src = item.get("audio") or cat.get("audio")
+        if not src and cat_index == 1:
+            # التصنيف 1 مالوش تسجيل خاص (كان معتمد على الملف المحلي): أول تصنيف
+            # عنده تسجيل، وبنسجّل السبب. باقي التصنيفات لسه بترمي زي الأول.
+            for other in data:
+                if other.get("audio"):
+                    src = other["audio"]
+                    print("ADHKAR: cat %d has no audio of its own - using the recording of %r"
+                          % (cat_index, other.get("category")), flush=True)
+                    break
         if not src:
             raise ValueError("مفيش تسجيل صوتي للنوع ده")
         audio_source = "dhikr" if item.get("audio") else "category"
