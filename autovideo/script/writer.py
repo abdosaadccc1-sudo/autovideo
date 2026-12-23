@@ -187,8 +187,8 @@ def _digits(text):
 def expand_script(data, target, scenes_count, gemini_fn=None, cfg=None, log=print):
     """يعمّق المشاهد اللي أقل من نصيبها من الكلمات، من غير أي معلومة جديدة.
 
-    بيرجع True لو اتغيّر نص. بيرفض أي مشهد بيزوّد رقم جديد (أسهل حاجة تتأكد
-    آليًا)، وأي مشهد ما طالش، وأي مشهد اتغيّر معناه.
+    كل محاولة بتسجّل نتيجتها: كام مشهد اتعرض، وكام اتقبل، وكام اترفض وليه،
+    أو خطأ النداء. محاولة ما غيّرتش حاجة بتتعاد مرة واحدة قبل ما تتحسب.
     """
     gemini_fn = gemini_fn or gemini
     scenes = (data or {}).get("scenes") or []
@@ -199,6 +199,7 @@ def expand_script(data, target, scenes_count, gemini_fn=None, cfg=None, log=prin
              for i, s in enumerate(scenes)
              if len(str(s.get("narration") or "").split()) < per * 0.9]
     if not short:
+        log("Script expansion: every scene is already at %d words, nothing to deepen" % per)
         return False
     items = [{"i": i, "words": per, "narration": text} for i, text in short]
     rules = religious.prompt_block(cfg)
@@ -212,40 +213,58 @@ def expand_script(data, target, scenes_count, gemini_fn=None, cfg=None, log=prin
         "المصادر أو التحقق أو جدال مع النفس. "
         'أعد JSON فقط بهذا الشكل: {"scenes": [{"i": 0, "narration": "..."}]}\n\n'
         + json.dumps({"scenes": items}, ensure_ascii=False))
-    try:
-        res = gemini_fn(prompt)
-    except (QuotaStop, PermanentError):
-        raise
-    except Exception as e:
-        log("Script expansion skipped: %r" % (e,))
-        return False
-    changed = 0
-    for item in (res.get("scenes") or []) if isinstance(res, dict) else []:
-        if not isinstance(item, dict):
-            continue
+    log("Script expansion: %d scene(s) offered, ~%d words each" % (len(short), per))
+    for try_no in (1, 2):          # محاولة + إعادة واحدة لو مفيش نتيجة
         try:
-            i = int(item.get("i"))
-        except (TypeError, ValueError):
+            res = gemini_fn(prompt)
+        except (QuotaStop, PermanentError):
+            raise
+        except Exception as e:
+            log("Script expansion attempt %d: model call failed: %r" % (try_no, e))
             continue
-        if i >= len(scenes):
-            continue
-        old = str(scenes[i].get("narration") or "")
-        new = str(item.get("narration") or "").strip()
-        if not new or len(new.split()) <= len(old.split()):
-            continue
-        if word_recall(old, new) < 0.6:
-            log("Script expansion rejected scene %d: meaning changed" % (i + 1))
-            continue
-        extra = _digits(new) - _digits(old)
-        if extra:
-            log("Script expansion rejected scene %d: new numbers %s"
-                % (i + 1, ",".join(sorted(extra))[:40]))
-            continue
-        scenes[i]["narration"] = new
-        changed += 1
-    if changed:
-        log("Script expansion: %d/%d scenes deepened" % (changed, len(short)))
-    return changed > 0
+        got = (res.get("scenes") or []) if isinstance(res, dict) else []
+        log("Script expansion attempt %d: model returned %d scene(s)" % (try_no, len(got)))
+        applied, rejected = 0, []
+        for item in got:
+            if not isinstance(item, dict):
+                rejected.append("item is not an object")
+                continue
+            try:
+                i = int(item.get("i"))
+            except (TypeError, ValueError):
+                rejected.append("missing scene index")
+                continue
+            if i >= len(scenes):
+                rejected.append("scene %d is out of range" % (i + 1))
+                continue
+            old = str(scenes[i].get("narration") or "")
+            new = str(item.get("narration") or "").strip()
+            if not new:
+                rejected.append("scene %d: empty text" % (i + 1))
+                continue
+            if len(new.split()) <= len(old.split()):
+                rejected.append("scene %d: not longer (%d -> %d words)"
+                                % (i + 1, len(old.split()), len(new.split())))
+                continue
+            recall = word_recall(old, new)
+            if recall < 0.6:
+                rejected.append("scene %d: word_recall %.2f" % (i + 1, recall))
+                continue
+            extra = _digits(new) - _digits(old)
+            if extra:
+                rejected.append("scene %d: new numbers %s"
+                                % (i + 1, ",".join(sorted(extra))[:20]))
+                continue
+            scenes[i]["narration"] = new
+            applied += 1
+        log("Script expansion attempt %d: applied %d, rejected %d%s"
+            % (try_no, applied, len(rejected),
+               (" (" + "; ".join(rejected[:4]) + ")") if rejected else ""))
+        if applied:
+            return True
+        log("Script expansion attempt %d changed nothing - retrying once" % try_no)
+    log("Script expansion: gave up after 2 tries, no scene changed")
+    return False
 
 
 def enforce_length(data, minutes, scenes_count, words, gemini_fn=None, cfg=None, log=print):
@@ -291,12 +310,17 @@ def enforce_length(data, minutes, scenes_count, words, gemini_fn=None, cfg=None,
         log("SCRIPT LENGTH: target %d (%d for the duration + %.0f%% fact-check headroom)"
             % (target, for_duration, head * 100))
     got = count_words(data)
+    n_scenes = len((data or {}).get("scenes") or [])
+    if n_scenes:
+        log("SCRIPT LENGTH: asked ~%d words per scene (%d scenes), got %d words (%.1f/scene)"
+            % (max(1, target // n_scenes), n_scenes, got, got / float(n_scenes)))
     log("SCRIPT LENGTH: %d words, target %d (attempt 0)" % (got, target))
     for attempt in range(1, max(0, attempts) + 1):
         if got >= target * share:
             return data
         if not expand_script(data, target, scenes_count, gemini_fn, cfg, log):
-            break
+            log("SCRIPT LENGTH: attempt %d produced no change" % attempt)
+            continue
         got = count_words(data)
         log("SCRIPT LENGTH: %d words, target %d (attempt %d)" % (got, target, attempt))
     if got < target * share:
