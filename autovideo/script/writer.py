@@ -30,6 +30,12 @@ DEFAULT_SHRINK_HEADROOM = 0.05
 # عشان الطلب الشرعي (18 -> 30) ما يترفضش.
 DEFAULT_MAX_GROWTH = 0.5
 
+# أرضية الكوتة: لو Gemini خلص كوتته (429) أثناء التوسيع، البناء بيكمل بالسكربت
+# اللي معاه بدل ما يضيع التشغيل كله. بس لو اللي معاه مش قادر يملأ النسبة دي من
+# المدة المطلوبة، الفيديو بيطلع ناقص بشكل واضح، فبنوقف برسالة صريحة بدل ما
+# نعمل فيديو مكسور. نفس مقياس fact_check_min_fill اللي مرحلة الطول بتستخدمه.
+DEFAULT_QUOTA_FILL = 0.80
+
 
 def _max_growth(cfg):
     try:
@@ -47,7 +53,7 @@ def _growth_limit(old_words, asked_words, growth):
 
 # آخر موديل نجح، والموديلات المستخدمة، وعدد النداءات اللي فشلت في التشغيل.
 # بيتصفر مع كل محاولة فرض طول، وبيتطبع في سطر ملخص في الآخر.
-_STATE = {"model": "", "models": [], "fails": 0}
+_STATE = {"model": "", "models": [], "fails": 0, "quota": 0}
 
 
 def last_model():
@@ -56,13 +62,14 @@ def last_model():
 
 def call_stats():
     return {"model": _STATE["model"], "models": list(_STATE["models"]),
-            "fails": _STATE["fails"]}
+            "fails": _STATE["fails"], "quota": _STATE.get("quota", 0)}
 
 
 def reset_stats():
     _STATE["model"] = ""
     _STATE["models"] = []
     _STATE["fails"] = 0
+    _STATE["quota"] = 0
 
 
 def _note_model(model):
@@ -75,12 +82,19 @@ class _ModelMissing(Exception):
     """الموديل نفسه مش موجود عند جوجل (404): نجرب اللي بعده مش نوقف التشغيل."""
 
 
+class _ModelQuota(Exception):
+    """الموديل ده خلصت كوتته (429): نجرب اللي بعده في gemini_fallbacks قبل ما نستسلم."""
+
+
 def gemini(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
     """نداء Gemini اللي بيرجع JSON. بيرمي QuotaStop / PermanentError / GeminiTransientError.
 
     خطأ مؤقت (5xx أو 408/425 أو قطع اتصال أو رد مش على الشكل) بيتعاد بعد مهلة
     قصيرة. 400/401/403 ومفتاح غلط بيفشلوا على طول من غير أي إعادة. لو موديل
-    خلص محاولاته بننتقل للموديل اللي بعده في gemini_fallbacks.
+    خلص محاولاته بننتقل للموديل اللي بعده في gemini_fallbacks. و429 كمان
+    بيدوّر على الموديل اللي بعده (محاولة واحدة لكل موديل) بدل ما يوقف التشغيل:
+    ممكن الكوتة تكون خلصت على موديل واحد بس. لو كل الموديلات ردت 429 بنرمي
+    QuotaStop، واللي فوق بيقرر يكمل بالسكربت اللي معاه.
     """
     cfg = config.CFG if cfg is None else cfg
     key = cfg.get("gemini_key")
@@ -95,6 +109,7 @@ def gemini(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
     attempts = len(RETRY_DELAYS) + 1
     last_error = None
     missing = []
+    quota = []
     for model in models:
         url = ("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent"
                % model)
@@ -106,7 +121,7 @@ def gemini(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
                 r = http.post(url, headers=headers, json=body, timeout=120)
                 status = r.status_code
                 if status == 429:
-                    raise QuotaStop("Gemini quota exhausted (429)")
+                    raise _ModelQuota("Gemini HTTP 429 for model %s" % model)
                 if status == 404:
                     raise _ModelMissing("Gemini HTTP 404 for model %s" % model)
                 if 400 <= status < 500 and status not in (408, 425):
@@ -128,6 +143,9 @@ def gemini(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
                 if not isinstance(result, (dict, list)):
                     raise ValueError("Gemini returned unexpected JSON")
                 _note_model(model)
+                if quota or missing:
+                    print("Gemini answered from model %s (after %s)"
+                          % (model, ", ".join(quota + missing)), flush=True)
                 return result
             except (QuotaStop, PermanentError):
                 raise
@@ -136,6 +154,15 @@ def gemini(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
                 missing.append(model)
                 print("Gemini model %s not available (HTTP 404), trying the next model"
                       % model, flush=True)
+                break
+            except _ModelQuota as e:
+                last_error = e
+                quota.append(model)
+                i = models.index(model)
+                nxt = models[i + 1] if i + 1 < len(models) else None
+                print("Gemini model %s out of quota (HTTP 429)%s"
+                      % (model, ", rotating to %s" % nxt if nxt else ", no model left"),
+                      flush=True)
                 break
             except Exception as e:
                 last_error = e
@@ -155,6 +182,8 @@ def gemini(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
                           flush=True)
 
     names = ", ".join(models)
+    if quota and len(quota) + len(missing) == len(models):
+        raise QuotaStop("Gemini quota exhausted (429) on %s" % ", ".join(quota))
     if missing and len(missing) == len(models):
         raise PermanentError("كل موديلات Gemini غير موجودة (%s): %s"
                              % (names, str(last_error)[:150]))
@@ -290,7 +319,13 @@ def expand_script(data, target, scenes_count, gemini_fn=None, cfg=None, log=prin
     for try_no in (1, 2):          # محاولة + إعادة واحدة لو مفيش نتيجة
         try:
             res = gemini_fn(prompt)
-        except (QuotaStop, PermanentError):
+        except QuotaStop:
+            # الكوتة خلصت: مفيش إعادة ومفيش محاولة تانية، بنكمل بالسكربت اللي معانا.
+            _STATE["quota"] = _STATE.get("quota", 0) + 1
+            log("QUOTA: expansion skipped, continuing with %d words (target %d)"
+                % (count_words(data), target))
+            return False
+        except PermanentError:
             raise
         except Exception as e:
             log("Script expansion attempt %d: model call failed: %r" % (try_no, e))
@@ -411,12 +446,30 @@ def enforce_length(data, minutes, scenes_count, words, gemini_fn=None, cfg=None,
             break
         if not expand_script(data, target, scenes_count, gemini_fn, cfg, log):
             log("SCRIPT LENGTH: attempt %d produced no change" % attempt)
+            if _STATE.get("quota"):
+                break            # الكوتة خلصت: مفيش محاولة تانية ولا إعادة
             continue
         got = count_words(data)
         log("SCRIPT LENGTH: %d words, target %d (attempt %d)" % (got, target, attempt))
     st = call_stats()
     log("SCRIPT YIELD: %d words written, %d after expansion, models %s, %d failed call(s)"
         % (first, got, ",".join(st["models"]) or "unknown", st["fails"]))
+    if _STATE.get("quota"):
+        # الكوتة خلصت في التوسيع: بنكمل بالسكربت الحالي، إلا لو قصير لدرجة إن
+        # الفيديو يطلع ناقص بشكل واضح - ساعتها بنوقف برسالة صريحة.
+        try:
+            floor = float(cfg.get("fact_check_min_fill", DEFAULT_QUOTA_FILL))
+        except (TypeError, ValueError):
+            floor = DEFAULT_QUOTA_FILL
+        need = int(round(for_duration * floor))
+        if got < need:
+            raise PermanentError(
+                "الكوتة خلصت والسكربت قصير جدا: %d كلمة، والمدة المطلوبة (%d) محتاجة "
+                "%d على الأقل (الحد الأدنى %.0f%%) - البناء وقف بدل ما يعمل فيديو ناقص"
+                % (got, for_duration, need, floor * 100))
+        log("QUOTA: continuing with the short script - %d words fill %.0f%% of the "
+            "%d words the duration needs (floor %.0f%%)"
+            % (got, got * 100.0 / max(1, for_duration), for_duration, floor * 100))
     if got < target * share:
         log("SCRIPT LENGTH: still short (%d of %d, %.0f%%) - the min-fill gate decides"
             % (got, target, got * 100.0 / max(1, target)))
@@ -515,7 +568,10 @@ def proofread(data, gemini_fn=None, cfg=None):
             if isinstance(v, str) and v.strip():
                 data[k] = v.strip()
         print("Proofread: %d/%d scenes" % (ok, len(orig)))
-    except (QuotaStop, PermanentError):
+    except QuotaStop:
+        # الكوتة خلصت: بنكمل بالنص زي ما هو، والتدقيق اللغوي مش بوابة نشر.
+        print("QUOTA: proofread skipped, continuing with the text as written", flush=True)
+    except PermanentError:
         raise
     except Exception as e:
         print("Proofread skipped:", repr(e)[:80])
