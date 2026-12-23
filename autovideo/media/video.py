@@ -23,6 +23,17 @@ def duration(path):
     return float(out.strip())
 
 
+def has_audio(path):
+    """فيه مسار صوت فعلي في الملف؟ ffprobe واحد، رخيص."""
+    try:
+        out = subprocess.check_output(
+            ["ffprobe", "-v", "error", "-select_streams", "a",
+             "-show_entries", "stream=index", "-of", "csv=p=0", path])
+        return bool(out.strip())          # bytes: b"" معناها مفيش مسار صوت
+    except Exception:
+        return False
+
+
 def duration_or_zero(path):
     """زي duration بس بترجع 0.0 بدل ما ترمي."""
     try:
