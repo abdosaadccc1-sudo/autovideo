@@ -201,7 +201,9 @@ def expand_script(data, target, scenes_count, gemini_fn=None, cfg=None, log=prin
     if not short:
         return False
     items = [{"i": i, "words": per, "narration": text} for i, text in short]
+    rules = religious.prompt_block(cfg)
     prompt = (
+        (rules + "\n\n" if rules else "") +
         "أنت كاتب سيناريو عربي. عندك مشاهد أقل من الطول المطلوب، والمطلوب تعميق "
         "اللي فيها بالفعل: تفاصيل وصفية من نفس المحتوى، جملة أوضح، صورة بلاغية من "
         "نفس النص. ممنوع تماما إضافة أي معلومة جديدة: ممنوع أسماء جديدة، أو أرقام "
@@ -315,7 +317,9 @@ def expand_scenes(scenes, targets, gemini_fn=None, cfg=None):
         return {}
     items = [{"i": int(i), "words": int(targets[i]),
               "narration": str(scenes[i] or "")} for i in sorted(targets)]
+    rules = religious.prompt_block(cfg)
     prompt = (
+        (rules + "\n\n" if rules else "") +
         "أنت كاتب سيناريو عربي. عندك مشاهد فيديو قصيرة عن نفس الموضوع، والمطلوب "
         "تطويل كل مشهد لعدد الكلمات المطلوب بنفس المعلومات بالظبط: زوّد تفاصيل "
         "وصفية وسياق من نفس الموضوع، وما تحذفش أي معلومة موجودة، وما تضيفش رقم "
