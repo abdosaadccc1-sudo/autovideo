@@ -12,7 +12,7 @@ from autovideo import config
 from autovideo import history
 from autovideo.errors import PermanentError
 from autovideo.media.images import IMAGE_STYLES
-from autovideo.script import factcheck, topics, writer
+from autovideo.script import factcheck, religious, topics, writer
 
 
 def delivery_policy(job, custom=None):
@@ -215,8 +215,12 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
     # الترتيب زي النسخة القديمة: مراجعة الحقائق، بعدها التدقيق اللغوي.
     data = factcheck.fact_check(data, gemini_fn or writer.gemini, cfg=cfg)
     data = writer.proofread(data, gemini_fn=gemini_fn, cfg=cfg)
+    # التدقيق اللغوي بيغيّر النص بعد الحارس، فلازم يتفحص تاني قبول التشكيل
+    religious.verify_or_raise(data, cfg=cfg, where="التدقيق اللغوي")
     if tashkeel_fn is not None:
         data = tashkeel_fn(data)
+        # النسخة المشكّلة هي اللي بتتقرا بصوت، فبتتفحص كمان
+        religious.verify_or_raise(data, cfg=cfg, where="التشكيل")
 
     scenes = [{"narration": s["narration"], "tts": s.get("tts", ""),
                "image_prompt": s["image_prompt"], "search_query": s.get("search_query", ""),
