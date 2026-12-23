@@ -14,7 +14,7 @@ import os
 import subprocess
 import sys
 
-from autovideo import config, notify
+from autovideo import childlog, config, notify
 from autovideo.pipeline import dryrun
 from autovideo.adhkar import library, publish as adhkar_publish
 from autovideo.publish import instagram
@@ -111,9 +111,13 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
 
     for dhikr in dhikr_list:
         print("\n▶️ جاري تجهيز الذكر رقم %s..." % dhikr)
-        runner([sys.executable, "-u", "-m", "autovideo.adhkar.reel_video",
-                "--cat", str(cat), "--dhikr", str(dhikr), "--out", out_dir],
-               cwd=config.BASE, check=True, capture_output=True, text=True)
+        # الخرج محبوس (capture_output)، فلو العملية فشلت لازم يتطبع هنا،
+        # وإلا السبب بيضيع واللوج بيقول "كود 1" وبس
+        childlog.run_checked(
+            [sys.executable, "-u", "-m", "autovideo.adhkar.reel_video",
+             "--cat", str(cat), "--dhikr", str(dhikr), "--out", out_dir],
+            label="reel_video cat %s dhikr %s" % (cat, dhikr),
+            log=log, runner=runner, cwd=config.BASE)
 
         latest_video = _latest_video(out_dir)
         if not latest_video:
