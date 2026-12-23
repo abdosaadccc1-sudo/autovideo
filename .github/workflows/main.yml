@@ -1,13 +1,13 @@
 name: autovideo
 
 on:
-  # schedule: [{cron: "0 6 * * *"}]        # ← 06:00 UTC كل يوم (شيل # للتفعيل)
+  schedule: [{cron: "0 6 * * *"}]          # 06:00 UTC كل يوم
   workflow_dispatch:
     inputs:
       publish:
         description: "true = انشر الفيديو، false = اعمله بس من غير نشر"
         required: true
-        default: "false"
+        default: "true"
       privacy:
         description: "ظهور الفيديو على يوتيوب"
         type: choice
@@ -62,7 +62,15 @@ jobs:
           python-version: "3.11"
 
       - name: install ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: |
+          if command -v ffmpeg >/dev/null 2>&1; then
+            echo "ffmpeg already on the runner: $(ffmpeg -version | head -1)"
+          else
+            echo "ffmpeg not found - installing"
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | head -1
 
       - name: install deps
         run: pip install requests pillow beautifulsoup4 lxml google-api-python-client google-auth-oauthlib edge-tts pyyaml
@@ -79,7 +87,7 @@ jobs:
       - name: write config
         env:
           CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
-          PUBLISH: ${{ inputs.publish }}
+          PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.publish }}
           PRIVACY: ${{ inputs.privacy }}
           DRIVE: ${{ inputs.drive }}
           SCENES: ${{ inputs.scenes }}
@@ -87,6 +95,8 @@ jobs:
           printf '%s' "$CONFIG_JSON" > config.json
           if [ "$PUBLISH" != "true" ]; then
             jq '.upload_youtube=false | .upload_facebook=false | .upload_tiktok=false | .upload_instagram=false' config.json > c.json && mv c.json config.json
+          else
+            jq '.upload_youtube=true' config.json > c.json && mv c.json config.json
           fi
           jq --arg p "$PRIVACY" '.privacy=$p' config.json > c.json && mv c.json config.json
           jq --arg d "${DRIVE:-false}" '.upload_drive=($d=="true")' config.json > c.json && mv c.json config.json
