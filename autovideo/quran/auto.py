@@ -14,7 +14,8 @@ from autovideo.quran import pick, schedule
 LOCK_FILE = os.path.join(config.BASE, ".quran_lock")
 
 
-def main(cfg_path=None, runner=subprocess.run, log=print, env=None, now=None):
+def main(cfg_path=None, runner=subprocess.run, log=print, env=None, now=None,
+         dry_run=False):
     lock = open(LOCK_FILE, "w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -49,11 +50,18 @@ def main(cfg_path=None, runner=subprocess.run, log=print, env=None, now=None):
 
     cmd = [sys.executable, "-u", "-m", "autovideo.quran.video", str(s), str(a), str(b), rec]
     src = day if any(k in day for k in ("fb", "yt", "tt")) else c
-    cmd += ["--" + k for k in ("fb", "yt", "tt", "ig") if src.get(k)]
-    if not src.get("save", True):
+    if dry_run:
+        # الفيديو يتعمل والنشر يتقفل: أعلام المنصات بتيجي من ملف الجدولة مش
+        # من config.json، فبنشيلها من سطر التشغيل
+        log("DRY RUN: publishing off")
         cmd.append("--nosave")
-    slot = env.get("AV_QSLOT")
-    if slot:
+        slot = env.get("AV_QSLOT")
+    else:
+        cmd += ["--" + k for k in ("fb", "yt", "tt", "ig") if src.get(k)]
+        if not src.get("save", True):
+            cmd.append("--nosave")
+        slot = env.get("AV_QSLOT")
+    if slot and not dry_run:
         cmd = ([x for x in cmd if x not in ("--fb", "--yt", "--tt", "--ig", "--nosave")]
                + ["--fb", "--yt", "--tt", "--ig", "--note", "--nosave"])
 
@@ -73,8 +81,9 @@ def main(cfg_path=None, runner=subprocess.run, log=print, env=None, now=None):
 
 
 def cli():
+    dry = "--dry-run" in sys.argv[1:]
     try:
-        return main()
+        return main(dry_run=dry)
     except Exception as e:
         print("فشل فيديو القرآن المجدول:", str(e)[:200], flush=True)
         try:
