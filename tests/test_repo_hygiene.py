@@ -15,7 +15,11 @@ import helpers  # noqa: F401
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIP_DIRS = {".git", "__pycache__", "work", "node_modules", ".venv", "venv"}
 STDLIB = set(getattr(sys, "stdlib_module_names", ()))
-DUP_RX = re.compile(r"\(\d+\)|\s-\s?[Cc]opy|_copy\b|\bcopy\s*\d")
+# علامة نسخة: "name (2)" أو "name copy" / "name_copy" / "name-copy".
+# العلامة لوحدها مش دليل: لازم يكون فيه ملف شقيق بنفس الاسم من غير العلامة
+# (auto_copy.sh مش نسخة من حاجة، لأن مفيش auto.sh).
+DUP_MARK_RX = re.compile(r"^(?P<base>.+?)\s*\(\d+\)$")
+COPY_MARK_RX = re.compile(r"^(?P<base>.+?)[ _-]+[Cc]opy$")
 
 
 def _walk():
@@ -37,8 +41,33 @@ class HygieneTests(unittest.TestCase):
         self.assertEqual(bad, [], "ملفات في جذر الريبو بتغطي موديولات قياسية: %s" % bad)
 
     def test_no_duplicate_file_names(self):
-        bad = [rel for rel in _walk() if DUP_RX.search(os.path.basename(rel))]
-        self.assertEqual(bad, [], "ملفات مكررة: %s" % bad)
+        bad = []
+        for base_dir, dirs, files in os.walk(ROOT):
+            dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]
+            names = set(files)
+            for f in files:
+                stem, ext = os.path.splitext(f)
+                m = DUP_MARK_RX.match(stem) or COPY_MARK_RX.match(stem)
+                if not m:
+                    continue
+                sibling = m.group("base").strip() + ext
+                if sibling in names:
+                    bad.append(os.path.relpath(os.path.join(base_dir, f), ROOT))
+        self.assertEqual(bad, [], "ملفات مكررة (فيها شقيق بنفس الاسم): %s" % bad)
+
+    def test_the_duplicate_check_still_catches_a_real_copy(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("report_views.py", "report_views (2).py", "auto_copy.sh"):
+                open(os.path.join(d, name), "w").close()
+            bad = []
+            names = set(os.listdir(d))
+            for f in names:
+                stem, ext = os.path.splitext(f)
+                m = DUP_MARK_RX.match(stem) or COPY_MARK_RX.match(stem)
+                if m and (m.group("base").strip() + ext) in names:
+                    bad.append(f)
+            self.assertEqual(sorted(bad), ["report_views (2).py"])
 
     def test_requirements_are_pinned(self):
         path = os.path.join(ROOT, "requirements.txt")
