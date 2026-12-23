@@ -5,13 +5,12 @@ thumb_bg_fn)، عشان الملف ده يفضل قابل للاختبار من 
 """
 import json
 import os
-import random
 import re
 
 from autovideo import config
 from autovideo import history
 from autovideo.errors import PermanentError
-from autovideo.media.images import IMAGE_STYLES
+from autovideo.media.images import style_for as image_style
 from autovideo.pipeline import length
 from autovideo.script import factcheck, religious, topics, writer
 
@@ -261,7 +260,9 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
         "topic_en": (re.search(r"\(([^)]+)\)", data["topic"]) or [None, ""])[1],
         "title": data["title"],
         "thumb_text": data.get("thumb_text", ""),
-        "sources": data.get("sources", []), "style": random.choice(IMAGE_STYLES),
+        # ستايل واحد لكل الصور بدل اختيار عشوائي لكل فيديو: العشوائية كانت
+        # بتخلي كل فيديو بمزاج مختلف، وده اللي كان بيبان «مولّد».
+        "sources": data.get("sources", []), "style": image_style(None, cfg),
         "description": data.get("description", ""), "tags": data.get("tags", []),
         "hashtags": data.get("hashtags", []),
         "chapters": [x.get("chapter", "") for x in data["scenes"]],
