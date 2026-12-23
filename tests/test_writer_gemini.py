@@ -172,6 +172,29 @@ class FallbackChainTests(unittest.TestCase):
         self.assertIn("m1", str(cm.exception))
         self.assertEqual(len(http.calls), 1)
 
+    def test_quota_on_the_first_model_rotates_to_the_fallback(self):
+        buf = io.StringIO()
+        http = FakeHTTP(Resp(429, text="quota"), ok())
+        with contextlib.redirect_stdout(buf):
+            result = writer.gemini("p", self.CFG2, http, lambda s: None)
+        self.assertEqual(result["topic"], "موضوع")
+        self.assertEqual([model_of(u) for u in http.calls], ["m1", "m2"])
+        self.assertIn("out of quota", buf.getvalue())
+        self.assertIn("answered from model m2", buf.getvalue())
+
+    def test_quota_on_every_model_raises_quota_stop(self):
+        http = FakeHTTP(Resp(429, text="quota"), Resp(429, text="quota"))
+        with self.assertRaises(QuotaStop) as cm:
+            writer.gemini("p", self.CFG2, http, lambda s: None)
+        self.assertIn("m1", str(cm.exception))
+        self.assertIn("m2", str(cm.exception))
+        self.assertEqual(len(http.calls), 2)      # محاولة واحدة لكل موديل، مفيش إعادة
+
+    def test_quota_after_a_missing_model_still_raises_quota_stop(self):
+        http = FakeHTTP(Resp(404, text="not found"), Resp(429, text="quota"))
+        with self.assertRaises(QuotaStop):
+            writer.gemini("p", self.CFG2, http, lambda s: None)
+
     def test_a_permanent_error_on_the_first_model_does_not_fall_through(self):
         http = FakeHTTP(Resp(403, text="forbidden"), ok())
         with self.assertRaises(PermanentError):
