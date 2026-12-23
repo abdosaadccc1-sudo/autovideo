@@ -455,6 +455,39 @@ class OvershootTests(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertIn("pass skipped", out.getvalue())
 
+    def test_six_percent_over_continues_and_says_so(self):
+        # 3:43 لفيديو مطلوب 3:30 مش عيب: 106% بتكمل
+        job = self._job(74.3, requested=210.0)      # 222.9 مقابل 210 = 106%
+        calls = []
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            grew = length.enforce(job, self.work, 210.0, {},
+                                  gemini_fn=lambda p: calls.append(p) or {})
+        self.assertFalse(grew)
+        self.assertEqual(calls, [], "مافيش توسيع")
+        text = out.getvalue()
+        self.assertIn("LENGTH over:", text)
+        self.assertIn("within the 10% tolerance, continuing", text)
+
+    def test_fifteen_percent_over_still_stops(self):
+        job = self._job(80.5, requested=210.0)      # 241.5 مقابل 210 = 115%
+        calls = []
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            with self.assertRaises(PermanentError):
+                length.enforce(job, self.work, 210.0, {},
+                               gemini_fn=lambda p: calls.append(p) or {})
+        self.assertEqual(calls, [])
+        self.assertIn("LENGTH over:", out.getvalue())
+
+    def test_the_over_tolerance_is_configurable(self):
+        # بتفاوت 2% الـ106% بقت فوق السماح (بس لسه تحت السقف الصارم 115%)
+        job = self._job(74.3, requested=210.0)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            length.enforce(job, self.work, 210.0, {"length_over_tolerance": 0.02},
+                           gemini_fn=lambda p: {})
+        text = out.getvalue()
+        self.assertIn("over the 2% tolerance", text)
+        self.assertNotIn("within the 10% tolerance, continuing", text)
+
     def test_expansion_is_trimmed_to_stay_under_the_ceiling(self):
         # 3 مشاهد × 2 ثانية = 6 ثواني، وكل مشهد بيتطوّل +4.2 ثانية تقديري
         # والسقف 15: مشهدين يدخلوا (14.4) والتالت يتقص
