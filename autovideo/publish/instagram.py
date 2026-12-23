@@ -193,6 +193,39 @@ def _fix(path):
         return path
 
 
+# ---------- حساب إنستجرام من الصفحة ----------
+
+def resolve_ig_user_id(cfg, http=requests, log=print):
+    """(حساب إنستجرام، مصدره): من الصفحة وقت النشر، وإلا ig_user_id المثبّت.
+
+    الحساب المرتبط بالصفحة هو المصدر: ربط حساب جديد على الصفحة يكفي، من غير
+    أي تعديل في الإعدادات. ig_user_id في config.json بيفضل شغال كتثبيت يدوي.
+    """
+    pinned = str(config.ig_user_id(cfg) or "").strip()
+    if pinned:
+        log("Instagram account: %s (pinned in config)" % pinned)
+        return pinned, "pinned"
+    page_id = str(config.page_id(cfg) or "").strip()
+    token = str(config.page_token(cfg) or "").strip()
+    if not page_id or not token:
+        return "", "no page id or page token"
+    graph = "https://graph.facebook.com/" + config.ig_api_version(cfg)
+    try:
+        r = http.get(graph + "/" + quote(str(page_id), safe=""),
+                     params={"fields": "instagram_business_account",
+                             "access_token": token},
+                     timeout=20)
+        data = r.json() if hasattr(r, "json") else {}
+    except Exception as e:
+        log("Instagram account lookup failed: %s" % (repr(e)[:120],))
+        return "", "account lookup failed"
+    account = str(((data or {}).get("instagram_business_account") or {}).get("id") or "")
+    if account:
+        log("Instagram account: %s (linked to page %s)" % (account, page_id))
+        return account, "page"
+    return "", "no Instagram account linked to the page"
+
+
 # ---------- المسار الكامل للريل ----------
 
 def deliver(job, final_path, state, cfg, save_callback=None, http=requests,
@@ -213,9 +246,12 @@ def deliver(job, final_path, state, cfg, save_callback=None, http=requests,
     if not os.path.isfile(final_path):
         raise InstagramUploadError("Final video file is missing")
 
-    ig_user_id = config.ig_user_id(cfg)
+    ig_user_id, ig_source = resolve_ig_user_id(cfg, http=http)
     ig_token = config.page_token(cfg)
-    if not ig_user_id or not ig_token:
+    if not ig_user_id:
+        # مش خطأ: الصفحة نفسها ملهاش حساب مرتبط، فبنعديها برسالة واضحة
+        raise InstagramSkipped("Instagram skipped: %s" % ig_source)
+    if not ig_token:
         raise InstagramUploadError("Instagram account settings are incomplete")
 
     # فيديو أطول من الحد: بنتخطاه قبل أي طلب. لو مقدرناش نقيس الطول بنكمّل عادي.
@@ -467,9 +503,11 @@ def _auto_cap(cfg):
 
 def publish_instagram_story(job, final_path, cfg, http=requests):
     """نشر الفيديو كقصة على إنستجرام"""
-    ig_user_id = config.ig_user_id(cfg)
+    ig_user_id, why = resolve_ig_user_id(cfg, http=http)
     ig_token = config.page_token(cfg)
     if not ig_user_id or not ig_token:
+        print("تخطي ستوري إنستجرام: %s" % (why or "بيانات الحساب غير موجودة"),
+              flush=True)
         return None
 
     graph = "https://graph.facebook.com/" + config.ig_api_version(cfg)
@@ -519,9 +557,11 @@ def publish_instagram_story(job, final_path, cfg, http=requests):
 
 def upload_instagram_reel(job, final_path, cfg, http=requests):
     """نشر الفيديو كـ Reel على إنستجرام باستخدام الرفع المباشر"""
-    ig_user_id = config.ig_user_id(cfg)
+    ig_user_id, why = resolve_ig_user_id(cfg, http=http)
     ig_token = config.page_token(cfg)
     if not ig_user_id or not ig_token:
+        print("تخطي ريل إنستجرام: %s" % (why or "بيانات الحساب غير موجودة"),
+              flush=True)
         return None
 
     graph = "https://graph.facebook.com/" + config.ig_api_version(cfg)
@@ -585,10 +625,10 @@ publish_instagram_story = _wrap_trim(publish_instagram_story)
 def upload_instagram_photo(job, image_path, st=None, save_callback=None, cfg=None):
     """يرفع صورة على إنستجرام كبوست (يحتاج رابط عام مؤقت)."""
     cfg = config.CFG if cfg is None else cfg
-    ig_user_id = config.ig_user_id(cfg)
+    ig_user_id, why = resolve_ig_user_id(cfg)
     ig_token = config.page_token(cfg)
     if not ig_user_id or not ig_token:
-        print("تخطي صورة إنستجرام: بيانات الحساب غير موجودة")
+        print("تخطي صورة إنستجرام: %s" % (why or "بيانات الحساب غير موجودة"))
         return None
 
     # 1. نرفع الصورة على استضافة مؤقتة (محاولات + احتياطي)
