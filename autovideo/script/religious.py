@@ -28,6 +28,7 @@ import re
 
 from autovideo import config, errors
 from autovideo.errors import PermanentError
+from autovideo.script import quran_corpus
 
 RULES = (
     "قواعد الدقة الشرعية (إلزامية، وتقدّم على أي تعليمات تانية في الشكل):\n"
@@ -144,18 +145,38 @@ def verse_ref_ok(sentence):
     return True, "surah %d ayah %d" % (sura, aya)
 
 
+def verse_mismatch(sentence, corpus=None):
+    """سبب إن الاقتباس مش مطابق للآية اللي في المصحف، أو "" لو مطابق أو مفيش نص.
+
+    من غير نص موثوق بترجع "": الرفض في الحالة دي مسؤولية verse_wording_ok
+    (fail-closed)، والدالة دي بتتكلم بس لما يكون معانا نص نحكم بيه.
+    """
+    corpus = corpus if corpus is not None else quran_corpus.load()
+    if corpus is None:
+        return ""
+    ref = verse_ref(sentence)
+    if not ref:
+        return ""
+    sura, aya = ref
+    if not corpus.ayah(sura, aya):
+        return "السورة %d ملهاش آية %d" % (sura, aya)
+    if not corpus.has_text(sentence, sura, aya):
+        return "الاقتباس مش في %d:%d" % (sura, aya)
+    return ""
+
+
 def verse_wording_ok(sentence):
-    """اللفظ مطابق لنص الآية اللي عندنا؟ (ملف النص، ولو مش موجود = لأ)."""
-    corpus = _load_json(QURAN_TEXT_FILE)
-    if not corpus:
+    """اللفظ مطابق لنص الآية اللي عندنا؟ (كوربس متحقّق بالهاش، ولو مش متاح = لأ)."""
+    corpus = quran_corpus.load()
+    if corpus is None:
         return False, "no Quran text bundled to check the wording against"
     ref = verse_ref(sentence)
     if not ref:
         return False, "no readable surah/ayah reference"
-    text = corpus.get("%d:%d" % ref)
-    if not text:
-        return False, "ayah %d:%d is not in the bundled text" % ref
-    return _norm(text) in _norm(sentence), "wording does not match the bundled ayah"
+    why = verse_mismatch(sentence, corpus)
+    if why:
+        return False, why
+    return True, "wording matches %d:%d" % ref
 
 
 def hadith_ok(sentence):
@@ -274,9 +295,14 @@ def _issue_kind(sentence):
         ok, why = verse_ref_ok(sentence)
         if not ok:
             return "verse", why
-        ok, why = verse_wording_ok(sentence)
-        if not ok:
-            return "verse_unverified", why
+        corpus = quran_corpus.load()
+        if corpus is None:
+            # مفيش نص موثوق: الحارس بيقفل، والمشهد بيتشال (قاعدة fix 3).
+            return "verse_unverified", (
+                "no Quran text bundled to check the wording against")
+        why = verse_mismatch(sentence, corpus)
+        if why:
+            return "verse", why
     if any(rx.search(sentence) for rx in _RULING_RX):
         return "ruling", "gives a ruling in a disputed matter"
     return None, ""

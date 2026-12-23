@@ -219,7 +219,9 @@ class ReuseTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.work = self.tmp.name
-        self.cfg = {"ai_first": True, "image_fallback": "none", "image_reuse_wait": 0}
+        # الاستدانة من مشهد جار اختيار صريح، فالاختبارات دي بتفتحه
+        self.cfg = {"ai_first": True, "image_fallback": "none", "image_reuse_wait": 0,
+                    "allow_media_reuse": True}
         self.scene = {"image_prompt": "a desert", "search_query": "desert"}
 
     def tearDown(self):
@@ -231,6 +233,14 @@ class ReuseTests(unittest.TestCase):
             kind = I.make_image(i, self.scene, work=self.work, cfg=self.cfg,
                                 providers={"cf_image": lambda prompt, path: False})
         return kind, buf.getvalue()
+
+    def test_reuse_is_off_by_default(self):
+        self.cfg = {"ai_first": True, "image_fallback": "none", "image_reuse_wait": 0}
+        make_jpg(os.path.join(self.work, "0.jpg"), size=(1280, 720))
+        with self.assertRaises(Exception):
+            self._run(1)
+        self.assertFalse(os.path.exists(os.path.join(self.work, "1.jpg")),
+                         "ممنوع استدانة صورة مشهد تاني من غير ما الطلب يبان")
 
     def test_scene_without_media_reuses_the_previous_still(self):
         src = make_jpg(os.path.join(self.work, "0.jpg"), size=(1280, 720))

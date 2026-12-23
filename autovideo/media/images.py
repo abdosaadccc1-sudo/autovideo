@@ -408,11 +408,19 @@ def _variant_image(src, dst, cfg=None, seed=1):
 def reuse_neighbour(i, work=None, cfg=None):
     """مفيش ميديا للمشهد: نعيد استخدام ميديا مشهد جار بقص/حركة مختلفة.
 
+    الاستدانة دي **اختيار صريح** (allow_media_reuse، مقفول افتراضيًا): مشهد من
+    غير صورة بيفشل البناء بصوت عالي، بدل ما ياخد ميديا مشهد تاني من غير ما حد
+    ياخد باله. لما تكون مفتوحة، اللوج بيقول مين استلف من مين.
+
     المشهد الأول بياخد من اللي بعده. لو مفيش أي ميديا في الفيديو كله،
     بترجع False والبناء بيوقف.
     """
     work = work or config.WORK
     cfg = config.CFG if cfg is None else cfg
+    if not cfg.get("allow_media_reuse", False):
+        print("IMAGE scene %d: no media and allow_media_reuse is off - failing "
+              "instead of borrowing another scene's media" % (i + 1), flush=True)
+        return False
     try:
         wait = float(cfg.get("image_reuse_wait", 5) or 0)
     except (TypeError, ValueError):

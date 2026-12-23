@@ -445,11 +445,16 @@ class BudgetTests(Base):
         self.assertEqual(lines, ["OPENROUTER BUDGET: used 12 of 50 free requests today"
                                  " (build start)"])
 
-    def test_a_nearly_empty_budget_is_called_out(self):
+    def test_the_warning_lands_at_80_percent_used(self):
         lines = []
         providers.log_budget(log=lines.append, cfg=CFG,
-                             http=self._http(self._Resp(47, 50)))
-        self.assertTrue(any("only 3 of 50" in x for x in lines), lines)
+                             http=self._http(self._Resp(40, 50)))
+        self.assertTrue(any("80%" in x and "10 left" in x for x in lines), lines)
+        # وقبل كده مفيش تحذير: بنتكلم وفيها لسه مساحة
+        lines = []
+        providers.log_budget(log=lines.append, cfg=CFG,
+                             http=self._http(self._Resp(39, 50)))
+        self.assertFalse(any("left" in x for x in lines), lines)
 
     def test_an_unknown_budget_is_not_an_error(self):
         lines = []

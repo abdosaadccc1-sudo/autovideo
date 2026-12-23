@@ -342,8 +342,8 @@ class BuildFailureTests(Harness):
         self.assertEqual(self.uploads, [], "ممنوع رفع فيديو ما اتعملش كامل")
         on_disk = self.saved_state()
         self.assertFalse(on_disk["job"].get("uploaded"))
-        self.assertNotIn("No space left", str(ctx.exception),
-                         "FINDING: سبب الفشل الحقيقي مش واصل للرسالة")
+        self.assertIn("No space left", str(ctx.exception),
+                      "الرسالة لازم تسمّي السبب الحقيقي")
 
     def test_one_scene_image_failing_does_not_publish_a_missing_frame(self):
         # المقطع الحقيقي بيتبني من صورة المشهد، فصورة ناقصة = مقطع ناقص = توقف

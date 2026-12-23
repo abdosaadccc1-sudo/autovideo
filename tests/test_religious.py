@@ -2,6 +2,7 @@
 """script/religious.py: حارس الدقة الشرعية."""
 import json
 import unittest
+from unittest import mock
 
 import helpers  # noqa: F401
 
@@ -331,7 +332,10 @@ class FailClosedTests(unittest.TestCase):
         self.assertIn("outside surah", issues[0]["why"])
 
     def test_a_real_reference_without_a_bundled_text_is_not_trusted(self):
-        issues = religious.issues_in_texts(["قال تعالى: ﴿إنا أعطيناك الكوثر﴾ سورة الكوثر 1."])
+        from autovideo.script import quran_corpus
+        with mock.patch.object(quran_corpus, "load", lambda *a, **k: None):
+            issues = religious.issues_in_texts(
+                ["قال تعالى: ﴿إنا أعطيناك الكوثر﴾ سورة الكوثر 1."])
         self.assertEqual(issues[0]["kind"], "verse_unverified")
         self.assertIn("no Quran text bundled", issues[0]["why"])
 

@@ -136,6 +136,9 @@ def _volumes(path):
             float(peak.group(1)) if peak else None)
 
 
+RESIDUAL_FAIL_SECS = 5.0    # الفارق اللي فوقه القياس مش مقبول
+
+
 def check_duration(path, job, cfg):
     """المدة مقابل الهدف (target_secs اللي بيتحسب من دقايق المهمة)."""
     d = _duration(path)
@@ -148,8 +151,18 @@ def check_duration(path, job, cfg):
         return True
     ratio = d / target if target else 0.0
     ok = 0.90 <= ratio <= 1.30
-    print("VERIFY duration: %.1fs vs target %.0fs (%+.1f%%) %s"
-          % (d, target, (ratio - 1) * 100, "OK" if ok else "FAIL"), flush=True)
+    residual = d - target
+    # فارق أكبر من 5 ثواني = فشل في القياس مش نجاح: التارجت اللي اتحسب مش
+    # مثبت، والتشغيل اللي جاي لازم يبدأ من تارجت حقيقي. بنقولها في اللوج
+    # وبترجع False عشان الفحص مايعديش بالسكوت.
+    if abs(residual) > RESIDUAL_FAIL_SECS:
+        print("VERIFY duration: %.1fs vs target %.0fs (%+.1fs residual) MEASUREMENT "
+              "FAILURE - the target is unproven (limit %.1fs)"
+              % (d, target, residual, RESIDUAL_FAIL_SECS), flush=True)
+        return False
+    print("VERIFY duration: %.1fs vs target %.0fs (%+.1f%%, %+.1fs residual) %s"
+          % (d, target, (ratio - 1) * 100, residual, "OK" if ok else "FAIL"),
+          flush=True)
     return ok
 
 

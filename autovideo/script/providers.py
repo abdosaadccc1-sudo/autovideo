@@ -348,8 +348,7 @@ def _next_model(models, model):
 
 
 KEY_URL = "https://openrouter.ai/api/v1/key"
-BUDGET_LOW_SHARE = 0.2      # أقل من 20% فاضل = نقولها في اللوج
-BUDGET_LOW_FLOOR = 5        # وأقل من 5 طلبات برضه
+BUDGET_WARN_USED_PCT = 80   # 80% من حصة اليوم مستهلكة = تحذير وفيها لسه مساحة
 
 
 def free_budget(cfg=None, http=requests):
@@ -388,10 +387,11 @@ def log_budget(log=print, cfg=None, http=requests, where=""):
     _say(log, "OPENROUTER BUDGET: used %d of %d free requests today%s"
          % (used, limit, " (%s)" % where if where else ""))
     left = limit - used
-    if limit and left <= max(BUDGET_LOW_FLOOR, int(limit * BUDGET_LOW_SHARE)):
-        _say(log, "OPENROUTER BUDGET: only %d of %d free requests left today - a run "
-             "that degrades to Gemini or a short script now is explainable"
-             % (max(0, left), limit))
+    # تحذير عند 80% مستهلك: بنقولها وفيها لسه مساحة نختار، مش بعد ما تخلص
+    if limit and used * 100 >= limit * BUDGET_WARN_USED_PCT:
+        _say(log, "OPENROUTER BUDGET: %d%% of today's free allowance used (%d of %d), "
+             "%d left - still room to choose; a run that degrades after this is "
+             "explainable" % (int(used * 100 / limit), used, limit, max(0, left)))
     return used, limit
 
 

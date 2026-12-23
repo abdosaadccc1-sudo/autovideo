@@ -606,7 +606,12 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
                         texts=[str(sc.get("tts") or sc.get("narration") or "")
                                for sc in job.get("scenes") or []],
                         secs=length.audio_total(job, work))
-        if measured and measured > 0 and abs(measured - float(job.get("target_secs") or 0)) > 0.5:
+        residual = abs(measured - float(job.get("target_secs") or 0)) if measured else 0.0
+        if measured and residual > verify.RESIDUAL_FAIL_SECS:
+            # التارجت مش مثبت: مانعيد ضبطه على القياس ده، والفحص نفسه هيفشل
+            print("PACE: target stays unproven (residual %.1fs > %.1fs) - not "
+                  "re-anchoring" % (residual, verify.RESIDUAL_FAIL_SECS), flush=True)
+        elif measured and measured > 0 and abs(measured - float(job.get("target_secs") or 0)) > 0.5:
             job["target_secs"] = measured
             _save(st)
     except Exception as e:
@@ -630,8 +635,11 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     # الفحص الصارم: كل مشهد لازم يكون له صورة وصوت ومقطع قبل الدمج
     missing = scenes.missing_scenes(job, work)
     if missing:
-        print("scenes incomplete before concat:", ",".join(missing))
-        raise RuntimeError("scenes incomplete: " + ",".join(missing))
+        causes = [v for v in (job.get("phase_errors") or {}).values() if v]
+        extra = (" - " + "; ".join(causes)) if causes else ""
+        print("scenes incomplete before concat: %s%s" % (",".join(missing), extra),
+              flush=True)
+        raise RuntimeError("scenes incomplete: " + ",".join(missing) + extra)
 
     if not job.get("final") or not os.path.isfile(final):
         _assert_clips(job, work)

@@ -26,6 +26,10 @@ def parallel_phase(job, phase_name, func, max_workers, st, save_fn):
           % (phase_name, todo[0] + 1, total, max_workers), flush=True)
     t0 = time.time()
     done_count = 0
+    # آخر سبب فشل لكل مرحلة: من غيره الخطأ الحقيقي (قرص مليان، TTS وقع) بيضيع
+    # والباني بيقول "scenes incomplete" بس.
+    errors = job.setdefault("phase_errors", {})
+    errors.pop(phase_name, None)
     try:
         with ThreadPoolExecutor(max_workers=max_workers) as ex:
             futures = {ex.submit(func, i): i for i in todo}
@@ -39,6 +43,8 @@ def parallel_phase(job, phase_name, func, max_workers, st, save_fn):
                     print("== STAGE DONE: %s scene %d/%d (%ds)"
                           % (phase_name, i + 1, total, int(time.time() - t0)), flush=True)
                 except Exception as e:
+                    errors[phase_name] = "scene %d: %s: %s" % (
+                        i + 1, type(e).__name__, str(e)[:160])
                     print(("  FAIL %s scene %d: %r" % (phase_name, i + 1, e))[:200], flush=True)
     except Exception as e:
         print(("Parallel phase %s failed: %r" % (phase_name, e))[:150], flush=True)
@@ -57,6 +63,11 @@ def missing_scenes(job, work):
     المشهد اللي جاله فيديو ستوك مالوش صورة، وكان بيتحسب ناقص "image" رغم إنه
     جاهز - وده كان بيوقف البناء على مشاهد سليمة. الميديا بتتحسب موجودة لو فيه
     صورة صالحة أو مقطع صالح، والقايمة بتقول "N:image" للوسيط الناقص.
+
+    تحذير: "فيه مقطع" هنا معناه "الميديا موجودة"، والفحص ده سليم بس لأن بناء
+    المقطع الحقيقي محتاج صورة المشهد. أي مسار جديد بيطلّع مقطع من غير صورة
+    (زي كليب من مشهد تاني) لازم يتحقق من الصورة بنفسه، وإلا الفحص هيعدّي
+    مشهد من غير صورة.
     """
     missing = []
     for i, sc in enumerate(job.get("scenes", [])):

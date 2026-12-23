@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import helpers  # noqa: F401
 
@@ -81,6 +82,26 @@ class VerifyRealVideoTests(unittest.TestCase):
             ok = verify.check_duration(self.final, self.job, CFG)
         self.assertFalse(ok)
         self.assertIn("FAIL", buf.getvalue())
+
+    def _check(self, target, measured=60.0):
+        self.job["target_secs"] = target
+        buf = io.StringIO()
+        with mock.patch.object(verify, "_duration", lambda p: measured), \
+                contextlib.redirect_stdout(buf):
+            ok = verify.check_duration(self.final, self.job, CFG)
+        return ok, buf.getvalue()
+
+    def test_a_residual_over_five_seconds_is_a_measurement_failure(self):
+        # 6 ثواني فرق على 60: النسبة 10% بتعدّي، لكن القياس مش مقبول
+        ok, out = self._check(54.0)
+        self.assertFalse(ok, "الفارق الكبير مايعديش كنجاح")
+        self.assertIn("MEASUREMENT FAILURE", out)
+        self.assertIn("unproven", out)
+
+    def test_a_residual_within_five_seconds_is_not_a_failure(self):
+        ok, out = self._check(56.0)
+        self.assertTrue(ok)
+        self.assertNotIn("MEASUREMENT FAILURE", out)
 
     def test_video_matching_the_measured_target_passes(self):
         d = V.duration(self.final)
