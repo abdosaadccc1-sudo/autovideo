@@ -5,6 +5,7 @@
 الاكتمال، الدمج، الحفظ المحلي، الرفع منصة منصة، الغلاف، ثم السجل.
 """
 import os
+import subprocess
 import sys
 import time
 
@@ -26,6 +27,57 @@ from autovideo.script import writer as writer_mod
 from autovideo.publish.instagram import cleanup_pending as ig_cleanup_pending
 from autovideo.publish.instagram import upload_instagram
 from autovideo.uncertain import resolve_uncertain
+
+
+def _reuse_missing_media(job, work, cfg):
+    """مشهد من غير أي ميديا: نعيد استخدام ميديا مشهد تاني بقص مختلف.
+
+    مزود الصور لما يقع (Pollinations 402 مثلاً) مشهد واحد بيوقف الفيديو كله.
+    بدل كده بناخد مقطع مشهد قريب ونقصه قص مختلف، والبناء بيكمل. لو مفيش أي
+    ميديا في الفيديو كله، بنسيب الفحص الصارم يوقف البناء زي الأول.
+    """
+    items = job.get("scenes") or []
+    n = len(items)
+
+    def _has(i):
+        return (bool(items[i].get("clip"))
+                and os.path.isfile(os.path.join(work, "%d.mp4" % i)))
+
+    if not any(_has(i) for i in range(n)):
+        return 0
+    try:
+        w, h = str(cfg.get("video_res") or "1920x1080").lower().split("x")
+        w, h = int(w), int(h)
+    except (TypeError, ValueError):
+        w, h = 1920, 1080
+    reused = 0
+    for i in range(n):
+        if _has(i):
+            continue
+        src = next((j for j in range(i - 1, -1, -1) if _has(j)), None)
+        if src is None:
+            src = next((j for j in range(i + 1, n) if _has(j)), None)
+        if src is None:
+            continue
+        dst = os.path.join(work, "%d.mp4" % i)
+        srcp = os.path.join(work, "%d.mp4" % src)
+        vf = ("crop=iw*0.86:ih*0.86:iw*0.07:ih*0.07,"
+              "scale=%d:%d,setsar=1" % (w, h))
+        cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", srcp,
+               "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+               "-pix_fmt", "yuv420p", "-an", dst]
+        try:
+            subprocess.run(cmd, check=True, timeout=600,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        except Exception as e:
+            print("IMAGE scene %d: reuse failed (%s)" % (i + 1, repr(e)[:80]),
+                  flush=True)
+            continue
+        items[i]["clip"] = True
+        reused += 1
+        print("IMAGE scene %d: no provider, reusing scene %d media with a different crop"
+              % (i + 1, src + 1), flush=True)
+    return reused
 
 
 STALE_JOB_HOURS = 6
@@ -283,6 +335,11 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
                                         fallback_fn=providers.get("ai_shots_fallback")),
         2, st, _save)
     print("All scenes processed")
+
+    # آخر حل للميديا: مشهد من غير صورة ولا مقطع بياخد ميديا مشهد تاني بقص مختلف،
+    # عشان مزود صور واقع مايوقفش الفيديو كله. البناء بيقف بس لو مفيش ميديا خالص.
+    if _reuse_missing_media(job, work, cfg):
+        _save(st)
 
     # الفحص الصارم: كل مشهد لازم يكون له صورة وصوت ومقطع قبل الدمج
     missing = scenes.missing_scenes(job, work)
