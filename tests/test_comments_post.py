@@ -121,6 +121,46 @@ class PostFromFileTests(unittest.TestCase):
         self.assertEqual(session.posts(), [])
         self.assertEqual(result.decisions[0].reason, "unverified")
 
+    def test_it_refuses_to_post_when_the_channel_cannot_be_resolved(self):
+        # من غير channel_id الفحص بيقول «محدش رد» والرد بيطلع مكرر
+        with mock.patch.object(
+            C, "youtube_auth_from_config",
+            lambda configuration, session: C.YoutubeAuth(access_token="t", channel_id=""),
+        ), mock.patch.object(C, "youtube_channel_id", lambda auth, session: ""):
+            path = write_file(self.tmp.name, [
+                {"comment_id": "C1", "platform": "youtube", "text": "شكرًا لك"},
+            ])
+            session = session_for()
+            result = C.post_from_file(path, self.configuration, session=session)
+        self.assertEqual(session.posts(), [])
+        self.assertTrue(any("قناة" in error for error in result.errors))
+
+    def test_it_resolves_the_channel_before_checking(self):
+        with mock.patch.object(
+            C, "youtube_auth_from_config",
+            lambda configuration, session: C.YoutubeAuth(access_token="t", channel_id=""),
+        ), mock.patch.object(C, "youtube_channel_id", lambda auth, session: "UC1"):
+            path = write_file(self.tmp.name, [
+                {"comment_id": "C1", "platform": "youtube", "text": "شكرًا لك"},
+            ])
+            session = session_for(answered=True)
+            result = C.post_from_file(path, self.configuration, session=session)
+        self.assertEqual(session.posts(), [])
+        self.assertEqual(result.decisions[0].reason, "already_replied")
+
+    def test_a_crashed_post_still_blocks_a_second_attempt(self):
+        # السجل بيتحفظ قبل النشر، فمحاولة تانية بعد موت مفاجئ مابتكررش الرد
+        path = write_file(self.tmp.name, [
+            {"comment_id": "C1", "platform": "youtube", "text": "شكرًا لك"},
+        ])
+        with mock.patch.object(C, "send_youtube_reply", side_effect=C.CommentsError("boom")):
+            first = C.post_from_file(path, self.configuration, session=session_for())
+        self.assertTrue(any("boom" in error for error in first.errors))
+        session = session_for()
+        with self.assertRaises(C.CommentsError):
+            C.post_from_file(path, self.configuration, session=session)
+        self.assertEqual(session.posts(), [])
+
     def test_it_refuses_an_entry_missing_a_field(self):
         path = write_file(self.tmp.name, [
             {"comment_id": "C1", "platform": "youtube"},
@@ -182,10 +222,17 @@ class WorkflowTests(unittest.TestCase):
             "الملف لازم يتمسح بعد النشر بس",
         )
 
-    def test_comments_post_only_commits_after_a_successful_post(self):
+    def test_the_record_is_committed_even_when_the_post_fails(self):
         steps = self.doc("comments-post.yml")["jobs"]["post"]["steps"]
-        commit = [s for s in steps if s.get("name") == "Remove the file and commit"][0]
-        self.assertEqual(commit.get("if"), "success()")
+        commit = [s for s in steps if s.get("name") == "Commit what was recorded"][0]
+        self.assertEqual(commit.get("if"), "always()")
+        body = self.text("comments-post.yml")
+        self.assertIn('steps.post.outcome', body)
+        # الملف يتمسح بس لما النشر ينجح
+        self.assertLess(
+            body.index('steps.post.outcome'),
+            body.index("git rm -q comments_to_post.json"),
+        )
 
     def test_comments_workflow_prints_and_commits_the_queue(self):
         steps = [s.get("name") for s in self.doc("comments.yml")["jobs"]["comments"]["steps"]]
