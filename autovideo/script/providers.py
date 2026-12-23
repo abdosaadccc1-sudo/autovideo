@@ -27,8 +27,23 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 #           مرحلة بتنادي (مشهد مشهد) وأقلها تفكيرًا.
 ROLE_DEFAULTS = {
     "script": "google/gemma-4-31b-it:free",
-    "review": "nvidia/nemotron-3-ultra-550b-a55b:free",
-    "style": "nvidia/nemotron-3.5-lightning:free",
+    # GLM 5.3 free: عيلة مختلفة عن الكاتب، JSON schema، 95.6% استقرار و31 tok/s.
+    # ملاحظة مهمة: النسخة المجانية بتاعت z-ai/glm-5.3 مكتوب على صفحتها إنها
+    # بتخرج من الخطة المجانية 7 يناير 2027. لو خرجت، النداء بيرجع 404 والدوران
+    # بيمشي على البديل اللي بعده في السلسلة، لكن لازم حد يختار بديل دائم قبلها.
+    "review": "z-ai/glm-5.3:free",
+    # Gemma 4 26B A4B: بيدعم JSON mode (lightning مابيدعموش خالص)، وأسرع من
+    # 31B (41 مقابل 33 tok/s) وبنفس عيلة العربية.
+    "style": "google/gemma-4-26b-a4b-it:free",
+}
+
+# سلسلة كل دور، بالترتيب: لو موديل الدور زحم أو اتشال، اللي بعده على طول.
+ROLE_FALLBACKS = {
+    "script": ("google/gemma-4-26b-a4b-it:free", "z-ai/glm-5.3:free"),
+    "review": ("nvidia/nemotron-3.5-super-vl:free",
+               "nvidia/nemotron-3-ultra-550b-a55b:free"),
+    "style": ("prime-intellect/intellect-4:free",
+              "nvidia/nemotron-3.5-lightning:free"),
 }
 
 # مين يبدأ لكل دور: الكتابة Gemini الأول (جودة النثر العربي هي صوت القناة)،
@@ -42,7 +57,7 @@ ROLE_PROVIDERS = {
 
 # الموديل الافتراضي لما مفيش دور (أو دور مش معروف): موديل الكتابة.
 DEFAULT_OPENROUTER_MODEL = ROLE_DEFAULTS["script"]
-# بديل واحد لكل الأدوار لو موديل الدور خلصت كوتته أو اتشال.
+# بديل احتياطي لأي دور مالوش سلسلة مكتوبة فوق.
 DEFAULT_OPENROUTER_FALLBACKS = ("z-ai/glm-5.3:free",)
 
 OPENROUTER_TIMEOUT = 30      # سقف صلب للنداء الواحد؛ الميزانية تحت هي اللي بتحكم
@@ -98,9 +113,11 @@ def openrouter_models(cfg=None, role=None):
     first = (first or (cfg or {}).get("openrouter_model")
              or ROLE_DEFAULTS.get(role) or DEFAULT_OPENROUTER_MODEL)
     models = [str(first)]
-    extra = (cfg or {}).get("openrouter_fallbacks")
+    extra = (cfg or {}).get(role + "_fallbacks") if role else None
     if extra is None:
-        extra = DEFAULT_OPENROUTER_FALLBACKS
+        extra = (cfg or {}).get("openrouter_fallbacks")
+    if extra is None:
+        extra = ROLE_FALLBACKS.get(role, DEFAULT_OPENROUTER_FALLBACKS)
     for m in extra or []:
         if isinstance(m, str) and m and m not in models:
             models.append(m)
@@ -160,7 +177,7 @@ def _message_text(payload):
     return content
 
 
-def openrouter(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print,
+def openrouter(prompt, cfg=None, http=requests, sleep_fn=None, log=print,
                role=None, deadline=None):
     """نداء OpenRouter (متوافق مع OpenAI) بيرجع JSON.
 
@@ -169,6 +186,7 @@ def openrouter(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print,
     للموديل اللي بعده. 404 معناه الموديل اتشال، فبندور على اللي بعده.
     """
     cfg = config.CFG if cfg is None else cfg
+    sleep_fn = sleep_fn or time.sleep
     key = openrouter_key(cfg)
     if not key:
         raise PermanentError("مفتاح OpenRouter غير موجود")
@@ -269,7 +287,55 @@ def _next_model(models, model):
     return models[i + 1] if 0 <= i and i + 1 < len(models) else None
 
 
-def text(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print, role=None):
+KEY_URL = "https://openrouter.ai/api/v1/key"
+BUDGET_LOW_SHARE = 0.2      # أقل من 20% فاضل = نقولها في اللوج
+BUDGET_LOW_FLOOR = 5        # وأقل من 5 طلبات برضه
+
+
+def free_budget(cfg=None, http=requests):
+    """(المستخدم، الحد) لطلبات الموديلات المجانية في اليوم، أو (None, None)."""
+    key = openrouter_key(cfg)
+    if not key:
+        return None, None
+    try:
+        r = http.get(KEY_URL, headers={"Authorization": "Bearer " + key}, timeout=20)
+        data = (r.json() or {}).get("data") or {}
+        free = data.get("free_model_daily_requests") or {}
+        used = free.get("used")
+        limit = free.get("limit")
+        if used is None or limit is None:
+            return None, None
+        return int(used), int(limit)
+    except Exception:
+        return None, None
+
+
+def _say(log, msg):
+    """سطر لوج: بيفضّل flush لو الدالة بتقبله (print)، وإلا بينادي زي ما هو."""
+    try:
+        log(msg, flush=True)
+    except TypeError:
+        log(msg)
+
+
+def log_budget(log=print, cfg=None, http=requests, where=""):
+    """سطر واحد في اللوج بميزانية OpenRouter المجانية، وتحذير لو قربت تخلص."""
+    used, limit = free_budget(cfg, http)
+    if used is None or limit is None:
+        _say(log, "OPENROUTER BUDGET: unknown%s"
+             % (" (%s)" % where if where else ""))
+        return None
+    _say(log, "OPENROUTER BUDGET: used %d of %d free requests today%s"
+         % (used, limit, " (%s)" % where if where else ""))
+    left = limit - used
+    if limit and left <= max(BUDGET_LOW_FLOOR, int(limit * BUDGET_LOW_SHARE)):
+        _say(log, "OPENROUTER BUDGET: only %d of %d free requests left today - a run "
+             "that degrades to Gemini or a short script now is explainable"
+             % (max(0, left), limit))
+    return used, limit
+
+
+def text(prompt, cfg=None, http=requests, sleep_fn=None, log=print, role=None):
     """نداء النص من المزوّدين: Gemini الأول، وOpenRouter بديل لما كوتة Gemini تخلص.
 
     الدوران بس على QuotaStop: أي غلط تاني (مفتاح غلط، خطأ مؤقت، رد مش على
@@ -278,6 +344,7 @@ def text(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print, role=N
     اللي معانا زي السلوك القديم - بدل ما التشغيل يموت بسبب المزوّد البديل.
     """
     cfg = config.CFG if cfg is None else cfg
+    sleep_fn = sleep_fn or time.sleep
     from autovideo.script import writer   # استيراد مؤجل: writer بيستورد الملف ده
     role = str(role or "").strip()
     where = " for role %s" % role if role else ""

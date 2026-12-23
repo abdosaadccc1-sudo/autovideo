@@ -115,7 +115,7 @@ class _ModelQuota(Exception):
     """الموديل ده خلصت كوتته (429): نجرب اللي بعده في gemini_fallbacks قبل ما نستسلم."""
 
 
-def gemini(prompt, cfg=None, http=requests, sleep_fn=time.sleep, role=None):
+def gemini(prompt, cfg=None, http=requests, sleep_fn=None, role=None):
     """نداء النص من طبقة المزوّدين: Gemini الأول، وOpenRouter بديل لو الكوتة خلصت.
 
     نفس التوقيع ونفس الرد ونفس الأخطاء زي gemini_only، فكل اللي بينادي
@@ -126,7 +126,7 @@ def gemini(prompt, cfg=None, http=requests, sleep_fn=time.sleep, role=None):
     return providers.text(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn, role=role)
 
 
-def gemini_only(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
+def gemini_only(prompt, cfg=None, http=requests, sleep_fn=None):
     """نداء Gemini اللي بيرجع JSON. بيرمي QuotaStop / PermanentError / GeminiTransientError.
 
     خطأ مؤقت (5xx أو 408/425 أو قطع اتصال أو رد مش على الشكل) بيتعاد بعد مهلة
@@ -137,6 +137,7 @@ def gemini_only(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
     QuotaStop، واللي فوق بيقرر يكمل بالسكربت اللي معاه.
     """
     cfg = config.CFG if cfg is None else cfg
+    sleep_fn = sleep_fn or time.sleep
     key = cfg.get("gemini_key")
     if not key or key == PLACEHOLDER_KEY:
         raise PermanentError("مفتاح Gemini غير موجود أو لم يتم تحديثه في config.json")

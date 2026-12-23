@@ -25,6 +25,7 @@ from autovideo.pipeline.deliver import ig_deliver
 from autovideo.publish import facebook as facebook_publish
 from autovideo.publish import drive as drive_upload
 from autovideo.publish import orchestrator
+from autovideo.script import providers as text_providers
 from autovideo.script import writer as writer_mod
 from autovideo.publish.instagram import cleanup_pending as ig_cleanup_pending
 from autovideo.publish.instagram import upload_instagram
@@ -298,6 +299,8 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     cfg = config.CFG if cfg is None else cfg
     # تشغيل جديد: الكوتة مش معروفة إنها خلصت لحد ما نداء يقول كده
     errors.reset_quota()
+    # ميزانية OpenRouter المجانية قبل أي شغل: عشان أي تدهور بعد كده يبقى مفهوم
+    text_providers.log_budget(log=print, cfg=cfg, where="build start")
     # تقدير الطول: موديل النص، والسرعة المقاسة بتتطبع للمقارنة
     pace.apply(cfg)
     config.ensure_work()
@@ -350,6 +353,9 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
             tashkeel_fn=lambda data: media_text.add_tashkeel(
                 data, gemini_fn or writer_mod.gemini, cfg=cfg))
         scenes.stage_end("new_job", t0)
+        # بعد مرحلة السكربت: كام طلب مجاني اتحرق فعلاً في الكتابة
+        text_providers.log_budget(log=print, cfg=cfg,
+                                  where="after the script phase")
 
     job = st["job"]
     # وضع سريع: أول N مشاهد بس. الوضع التلقائي بيحسب عدد المشاهد من الدقايق

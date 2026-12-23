@@ -230,7 +230,8 @@ class RoleTests(Base):
         """نداء حقيقي من غير شبكة: requests.post بيتبدل، وconfig.CFG بالإعدادات."""
         buf = io.StringIO()
         with mock.patch.object(config, "CFG", CFG), \
-                mock.patch("requests.post", http.post):
+                mock.patch("requests.post", http.post), \
+                mock.patch("time.sleep", lambda s: None):
             with contextlib.redirect_stdout(buf):
                 result = fn()
         return result, buf.getvalue()
@@ -256,9 +257,37 @@ class RoleTests(Base):
         cfg = {"openrouter_model": "g/h:free", "review_model": "x/y:free"}
         self.assertEqual(providers.openrouter_models(cfg, "review")[0], "x/y:free")
 
-    def test_each_role_falls_to_the_shared_fallback(self):
-        models = providers.openrouter_models({}, "review")
-        self.assertEqual(models[1:], list(providers.DEFAULT_OPENROUTER_FALLBACKS))
+    def test_each_role_has_its_own_fallback_chain_in_order(self):
+        self.assertEqual(providers.openrouter_models({}, "script"),
+                         ["google/gemma-4-31b-it:free",
+                          "google/gemma-4-26b-a4b-it:free",
+                          "z-ai/glm-5.3:free"])
+        self.assertEqual(providers.openrouter_models({}, "review"),
+                         ["z-ai/glm-5.3:free",
+                          "nvidia/nemotron-3.5-super-vl:free",
+                          "nvidia/nemotron-3-ultra-550b-a55b:free"])
+        self.assertEqual(providers.openrouter_models({}, "style"),
+                         ["google/gemma-4-26b-a4b-it:free",
+                          "prime-intellect/intellect-4:free",
+                          "nvidia/nemotron-3.5-lightning:free"])
+
+    def test_a_role_fallback_chain_can_be_set_by_name(self):
+        cfg = {"review_fallbacks": ["a/one:free"]}
+        self.assertEqual(providers.openrouter_models(cfg, "review"),
+                         ["z-ai/glm-5.3:free", "a/one:free"])
+
+    def test_the_global_fallback_list_still_wins(self):
+        cfg = {"openrouter_fallbacks": ["g/one:free"]}
+        self.assertEqual(providers.openrouter_models(cfg, "review"),
+                         ["z-ai/glm-5.3:free", "g/one:free"])
+
+    def test_every_chain_rotates_to_its_second_model(self):
+        http = Routed(gemini=[Resp(429, text="quota")],
+                      openrouter=[Resp(429, text="quota"), or_ok()])
+        result, _out = self._run(http, lambda: writer.for_role("review")("prompt"))
+        self.assertEqual(result["topic"], "موضوع")
+        self.assertEqual(http.bodies("openrouter")[1]["model"],
+                         "nvidia/nemotron-3.5-super-vl:free")
 
     def test_a_quota_on_a_role_model_rotates_inside_the_role(self):
         http = Routed(gemini=[Resp(429, text="quota")],
@@ -267,7 +296,7 @@ class RoleTests(Base):
         self.assertEqual(result["topic"], "موضوع")
         bodies = http.bodies("openrouter")
         self.assertEqual(bodies[0]["model"], providers.ROLE_DEFAULTS["review"])
-        self.assertEqual(bodies[1]["model"], providers.DEFAULT_OPENROUTER_FALLBACKS[0])
+        self.assertEqual(bodies[1]["model"], providers.ROLE_FALLBACKS["review"][0])
         self.assertIn("for role review", out)
 
     def test_the_script_writer_uses_the_script_model_when_gemini_is_out(self):
@@ -376,6 +405,59 @@ class RoleProviderPreferenceTests(Base):
         self.assertEqual(http.urls("openrouter"), [])
         self.assertEqual(providers.role_provider("style", cfg), "gemini")
         self.assertEqual(providers.role_provider("style", {}), "openrouter")
+
+
+class BudgetTests(Base):
+    """ميزانية OpenRouter المجانية: سطر في اللوج، وتحذير قبل ما تخلص."""
+
+    class _Resp:
+        def __init__(self, used=None, limit=None, boom=False):
+            self.used, self.limit, self.boom = used, limit, boom
+
+        def json(self):
+            if self.boom:
+                raise ValueError("no json")
+            data = {}
+            if self.used is not None:
+                data["free_model_daily_requests"] = {"used": self.used,
+                                                    "limit": self.limit}
+            return {"data": data}
+
+    def _http(self, resp):
+        calls = []
+
+        def get(url, **kw):
+            calls.append((url, kw))
+            if isinstance(resp, Exception):
+                raise resp
+            return resp
+        return type("H", (), {"get": staticmethod(get), "calls": calls})
+
+    def test_the_budget_line_names_used_and_limit(self):
+        lines = []
+        providers.log_budget(log=lines.append, cfg=CFG,
+                             http=self._http(self._Resp(12, 50)), where="build start")
+        self.assertEqual(lines, ["OPENROUTER BUDGET: used 12 of 50 free requests today"
+                                 " (build start)"])
+
+    def test_a_nearly_empty_budget_is_called_out(self):
+        lines = []
+        providers.log_budget(log=lines.append, cfg=CFG,
+                             http=self._http(self._Resp(47, 50)))
+        self.assertTrue(any("only 3 of 50" in x for x in lines), lines)
+
+    def test_an_unknown_budget_is_not_an_error(self):
+        lines = []
+        providers.log_budget(log=lines.append, cfg=CFG,
+                             http=self._http(RuntimeError("offline")))
+        self.assertEqual(lines, ["OPENROUTER BUDGET: unknown"])
+
+    def test_no_key_means_no_request_at_all(self):
+        http = self._http(self._Resp(1, 50))
+        with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": ""}):
+            used, limit = providers.free_budget(NO_KEY, http)
+        self.assertEqual((used, limit), (None, None))
+        self.assertEqual(http.calls, [])
 
 
 class CiConfigTests(unittest.TestCase):
