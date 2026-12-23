@@ -238,5 +238,32 @@ class CutLengthTests(unittest.TestCase):
         self.assertNotIn("short_video", job)
 
 
+class PublishGateTests(unittest.TestCase):
+    """نص ما اتفحصش مش بينشر، والفيديو بيتعمل عادي."""
+
+    def test_a_skipped_fact_check_blocks_every_upload(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            do_upload, unchecked = build.publish_gate(
+                {"fact_check_skipped": "no usable response after 3 attempts"},
+                True)
+        self.assertFalse(do_upload)
+        self.assertTrue(unchecked)
+        self.assertIn("PUBLISH BLOCKED: fact-check was skipped", buf.getvalue())
+
+    def test_a_checked_script_publishes_as_asked(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            do_upload, unchecked = build.publish_gate({}, True)
+        self.assertTrue(do_upload)
+        self.assertFalse(unchecked)
+        self.assertEqual(buf.getvalue(), "")
+
+    def test_publish_false_stays_false_even_when_checked(self):
+        do_upload, unchecked = build.publish_gate({}, False)
+        self.assertFalse(do_upload)
+        self.assertFalse(unchecked)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

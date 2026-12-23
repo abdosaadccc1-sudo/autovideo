@@ -607,13 +607,20 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
                 "فيديو بصوتين: المشاهد %s اتنطقت بصوت بديل، ومش هينشر من غير تدخل - "
                 "شوف اللوج (MIXED VOICE) وقرر" % ", ".join(str(i) for i in mixed))
 
+    # نص ما اتفحصش مش بينشر. لو فحص الحقائق ما جابش رد صالح، الفيديو بيتعمل
+    # ويفضل على الجهاز، ومابيروحش لأي منصة - والسطر ده هو اللي بيقول كده في
+    # اللوج. قبل كده كان البناء بيكمل وينشر نص مش متحقق منه.
+    do_upload, unchecked = publish_gate(job, do_upload)
+
     if do_upload:
         _upload_all(job, required, final, st, cfg, hooks)
     else:
         print("Uploads skipped (do_upload=False)")
 
     local_ok = (not job.get("save_local_required") or bool(job.get("saved_file")))
-    platforms_ok = state.platform_complete(job, required)
+    # الفيديو اللي اتوقف نشره عن قصد (فحص ناقص) مش «رفع ناقص»: البناء خلص،
+    # والمنصات مش مطلوبة منه أصلاً.
+    platforms_ok = True if unchecked else state.platform_complete(job, required)
     uncertain = state.has_uncertain_upload(job)
 
     if not local_ok or not platforms_ok or uncertain:
@@ -649,7 +656,8 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
           "tt=" + str(bool(job.get("tiktok_done"))),
           "ig=" + str(job.get("ig_media_id") or "skip"),
           *(["short=%.0fs/%.0fs" % (float(short["secs"]), float(short["target"]))]
-            if short else []))
+            if short else []),
+          *(["unchecked=1"] if job.get("fact_check_skipped") else []))
     if job.get("video_id"):
         notify("تم النشر",
                "✅ اكتملت المنصات المطلوبة\n" + str(job.get("title", ""))
@@ -658,6 +666,21 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         notify("تمت المهمة",
                "✅ اكتملت المهمة المطلوبة\n" + str(job.get("title", "")))
     return _finish(st, "SUCCESS")
+
+
+def publish_gate(job, do_upload):
+    """(ننشر؟، اتوقفنا عشان الفحص ناقص؟).
+
+    نص ما اتفحصش مش بينشر: لو فحص الحقائق ما جابش رد صالح، الفيديو بيتعمل
+    ويفضل على الجهاز، ومابيروحش لأي منصة. قبل كده كان البناء بيكمل وينشر
+    نص مش متحقق منه، والفحص الناقص كان مجرد سطر في اللوج.
+    """
+    skipped = (job or {}).get("fact_check_skipped")
+    if not skipped:
+        return do_upload, False
+    print("PUBLISH BLOCKED: fact-check was skipped (%s) - the video is built but "
+          "not uploaded anywhere" % str(skipped)[:160], flush=True)
+    return False, True
 
 
 def _upload_all(job, required, final, st, cfg, hooks):
