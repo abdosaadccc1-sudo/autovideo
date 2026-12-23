@@ -343,7 +343,9 @@ def _watermark_filter():
     return ("drawtext=fontfile=%s:text='تعلم واكتشف':"
             "fontcolor=white@0.7:fontsize=28:"
             "box=1:boxcolor=black@0.4:boxborderw=8:"
-            "x=w-tw-20:y=h-th-20" % font_candidates[0])
+            # فوق شريط الترجمة: الترجميز بتترسم تحت بـMarginV=40، فالعلامة
+            # بتطلع 52 بكسل أعلى عشان الكابشن ما يقعدش تحتها ولا يغطيها
+            "x=w-tw-20:y=h-th-20-52" % font_candidates[0])
 
 
 def _run_ffmpeg(cmd, what, every=30):
