@@ -24,14 +24,99 @@ def probe_duration(path, runner=subprocess.run):
     return float(r.stdout.strip())
 
 
-def fetch_audio(src, dest, opener=None):
-    """تنزيل تسجيل النوع من GitHub. بيرجع مسار الملف."""
-    opener = opener or (lambda url: urllib.request.urlopen(
-        urllib.request.Request(url, headers=UA), timeout=120))
-    os.makedirs(os.path.dirname(dest), exist_ok=True)
-    with opener(library.AUDIO_BASE + urllib.parse.quote(src)) as r, open(dest, "wb") as f:
-        f.write(r.read())
-    return dest
+MIN_AUDIO_BYTES = 20 * 1024
+MIN_AUDIO_SECS = 1.0
+MAX_AUDIO_SECS = 3 * 3600.0
+# بدايات ملفات صوت حقيقية: mp3 بـID3 أو بإطار، وOgg/FLAC/WAV
+AUDIO_MAGIC = (b"ID3", b"\xff\xfb", b"\xff\xf3", b"\xff\xf2", b"\xff\xfa",
+               b"OggS", b"fLaC", b"RIFF")
+
+
+def audio_problem(body, ctype=""):
+    """سبب رفض جسم التنزيل، أو "" لو شكله ملف صوت فعلاً.
+
+    الحالة اللي بيمنعها: raw.githubusercontent رجّع صفحة HTML أو جسم فاضي،
+    والملف اتسلّم لـffprobe على طول فمات بكود 1 من غير سبب واضح.
+    """
+    data = bytes(body or b"")
+    head = data[:16]
+    if not data:
+        return "empty body"
+    if len(data) < MIN_AUDIO_BYTES:
+        return "body too small (%d bytes)" % len(data)
+    if "html" in str(ctype).lower() or "json" in str(ctype).lower():
+        return "content-type %r instead of audio" % (ctype,)
+    if head.lstrip()[:1] == b"<":
+        return "HTML/XML page instead of audio"
+    if head[:1] in (b"{", b"["):
+        return "JSON body instead of audio"
+    if not any(head.startswith(m) for m in AUDIO_MAGIC):
+        return "no audio header"
+    return ""
+
+
+def fetch_audio(src, dest, opener=None, log=print, probe=None, attempts=2):
+    """تنزيل تسجيل النوع من GitHub، بعد التأكد إنه ملف صوت فعلاً.
+
+    مابيرجعش ملف غير متحقق منه أبدًا: الحجم والبايتات الأولى ونوع المحتوى
+    بيتفحصوا، وبعدها ffprobe لازم يقرا مدة معقولة. لو فشل: محاولة تانية،
+    وبعدها استثناء فيه الرابط والدليل.
+    """
+    src = str(src or "")
+    url = library.AUDIO_BASE + (urllib.parse.quote(src) if src.startswith("/")
+                                else "/" + urllib.parse.quote(src))
+    opener = opener or (lambda u: urllib.request.urlopen(
+        urllib.request.Request(u, headers=UA), timeout=120))
+    probe = probe or probe_duration
+    os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+    attempts = max(1, int(attempts))
+    evidence = []
+    for attempt in range(1, attempts + 1):
+        ctype, body = "", b""
+        try:
+            with opener(url) as r:
+                headers = getattr(r, "headers", None)
+                ctype = str((headers.get("Content-Type")
+                             if hasattr(headers, "get") else "") or "")
+                body = r.read()
+        except Exception as e:
+            evidence.append("attempt %d: download error %r" % (attempt, e))
+            log("adhkar audio attempt %d/%d failed: %r" % (attempt, attempts, e))
+            continue
+
+        why = audio_problem(body, ctype)
+        if why:
+            evidence.append("attempt %d: %s, %d bytes, first bytes %r, content-type %r"
+                            % (attempt, why, len(body or b""),
+                               bytes((body or b"")[:16]), ctype))
+            log("adhkar audio attempt %d/%d rejected: %s (%d bytes, %r)"
+                % (attempt, attempts, why, len(body or b""),
+                   bytes((body or b"")[:16])))
+            continue
+
+        try:
+            with open(dest, "wb") as f:
+                f.write(body)
+            secs = float(probe(dest))
+        except Exception as e:
+            evidence.append("attempt %d: ffprobe could not read it (%r)" % (attempt, e))
+            log("adhkar audio attempt %d/%d: ffprobe failed on the download (%r)"
+                % (attempt, attempts, e))
+            continue
+        if not (MIN_AUDIO_SECS <= secs <= MAX_AUDIO_SECS):
+            evidence.append("attempt %d: duration %.1fs is out of range" % (attempt, secs))
+            log("adhkar audio attempt %d/%d: duration %.1fs is not sane"
+                % (attempt, attempts, secs))
+            continue
+        log("adhkar audio: %d bytes, %.1fs from %s" % (len(body), secs, url))
+        return dest
+
+    try:
+        os.remove(dest)
+    except OSError:
+        pass
+    raise RuntimeError("تعذر تنزيل تسجيل صوت صالح من %s بعد %d محاولات: %s"
+                       % (url, attempts, "; ".join(evidence) or "بدون تفاصيل"))
 
 
 def build_reel(cat_index, dhikr_id=None, raw_path=None, outdir=None, work_dir=None,
@@ -58,7 +143,8 @@ def build_reel(cat_index, dhikr_id=None, raw_path=None, outdir=None, work_dir=No
             raise ValueError("مفيش تسجيل صوتي للنوع ده")
         audio_source = "dhikr" if item.get("audio") else "category"
         audio = os.path.join(work_dir or WORK_DIR, "..", "adhkar_audio.mp3")
-        fetch_audio(src, audio, opener=opener)
+        fetch_audio(src, audio, opener=opener,
+                    probe=lambda path: probe_duration(path, runner=runner))
         speed = "anull"
 
     duration = probe_duration(audio, runner=runner)
