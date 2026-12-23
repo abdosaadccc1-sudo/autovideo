@@ -13,7 +13,7 @@ on:
       publish:
         description: "انشر فعلاً (بدون كده الفيديو بيتعمل ومابينشرش)"
         type: boolean
-        default: false
+        default: true
       adhkar_category:
         description: "تصنيف الأذكار (رقم) - 2 بينزّل تسجيله، مش محتاج ملف محلي"
         type: string
@@ -22,6 +22,10 @@ on:
         description: "ذكر واحد بس (رقمه، اختياري)"
         type: string
         default: ""
+  schedule:
+    - cron: "30 3 * * *"    # الأذكار
+    - cron: "30 4 * * *"    # القرآن
+    - cron: "30 5 * * *"    # الاقتباسات
 
 permissions:
   contents: write
@@ -41,6 +45,25 @@ jobs:
           ref: main
           fetch-depth: 0
 
+      # المواعيد المجدولة مابتاخدش inputs، فبنحوّل الـcron لاسم المسار.
+      - name: Resolve pipeline
+        id: pick
+        env:
+          CRON: ${{ github.event.schedule }}
+          CHOSEN: ${{ inputs.pipeline }}
+          DISPATCH_PUBLISH: ${{ inputs.publish }}
+        run: |
+          case "$CRON" in
+            "30 3 * * *") P=adhkar ;;
+            "30 4 * * *") P=quran ;;
+            "30 5 * * *") P=quotes ;;
+            *) P="${CHOSEN:-adhkar}" ;;
+          esac
+          if [ -n "$CRON" ]; then PUB=true; else PUB="${DISPATCH_PUBLISH:-false}"; fi
+          echo "pipeline=$P" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUB" >> "$GITHUB_OUTPUT"
+          echo "PIPELINE: $P (publish=$PUB)"
+
       - name: Python
         uses: actions/setup-python@v5
         with:
@@ -49,8 +72,13 @@ jobs:
 
       - name: ffmpeg
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg
+          if command -v ffmpeg >/dev/null 2>&1; then
+            echo "ffmpeg already on the runner: $(ffmpeg -version | head -1)"
+          else
+            echo "ffmpeg not found - installing"
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
           ffmpeg -version | head -1
 
       - name: Dependencies
@@ -61,11 +89,20 @@ jobs:
       - name: Config
         env:
           CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+          PUBLISH: ${{ steps.pick.outputs.publish }}
         run: |
           python - <<'PY'
           import os
           open("config.json", "w", encoding="utf-8").write(os.environ.get("CONFIG_JSON") or "{}")
           PY
+          # نفس قاعدة main.yml: النشر مقفول إلا لما publish يبقى true
+          if [ "${PUBLISH}" != "true" ]; then
+            jq '.upload_youtube=false | .upload_facebook=false | .upload_instagram=false | .upload_tiktok=false' config.json > c.json && mv c.json config.json
+            echo "PUBLISHING: OFF (dry run)"
+          else
+            jq '.upload_youtube=true' config.json > c.json && mv c.json config.json
+            echo "PUBLISHING: ON (youtube; facebook/instagram/tiktok as config has them)"
+          fi
 
 
       # مفتاح واحد يتغيّر بسرّ واحد: الأسرار الفاضية مابتغيّرش حاجة
@@ -85,7 +122,7 @@ jobs:
       # للموديولات اللي بتفهمه.
       - name: Publishing mode
         env:
-          PUBLISH: ${{ inputs.publish }}
+          PUBLISH: ${{ steps.pick.outputs.publish }}
         run: |
           python - <<'PY'
           import os
@@ -96,12 +133,13 @@ jobs:
           PY
 
       - name: Adhkar
-        if: inputs.pipeline == 'adhkar'
+        if: steps.pick.outputs.pipeline == 'adhkar'
         env:
-          PUBLISH: ${{ inputs.publish }}
+          PUBLISH: ${{ steps.pick.outputs.publish }}
           CAT: ${{ inputs.adhkar_category }}
           DHIKR: ${{ inputs.adhkar_dhikr }}
         run: |
+          CAT="${CAT:-2}"
           ARGS="--test ${CAT}"
           if [ -n "${DHIKR}" ]; then ARGS="--test ${CAT} --dhikr ${DHIKR}"; fi
           if [ "${PUBLISH}" != "true" ]; then ARGS="${ARGS} --dry-run"; fi
@@ -109,9 +147,9 @@ jobs:
           python -m autovideo.adhkar.auto ${ARGS}
 
       - name: Quotes
-        if: inputs.pipeline == 'quotes'
+        if: steps.pick.outputs.pipeline == 'quotes'
         env:
-          PUBLISH: ${{ inputs.publish }}
+          PUBLISH: ${{ steps.pick.outputs.publish }}
         run: |
           if [ "${PUBLISH}" != "true" ]; then
             python -m autovideo.quotes.auto --dry-run
@@ -120,9 +158,9 @@ jobs:
           fi
 
       - name: Quran
-        if: inputs.pipeline == 'quran'
+        if: steps.pick.outputs.pipeline == 'quran'
         env:
-          PUBLISH: ${{ inputs.publish }}
+          PUBLISH: ${{ steps.pick.outputs.publish }}
         run: |
           if [ "${PUBLISH}" != "true" ]; then
             python -m autovideo.quran.auto --dry-run
