@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""pipeline/pace.py: سرعة القراءة المقاسة، الوسيط، وأولوية الإعدادات."""
+"""pipeline/pace.py: سرعة القراءة المقاسة، الوسيط، وأولوية الإعدادات.
+
+السرعة صفة الصوت: كل قياس بيتخزن مع الصوت والسرعة اللي اتقاس عليهم، والتقدير
+بياخد بس القياسات اللي على نفس الصوت ونفس السرعة.
+"""
 import json
 import tempfile
 import unittest
@@ -7,6 +11,10 @@ import unittest
 import helpers  # noqa: F401
 
 from autovideo.pipeline import pace
+
+VOICE = "ar-SA-HamedNeural"
+CFG = {"tts_provider": "azure", "azure_voice": VOICE, "voice_rate": "-8%"}
+OTHER = "en-US-AvaMultilingualNeural"
 
 
 class PaceTests(unittest.TestCase):
@@ -17,9 +25,9 @@ class PaceTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def _seed(self, oldest_first):
+    def _seed(self, oldest_first, voice=VOICE, rate="-8%"):
         for v in oldest_first:
-            pace.record(v, base=self.base)
+            pace.record(v, base=self.base, voice=voice, rate=rate)
 
     def test_no_measurements_falls_back_to_the_config_default(self):
         wpm, source, rows = pace.resolve({}, base=self.base)
@@ -27,15 +35,15 @@ class PaceTests(unittest.TestCase):
         self.assertEqual(rows, [])
 
     def test_a_stored_pace_is_used_on_the_next_run(self):
-        pace.record(93.0, base=self.base)
-        cfg = {}
+        pace.record(93.0, base=self.base, voice=VOICE, rate="-8%")
+        cfg = dict(CFG)
         wpm = pace.apply(cfg, base=self.base, log=lambda m: None)
         self.assertEqual(wpm, 93.0)
         self.assertEqual(cfg["voice_wpm"], 93.0, "بتتكتب في الإعدادات لكل المراحل")
 
     def test_the_median_of_five_runs_is_used(self):
         self._seed([92.6, 93.0, 96.0, 98.6, 109.0])
-        wpm, source, rows = pace.resolve({}, base=self.base)
+        wpm, source, rows = pace.resolve(CFG, base=self.base)
         self.assertEqual(source, "median")
         self.assertEqual(wpm, 96.0)
         self.assertEqual(len(rows), 5)
@@ -43,14 +51,14 @@ class PaceTests(unittest.TestCase):
     def test_one_odd_run_cannot_move_the_estimate(self):
         self._seed([93.0, 96.0, 99.0, 109.0])
         before = pace.median_wpm(base=self.base)
-        pace.record(50.0, base=self.base)
+        pace.record(50.0, base=self.base, voice=VOICE, rate="-8%")
         after = pace.median_wpm(base=self.base)
         self.assertEqual(before, 97.5)
         self.assertLess(abs(after - before), 5.0, "تشغيل غريب واحد مايحركش الوسيط")
 
     def test_explicit_config_wins_over_the_stored_pace(self):
         self._seed([93.0, 96.0])
-        cfg = {"voice_wpm": 99}
+        cfg = dict(CFG, voice_wpm=99)
         wpm, source, _ = pace.resolve(cfg, base=self.base)
         self.assertEqual((wpm, source), (99.0, "config"))
         pace.apply(cfg, base=self.base, log=lambda m: None)
@@ -58,16 +66,23 @@ class PaceTests(unittest.TestCase):
 
     def test_applying_twice_does_not_turn_the_median_into_a_pin(self):
         self._seed([93.0, 96.0])
-        cfg = {}
+        cfg = dict(CFG)
         pace.apply(cfg, base=self.base, log=lambda m: None)
         wpm, source, _ = pace.resolve(cfg, base=self.base)
         self.assertEqual(source, "median")
 
-    def test_each_run_is_stored_with_its_date(self):
-        pace.record(95.5, base=self.base, when="2026-12-23T06:00:00")
+    def test_each_run_is_stored_with_its_date_and_voice(self):
+        pace.record(95.5, base=self.base, when="2026-12-23T06:00:00",
+                    voice=VOICE, rate="-8%")
         with open(pace.history_path(self.base), encoding="utf-8") as f:
             rows = json.load(f)
-        self.assertEqual(rows[0], {"wpm": 95.5, "date": "2026-12-23T06:00:00"})
+        self.assertEqual(rows[0], {"wpm": 95.5, "date": "2026-12-23T06:00:00",
+                                   "voice": VOICE, "rate": "-8%"})
+
+    def test_record_takes_the_voice_from_the_config(self):
+        pace.record(87.0, base=self.base, cfg=CFG)
+        self.assertEqual(pace.load(self.base)[0]["voice"], VOICE)
+        self.assertEqual(pace.load(self.base)[0]["rate"], "-8%")
 
     def test_the_log_line_names_the_source(self):
         lines = []
@@ -75,8 +90,66 @@ class PaceTests(unittest.TestCase):
         self.assertIn("no measured pace yet", lines[0])
         self._seed([93.0, 96.0, 99.0])
         lines.clear()
-        pace.apply({}, base=self.base, log=lines.append)
-        self.assertIn("median of last 3 runs: 99, 96, 93", lines[0])
+        pace.apply(dict(CFG), base=self.base, log=lines.append)
+        self.assertEqual(lines[0], "PACE: 96 wpm from 3 samples (%s, -8%%)" % VOICE)
         lines.clear()
         pace.apply({"voice_wpm": 99}, base=self.base, log=lines.append)
         self.assertIn("config voice_wpm pins it", lines[0])
+
+
+class VoicePaceTests(unittest.TestCase):
+    """صوتين بسرعتين مختلفتين مايتخلطوش في متوسط واحد."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_two_voices_do_not_mix(self):
+        pace.record(101.0, base=self.base, voice=OTHER, rate="+0%")
+        pace.record(100.0, base=self.base, voice=OTHER, rate="+0%")
+        pace.record(87.0, base=self.base, voice=VOICE, rate="-8%")
+        wpm, source, rows = pace.resolve(dict(CFG), base=self.base)
+        self.assertEqual((wpm, source), (87.0, "median"))
+        self.assertEqual(len(rows), 1, "قياسات الصوت التاني ماتتحسبش")
+
+    def test_a_voice_without_history_uses_the_latest_sample(self):
+        pace.record(101.0, base=self.base, voice=OTHER, rate="+0%")
+        lines = []
+        cfg = dict(CFG)
+        wpm = pace.apply(cfg, base=self.base, log=lines.append)
+        self.assertEqual(wpm, 101.0)
+        self.assertEqual(lines[0],
+                         "PACE: no history for %s at -8%%, using 101 wpm from the "
+                         "latest sample" % VOICE)
+
+    def test_entries_without_a_voice_are_ignored(self):
+        pace.record(60.0, base=self.base)          # قياس قديم بلا صوت
+        pace.record(87.0, base=self.base, voice=VOICE, rate="-8%")
+        wpm, source, rows = pace.resolve(dict(CFG), base=self.base)
+        self.assertEqual((wpm, source), (87.0, "median"))
+        self.assertEqual(len(rows), 1)
+
+    def test_only_voiceless_history_falls_back_to_the_latest(self):
+        pace.record(93.0, base=self.base)
+        pace.record(96.0, base=self.base)
+        wpm, source, _ = pace.resolve(dict(CFG), base=self.base)
+        self.assertEqual((wpm, source), (96.0, "latest"))
+
+    def test_the_rate_is_compared_normalised(self):
+        pace.record(87.0, base=self.base, voice=VOICE, rate="-8")
+        wpm, source, _ = pace.resolve(dict(CFG), base=self.base)
+        self.assertEqual((wpm, source), (87.0, "median"))
+
+    def test_a_different_rate_is_a_different_pace(self):
+        pace.record(101.0, base=self.base, voice=VOICE, rate="+0%")
+        pace.record(87.0, base=self.base, voice=VOICE, rate="-8%")
+        wpm, source, rows = pace.resolve(dict(CFG), base=self.base)
+        self.assertEqual((wpm, source), (87.0, "median"))
+        self.assertEqual(len(rows), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
