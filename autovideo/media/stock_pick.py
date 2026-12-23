@@ -5,7 +5,7 @@ config.json؛ غير كده صور AI هي المسار الأساسي.
 """
 import base64, json, os, re, threading, requests
 
-from autovideo.media import depiction
+from autovideo.media import depiction, relevance
 
 STOP = {"the", "and", "with", "from", "that", "this", "ancient", "old", "view", "scene",
         "shot", "video", "footage", "aerial", "close", "background"}
@@ -284,6 +284,7 @@ def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print,
     queries = queries[:6]
     seen, cands, seen_used = set(), [], 0
     rejected_climate = 0
+    rejected_type = 0
     for qi, q in enumerate(queries):
         for h in _search(key, q):
             if h["id"] in seen:
@@ -303,13 +304,24 @@ def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print,
                            bad, queries[qi + 1] if qi + 1 < len(queries) else "an image"))
                 continue
             tags = _words(h.get("tags", ""))
-            score = 3 * len(tags & scene_words) + len(tags & subject)
+            # مطابقة مع موضوع المشهد نفسه: تاجات المقطع لازم تتقاطع معاه،
+            # والحيوان/الشخص/الكرتون في مشهد مالوش فيهم = رفض
+            rel = relevance.score(scene if isinstance(scene, dict) else {"search_query": query},
+                                  h.get("tags", ""), "")
+            if rel["reject"]:
+                rejected_type += 1
+                if rejected_type <= 3:
+                    log("stock scene %s: clip %s rejected (%s, tags: %s)"
+                        % (index + 1 if isinstance(index, int) else "?", h["id"],
+                           rel["reject"], str(h.get("tags") or "")[:50]))
+                continue
+            score = rel["score"] + len(tags & subject)
             # لما التعليق مايديش إشارة، الأنواع الجافة/الصحراوية بتتقّدم
             if tags & ARID_TYPES:
                 score += 2
             # لازم المقطع يغطي المشهد، عشان ما نلفّش مقطع 4 ثواني على 11 ثانية
             need = max(3.0, float(min_secs or 0))
-            if score >= 0 and float(h.get("duration") or 0) >= need:
+            if float(h.get("duration") or 0) >= need:
                 cands.append((score, h, q))
     cands.sort(key=lambda x: -x[0])
     if not cands:
@@ -368,8 +380,9 @@ def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print,
                 })
                 used_ids.add(h["id"])
                 _save_used(used, used_ids)
-                log("stock video %s accepted (query=%r, score %d, %ss, vision=%s)"
-                    % (h["id"], q, score, h.get("duration"), ok))
+                log("stock video %s accepted (query=%r, tags=%r, score %d, %ss, vision=%s)"
+                    % (h["id"], q, str(h.get("tags") or "")[:60], score,
+                       h.get("duration"), ok))
                 return out_path
             _unclaim(h["id"])
         except Exception:
