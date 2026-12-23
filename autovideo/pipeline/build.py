@@ -62,9 +62,19 @@ def _reuse_missing_media(job, work, cfg):
         dst = os.path.join(work, "%d.mp4" % i)
         srcp = os.path.join(work, "%d.mp4" % src)
         vf = "crop=iw-160:ih-90:80:45,scale=%d:%d,setsar=1" % (w, h)
-        cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", srcp,
-               "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-               "-pix_fmt", "yuv420p", "-an", dst]
+        # القص بيتغير، التعليق لأ: المقطع المعاد استخدامه بياخد صوت مشهده هو،
+        # و-an بتفضل للحالة اللي الصوت فيها مش موجود أصلاً.
+        mp3 = os.path.join(work, "%d.mp3" % i)
+        if os.path.exists(mp3):
+            cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", srcp,
+                   "-i", mp3, "-vf", vf, "-map", "0:v:0", "-map", "1:a:0",
+                   "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                   "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+                   "-shortest", dst]
+        else:
+            cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", srcp,
+                   "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                   "-pix_fmt", "yuv420p", "-an", dst]
         try:
             subprocess.run(cmd, check=True, timeout=600,
                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
