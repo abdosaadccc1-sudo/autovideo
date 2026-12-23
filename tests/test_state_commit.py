@@ -296,12 +296,19 @@ class ConcurrencyTests(unittest.TestCase):
 class MidJobGuardTests(unittest.TestCase):
     """تشغيل مجدول على حالة فيها مهمة مفتوحة = رفض، مش نشر تاني."""
 
-    def test_an_unfinished_run_with_an_open_job_is_refused(self):
+    def test_a_normal_failure_does_not_lock_the_schedule(self):
+        # فشل عادي ساب مهمة مفتوحة: الجدولة لازم تكمل، والفيديو اللي مرفعش
+        # (publish=false) اختيار مش عطل. قبل كده ده كان بيقفل التشغيل المجدول.
         st = {"run": {"id": "40", "finished": False},
-              "job": {"uploaded": False, "scenes": [{}]}}
+              "job": {"uploaded": False, "scenes": [{}], "last_result": "INCOMPLETE"}}
+        self.assertEqual(state.mid_job_reason(st, "41"), "")
+
+    def test_an_uncertain_upload_from_an_unfinished_run_is_refused(self):
+        st = {"run": {"id": "40", "finished": False},
+              "job": {"uploaded": False, "yt_upload_uncertain": True}}
         why = state.mid_job_reason(st, "41")
         self.assertIn("40", why)
-        self.assertIn("مهمة مفتوحة", why)
+        self.assertIn("مش متأكد", why)
 
     def test_a_finished_run_is_fine(self):
         st = {"run": {"id": "40", "finished": True},
@@ -327,6 +334,21 @@ class MidJobGuardTests(unittest.TestCase):
               "job": {"uploaded": False}}
         self.assertEqual(state.mid_job_reason(st, "41"), "")
 
+    def test_a_normally_finished_job_is_not_incomplete(self):
+        self.assertFalse(state.is_incomplete(
+            {"uploaded": False, "last_result": "SUCCESS"}))
+        self.assertFalse(state.is_incomplete(
+            {"uploaded": False, "last_result": "INCOMPLETE"}))
+        self.assertFalse(state.is_incomplete(
+            {"uploaded": False, "last_result": "SCRIPT_ONLY"}))
+
+    def test_a_job_that_crashed_mid_run_is_still_incomplete(self):
+        self.assertTrue(state.is_incomplete({"uploaded": False, "scenes": [{}]}))
+
+    def test_an_uncertain_upload_is_incomplete_even_after_a_normal_end(self):
+        self.assertTrue(state.is_incomplete(
+            {"uploaded": False, "last_result": "SUCCESS", "yt_upload_uncertain": True}))
+
     def test_begin_and_end_run_mark_the_state(self):
         st = {}
         rid = state.begin_run(st, "55")
@@ -340,12 +362,12 @@ class MidJobGuardTests(unittest.TestCase):
 class ScheduledRunGuardTests(unittest.TestCase):
     """build.main بيمسك الحالة قبل أي شغل في التشغيل المجدول."""
 
-    def test_a_scheduled_run_stops_before_publishing_on_a_mid_job_state(self):
+    def test_a_scheduled_run_stops_before_publishing_on_an_uncertain_upload(self):
         from unittest import mock
         from autovideo.pipeline import build
         from autovideo.errors import PermanentError
         st = {"used_topics": [], "run": {"id": "40", "finished": False},
-              "job": {"uploaded": False, "scenes": [{}]}}
+              "job": {"uploaded": False, "scenes": [{}], "yt_upload_uncertain": True}}
         with mock.patch.object(build.state, "load", return_value=st), \
                 mock.patch.dict(os.environ, {"GITHUB_EVENT_NAME": "schedule",
                                              "GITHUB_RUN_ID": "41"}), \
@@ -354,11 +376,12 @@ class ScheduledRunGuardTests(unittest.TestCase):
                 build.main(cfg={})
         self.assertIn("تشغيل مجدول اترفض", str(ctx.exception))
 
-    def test_a_manual_run_is_not_blocked_by_the_guard(self):
+    def test_a_normal_open_job_does_not_block_a_scheduled_run(self):
+        # فشل عادي (أو تشغيل بـpublish=false) بيسيب مهمة مفتوحة، والجدولة
+        # لازم تكمل: اللي بيمنعها رفع مش متأكد منه بس.
         st = {"used_topics": [], "run": {"id": "40", "finished": False},
-              "job": {"uploaded": False}}
-        # الحارس بيخص الجدولة بس: التشغيل اليدوي بياخد نفس الحالة ويكمّل
-        self.assertEqual(state.mid_job_reason(st, "41") == "", False)
+              "job": {"uploaded": False, "last_result": "INCOMPLETE"}}
+        self.assertEqual(state.mid_job_reason(st, "41"), "")
         with_manual = dict(st)
         with_manual["run"] = {"id": "41", "finished": False}
         self.assertEqual(state.mid_job_reason(with_manual, "41"), "")

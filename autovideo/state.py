@@ -91,16 +91,27 @@ def mid_job_reason(st, rid=None):
     job = (st or {}).get("job")
     if not job:
         return ""
-    if not is_incomplete(job) and not has_uncertain_upload(job):
+    # الفشل العادي مش سبب لتعطيل الجدولة: مهمة مفتوحة من تشغيل فشل أو من
+    # stage=script بتتعامل معاها _discard_stale_job، والجدولة مابتدورش عليها.
+    # اللي بيمنع تشغيل مجدول هو رفع مش متأكد منه بس، لأن ده احتمال نشر مكرر.
+    if not has_uncertain_upload(job):
         return ""
-    return ("التشغيل اللي فات (%s) ساب مهمة مفتوحة (%s)، ومش هننشر من غير تدخل: "
-            "شغّل مرة يدوي عشان تكمّل أو امسح job من state.json"
+    return ("التشغيل اللي فات (%s) ساب رفع مش متأكد منه (%s)، ومش هننشر من غير تدخل: "
+            "شغّل مرة يدوي عشان تتأكد أو امسح علامة الرفع من state.json"
             % (run.get("id"), run.get("stage") or "بدون مرحلة"))
+
+
+# نتايج التشغيل اللي معناها «خلص بشكل طبيعي»: المهمة بعدها مابتقفلش الجدولة،
+# ولو الفيديو مرفعش (publish=false) ده اختيار مش عطل.
+NORMAL_ENDS = ("SUCCESS", "INCOMPLETE", "SCRIPT_ONLY")
 
 
 def is_incomplete(job):
     """المهمة دي لسه محتاجة تشغيل تاني؟ (نفس شروط زر البدء في اللوحة)."""
     if not job:
+        return False
+    if job.get("last_result") in NORMAL_ENDS and not has_uncertain_upload(job) \
+            and not job.get("history_pending"):
         return False
     if not job.get("uploaded"):
         return True

@@ -307,6 +307,11 @@ def should_record_pace(job):
 
 def _finish(st, rc):
     """نهاية تشغيل: نقفل العلامة قبل أي return، عشان الجدولة تعرف إنه خلص."""
+    job = (st or {}).get("job")
+    if isinstance(job, dict):
+        # النتيجة بتتسجل على المهمة كمان: مهمة خلصت بشكل طبيعي (نجاح أو فشل)
+        # مابتقفلش التشغيل اللي بعده، عكس الرفع المش متأكد منه.
+        job["last_result"] = str(rc)
     state.end_run(st)
     try:
         state.save(st)
@@ -348,6 +353,14 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         why = state.mid_job_reason(st, rid)
         if why:
             raise PermanentError("تشغيل مجدول اترفض: " + why)
+    # تشغيل مجدول مش بينتظر مراجعة سكربت: المهمة اللي وقفت عند stage=script
+    # بتتمسح في التشغيل المجدول عشان الجدولة ماتقفش، والتشغيل اليدوي بيكمّلها.
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+        pending = st.get("job") or {}
+        if pending.get("script_only") and not state.has_uncertain_upload(pending):
+            print("Scheduled run: discarding a script-only job (%s)"
+                  % str(pending.get("topic") or "")[:60], flush=True)
+            st["job"] = None
     state.begin_run(st, rid)
     try:
         _save(st)
@@ -433,6 +446,8 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         scenes.stage_end("script review", t0)
         print("RESULT: SCRIPT ONLY (stage=script) - the job is kept in state.json; "
               "run again with stage=full to build the video", flush=True)
+        job["script_only"] = True
+        _finish(st, "SCRIPT_ONLY")
         return "SCRIPT"
     final = os.path.join(work, "final.mp4")
 
