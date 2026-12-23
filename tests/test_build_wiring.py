@@ -34,7 +34,7 @@ class BuildWiringTests(unittest.TestCase):
                       history.HIST_FILE, state.STATE_FILE,
                       build.media_images.make_image, build.media_audio.make_audio_edge,
                       build.media_video.make_clip, build.media_video.concat,
-                      build.media_video.check_video, build.orchestrator.upload_one,
+                      build.media_video.check_video, build._assert_clips, build.orchestrator.upload_one,
                       build.notify)
         config.BASE = self.base
         config.WORK = self.work
@@ -63,6 +63,8 @@ class BuildWiringTests(unittest.TestCase):
         build.media_video.make_clip = make_clip
         build.media_video.concat = concat
         build.media_video.check_video = lambda *a, **k: None
+        # المقاطع هنا بايتات مش فيديو حقيقي؛ فحص ما قبل الدمج ليه اختباره
+        build._assert_clips = lambda *a, **k: None
         self.uploaded = []
 
         def upload_one(platform, job, path, st, save_cb, max_attempts=3):
@@ -81,7 +83,7 @@ class BuildWiringTests(unittest.TestCase):
          history.HIST_FILE, state.STATE_FILE,
          build.media_images.make_image, build.media_audio.make_audio_edge,
          build.media_video.make_clip, build.media_video.concat, build.media_video.check_video,
-         build.orchestrator.upload_one, build.notify) = self._orig
+         build._assert_clips, build.orchestrator.upload_one, build.notify) = self._orig
         self.tmp.cleanup()
 
     def hooks(self):
