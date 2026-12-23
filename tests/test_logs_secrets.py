@@ -54,5 +54,37 @@ class SecretsTests(unittest.TestCase):
         self.assertNotIn("EXTRA", out)
 
 
+class ModelNameTests(unittest.TestCase):
+    """اسم موديل أو صوت طويل بيبان زي توكن، بس إخفاؤه بيضيّع اللوج."""
+
+    def test_a_long_model_name_is_not_masked(self):
+        cfg = {"gemini_key": "AIzaSyFAKEKEY1234567890",
+               "gemini_model": "gemini-2.5-flash-preview-09-2025",
+               "gemini_fallbacks": ["gemini-3-pro-preview-2025"]}
+        self.assertNotIn("gemini-2.5-flash-preview-09-2025", logs.secrets(cfg))
+        self.assertNotIn("gemini-3-pro-preview-2025", logs.secrets(cfg))
+        msg = ("Gemini model m1 out of quota (HTTP 429), "
+               "rotating to gemini-3-pro-preview-2025")
+        self.assertIn("rotating to gemini-3-pro-preview-2025", logs.redact(msg, cfg))
+
+    def test_a_voice_name_is_not_masked(self):
+        cfg = {"azure_voice": "en-US-AvaMultilingualNeural", "voice_rate": "-8%"}
+        line = "PACE: 87 wpm from 1 sample (en-US-AvaMultilingualNeural, -8%)"
+        self.assertIn("en-US-AvaMultilingualNeural", logs.redact(line, cfg))
+
+    def test_a_real_key_is_still_masked(self):
+        cfg = {"azure_speech_key": "0123456789abcdef0123456789abcdef"}
+        out = logs.redact("key 0123456789abcdef0123456789abcdef rejected", cfg)
+        self.assertNotIn("0123456789abcdef0123456789abcdef", out)
+
+    def test_a_bare_key_without_a_secret_key_name_is_still_masked(self):
+        cfg = {"cf": "AIzaSyFAKEKEY1234567890"}
+        self.assertIn("AIzaSyFAKEKEY1234567890", logs.secrets(cfg))
+
+    def test_a_key_under_a_model_key_name_is_still_masked(self):
+        cfg = {"gemini_model_key": "0123456789abcdef0123456789abcdef"}
+        self.assertIn("0123456789abcdef0123456789abcdef", logs.secrets(cfg))
+
+
 if __name__ == "__main__":
     unittest.main()
