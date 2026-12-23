@@ -56,10 +56,16 @@ class DiscardStaleJobTests(unittest.TestCase):
 
 
 class SceneDensityTests(unittest.TestCase):
-    def test_derives_scene_count_from_minutes(self):
-        self.assertEqual(job.scenes_for(6, {"scene_secs": 11}), 33)
-        self.assertEqual(job.scenes_for(6, {"scene_secs": 10}), 36)
-        self.assertEqual(job.scenes_for(3, {"scene_secs": 11}), 16)
+    def test_derives_scene_count_from_words_per_scene(self):
+        # الافتراضي دلوقتي: كلمات المشهد (24) هي اللي تحدد عدده
+        self.assertEqual(job.scenes_for(6, {}), 25)          # 600 كلمة / 24
+        self.assertEqual(job.scenes_for(6, {"words_per_scene": 18}), 34)
+        self.assertEqual(job.scenes_for(3, {"words_per_scene": 24}), 13)
+
+    def test_scene_secs_still_drives_the_count_when_asked(self):
+        self.assertEqual(job.scenes_for(6, {"scene_secs": 11, "words_per_scene": 0}), 33)
+        self.assertEqual(job.scenes_for(6, {"scene_secs": 10, "words_per_scene": 0}), 36)
+        self.assertEqual(job.scenes_for(3, {"scene_secs": 11, "words_per_scene": 0}), 16)
 
     def test_hard_cap_protects_against_bad_config(self):
         self.assertEqual(job.scenes_for(60, {"scene_secs": 1, "max_scenes": 40}), 40)
