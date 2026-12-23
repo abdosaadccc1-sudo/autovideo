@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """media/images.py: قبول الصور، وترتيب اختيار المصدر، من غير أي نت."""
+import contextlib
+import io
 import os
 import tempfile
 import unittest
@@ -22,15 +24,58 @@ def make_jpg(path, size=(800, 450), noisy=True):
 
 
 class StyleTests(unittest.TestCase):
-    def test_style_defaults_to_first_style(self):
-        self.assertEqual(I.style_for(None, {}), I.IMAGE_STYLES[0])
+    def test_style_defaults_to_the_documentary_look(self):
+        self.assertEqual(I.style_for(None, {}), I.DEFAULT_IMAGE_STYLE)
         self.assertEqual(I.style_for("job style", {}), "job style")
         self.assertEqual(I.style_for(None, {"image_style": "cfg style"}), "cfg style")
+
+    def test_config_style_wins_over_the_job_style(self):
+        # الستايل المشترك في الإعدادات بيكسب، عشان كل المشاهد بنفس الشكل
+        self.assertEqual(I.style_for("job style", {"image_style": "cfg style"}),
+                         "cfg style")
 
     def test_prompt_keeps_scene_prompt_and_adds_style(self):
         p = I.prompt_for({"image_prompt": "a desert"}, "STYLE")
         self.assertTrue(p.startswith("a desert, STYLE"))
         self.assertIn("no text", p)
+
+
+class PromptCapTests(unittest.TestCase):
+    """الستايل ثابت لكل صورة، والوصف الطويل بيتقص من غير ما القواعد الثابتة تتقطع."""
+
+    def test_style_suffix_is_appended_to_every_prompt(self):
+        cfg = {"image_style": "CFGSTYLE"}
+        style = I.style_for(None, cfg)
+        for scene in ({"image_prompt": "a desert"}, {"image_prompt": "old city gate"}):
+            p = I.prompt_for(scene, style, cfg=cfg)
+            self.assertIn("CFGSTYLE", p)
+            self.assertIn("no faces", p)
+            self.assertIn("no modern objects", p)
+
+    def test_long_prompt_is_capped_and_logged(self):
+        long_prompt = " ".join(["word"] * 80)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            p = I.prompt_for({"image_prompt": long_prompt}, "STYLE",
+                             cfg={"image_prompt_max": 200})
+        self.assertIn("IMAGE prompt shortened:", buf.getvalue())
+        body = p.split(", STYLE")[0]
+        self.assertLessEqual(len(body), 200)
+        self.assertTrue(all(w == "word" for w in body.split()), "مقطوعة على حد كلمة")
+
+    def test_hard_rules_survive_truncation(self):
+        long_prompt = " ".join(["word"] * 80)
+        with contextlib.redirect_stdout(io.StringIO()):
+            p = I.prompt_for({"image_prompt": long_prompt}, "STYLE",
+                             cfg={"image_prompt_max": 40})
+        for rule in ("no text", "no watermark", "no faces, no close-up people"):
+            self.assertIn(rule, p)
+
+    def test_cap_is_configurable(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            p = I.prompt_for({"image_prompt": "a very long description of a desert at night"},
+                             "STYLE", cfg={"image_prompt_max": 10})
+        self.assertLessEqual(len(p.split(", STYLE")[0]), 10)
 
 
 class AiShotsTests(unittest.TestCase):
@@ -143,6 +188,21 @@ class MakeImageTests(unittest.TestCase):
         self.assertEqual(kind, "video")
         self.assertFalse(os.path.exists(os.path.join(self.work, "0.jpg")),
                          "the still is removed when a stock video is used")
+
+    def test_prompt_is_logged_once_per_scene(self):
+        def cf(prompt, path):
+            make_jpg(path)
+            return True
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            I.make_image(0, self.scene, work=self.work,
+                         cfg={"ai_first": True, "image_style": "CFGSTYLE"},
+                         providers={"cf_image": cf})
+        lines = [l for l in buf.getvalue().splitlines()
+                 if l.startswith("IMAGE prompt scene 1:")]
+        self.assertEqual(len(lines), 1, "سطر واحد بس لكل مشهد")
+        self.assertIn("CFGSTYLE", lines[0])
+        self.assertIn("a desert", lines[0])
 
     def test_no_keys_means_no_pixabay_or_unsplash(self):
         out = os.path.join(self.work, "x.jpg")
