@@ -15,6 +15,16 @@ on:
           - public
           - private
         default: unlisted
+      stage:
+        description: "script = السكربت فقط للمراجعة، full = فيديو كامل"
+        type: choice
+        options:
+          - full
+          - script
+        default: full
+
+env:
+  AV_STAGE: ${{ inputs.stage || 'full' }}
 
 concurrency:
   group: autovideo
@@ -67,6 +77,14 @@ jobs:
         env:
           PYTHONUNBUFFERED: "1"
         run: python -u -m autovideo.pipeline.build
+
+      - name: Upload script for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: script-review
+          path: script_review.md
+          if-no-files-found: ignore
 
       - name: Views report
         continue-on-error: true
