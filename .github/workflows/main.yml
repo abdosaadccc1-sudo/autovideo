@@ -109,14 +109,33 @@ jobs:
       - name: install deps
         run: pip install requests pillow beautifulsoup4 lxml google-api-python-client google-auth-oauthlib edge-tts pyyaml
 
-      - name: restore state
+      # الكاش بيتستعيد في مجلد جانبى مش فوق ملفات الريبو: نسخة الريبو هي
+      # الأصل لأنها اللي state_commit حفظها آخر تشغيل، والكاش بيسد النقص بس.
+      - name: restore state from cache
         uses: actions/cache/restore@v4
         with:
-          path: |
-            state.json
-            history.json
+          path: .state-cache
           key: autovideo-state-${{ github.run_id }}
           restore-keys: autovideo-state-
+
+      - name: state precedence
+        run: |
+          mkdir -p .state-cache
+          for f in state.json history.json; do
+            repo_bytes=0
+            cache_bytes=0
+            if [ -s "$f" ]; then repo_bytes=$(wc -c < "$f"); fi
+            if [ -s ".state-cache/$f" ]; then cache_bytes=$(wc -c < ".state-cache/$f"); fi
+            if [ "$repo_bytes" -gt 0 ]; then
+              echo "$f: repo copy wins (${repo_bytes} bytes); cache copy (${cache_bytes} bytes) ignored"
+            elif [ "$cache_bytes" -gt 0 ]; then
+              cp ".state-cache/$f" "$f"
+              echo "$f: missing from the repo - restored from cache (${cache_bytes} bytes)"
+            else
+              echo "$f: neither the repo nor the cache has it - starting fresh"
+            fi
+          done
+          rm -rf .state-cache
 
       - name: write config
         env:
