@@ -3,6 +3,7 @@
 import json
 import os
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -86,6 +87,74 @@ class PixabayPickTests(unittest.TestCase):
                                   used=[], min_secs=11.0)
         self.assertIsNone(out)
         self.assertEqual(checked, [])
+
+
+class DedupeTests(unittest.TestCase):
+    """مقطع واحد مايتاخدش مرتين في نفس الفيديو، ولا لما مشهدين يتنفذوا مع بعض."""
+
+    def setUp(self):
+        S._release_claims()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.work = self.tmp.name
+        self.cfg = {"pixabay_key": "k", "video_res": "1280x720"}
+        self.logs = []
+
+    def tearDown(self):
+        S._release_claims()
+        self.tmp.cleanup()
+
+    def hits(self, n=4, duration=20):
+        return [{"id": i, "tags": "desert dunes", "duration": duration,
+                 "pageURL": "https://pixabay.com/videos/%d" % i, "user": "u",
+                 "videos": {"large": {"url": "https://x/%d.mp4" % i}}} for i in range(n)]
+
+    def _pick(self, used, out_name, hits=None, delay=0.0):
+        class R:
+            ok = True
+            content = b"x" * 20000
+
+        def fake_get(url, **kw):
+            if delay:
+                import time
+                time.sleep(delay)
+            return R()
+
+        with mock.patch.object(S, "_search", lambda k, q, n=30: hits or self.hits()), \
+                mock.patch.object(S, "_thumb_bytes", lambda h: b"img"), \
+                mock.patch.object(S, "_vision_match", lambda *a: True), \
+                mock.patch.object(S.requests, "get", fake_get):
+            return S._pick_pixabay(self.cfg, "m", self.work, "desert", "desert dunes",
+                                   os.path.join(self.work, out_name), log=self.logs.append,
+                                   used=used, min_secs=5.0, index=0)
+
+    def test_a_used_clip_is_never_picked_again(self):
+        used = []
+        first = self._pick(used, "0_src.mp4")
+        self.assertTrue(first)
+        self.assertEqual(used, ["0"])
+        second = self._pick(used, "1_src.mp4")
+        self.assertTrue(second)
+        self.assertEqual(used, ["0", "1"], "المقطع التاني مش نفس الأول")
+
+    def test_no_unused_clip_falls_back_to_an_image(self):
+        used = ["0", "1", "2", "3"]
+        out = self._pick(used, "2_src.mp4")
+        self.assertIsNone(out)
+        self.assertTrue(any("no unused clip for scene 1, using an image instead" in m
+                            for m in self.logs), self.logs)
+
+    def test_parallel_scenes_do_not_get_the_same_clip(self):
+        used = []
+        results = {}
+
+        def run(name):
+            results[name] = self._pick(used, name, delay=0.05)
+
+        t1 = threading.Thread(target=run, args=("a_src.mp4",))
+        t2 = threading.Thread(target=run, args=("b_src.mp4",))
+        t1.start(); t2.start(); t1.join(); t2.join()
+        self.assertEqual(len([v for v in results.values() if v]), 2)
+        self.assertEqual(sorted(used), ["0", "1"], "كل مشهد خد مقطع مختلف")
 
 
 class MakeImageTests(unittest.TestCase):
