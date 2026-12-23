@@ -72,6 +72,14 @@ RULES = [
 
 _SECRET_WORDS = ("key", "secret", "token", "password")
 
+# مفاتيح بتسمّي معرّفات مش أسرار: اسم موديل طويل أو اسم صوت بيبان زي توكن،
+# وإخفاؤه في اللوج بيضيّع المعلومة اللي المستخدم محتاجها («rotating to ***»).
+_IDENT_WORDS = ("model", "fallback", "voice", "rate")
+
+# عائلات موديلات معروفة: بتتقري عادي حتى لو جت بره مفتاح اسمه model
+_MODEL_RX = re.compile(r"^(?:models/)?(?:gemini|claude|gpt|llama|mistral|mixtral|"
+                       r"qwen|deepseek|grok|phi|command|o[1-9])[-a-z0-9._:/]*$", re.I)
+
 
 def _err(s):
     for p, r in ERRS:
@@ -96,25 +104,36 @@ def _looks_like_token(value):
     return bool(_TOKEN_RX.match(value))
 
 
-def _walk(value, secret_key, out, min_len=8):
+def _is_model_name(value):
+    return bool(_MODEL_RX.match(str(value or "").strip()))
+
+
+def _walk(value, secret_key, out, min_len=8, ident_key=False):
     """يلم أي نص جوه الإعدادات، سواء كان مباشر أو جوه dict أو list.
 
     cf_pool قايمة dicts فيها token/account، وكانت بتتفوت لأن الشرط القديم
     كان isinstance(v, str) على المستوى الأول بس، فالتوكنات ما كانتش بتتحط في
     قايمة الحجب وكان أي repr(e) ممكن يطبعها في لوج GitHub بيحتفظ بيه.
+
+    ident_key معناها إن المفتاح ده بيسمّي معرّف (موديل/صوت/سرعة): قيمته بتتحجب
+    لو مكانها جوه مفتاح سرّي، لكن شكلها الطويل لوحده مش دليل إنها سر.
     """
     if isinstance(value, str):
-        if len(value) >= min_len and (secret_key or _looks_like_token(value)):
+        if len(value) >= min_len and (secret_key or
+                                      (_looks_like_token(value)
+                                       and not ident_key
+                                       and not _is_model_name(value))):
             out.append(value)
         return
     if isinstance(value, dict):
         for k, v in value.items():
             kk = str(k).lower()
-            _walk(v, secret_key or any(w in kk for w in _SECRET_WORDS), out, min_len)
+            _walk(v, secret_key or any(w in kk for w in _SECRET_WORDS), out, min_len,
+                  ident_key or any(w in kk for w in _IDENT_WORDS))
         return
     if isinstance(value, (list, tuple, set)):
         for v in value:
-            _walk(v, secret_key, out, min_len)
+            _walk(v, secret_key, out, min_len, ident_key)
 
 
 def secrets(cfg=None):
