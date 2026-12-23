@@ -52,19 +52,73 @@ class FactCheckV1Tests(unittest.TestCase):
         self.assertEqual(out["scenes"][0]["narration"], "مشهد أول عن الأهرامات")
 
 
+class ShrinkGuardTests(unittest.TestCase):
+    """التدقيق شغله يشيل تفاصيل، فالنقص شوية طبيعي: النسبة هي اللي تحكم."""
+
+    def _data(self, words_each=10, n=3):
+        return {"scenes": [{"narration": " ".join(["كلمة"] * words_each)}
+                           for _ in range(n)]}
+
+    def test_small_shrink_passes_and_is_recorded(self):
+        d = self._data()
+        after = {"scenes": [{"narration": " ".join(["كلمة"] * 9)} for _ in range(3)]}
+        out = factcheck.shrink_guard(after, factcheck._words(d), cfg={})
+        self.assertAlmostEqual(out["fact_check_shrink"], 0.1, places=2)
+
+    def test_big_shrink_fails(self):
+        d = self._data()
+        after = {"scenes": [{"narration": " ".join(["كلمة"] * 5)} for _ in range(3)]}
+        with self.assertRaises(PermanentError) as ctx:
+            factcheck.shrink_guard(after, factcheck._words(d), cfg={})
+        self.assertIn("50%", str(ctx.exception))
+
+    def test_limit_is_configurable(self):
+        d = self._data()
+        after = {"scenes": [{"narration": " ".join(["كلمة"] * 8)} for _ in range(3)]}
+        self.assertTrue(factcheck.shrink_guard(after, factcheck._words(d),
+                                               cfg={"fact_check_max_shrink": 0.3}))
+        with self.assertRaises(PermanentError):
+            factcheck.shrink_guard(after, factcheck._words(d),
+                                   cfg={"fact_check_max_shrink": 0.1})
+
+    def test_empty_scene_fails_even_with_a_generous_limit(self):
+        after = {"scenes": [{"narration": "كلمة"}, {"narration": ""}]}
+        with self.assertRaises(PermanentError):
+            factcheck.shrink_guard(after, 20, cfg={"fact_check_max_shrink": 0.99})
+
+    def test_lenient_mode_tolerates_the_shrink(self):
+        d = self._data()
+        after = {"scenes": [{"narration": "كلمة"}] * 3}
+        out = factcheck.shrink_guard(after, factcheck._words(d),
+                                     cfg={"fact_check_strict": False})
+        self.assertAlmostEqual(out["fact_check_shrink"], 0.9, places=2)
+
+    def test_an_emptied_script_fails_even_in_lenient_mode(self):
+        d = self._data()
+        after = {"scenes": [{"narration": " "} for _ in range(3)]}
+        with self.assertRaises(PermanentError):
+            factcheck.shrink_guard(after, factcheck._words(d),
+                                   cfg={"fact_check_strict": False})
+
+    def test_no_change_is_zero(self):
+        d = self._data()
+        out = factcheck.shrink_guard(d, factcheck._words(d), cfg={})
+        self.assertEqual(out["fact_check_shrink"], 0.0)
+
+
 class FactCheck2Tests(unittest.TestCase):
     def test_shrunk_text_stops_the_build(self):
         def gem(p):
             return {"scenes": [{"narration": "أ"}, {"narration": "ب"}]}
         with self.assertRaises(PermanentError):
-            factcheck.fact_check2(data(), gem, cfg={"wiki_check": False})
+            factcheck.fact_check(data(), gem, cfg={"wiki_check": False})
 
     def test_shrunk_text_is_tolerated_when_not_strict(self):
         def gem(p):
             return {"scenes": [{"narration": "أ"}, {"narration": "ب"}]}
-        out = factcheck.fact_check2(data(), gem,
-                                    cfg={"wiki_check": False, "fact_check_strict": False})
-        self.assertEqual(out["scenes"][0]["narration"], "مشهد أول عن الأهرامات")
+        out = factcheck.fact_check(data(), gem,
+                                   cfg={"wiki_check": False, "fact_check_strict": False})
+        self.assertEqual(out["scenes"][0]["narration"], "أ")
 
     def test_sources_are_recorded_from_wikipedia(self):
         class Http:
