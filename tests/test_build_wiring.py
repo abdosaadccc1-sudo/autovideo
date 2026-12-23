@@ -117,6 +117,26 @@ class BuildWiringTests(unittest.TestCase):
         finally:
             build.verify.verify_final = orig
 
+    def test_script_stage_stops_before_any_video_work(self):
+        self.custom()
+        os.environ["AV_STAGE"] = "script"
+        try:
+            result, st = self.run_build(do_upload=False)
+        finally:
+            os.environ.pop("AV_STAGE", None)
+        self.assertEqual(result, "SCRIPT")
+        self.assertEqual(len(st["job"]["scenes"]), 2)
+        self.assertFalse(st["job"].get("final"))
+        self.assertFalse(st["job"].get("uploaded"))
+        # مفيش أي شغل صور اتعمل
+        self.assertFalse(os.path.exists(os.path.join(self.work, "0.jpg")))
+        path = os.path.join(self.base, "script_review.md")
+        self.assertTrue(os.path.exists(path))
+        with open(path, encoding="utf-8") as f:
+            body = f.read()
+        self.assertIn("مشهد ١", body)
+        self.assertIn("موضوع تجريبي", body)
+
     def test_full_run_without_uploads_reaches_success_and_records_history(self):
         self.custom()
         result, st = self.run_build(do_upload=False)
