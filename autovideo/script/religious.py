@@ -170,6 +170,31 @@ def correction_prompt(data, issues):
             + __import__("json").dumps({"scenes": scenes}, ensure_ascii=False))
 
 
+def _shape_problem(res, want):
+    """إيه الغلط بالظبط في شكل رد التصحيح؟ None معناه الشكل سليم.
+
+    السطر القديم كان بيقول «الشكل غلط» وخلاص، فما كانش يبان الفرق بين
+    موديل بيرجع مفتاح ناقص وموديل بيرجع عدد مشاهد غلط أو رد فاضي.
+    """
+    if not isinstance(res, dict):
+        return "top level is %s, not an object" % type(res).__name__
+    if "scenes" not in res:
+        keys = ", ".join(sorted(str(k) for k in res)[:6]) or "none"
+        return "no scenes key (got: %s)" % keys
+    scenes = res.get("scenes")
+    if not isinstance(scenes, list):
+        return "scenes is %s, not a list" % type(scenes).__name__
+    if not scenes:
+        return "scenes is empty"
+    if len(scenes) != want:
+        return "got %d scene(s), expected %d" % (len(scenes), want)
+    bad = [i for i, x in enumerate(scenes)
+           if not isinstance(x, dict) or not str(x.get("narration") or "").strip()]
+    if bad:
+        return "scene %s has no narration text" % ", ".join(str(i + 1) for i in bad[:4])
+    return None
+
+
 def _report(issues):
     return " | ".join("%s: %s" % (i["kind"], i["sentence"][:90]) for i in issues[:3])
 
@@ -191,11 +216,11 @@ def check_and_fix(data, gemini_fn, cfg=None, log=print):
     fixed = None
     try:
         res = gemini_fn(correction_prompt(data, issues))
-        sc = (res or {}).get("scenes") or []
-        if len(sc) == len(data.get("scenes") or []) and all(x.get("narration") for x in sc):
-            fixed = [str(x["narration"]) for x in sc]
+        why = _shape_problem(res, len(data.get("scenes") or []))
+        if why is None:
+            fixed = [str(x["narration"]) for x in res["scenes"]]
         else:
-            log("Religious guard: correction response has the wrong shape")
+            log("Religious guard: correction response has the wrong shape: %s" % why)
     except (PermanentError,):
         raise
     except Exception as e:
