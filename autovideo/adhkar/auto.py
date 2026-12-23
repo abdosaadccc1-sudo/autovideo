@@ -15,6 +15,7 @@ import subprocess
 import sys
 
 from autovideo import config, notify
+from autovideo.pipeline import dryrun
 from autovideo.adhkar import library, publish as adhkar_publish
 from autovideo.publish import instagram
 
@@ -22,7 +23,7 @@ LEDGER_FILE = os.path.join(config.BASE, "adhkar_done.json")
 LOG_FILE = os.path.join(config.BASE, "adhkar.log")
 STATE_FILE = os.path.join(config.BASE, ".adhkar_state.json")
 LOCK_FILE = os.path.join(config.BASE, ".adhkar_lock")
-OUT_DIR = os.path.expanduser("~/storage/downloads/Adhkar")
+OUT_DIR = config.adhkar_dir()
 
 WINDOW_SECONDS = 1800      # الموعد بيتنفّذ لو عدّى عليه أقل من نص ساعة
 COUNT_PER_SLOT = 3         # كل موعد بينشر 3 أذكار
@@ -101,14 +102,17 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
     """
     cfg = config.CFG if cfg is None else cfg
     category = category_name(cat, raw_path)
-    out_dir = out_dir or OUT_DIR
+    # الإعدادات بتغلب الثابت، والثابت بيتحسب من config.adhkar_dir عند التحميل
+    out_dir = out_dir or str((cfg or {}).get("adhkar_dir") or "").strip() or OUT_DIR
+    # المجلد بيتعمل لو مش موجود: على runner مفيش ~/storage أصلًا
+    os.makedirs(out_dir, exist_ok=True)
     dhikr_list, last_dhikr = (([int(dhikr)], None) if dhikr is not None
                               else get_next_dhikr_ids(COUNT_PER_SLOT, raw_path, state_path))
 
     for dhikr in dhikr_list:
         print("\n▶️ جاري تجهيز الذكر رقم %s..." % dhikr)
         runner([sys.executable, "-u", "-m", "autovideo.adhkar.reel_video",
-                "--cat", str(cat), "--dhikr", str(dhikr)],
+                "--cat", str(cat), "--dhikr", str(dhikr), "--out", out_dir],
                cwd=config.BASE, check=True, capture_output=True, text=True)
 
         latest_video = _latest_video(out_dir)
@@ -187,8 +191,22 @@ def due_slots(sched, now, done):
 
 def main(argv=None, now=None, run_fn=None):
     a = sys.argv[1:] if argv is None else argv
+    # --dry-run: الفيديو يتعمل والنشر يتقفل، من غير تعديل config.json
+    dry = "--dry-run" in a
+    a = [x for x in a if x != "--dry-run"]
+    dry_cfg = dryrun.disable_publishing(config.CFG) if dry else None
+    if dry:
+        log("DRY RUN: publishing off")
     if a and a[0] == "--test":
-        run(*(int(a[1]), "--fb" in a, True))
+        dhikr = None
+        if "--dhikr" in a:
+            i = a.index("--dhikr")
+            if i + 1 < len(a):
+                try:
+                    dhikr = int(a[i + 1])
+                except ValueError:
+                    dhikr = None
+        run(int(a[1]), "--fb" in a, True, dhikr=dhikr, cfg=dry_cfg)
         return 0
 
     lock = open(LOCK_FILE, "w")
@@ -211,10 +229,13 @@ def main(argv=None, now=None, run_fn=None):
             # تمريرهم لـ run() وهناك بيتم تجاهلهم. يعني علامة فيسبوك لكل موعد
             # وعلامة الحفظ لكل موعد مش بيأثروا على حاجة، زي النسخة القديمة
             # بالظبط. يتصلحوا في تغيير منفصل بعد ما المستخدم يقرر.
+            kwargs = {"dhikr": dhikr}
+            if dry_cfg is not None:
+                kwargs["cfg"] = dry_cfg
             run_fn(int(slot["c"]),
                    s["sched"]["fb"] if dhikr is None else False,
                    s["sched"]["save"] if dhikr is None else True,
-                   dhikr=dhikr)
+                   **kwargs)
             done[key] = {"status": "success",
                          "finished_at": datetime.datetime.now().isoformat()}
             _save_ledger(done)
