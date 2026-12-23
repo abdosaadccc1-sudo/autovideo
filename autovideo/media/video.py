@@ -550,6 +550,20 @@ def _sfx_files(cfg):
     return boom, (whoosh if os.path.exists(whoosh) else None)
 
 
+def scene_timeline(starts, durs, intro_offset, n_scenes):
+    """[(بداية, مدة)] لكل مشهد من أوقات الدمج، مع مراعاة وجود المقدمة.
+
+    أوقات الدمج بتتحسب على الأجزاء كلها (المقدمة أول جزء لو موجودة)، فمشهد
+    رقم i بيبدأ عند starts[i + intro_offset].
+    """
+    out = []
+    for i in range(max(0, int(n_scenes or 0))):
+        k = i + max(0, int(intro_offset or 0))
+        if k < len(starts) and k < len(durs):
+            out.append((starts[k], durs[k]))
+    return out
+
+
 def concat_parts(job, work=None, cfg=None, image_fn=None):
     """يدمج المشاهد (+ intro/outro) في work/final.mp4 في تمريرة ffmpeg واحدة.
 
@@ -643,7 +657,14 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
     # أوقات بداية كل مشهد في الفيديو النهائي، محسوبة من الدمج نفسه
     # (بتفرق عن جمع المدد لأن كل انتقال بياكل 0.5 ثانية) - بقت بتستخدمها
     # فحص الصوت في silent_scenes، ومحدش يحتاج يجمع المدد بإيده.
-    job["scene_starts"] = starts[:len(job.get("scenes") or [])]
+    # المقدمة لو موجودة بتبقى أول جزء، فأوقات المشاهد بتبدأ بعدها (كانت
+    # بتتاخد من أول القايمة فبتزحزح مشهد لكل مشهد)
+    intro_offset = 1 if job.get("intro_d") else 0
+    n_scenes = len(job.get("scenes") or [])
+    timeline = scene_timeline(starts, durs, intro_offset, n_scenes)
+    job["scene_starts"] = [st for st, _d in timeline]
+    for i, (st, dd) in enumerate(timeline):
+        print("SCENE %d: starts %.1fs, %.1fs long" % (i + 1, st, dd), flush=True)
 
     vlabel = curr_v
     if wm:
