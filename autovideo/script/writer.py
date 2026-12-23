@@ -170,6 +170,123 @@ def generate(head, topic_line, scenes_count, words, fmt, gemini_fn=None, on_repe
     raise PermanentError("Gemini مرجّعش موضوع جديد بعد 4 محاولات")
 
 
+def count_words(data):
+    """عدد كلمات التعليق في السكربت كله."""
+    return sum(len(str(s.get("narration") or "").split())
+               for s in (data or {}).get("scenes") or [])
+
+
+def _digits(text):
+    return set(re.findall(r"[0-9٠-٩]+", str(text or "")))
+
+
+def expand_script(data, target, scenes_count, gemini_fn=None, cfg=None, log=print):
+    """يعمّق المشاهد اللي أقل من نصيبها من الكلمات، من غير أي معلومة جديدة.
+
+    بيرجع True لو اتغيّر نص. بيرفض أي مشهد بيزوّد رقم جديد (أسهل حاجة تتأكد
+    آليًا)، وأي مشهد ما طالش، وأي مشهد اتغيّر معناه.
+    """
+    gemini_fn = gemini_fn or gemini
+    scenes = (data or {}).get("scenes") or []
+    if not scenes or target <= 0:
+        return False
+    per = max(1, int(round(float(target) / max(1, int(scenes_count or len(scenes))))))
+    short = [(i, str(s.get("narration") or ""))
+             for i, s in enumerate(scenes)
+             if len(str(s.get("narration") or "").split()) < per * 0.9]
+    if not short:
+        return False
+    items = [{"i": i, "words": per, "narration": text} for i, text in short]
+    prompt = (
+        "أنت كاتب سيناريو عربي. عندك مشاهد أقل من الطول المطلوب، والمطلوب تعميق "
+        "اللي فيها بالفعل: تفاصيل وصفية من نفس المحتوى، جملة أوضح، صورة بلاغية من "
+        "نفس النص. ممنوع تماما إضافة أي معلومة جديدة: ممنوع أسماء جديدة، أو أرقام "
+        "جديدة، أو تواريخ، أو أحاديث، أو آيات، أو ادعاءات، أو فتوى. نفس الترتيب "
+        "ونفس المعنى، وبنفس الأسلوب الفصيح. "
+        'أعد JSON فقط بهذا الشكل: {"scenes": [{"i": 0, "narration": "..."}]}\n\n'
+        + json.dumps({"scenes": items}, ensure_ascii=False))
+    try:
+        res = gemini_fn(prompt)
+    except (QuotaStop, PermanentError):
+        raise
+    except Exception as e:
+        log("Script expansion skipped: %r" % (e,))
+        return False
+    changed = 0
+    for item in (res.get("scenes") or []) if isinstance(res, dict) else []:
+        if not isinstance(item, dict):
+            continue
+        try:
+            i = int(item.get("i"))
+        except (TypeError, ValueError):
+            continue
+        if i >= len(scenes):
+            continue
+        old = str(scenes[i].get("narration") or "")
+        new = str(item.get("narration") or "").strip()
+        if not new or len(new.split()) <= len(old.split()):
+            continue
+        if word_recall(old, new) < 0.6:
+            log("Script expansion rejected scene %d: meaning changed" % (i + 1))
+            continue
+        extra = _digits(new) - _digits(old)
+        if extra:
+            log("Script expansion rejected scene %d: new numbers %s"
+                % (i + 1, ",".join(sorted(extra))[:40]))
+            continue
+        scenes[i]["narration"] = new
+        changed += 1
+    if changed:
+        log("Script expansion: %d/%d scenes deepened" % (changed, len(short)))
+    return changed > 0
+
+
+def enforce_length(data, minutes, scenes_count, words, gemini_fn=None, cfg=None, log=print):
+    """يتأكد إن السكربت طويل بما يكفي للمدة المطلوبة، قبل التدقيق.
+
+    الطول المطلوب بيتحسب من المدة × سرعة الصوت الفعلية (voice_wpm)، وبيتقارن
+    بخطة المشاهد (عدد المشاهد × كلمات المشهد). لو الاتنين مختلفين، اللوج بيقول
+    كده بدل ما نختار واحد بصمت. ولو السكربت طلع أقل من النسبة المطلوبة،
+    بنطلب تعميق المشاهد القصيرة (مش إضافة معلومات) بعدد محاولات محدود.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    try:
+        wpm = float(cfg.get("voice_wpm", 100) or 100)
+    except (TypeError, ValueError):
+        wpm = 100.0
+    try:
+        target = int(round(float(minutes or 0) * wpm))
+    except (TypeError, ValueError):
+        target = 0
+    if target <= 0:
+        return data
+    try:
+        share = float(cfg.get("script_min_fill", 0.90))
+    except (TypeError, ValueError):
+        share = 0.90
+    try:
+        attempts = int(cfg.get("script_expand_attempts", 2))
+    except (TypeError, ValueError):
+        attempts = 2
+    plan = int(scenes_count or 0) * int(words or 0)
+    if plan and abs(plan - target) > target * 0.15:
+        log("SCRIPT LENGTH: plan %d words (%d scenes x %d) vs %d from the duration - "
+            "the duration wins" % (plan, int(scenes_count or 0), int(words or 0), target))
+    got = count_words(data)
+    log("SCRIPT LENGTH: %d words, target %d (attempt 0)" % (got, target))
+    for attempt in range(1, max(0, attempts) + 1):
+        if got >= target * share:
+            return data
+        if not expand_script(data, target, scenes_count, gemini_fn, cfg, log):
+            break
+        got = count_words(data)
+        log("SCRIPT LENGTH: %d words, target %d (attempt %d)" % (got, target, attempt))
+    if got < target * share:
+        log("SCRIPT LENGTH: still short (%d of %d, %.0f%%) - the min-fill gate decides"
+            % (got, target, got * 100.0 / max(1, target)))
+    return data
+
+
 def expand_scenes(scenes, targets, gemini_fn=None, cfg=None):
     """تطويل مشاهد قصيرة مرة واحدة: نفس المعلومات بكلمات أكتر.
 
