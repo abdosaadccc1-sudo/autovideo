@@ -240,20 +240,36 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
     else:
         print("Image scene %d: falling back to Pollinations as is (test mode)"
               % (i + 1), flush=True)
-    url = ("https://image.pollinations.ai/prompt/%s?width=%d&height=%d&nologo=true&seed=%d"
-           % (urllib.parse.quote(prompt), vw, vh, random.randint(1, 9999999)))
+    # إعادة المحاولة على المزود البديل: كل محاولة ببذرة جديدة وبتغيير بسيط في
+    # البرومبت، لأن نفس الرابط بنفس البذرة بيرجع نفس الفشل.
+    try:
+        retries = int(cfg.get("image_fallback_retries", 2))
+    except (TypeError, ValueError):
+        retries = 2
+    attempts = max(1, retries + 1)
+    try:
+        backoff = float(cfg.get("image_retry_sleep", 5) or 5)
+    except (TypeError, ValueError):
+        backoff = 5.0
     deadline = time.time() + IMAGE_DEADLINE
-    for attempt in range(1, IMAGE_ATTEMPTS + 1):
+    for attempt in range(1, attempts + 1):
         if time.time() > deadline:
             print("Image scene %d: deadline %ds reached, giving up"
                   % (i + 1, IMAGE_DEADLINE), flush=True)
             break
+        seed = random.randint(1, 9999999)
+        ask = prompt if attempt == 1 else "%s, variation %d" % (prompt, attempt)
+        url = ("https://image.pollinations.ai/prompt/%s?width=%d&height=%d&nologo=true&seed=%d"
+               % (urllib.parse.quote(ask), vw, vh, seed))
         try:
             r = requests.get(url, timeout=IMAGE_TIMEOUT)
             if r.status_code in (429, 402, 503):
-                print("Image limit (%d); waiting %ds..." % (r.status_code, IMAGE_SLEEP),
+                print("Pollinations attempt %d/%d (seed %d): limit %d%s"
+                      % (attempt, attempts, seed, r.status_code,
+                         ", retrying in %.0fs" % backoff if attempt < attempts else ""),
                       flush=True)
-                time.sleep(IMAGE_SLEEP)
+                if attempt < attempts:
+                    time.sleep(backoff)
                 continue
             if not r.ok:
                 raise ValueError("HTTP %d" % r.status_code)
@@ -275,14 +291,16 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
                 raise ValueError("image file too small")
             with open(path, "wb") as w:
                 w.write(data)
-            print("Valid image saved: %s | prompt: %s" % (path, prompt), flush=True)
+            print("Valid image saved: %s | prompt: %s (attempt %d/%d, seed %d)"
+                  % (path, prompt, attempt, attempts, seed), flush=True)
             # بيتسجل على المشهد عشان فحص العلامة المائية يعرف إن الصورة مش من CF
             scene["fallback_image"] = mode
             return path
         except Exception as e:
-            print("Image scene %d attempt %d/%d failed: %s"
-                  % (i + 1, attempt, IMAGE_ATTEMPTS, e), flush=True)
-            time.sleep(IMAGE_SLEEP)
+            print("Pollinations attempt %d/%d (seed %d) failed: %s"
+                  % (attempt, attempts, seed, e), flush=True)
+            if attempt < attempts:
+                time.sleep(backoff)
 
     for j in range(i - 1, -1, -1):
         if mode == "none":
@@ -372,5 +390,4 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
             print("AI image failed, scene %d continues with stock video only: %s"
                   % (i + 1, repr(e)[:60]))
     return _still(why)
-
 
