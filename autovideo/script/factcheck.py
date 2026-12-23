@@ -18,6 +18,92 @@ def _strict(cfg):
     return bool(cfg.get("fact_check_strict", True))
 
 
+def _retries(cfg):
+    """عدد إعادات المحاولة لو رد المدقق شكله غلط (fact_check_retries، افتراضي 2)."""
+    try:
+        n = int(cfg.get("fact_check_retries", DEFAULT_RETRIES))
+    except (TypeError, ValueError):
+        n = DEFAULT_RETRIES
+    return max(0, min(n, 5))
+
+
+def _model():
+    """آخر موديل اشتغل، للوج (استيراد جوّه الدالة عشان مايبقاش دائري)."""
+    try:
+        from autovideo.script import writer as _writer
+        return _writer.last_model() or "unknown"
+    except Exception:
+        return "unknown"
+
+
+def _scenes_problem(res, want):
+    """شكل رد المدقق: نص المشاهد ناقص = نداء فاشل، مش نتيجة."""
+    if not isinstance(res, dict):
+        return "top level is %s, not an object" % type(res).__name__
+    sc = res.get("scenes")
+    if not isinstance(sc, list):
+        return "scenes is %s, not a list" % type(sc).__name__
+    if len(sc) != want:
+        return "%d of %d scenes returned" % (len(sc), want)
+    bad = [i for i, x in enumerate(sc)
+           if not isinstance(x, dict) or not str(x.get("narration") or "").strip()]
+    if bad:
+        return "scene %s has no narration text" % ", ".join(str(i + 1) for i in bad[:4])
+    return ""
+
+
+def _claims_problem(res):
+    """شكل قايمة الادعاءات: غلطها مايوقفش البناء، بس يستاهل محاولة تانية."""
+    cl = res.get("claims")
+    if cl is None:
+        return ""
+    if not isinstance(cl, list):
+        return "claims is %s, not a list" % type(cl).__name__
+    bad = [i for i, c in enumerate(cl) if not isinstance(c, dict)]
+    if bad:
+        return "claim %s is not an object" % ", ".join(str(i + 1) for i in bad[:3])
+    return ""
+
+
+def _run_attempts(name, cfg, call, check, log=print, soft_check=None):
+    """(res, why): بيعيد النداء لو الشكل غلط، وبيرجع None لو كل المحاولات فشلت.
+
+    soft_check (الادعاءات) مايلغيش الرد: لو المشاهد سليمة بترجع مع سبب ناعم.
+    """
+    attempts = _retries(cfg) + 1
+    why, usable = "", None
+    for attempt in range(1, attempts + 1):
+        try:
+            res = call()
+        except (QuotaStop, PermanentError):
+            raise
+        except Exception as e:
+            why = "call failed: %r" % (e,)
+        else:
+            why = check(res) or ""
+            if not why:
+                soft = soft_check(res) if soft_check else ""
+                if not soft:
+                    return res, ""
+                usable = usable if usable is not None else res
+                why = soft
+        log("%s attempt %d (%s): %s - retrying"
+            % (name, attempt, _model(), why), flush=True)
+    return usable, why
+
+
+def _skipped(name, why, cfg, data, log=print):
+    """مفيش رد صالح: بنكمل بالنص اللي دخل المدقق، والسطر ده مايتوهش."""
+    msg = ("FACTCHECK SKIPPED: no usable response after %d attempts (%s): %s - "
+           "continuing with the unchecked text"
+           % (_retries(cfg) + 1, _model(), why))
+    log(msg, flush=True)
+    try:
+        data["fact_check_skipped"] = msg
+    except Exception:
+        pass
+
+
 def _fail(cfg, what, err, log=print):
     msg = "التدقيق فشل (%s): %s" % (what, str(err)[:200])
     if _strict(cfg):
@@ -25,6 +111,8 @@ def _fail(cfg, what, err, log=print):
     log(msg + " - بنكمل (fact_check_strict=false)")
 
 UA = {"User-Agent": "autovideo/1.0 (personal documentary project)"}
+
+DEFAULT_RETRIES = 2      # محاولات إضافية لو رد المدقق شكله غلط
 
 
 def wiki_context(topic, http=requests):
@@ -67,7 +155,7 @@ def fact_check_v1(data, gemini_fn, cfg=None, stats=None, orig=None):
             "description": data.get("description", ""),
             "scenes": [{"narration": x["narration"]} for x in data["scenes"]]},
             ensure_ascii=False)
-        res = gemini_fn(
+        prompt = (
             "أنت مدقق حقائق صارم لفيديوهات معلومات وثائقية. راجع النص التالي: "
             "صحّح أي معلومة خاطئة، وأي رقم أو تاريخ أو اسم غير مؤكد احذفه أو صغه بشكل عام "
             "(مثل: قبل آلاف السنين، نحو، يقدّر العلماء)، ولا تخترع معلومات جديدة. "
@@ -83,10 +171,12 @@ def fact_check_v1(data, gemini_fn, cfg=None, stats=None, orig=None):
             "ونوعه (kind): removed لو شلت معلومة، corrected لو صحّحت معلومة، softened "
             "لو عمّمتها، reworded لو الفرق صياغة بس من غير أي تغيير في المعلومات.\n\n"
             + inp)
-        sc = res.get("scenes", [])
-        if len(sc) != len(data["scenes"]) or not all(x.get("narration") for x in sc):
-            _fail(cfg, "bad response shape", "عدد المشاهد أو النصوص ناقصة")
+        res, why = _run_attempts("fact_check", cfg, lambda: gemini_fn(prompt),
+                                 lambda r: _scenes_problem(r, len(data["scenes"])), print)
+        if res is None:
+            _skipped("fact_check", why, cfg, data, print)
             return data
+        sc = res["scenes"]
         for old, new in zip(data["scenes"], sc):
             old["narration"] = new["narration"]
         if res.get("title"):
@@ -127,7 +217,7 @@ def fact_check2(data, gemini_fn, cfg=None, http=requests, stats=None, orig=None)
             print("Fact-check2: %d wikipedia reference(s)" % len(refs))
         else:
             print("Fact-check2: no independent reference found")
-        res = gemini_fn(
+        prompt = (
             "أنت مراجع حقائق متشكك لفيديو وثائقي. " + ref_txt +
             "1) استخرج أخطر المعلومات المحددة في النص (أرقام، تواريخ، أسماء، "
             "أسباب مؤكدة، مقارنات، أرقام قياسية). "
@@ -145,16 +235,24 @@ def fact_check2(data, gemini_fn, cfg=None, http=requests, stats=None, orig=None)
             '"action": "kept|softened|removed", "scene": 0}]}\n'
             "وفي كل claim حط رقم المشهد (scene، يبدأ من 0) اللي الادعاء ده فيه.\n\n"
             + inp)
-        sc = res.get("scenes", [])
-        if len(sc) != len(orig) or not all(x.get("narration") for x in sc):
-            _fail(cfg, "fact_check2 bad response shape", "عدد المشاهد أو النصوص ناقصة")
+        res, why = _run_attempts("fact_check2", cfg, lambda: gemini_fn(prompt),
+                                 lambda r: _scenes_problem(r, len(orig)), print,
+                                 soft_check=_claims_problem)
+        if res is None:
+            _skipped("fact_check2", why, cfg, data, print)
             return data
+        if why:
+            print("FACTCHECK: claims unreadable after %d attempts (%s): %s - "
+                  "treating as no claims" % (_retries(cfg) + 1, _model(), why),
+                  flush=True)
+        sc = res["scenes"]
         for old, new in zip(data["scenes"], sc):
             old["narration"] = new["narration"]
         if refs:
             data["sources"] = [{"title": r["title"], "url": r["url"]}
                                for r in refs if r["url"]]
-        cl = res.get("claims", []) or []
+        cl = res.get("claims")
+        cl = [c for c in cl if isinstance(c, dict)] if isinstance(cl, list) else []
         _collect_edits(stats, cl, orig or [])
         low = [c for c in cl if str(c.get("confidence", "")).lower() == "low"]
         print("Fact-check2: %d claims, %d low" % (len(cl), len(low)))
@@ -327,6 +425,8 @@ def shrink_guard(data, before, cfg=None):
     if shrink >= 0.02:
         print("Fact-check: text shrank %.0f%% (%d -> %d words), limit %.0f%%"
               % (shrink * 100, before, after, limit * 100), flush=True)
+    if (data or {}).get("fact_check_skipped"):
+        print("Fact-check: UNCHECKED - %s" % data["fact_check_skipped"], flush=True)
     return data
 
 
