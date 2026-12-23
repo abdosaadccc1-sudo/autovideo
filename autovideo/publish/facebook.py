@@ -18,6 +18,25 @@ from autovideo.upload_log import log_upload_error
 # لو محدش حطه، وساعتها الرفع بيمشي من غير غلاف زي الأول.
 DEFAULT_THUMB_FN = None
 
+# فيسبوك مقفول لحد ما يبقى فيه إعداد خصوصية حقيقي ومُختبر.
+# مسار الفيديو على الجراف (POST /{page}/videos) مابياخدش أي إعداد خصوصية:
+# أي رفع معناه بوست عام على الصفحة. يوتيوب بياخد privacy=unlisted، وفيسبوك
+# مالوش مقابل، فرفع فيسبوك كان هينشر للعامة في نفس التشغيل اللي المفروض
+# يكون غير معلن. لحد ما الخصوصية تبقى موجودة ومختبرة، كل مسارات الرفع
+# بترجع من غير ما ترفع، وبتقول السبب في سطر واحد.
+FACEBOOK_BLOCKED = ("FACEBOOK: skipped - this path has no privacy setting, so an upload "
+                    "would publish publicly; Facebook is forced off until a privacy "
+                    "control exists and is tested")
+
+
+def _blocked(log=print):
+    """يسجّل سطر المنع ويرجع True. مكان واحد، فمفيش مسار بيفلت."""
+    try:
+        log(FACEBOOK_BLOCKED, flush=True)
+    except TypeError:
+        log(FACEBOOK_BLOCKED)
+    return True
+
 
 def upload_facebook(job, video_path, st=None, save_callback=None, build_desc_fn=None,
                     attach_thumb=True, thumb_fn=None, cfg=None):
@@ -28,6 +47,8 @@ def upload_facebook(job, video_path, st=None, save_callback=None, build_desc_fn=
     النسخة القديمة، والسلوك هنا نفسه: من غير مزوّد، مفيش غلاف.
     """
     cfg = config.CFG if cfg is None else cfg
+    if _blocked():
+        return None
     build_desc_fn = build_desc_fn or build_desc
     if thumb_fn is None:
         thumb_fn = DEFAULT_THUMB_FN
@@ -108,6 +129,8 @@ def upload_facebook(job, video_path, st=None, save_callback=None, build_desc_fn=
 def upload_facebook_photo(job, image_path, st=None, save_callback=None, cfg=None):
     """يرفع صورة على فيسبوك كبوست."""
     cfg = config.CFG if cfg is None else cfg
+    if _blocked():
+        return None
     page_id = cfg.get("fb_page_id")
     page_token = cfg.get("fb_page_token")
     if not page_id or not page_token:

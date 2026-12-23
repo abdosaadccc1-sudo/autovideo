@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """أعلام النشر: لكل ملف أسماؤه، والفرق بينهم بيبان في اللوج مش بيفضل مخفي."""
 import os
+import io
+import contextlib
 import unittest
 
 import helpers  # noqa: F401
@@ -36,6 +38,41 @@ class FlagBoundaryTests(unittest.TestCase):
                    encoding="utf-8").read()
         self.assertIn('cfg.get("upload_youtube")', src)
         self.assertNotIn('upload_yt"', src)
+
+
+class FacebookBlockedTests(unittest.TestCase):
+    """فيسبوك مقفول: مفيش إعداد خصوصية، فأي رفع معناه بوست عام."""
+
+    CFG = {"fb_page_id": "1", "fb_page_token": "t"}
+
+    def test_the_video_path_refuses_before_touching_the_network(self):
+        from autovideo.publish import facebook
+        calls = []
+
+        class HTTP(object):
+            def post(self, url, **kw):
+                calls.append(url)
+                raise AssertionError("facebook must not be called at all")
+
+            def get(self, url, **kw):
+                calls.append(url)
+                raise AssertionError("facebook must not be called at all")
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            out = facebook.upload_facebook({"topic": "t"}, "/tmp/x.mp4", cfg=dict(self.CFG))
+        self.assertIsNone(out)
+        self.assertEqual(calls, [])
+        self.assertIn("FACEBOOK: skipped - this path has no privacy setting", buf.getvalue())
+
+    def test_the_photo_path_refuses_too(self):
+        from autovideo.publish import facebook
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            out = facebook.upload_facebook_photo({"topic": "t"}, "/tmp/x.jpg",
+                                                 cfg=dict(self.CFG))
+        self.assertIsNone(out)
+        self.assertIn("FACEBOOK: skipped", buf.getvalue())
 
 
 if __name__ == "__main__":
