@@ -139,6 +139,14 @@ class NarrationRuleTests(unittest.TestCase):
         self.assertIn("فهل نعتبر", p)          # المثال اللي جه في التشغيل
         self.assertIn("سؤال البداية وسؤال النهاية مطلوبين", p)
 
+    def test_expansion_prompts_carry_the_religious_rules(self):
+        prompts = []
+        writer.expand_script(script(), 100, 2,
+                             gemini_fn=lambda p: prompts.append(p) or longer(40),
+                             cfg={}, log=lambda m: None)
+        self.assertIn("لا تختلق حديثا", prompts[0])
+        self.assertIn("اذكر مصدره", prompts[0])
+
     def test_expansion_prompt_forbids_new_questions(self):
         prompts = []
         writer.expand_script(script(), 100, 2,
