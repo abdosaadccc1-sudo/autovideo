@@ -19,6 +19,32 @@ PLACEHOLDER_KEY = "ضع_مفتاح_جيميني_الجديد_هنا"
 # و٣١ ثانية كحد أقصى للموديل الواحد. بعدها ننتقل للموديل اللي بعده في السلسلة.
 RETRY_DELAYS = (3, 8, 20)
 
+# هامش التدقيق الافتراضي: نسبة كلام بنكتبها زيادة عشان التدقيق لما يشيل حاجة
+# النص يفضل طويل بما يكفي. بعد ما التدقيق بقى مايغيّرش غير المشاهد اللي فيها
+# تعديل حقيقي، النقص بقى قريب من الصفر، فالهامش الكبير بقى بيكبّر الهدف بلا داعي.
+DEFAULT_SHRINK_HEADROOM = 0.05
+
+# أقصى نمو لمشهد في محاولة توسيع واحدة (script_expand_max_growth). الموديل
+# كان بيرجع مشهد 18 كلمة 90 كلمة في محاولة واحدة، فالتوسيع كان بيعدّي الطول
+# المطلوب بمرتين. القياس على الأكبر بين طول المشهد الحالي والكلمات المطلوبة،
+# عشان الطلب الشرعي (18 -> 30) ما يترفضش.
+DEFAULT_MAX_GROWTH = 0.5
+
+
+def _max_growth(cfg):
+    try:
+        g = float(cfg.get("script_expand_max_growth", DEFAULT_MAX_GROWTH))
+    except (TypeError, ValueError):
+        g = DEFAULT_MAX_GROWTH
+    return max(0.0, min(g, 3.0))
+
+
+def _growth_limit(old_words, asked_words, growth):
+    """أقصى عدد كلمات مقبول لمشهد بعد التوسيع."""
+    base = max(int(old_words or 0), int(asked_words or 0))
+    return max(1, int(round(base * (1.0 + growth))))
+
+
 # آخر موديل نجح، والموديلات المستخدمة، وعدد النداءات اللي فشلت في التشغيل.
 # بيتصفر مع كل محاولة فرض طول، وبيتطبع في سطر ملخص في الآخر.
 _STATE = {"model": "", "models": [], "fails": 0}
@@ -239,6 +265,7 @@ def expand_script(data, target, scenes_count, gemini_fn=None, cfg=None, log=prin
     if not short:
         log("Script expansion: every scene is already at %d words, nothing to deepen" % per)
         return False
+    growth = _max_growth(cfg)
     items = [{"i": i, "words": per, "narration": text} for i, text in short]
     rules = religious.prompt_block(cfg)
     prompt = (
@@ -287,6 +314,11 @@ def expand_script(data, target, scenes_count, gemini_fn=None, cfg=None, log=prin
             if len(new.split()) <= len(old.split()):
                 rejected.append("scene %d: not longer (%d -> %d words)"
                                 % (i + 1, len(old.split()), len(new.split())))
+                continue
+            limit = _growth_limit(len(old.split()), per, growth)
+            if len(new.split()) > limit:
+                rejected.append("scene %d: grew %d -> %d words (limit %d)"
+                                % (i + 1, len(old.split()), len(new.split()), limit))
                 continue
             recall = word_recall(old, new)
             if recall < 0.6:
@@ -339,9 +371,9 @@ def enforce_length(data, minutes, scenes_count, words, gemini_fn=None, cfg=None,
     # هامش للتدقيق: الكاتب لو وصل الهدف بالظبط، التدقيق بيشيل حتة منه والفيديو
     # بيطلع قصير. فبنكتب زيادة بنسبة الشrink المتوقعة.
     try:
-        head = float(cfg.get("fact_check_expected_shrink", 0.25))
+        head = float(cfg.get("fact_check_expected_shrink", DEFAULT_SHRINK_HEADROOM))
     except (TypeError, ValueError):
-        head = 0.25
+        head = DEFAULT_SHRINK_HEADROOM
     head = min(max(head, 0.0), 0.8)
     target = int(round(for_duration / (1.0 - head))) if head else for_duration
     try:
@@ -424,6 +456,11 @@ def expand_scenes(scenes, targets, gemini_fn=None, cfg=None):
         old = str(scenes[i] or "")
         t = str(item.get("narration") or "").strip()
         if not t or len(t) < len(old) * 1.15:
+            continue
+        limit = _growth_limit(len(old.split()), targets.get(i, 0), _max_growth(cfg or {}))
+        if len(t.split()) > limit:
+            print("Expand rejected scene %d: grew %d -> %d words (limit %d)"
+                  % (i + 1, len(old.split()), len(t.split()), limit))
             continue
         if word_recall(old, t) < 0.5:
             print("Expand rejected scene %d: meaning changed" % (i + 1))
