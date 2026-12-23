@@ -23,6 +23,7 @@ from io import BytesIO
 import requests
 
 from autovideo import config
+from autovideo.media import depiction
 from autovideo.media.video import duration_or_zero, video_size
 
 IMAGE_STYLES = [
@@ -39,7 +40,9 @@ DEFAULT_IMAGE_STYLE = ("documentary photograph, cinematic natural light, "
 
 # قواعد ثابتة بتتضاف بعد قص الوصف، فمستحيل تتقطع بالقصر: من غيرها الصورة
 # بتطلع فيها وجوه أو كتابة، وحارس الدقة الشرعية بيعتمد على إن محدش بيتصوّر.
-HARD_RULES = ("no text", "no watermark", "no faces, no close-up people, crowds only as distant silhouettes seen from behind", "no modern objects")
+HARD_RULES = ("no text", "no watermark", "no people", "no human figures",
+              "no faces", "no depiction of any prophet, companion or angel",
+              "no modern objects")
 
 # أقصى طول لوصف المشهد اللي الموديل بيكتبه (image_prompt_max): الوصف الطويل
 # بيخلي الموديلات المجانية تسيب الموضوع الأساسي وتضيع في التفاصيل.
@@ -145,7 +148,7 @@ def prompt_for(scene, style, anchor=None, cfg=None):
         limit = int(cfg.get("image_prompt_max", PROMPT_MAX_CHARS))
     except (TypeError, ValueError):
         limit = PROMPT_MAX_CHARS
-    raw = " ".join(str(scene.get("image_prompt") or "").split())
+    raw = depiction.safe_description(scene, cfg)
     base, cut = _cap(raw, limit)
     if cut:
         print("IMAGE prompt shortened: %d -> %d chars (image_prompt_max=%d)"
@@ -307,9 +310,9 @@ def img_ok(path):
         return False
 
 
-def _search_query(scene):
-    return (scene.get("search_query")
-            or str(scene.get("image_prompt") or "").split(",")[0])
+def _search_query(scene, cfg=None):
+    """استعلام البحث: بلا أسماء مقدسة وبلا أشخاص (الاسم في الاستعلام برضه مشكلة)."""
+    return depiction.safe_query(scene, cfg)
 
 
 # ---------- مزودون خارجيون ----------
