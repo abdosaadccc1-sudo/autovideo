@@ -1,0 +1,94 @@
+name: yt-consent
+
+# توكن يوتيوب جديد من غير أي نسخة محلية على الموبايل:
+#   1) mode=probe  ← نوع عميل OAuth وأي redirect يقبله جوجل
+#   2) mode=url    ← رابط الموافقة في الملخص، تفتحه من الموبايل وتوافق
+#   3) mode=code   ← تلزق الكود اللي في رابط الصفحة اللي فشلت، يطلع التوكن
+# مابيطبعش أي سرّ، ومابينشرش أي حاجة.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "probe = نوع العميل، url = رابط الموافقة، code = تبديل الكود"
+        type: choice
+        default: url
+        options: [probe, url, code]
+      code:
+        description: "الكود من رابط الصفحة اللي فشلت (mode=code)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  consent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Requests
+        run: pip install requests
+
+      - name: Config
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          python - <<'PY'
+          import os
+          open("config.json", "w", encoding="utf-8").write(os.environ.get("CONFIG_JSON") or "{}")
+          PY
+
+      # نفس التجاوزات: السرّ المفرد يكفي لو التوكن جاي منه
+      - name: Credential overrides
+        env:
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          YT_REDIRECT_URI: ${{ secrets.YT_REDIRECT_URI }}
+        run: python -m autovideo.ci_config
+
+      - name: Probe the OAuth client type
+        if: inputs.mode == 'probe'
+        run: python -m autovideo.publish.yt_consent --probe
+
+      - name: Consent URL
+        if: inputs.mode == 'url'
+        run: |
+          python -m autovideo.publish.yt_consent --url | tee /tmp/url.txt
+          {
+            echo "### Consent URL"
+            echo ""
+            echo "Open this on the phone, sign in with the channel's account, approve."
+            echo "The page that fails to load has the code in its address bar."
+            echo ""
+            echo '```'
+            cat /tmp/url.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Exchange the code
+        if: inputs.mode == 'code'
+        env:
+          CODE: ${{ inputs.code }}
+        run: |
+          if [ -z "${CODE}" ]; then
+            echo "::error::mode=code needs the code input"
+            exit 1
+          fi
+          python -m autovideo.publish.yt_consent --code "${CODE}" | tee /tmp/token.txt
+          {
+            echo "### Refresh token"
+            echo ""
+            echo "Copy this one value into the YT_REFRESH_TOKEN secret."
+          } >> "$GITHUB_STEP_SUMMARY"
