@@ -606,5 +606,70 @@ class ScopeCheckTests(unittest.TestCase):
         self.assertIn("| reply |", markdown)
 
 
+class PlatformSkipTests(unittest.TestCase):
+    def _permission_error(self):
+        return FakeResponse(
+            400,
+            {
+                "error": {
+                    "message": (
+                        "This endpoint requires the 'pages_read_user_content' "
+                        "permission or the 'pages_manage_engagement' permission."
+                    ),
+                    "code": 10,
+                }
+            },
+        )
+
+    def test_a_platform_that_cannot_be_read_is_skipped_by_name(self):
+        session = youtube_session(thread("C80", "شكرًا جزيلًا"))
+        session.add("GET", "POST1/comments", self._permission_error())
+        printed = []
+        result = C.run(
+            cfg(comments_facebook_post_ids=["POST1"]),
+            session=session,
+            youtube=youtube_auth(),
+            facebook=C.FacebookAuth(access_token="ft", page_id="PG1"),
+            out=printed.append,
+        )
+        self.assertEqual(result.read_platforms, ["youtube"])
+        self.assertEqual(result.skipped_platforms, ["facebook"])
+        self.assertEqual(len(result.replies), 1)
+        self.assertEqual(C.exit_code(result), 0)
+        skip = [line for line in printed if line.startswith("SKIP facebook")]
+        self.assertEqual(len(skip), 1)
+        self.assertIn("pages_read_user_content", skip[0])
+
+    def test_the_run_is_red_only_when_nothing_could_be_read(self):
+        session = FakeSession()
+        session.add(
+            "GET",
+            "commentThreads",
+            FakeResponse(403, {"error": {"message": "insufficientPermissions"}}),
+        )
+        session.add("GET", "POST2/comments", self._permission_error())
+        result = C.run(
+            cfg(comments_facebook_post_ids=["POST2"]),
+            session=session,
+            youtube=youtube_auth(),
+            facebook=C.FacebookAuth(access_token="ft", page_id="PG1"),
+            out=lambda _: None,
+        )
+        self.assertEqual(result.read_platforms, [])
+        self.assertEqual(C.exit_code(result), 1)
+
+    def test_one_platform_read_is_enough_to_stay_green(self):
+        session = youtube_session(thread("C81", "شكرًا جزيلًا"))
+        result = C.run(
+            cfg(),
+            session=session,
+            youtube=youtube_auth(),
+            facebook=None,
+            out=lambda _: None,
+        )
+        self.assertEqual(result.read_platforms, ["youtube"])
+        self.assertEqual(C.exit_code(result), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

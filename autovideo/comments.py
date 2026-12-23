@@ -452,6 +452,7 @@ class RunResult:
     sent: list[Decision] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     skipped_platforms: list[str] = field(default_factory=list)
+    read_platforms: list[str] = field(default_factory=list)
 
     @property
     def replies(self) -> list[Decision]:
@@ -469,10 +470,18 @@ class RunResult:
 class CommentsError(RuntimeError):
     """A call the module cannot continue past."""
 
-    def __init__(self, message: str, *, platform: str = "", scope: bool = False):
+    def __init__(
+        self,
+        message: str,
+        *,
+        platform: str = "",
+        scope: bool = False,
+        permission: str = "",
+    ):
         super().__init__(message)
         self.platform = platform
         self.scope = scope
+        self.permission = permission
 
 
 # --------------------------------------------------------------------------
@@ -687,6 +696,7 @@ def recent_facebook_targets(
     """The page's own recent posts and videos, so comments are found without
     depending on ids the publish path may not have recorded."""
     targets: list[str] = []
+    problems: list[CommentsError] = []
     for edge, fields in (("posts", "id,created_time"), ("videos", "id,created_time")):
         response = session.get(
             f"{GRAPH_API}/{auth.page_id}/{edge}",
@@ -696,13 +706,16 @@ def recent_facebook_targets(
         try:
             _check(response, "facebook", f"list {edge}")
         except CommentsError as error:
-            if errors is not None:
-                errors.append(f"facebook: {error}")
+            problems.append(error)
             continue
         for entry in response.json().get("data", []) or []:
             identifier = entry.get("id")
             if identifier and identifier not in targets:
                 targets.append(identifier)
+    if not targets and problems:
+        raise problems[0]
+    if errors is not None:
+        errors.extend(f"facebook: {problem}" for problem in problems)
     return targets
 
 
@@ -718,6 +731,7 @@ def collect_facebook(
     if not post_ids:
         return []
     comments: list[Comment] = []
+    problems: list[CommentsError] = []
     for post_id in post_ids:
         response = session.get(
             f"{GRAPH_API}/{post_id}/comments",
@@ -734,8 +748,7 @@ def collect_facebook(
         try:
             _check(response, "facebook", "read comments")
         except CommentsError as error:
-            if errors is not None:
-                errors.append(f"facebook: {error}")
+            problems.append(error)
             continue
         for item in response.json().get("data", []) or []:
             comment_id = item.get("id", "")
@@ -758,6 +771,10 @@ def collect_facebook(
                     replied=replied,
                 )
             )
+    if not comments and problems:
+        raise problems[0]
+    if errors is not None:
+        errors.extend(f"facebook: {problem}" for problem in problems)
     return comments
 
 
@@ -1176,6 +1193,13 @@ def _cell(text: str) -> str:
     return _short(text).replace("|", "\\|")
 
 
+def exit_code(result: RunResult) -> int:
+    """Red only when nothing at all could be read."""
+    if not result.enabled:
+        return 0
+    return 0 if result.read_platforms else 1
+
+
 def render_markdown(result: RunResult) -> str:
     lines = [
         "## تعليقات",
@@ -1183,6 +1207,8 @@ def render_markdown(result: RunResult) -> str:
         f"وضع: {'تجريبي - مفيش نشر' if result.dry_run else 'نشر فعلي'} · "
         f"ردود: {len(result.replies)} · للرد اليدوي: {len(result.escalations)} · "
         f"متخطي: {len(result.skipped)}",
+        "",
+        "منصات مقروءة: " + (", ".join(result.read_platforms) or "مفيش"),
         "",
         "| المنصة | التعليق | التصنيف | الرد | السبب |",
         "| --- | --- | --- | --- | --- |",
@@ -1258,12 +1284,17 @@ def run(
     store = store or Store.load(_get(cfg, "comments_state_path"))
 
     comments: list[Comment] = []
+
+    # A platform we cannot read is skipped by name, with the permission it
+    # asked for, and the queue is still built from the ones we could read.
     try:
         youtube = youtube or youtube_auth_from_config(cfg, session)
         comments.extend(collect_youtube(youtube, session, now))
+        result.read_platforms.append("youtube")
     except CommentsError as error:
         result.errors.append(f"youtube: {error}")
         result.skipped_platforms.append("youtube")
+        out(_skip_line("youtube", error))
 
     try:
         facebook = facebook or facebook_auth_from_config(cfg)
@@ -1273,9 +1304,11 @@ def run(
             else _get(cfg, "comments_facebook_post_ids", []) or []
         )
         comments.extend(collect_facebook(facebook, session, ids, now, errors=result.errors))
+        result.read_platforms.append("facebook")
     except CommentsError as error:
         result.errors.append(f"facebook: {error}")
         result.skipped_platforms.append("facebook")
+        out(_skip_line("facebook", error))
 
     result.decisions = plan(comments, cfg, store, now)
 
@@ -1341,6 +1374,24 @@ def _body(response: Any) -> str:
     return _short(str(payload), 300)
 
 
+def _missing_permission(body: str) -> str:
+    """The permission Meta names in its own error, when it names one."""
+    match = re.search(r"requires the '([a-z_]+)' permission", body)
+    if match:
+        return match.group(1)
+    match = re.search(r"\b(pages_[a-z_]+)\b", body)
+    return match.group(1) if match else ""
+
+
+def _skip_line(platform: str, error: CommentsError) -> str:
+    if error.permission:
+        return (
+            f"SKIP {platform}: cannot read comments - "
+            f"{error.permission} is required ({error})"
+        )
+    return f"SKIP {platform}: cannot read comments - {error}"
+
+
 def _check(response: Any, platform: str, action: str) -> None:
     status = getattr(response, "status_code", 0)
     if 200 <= status < 300:
@@ -1348,10 +1399,12 @@ def _check(response: Any, platform: str, action: str) -> None:
     body = _body(response)
     folded = body.lower()
     scope = status in (401, 403) or "insufficient" in folded or "permission" in folded
+    permission = _missing_permission(body)
+    message = f"{action} failed: HTTP {status} {body}".strip()
+    if permission:
+        message += f" (needs {permission})"
     raise CommentsError(
-        f"{action} failed: HTTP {status} {body}".strip(),
-        platform=platform,
-        scope=scope,
+        message, platform=platform, scope=scope, permission=permission
     )
 
 
@@ -1414,8 +1467,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             handle.write(render_markdown(result))
     if result.errors:
         print("\n".join(result.errors), file=sys.stderr)
-        return 1
-    return 0
+    return exit_code(result)
 
 
 if __name__ == "__main__":
