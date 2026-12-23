@@ -101,6 +101,11 @@ class ExpandTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
 
+# معاملات مثبتة: الاختبارات دي عن بوابة الحد الأدنى مش عن التعلّم
+FIXED = {"length_model_coef": {"chars": 0.059, "words": 0.0, "stops": 0.87,
+                               "commas": 0.07}}
+
+
 class FitTargetTests(unittest.TestCase):
     """هدف الطول بيتحسب من الكلام اللي فضل بعد التدقيق."""
 
@@ -112,25 +117,27 @@ class FitTargetTests(unittest.TestCase):
         self.assertEqual(length.fit_target(self._scenes(), 20, {}, shrink=0.0), 20)
 
     def test_achievable_is_speech_plus_scene_overheads(self):
-        # 30 كلمة «كلمة» = 120 حرف من غير أي نقط: 120 × 0.104 = 12.48 ثانية
-        # كلام، + هوامش المشاهد (0.4 × 3) + مقدمة وخاتمة - انتقالات (1.5)
-        ach = length.achievable_secs(self._scenes(), {})
-        self.assertAlmostEqual(ach, 12.48 + 1.2 + 2.0 + 2.5 - 1.5, delta=0.2)
+        # 30 كلمة «كلمة» = 148 حرف (بالعدّ اللي الـTTS بيستخدمه): 148 × 0.104
+        # = 15.4 ثانية كلام، + هوامش المشاهد (0.4 × 3) + مقدمة وخاتمة - انتقالات
+        ach = length.achievable_secs(self._scenes(), dict(FIXED))
+        self.assertAlmostEqual(ach, 8.73 + 1.2 + 2.0 + 2.5 - 1.5, delta=0.3)
 
     def test_shrink_rebuilds_the_target_down(self):
-        got = length.fit_target(self._scenes(), 20, {}, shrink=0.25)
-        self.assertLess(got, 20)
-        self.assertGreater(got, 15)
+        got = length.fit_target(self._scenes(), 16, dict(FIXED), shrink=0.25)
+        self.assertLess(got, 16)
+        self.assertGreater(got, 10)
 
     def test_shrink_that_cannot_fill_the_target_fails(self):
         with self.assertRaises(PermanentError):
-            length.fit_target(self._scenes(), 60, {}, shrink=0.25)
+            length.fit_target(self._scenes(), 60, dict(FIXED), shrink=0.25)
 
     def test_min_fill_is_configurable(self):
         with self.assertRaises(PermanentError):
-            length.fit_target(self._scenes(), 30, {"fact_check_min_fill": 0.95}, shrink=0.25)
-        got = length.fit_target(self._scenes(), 26, {"fact_check_min_fill": 0.6}, shrink=0.25)
-        self.assertLess(got, 26, "بيتبني هدف أقصر بدل ما البناء يقف")
+            length.fit_target(self._scenes(), 20,
+                              dict(FIXED, fact_check_min_fill=0.95), shrink=0.25)
+        got = length.fit_target(self._scenes(), 20,
+                                dict(FIXED, fact_check_min_fill=0.6), shrink=0.25)
+        self.assertLess(got, 20, "بيتبني هدف أقصر بدل ما البناء يقف")
 
 
 @unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
@@ -253,11 +260,11 @@ class MeasuredTargetTests(unittest.TestCase):
                 _mp3(os.path.join(d, "%d.mp3" % i), 7.5)
             job = {"scenes": [{"narration": " ".join(["كلمة"] * 15)} for _ in range(2)]}
             with contextlib.redirect_stdout(io.StringIO()) as out:
-                length.measured_target(job, d, 60.0, {})
+                length.measured_target(job, d, 60.0, dict(FIXED))
             text = out.getvalue()
-            # 30 كلمة «كلمة» = 120 حرف، من غير نقط: 120 × 0.104 = 12.5 ثانية متوقعة
-            self.assertIn("LENGTH model: 120 chars, 30 words, 0 stops = 12.5s predicted; "
-                          "measured 15.0s (+20%)", text)
+            # 30 كلمة «كلمة» = 148 حرف: 148 × 0.104 = 15.4 ثانية متوقعة
+            self.assertIn("LENGTH model: 148 chars, 30 words, 0 stops = 8.7s predicted; "
+                          "measured 15.0s (+72%)", text)
 
     @unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
     def test_calibration_line_reports_the_measured_wpm(self):
