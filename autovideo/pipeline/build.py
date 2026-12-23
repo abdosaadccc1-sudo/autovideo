@@ -327,7 +327,7 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         requested = float(job.get("requested_secs") or target or 0)
         measured = length.measured_target(job, work, requested, cfg)
         if job.get("measured_wpm"):
-            pace.record(job["measured_wpm"])
+            pace.record(job["measured_wpm"], cfg=cfg)
         if measured and measured > 0 and abs(measured - float(job.get("target_secs") or 0)) > 0.5:
             job["target_secs"] = measured
             _save(st)
