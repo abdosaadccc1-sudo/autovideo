@@ -26,5 +26,11 @@
 {
 "date": "2026-12-23",
 "wpm": 101
+},
+{
+"wpm": 87,
+"date": "2026-12-23",
+"voice": "ar-SA-HamedNeural",
+"rate": "-8%"
 }
 ]
