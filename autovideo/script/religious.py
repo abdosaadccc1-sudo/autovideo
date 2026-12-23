@@ -10,10 +10,22 @@
 3. مفيش كلام في الغيب إلا بنص قرآني أو حديث صحيح مشهور.
 4. أي حديث بيتنقل لازم يتذكر مصدره، وأي آية بتتذكر بالسورة والآية.
 5. لو الحديث مش متأكد من صحته، يتشال خالص بدل ما يتكتب بصيغة متشككة.
+
+الكشف بيعتمد على بنية النقل، مش على وجود كلمة: «مسلم» و«أحمد» و«صحيح» كلمات
+عادية في أي نص، وكانت بتعدّي أي حديث من غير مصدر. القاعدة الحالية:
+- جملة فيها فعل نقل (قال/روى/كان/أمر/نهى...) وفيها ذكر للنبي أو ﷺ = نقل،
+  سواء جه بعده نقطتين أو «إن» أو كمل على طول.
+- أو جملة بتستشهد بحديث بصيغته (في الحديث: / الحديث أن / روى فلان).
+- أو جملة فيها «قال تعالى» أو «﴿» = نقل آية.
+والنقل ده محتاج مصدر بصيغة مصدر حقيقية: «رواه البخاري»، «صحيح مسلم»،
+«متفق عليه»، «سنن الترمذي»، «مسند أحمد»، أو «سورة كذا» + رقم الآية.
+الكلمة لوحدها مش مصدر: «المسلم أخو المسلم» مش استشهاد، و«صحيح أن الماء يغلي»
+مش مصدر.
 """
 import re
 
 from autovideo import config
+from autovideo.errors import PermanentError
 
 RULES = (
     "قواعد الدقة الشرعية (إلزامية، وتقدّم على أي تعليمات تانية في الشكل):\n"
@@ -27,24 +39,53 @@ RULES = (
     "6) لا تنسب قولا لصحابي أو عالم بدون مصدر."
 )
 
-# بصمة نصية تدل على نقل حديث أو قول منسوب.
+# ---------- بنية النقل ----------
+# ذكر النبي ﷺ بأي صيغة شائعة.
+_PROPHET = (r"(?:رسول\s+الله|النبي(?:\s+ﷺ)?|النبي\s+محمد|ﷺ|"
+            r"صلى\s+الله\s+عليه\s+وسلم|الرسول\s+الكريم)")
+# أفعال النقل والوصف: بتحوّل الجملة من معلومة إلى رواية.
+_REPORT = (r"(?:قال|قالت|يقول|تقول|روى|يروي|روت|أخرج|أخرجه|أخرجته|حدث|يحدث|"
+           r"ذكر|يذكر|نقل|أورد|كان|كانت|أمر|نهى|أوصى|علّم|دعا|سأل|رأى|سمع)")
+_COLLECTOR = (r"(?:ال)?(?:بخاري|مسلم|الترمذي|أبو\s*داود|أبوداود|النسائي|"
+              r"ابن\s*ماجه|أحمد|مالك|الدارمي|الحاكم|الطيالسي)")
+_BOOK = r"(?:صحيح|سنن|مسند|موطأ|جامع)"
+
+# نقل حديث أو أثر: فعل نقل + ذكر النبي، أو صيغة استشهاد بحديث.
 QUOTE_PATTERNS = (
-    r"قال\s+(?:رسول\s+الله|النبي|النبي\s+ﷺ|ﷺ)[^.]{0,60}[:«\"]",
-    r"عن\s+النبي[^.]{0,40}[:«\"]",
-    r"روى\s+[^.]{0,40}[:«\"]",
-    r"في\s+الحديث[^.]{0,40}[:«\"]",
-    r"ورد\s+في\s+الحديث[^.]{0,40}[:«\"]",
+    _REPORT + r"[^.؟!]{0,45}" + _PROPHET,
+    _PROPHET + r"[^.؟!]{0,25}(?:قال|يقول|أمر|نهى|أوصى|علّم|دعا)",
+    r"الحديث\s*[:«\"]",
+    r"الحديث[^.؟!]{0,15}(?:أن|عن)\s",
+    r"حديث[^.؟!]{0,10}(?:أن|عن)\s",
+    r"(?:روى|يروي|أخرج|أخرجه|نقل)\s+\S+",
 )
-SOURCE_MARKERS = (
-    "البخاري", "مسلم", "الترمذي", "أبو داود", "أبوداود", "النسائي", "ابن ماجه",
-    "أحمد", "الموطأ", "متفق عليه", "صحيح", "سورة", "آية", "القرآن", "رواه",
+# مصدر حديث حقيقي: صيغة إسناد، مش كلمة.
+SOURCE_PATTERNS = (
+    r"(?:رواه|رواهُ|أخرجه|أخرجهُ|أخرج|عند|في)\s+" + _COLLECTOR,
+    _BOOK + r"\s+" + _COLLECTOR,
+    r"متفق\s+عليه",
+    _COLLECTOR + r"\s+و" + _COLLECTOR,
 )
+# نقل آية، وشرطها: اسم سورة + رقم.
+VERSE_PATTERNS = (
+    r"قال\s+تعالى", r"يقول\s+الله", r"قوله\s+تعالى", r"﴿", r"﴾",
+)
+SURA_RX = r"سورة\s+[^\s،.:؛]{2,}"
+DIGIT_RX = r"[\d٠-٩]"
 RULING_PATTERNS = (
     r"\bيجوز\b", r"\bلا\s+يجوز\b", r"\bيحرم\b", r"\bحرام\b", r"\bحلال\b",
     r"\bفتوى\b", r"\bالحكم\s+الشرعي\b", r"\bالمذهب\s+ال(?:حنفي|مالكي|شافعي|حنبلي)\b",
 )
+# أسماء بتتقال في الكلام العادي، وبقت منسوبة للمصادر غلط في النسخة القديمة.
+SOURCE_MARKERS = ("البخاري", "مسلم", "الترمذي", "أبو داود", "أبوداود", "النسائي",
+                  "ابن ماجه", "أحمد", "الموطأ", "متفق عليه", "صحيح")
+
 _SPLIT = re.compile(r"(?<=[.!؟?])\s+")
 _QUOTE_RX = [re.compile(p) for p in QUOTE_PATTERNS]
+_SOURCE_RX = [re.compile(p) for p in SOURCE_PATTERNS]
+_VERSE_RX = [re.compile(p) for p in VERSE_PATTERNS]
+_SURA_RX = re.compile(SURA_RX)
+_DIGIT_RX = re.compile(DIGIT_RX)
 _RULING_RX = [re.compile(p) for p in RULING_PATTERNS]
 
 
@@ -62,33 +103,58 @@ def sentences(text):
     return [s.strip() for s in _SPLIT.split(str(text or "")) if s.strip()]
 
 
-def _has_source(sentence):
-    return any(m in sentence for m in SOURCE_MARKERS)
+def has_citation(sentence):
+    """فيه مصدر حديث بصيغة إسناد؟ الكلمة لوحدها مش مصدر."""
+    return any(rx.search(sentence) for rx in _SOURCE_RX)
 
 
-def _hadith_issue(sentence):
-    if not any(rx.search(sentence) for rx in _QUOTE_RX):
-        return False
-    return not _has_source(sentence)
+def is_hadith_quote(sentence):
+    return any(rx.search(sentence) for rx in _QUOTE_RX)
 
 
-def _ruling_issue(sentence):
-    return any(rx.search(sentence) for rx in _RULING_RX)
+def is_verse_quote(sentence):
+    return any(rx.search(sentence) for rx in _VERSE_RX)
+
+
+def has_verse_ref(sentence):
+    return bool(_SURA_RX.search(sentence) and _DIGIT_RX.search(sentence))
+
+
+def _issue_kind(sentence):
+    """نوع المخالفة في الجملة، أو None."""
+    if is_hadith_quote(sentence) and not has_citation(sentence):
+        return "hadith"
+    if is_verse_quote(sentence) and not has_verse_ref(sentence):
+        return "verse"
+    if any(rx.search(sentence) for rx in _RULING_RX):
+        return "ruling"
+    return None
 
 
 def violations(data):
-    """قايمة مشاكل: {"scene": رقم, "kind": "hadith"|"ruling", "sentence": النص}."""
+    """قايمة مشاكل: {"scene": رقم, "kind": "hadith"|"verse"|"ruling", "sentence": النص}."""
     out = []
     for i, scene in enumerate((data or {}).get("scenes") or []):
         for s in sentences(scene.get("narration", "")):
-            if _hadith_issue(s):
-                out.append({"scene": i, "kind": "hadith", "sentence": s})
-            elif _ruling_issue(s):
-                out.append({"scene": i, "kind": "ruling", "sentence": s})
+            kind = _issue_kind(s)
+            if kind:
+                out.append({"scene": i, "kind": kind, "sentence": s})
     for field in ("title", "description"):
         for s in sentences((data or {}).get(field, "")):
-            if _hadith_issue(s):
-                out.append({"scene": None, "kind": "hadith", "field": field, "sentence": s})
+            kind = _issue_kind(s)
+            if kind:
+                out.append({"scene": None, "kind": kind, "field": field, "sentence": s})
+    return out
+
+
+def issues_in_texts(texts):
+    """مخالفات في نصوص جاهزة (زي نسخة التشكيل اللي بتتقرا بصوت)."""
+    out = []
+    for i, t in enumerate(texts or []):
+        for s in sentences(t):
+            kind = _issue_kind(s)
+            if kind:
+                out.append({"scene": i, "kind": kind, "sentence": s})
     return out
 
 
@@ -104,13 +170,17 @@ def correction_prompt(data, issues):
             + __import__("json").dumps({"scenes": scenes}, ensure_ascii=False))
 
 
-def _strip(text, sentence):
-    keep = [s for s in sentences(text) if s.strip() != sentence.strip()]
-    return " ".join(keep).strip()
+def _report(issues):
+    return " | ".join("%s: %s" % (i["kind"], i["sentence"][:90]) for i in issues[:3])
 
 
 def check_and_fix(data, gemini_fn, cfg=None, log=print):
-    """يصلّح المخالفات مرة واحدة بجيميني، ولو فضلت بيشيل الجملة المخالفة."""
+    """يصلّح المخالفات مرة واحدة بجيميني، وبيرمي لو فضلت مخالفة.
+
+    التصليح الصامت (حذف الجملة) اتشال: الفيديو ما ينفعش يتنشر بنص الحارس
+    رفضه، ولا ينفع يتنشر بنص اتعدّل من غير ما حد يشوفه. لو التصليح فشل،
+    البناء بيقف برسالة فيها المخالفات.
+    """
     cfg = config.CFG if cfg is None else cfg
     if not enabled(cfg):
         return data
@@ -118,23 +188,50 @@ def check_and_fix(data, gemini_fn, cfg=None, log=print):
     if not issues:
         return data
     log("Religious guard: %d issue(s)" % len(issues))
+    fixed = None
     try:
         res = gemini_fn(correction_prompt(data, issues))
         sc = (res or {}).get("scenes") or []
         if len(sc) == len(data.get("scenes") or []) and all(x.get("narration") for x in sc):
-            for old, new in zip(data["scenes"], sc):
-                old["narration"] = new["narration"]
+            fixed = [str(x["narration"]) for x in sc]
+        else:
+            log("Religious guard: correction response has the wrong shape")
+    except (PermanentError,):
+        raise
     except Exception as e:
-        log("Religious guard fix skipped: %r" % (e,))
-    still = violations(data)
-    if still:
-        for v in still:
-            if v.get("scene") is None:
-                field = v.get("field")
-                if field and isinstance(data.get(field), str):
-                    data[field] = _strip(data[field], v["sentence"])
-                continue
-            scene = data["scenes"][v["scene"]]
-            scene["narration"] = _strip(scene.get("narration", ""), v["sentence"])
-        log("Religious guard: %d sentence(s) removed" % len(still))
+        log("Religious guard: correction call failed: %r" % (e,))
+    if fixed is not None:
+        trial = {"scenes": [{"narration": t} for t in fixed]}
+        left = violations(trial)
+        if not left:
+            for old, text in zip(data["scenes"], fixed):
+                old["narration"] = text
+            log("Religious guard: corrected by the model")
+            return data
+        log("Religious guard: %d issue(s) remain after correction" % len(left))
+        issues = left
+    raise PermanentError("حارس الدقة الشرعية رفض السكربت (%d مخالفة): %s"
+                         % (len(issues), _report(issues)))
+
+
+def verify_or_raise(data, cfg=None, where="", log=print):
+    """يرمي لو فيه مخالفة بعد أي تعديل على النص (تدقيق، تشكيل، توسيع).
+
+    النص بيتغير بعد الحارس في تلات مراحل، وكل واحدة لازم تعيد الفحص: النسخة
+    المشكّلة (tts) هي اللي بتتقرا بصوت، فتغييرها معناه تغيير اللي بيتنشر.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    if not enabled(cfg):
+        return data
+    issues = []
+    for i, sc in enumerate((data or {}).get("scenes") or []):
+        for field in ("narration", "tts"):
+            for s in sentences(sc.get(field) or ""):
+                kind = _issue_kind(s)
+                if kind:
+                    issues.append({"scene": i, "field": field, "kind": kind,
+                                   "sentence": s})
+    if issues:
+        raise PermanentError("حارس الدقة الشرعية رفض النص بعد %s (%d مخالفة): %s"
+                             % (where or "التعديل", len(issues), _report(issues)))
     return data
