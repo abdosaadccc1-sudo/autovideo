@@ -4,6 +4,7 @@ import unittest
 
 import helpers  # noqa: F401
 
+from autovideo.errors import PermanentError
 from autovideo.script import factcheck
 
 
@@ -24,12 +25,25 @@ class FactCheckV1Tests(unittest.TestCase):
         self.assertEqual(out["title"], "عنوان مصحح")
         self.assertEqual([s["narration"] for s in out["scenes"]], ["أ", "ب"])
 
-    def test_wrong_length_is_ignored(self):
+    def test_wrong_length_stops_the_build(self):
+        # التدقيق اللي بيرجع شكل غلط = مفيش تدقيق، والبناء يقف
         def gem(p):
             return {"scenes": [{"narration": "أ"}], "title": "س"}
-        out = factcheck.fact_check_v1(data(), gem, cfg={})
+        with self.assertRaises(PermanentError):
+            factcheck.fact_check_v1(data(), gem, cfg={})
+
+    def test_wrong_length_is_tolerated_when_not_strict(self):
+        def gem(p):
+            return {"scenes": [{"narration": "أ"}], "title": "س"}
+        out = factcheck.fact_check_v1(data(), gem, cfg={"fact_check_strict": False})
         self.assertEqual(out["scenes"][0]["narration"], "مشهد أول عن الأهرامات")
         self.assertEqual(out["title"], "عنوان")
+
+    def test_gemini_error_stops_the_build(self):
+        def boom(p):
+            raise RuntimeError("gemini down")
+        with self.assertRaises(PermanentError):
+            factcheck.fact_check_v1(data(), boom, cfg={})
 
     def test_disabled_in_config(self):
         called = []
@@ -39,10 +53,17 @@ class FactCheckV1Tests(unittest.TestCase):
 
 
 class FactCheck2Tests(unittest.TestCase):
-    def test_shrunk_text_is_rejected(self):
+    def test_shrunk_text_stops_the_build(self):
         def gem(p):
             return {"scenes": [{"narration": "أ"}, {"narration": "ب"}]}
-        out = factcheck.fact_check2(data(), gem, cfg={"wiki_check": False})
+        with self.assertRaises(PermanentError):
+            factcheck.fact_check2(data(), gem, cfg={"wiki_check": False})
+
+    def test_shrunk_text_is_tolerated_when_not_strict(self):
+        def gem(p):
+            return {"scenes": [{"narration": "أ"}, {"narration": "ب"}]}
+        out = factcheck.fact_check2(data(), gem,
+                                    cfg={"wiki_check": False, "fact_check_strict": False})
         self.assertEqual(out["scenes"][0]["narration"], "مشهد أول عن الأهرامات")
 
     def test_sources_are_recorded_from_wikipedia(self):
