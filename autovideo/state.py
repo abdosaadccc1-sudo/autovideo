@@ -139,8 +139,11 @@ def reconcile(job, work, final_path=None, log=print):
     for i, sc in enumerate(job.get("scenes", [])):
         img_ok = _good_image("%s/%d.jpg" % (work, i))
         aud_ok = _audio_ok("%s/%d.mp3" % (work, i))
+        # مشهد الستوك مالوش صورة، فالمقطع بيتحسب من مصدره مش من الصورة -
+        # غير كده كل تشغيل جديد كان بيمسح مقاطع الستوك السليمة.
+        src_ok = os.path.exists("%s/%d_src.mp4" % (work, i))
         clip_ok = False
-        if aud_ok and img_ok:
+        if aud_ok and (img_ok or src_ok):
             clip_ok = valid_clip("%s/%d.mp4" % (work, i), _dur("%s/%d.mp3" % (work, i)) + 0.4)
 
         # لو الصوت أو الصورة ناقصين، الكليب القديم يتمسح عشان ما يتدمجش
