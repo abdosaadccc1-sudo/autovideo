@@ -59,6 +59,7 @@ jobs:
         run: python -m autovideo.ci_config
 
       - name: Post the replies
+        id: post
         env:
           COMMENTS_ENABLED: "1"
         run: |
@@ -68,23 +69,29 @@ jobs:
           fi
           python -m autovideo.comments --post-file comments_to_post.json
 
-      # الملف بيتمسح في نفس الـcommit اللي بيسجل الردود، بعد ما النشر ينجح
-      - name: Remove the file and commit
-        if: success()
+      # السجل بيتحفظ وينرفع دايمًا - حتى لو النشر فشل - والملف بيتمسح
+      # بس لما النشر ينجح، فأي ملف قديم مستحيل ينشر مرتين
+      - name: Commit what was recorded
+        if: always()
         run: |
           set -eu
           git config user.name "autovideo-bot"
           git config user.email "autovideo@users.noreply.github.com"
-          git rm -q comments_to_post.json
           if [ -f comments_log.jsonl ]; then git add -f comments_log.jsonl; fi
           if [ -f comments_state.json ]; then git add -f comments_state.json; fi
-          if git diff --cached --quiet; then
-            echo "::error::nothing staged - the post did not record anything"
-            exit 1
+          if [ "${{ steps.post.outcome }}" = "success" ]; then
+            git rm -q comments_to_post.json
+            echo "post succeeded - removing comments_to_post.json"
+          else
+            echo "post did not succeed - keeping comments_to_post.json, state committed anyway"
           fi
-          git commit -m "comments: posted the replies from comments_to_post.json"
+          if git diff --cached --quiet; then
+            echo "nothing staged"
+            exit 0
+          fi
+          git commit -m "comments: post run ${{ github.run_id }} (${{ steps.post.outcome }})"
           if git push origin HEAD:main; then
-            echo "posted and pushed"
+            echo "pushed"
             exit 0
           fi
           echo "push rejected - fetching main and re-applying"
