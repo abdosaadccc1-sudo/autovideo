@@ -4,6 +4,8 @@
 الاختبارات بتعمل ملفات mp3 حقيقية بأطوال معروفة، والنداء لـ Gemini بديل، عشان
 نتأكد إن القرار بيتاخد من المدد الفعلية مش من تقدير.
 """
+import contextlib
+import io
 import os
 import shutil
 import subprocess
@@ -206,3 +208,122 @@ class ExpandScenesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class MeasuredTargetTests(unittest.TestCase):
+    """الهدف بعد الصوت بيتقاس من المدد الحقيقية، مش من كلمات ÷ ثابت."""
+
+    @unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
+    def test_measured_audio_beats_the_wpm_estimate(self):
+        with tempfile.TemporaryDirectory() as d:
+            for i in range(3):
+                _mp3(os.path.join(d, "%d.mp3" % i), 3.0)
+            job = {"scenes": [{"narration": " ".join(["كلمة"] * 40)} for _ in range(3)]}
+            est = length.achievable_secs(job["scenes"], {})
+            got = length.measured_target(job, d, 90.0, {})
+            # 9 ثواني تعليق + 1.2 ذيول + 4.5 مقدمة/خاتمة - 2.0 انتقالات
+            self.assertAlmostEqual(got, 12.7, delta=0.6)
+            self.assertLess(got, est, "الهدف المقاس لازم يبقى أقل من تقدير الكلمات")
+
+    @unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
+    def test_measured_target_never_goes_above_the_requested(self):
+        with tempfile.TemporaryDirectory() as d:
+            for i in range(2):
+                _mp3(os.path.join(d, "%d.mp3" % i), 60.0)
+            job = {"scenes": [{"narration": "كلمة " * 200} for _ in range(2)]}
+            got = length.measured_target(job, d, 60.0, {})
+            self.assertEqual(got, 60.0)
+
+    @unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
+    def test_calibration_line_reports_the_measured_wpm(self):
+        with tempfile.TemporaryDirectory() as d:
+            for i in range(2):
+                _mp3(os.path.join(d, "%d.mp3" % i), 7.5)
+            job = {"scenes": [{"narration": " ".join(["كلمة"] * 15)} for _ in range(2)]}
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                length.measured_target(job, d, 60.0, {"voice_wpm": 100})
+            text = out.getvalue()
+            self.assertIn("LENGTH target from measured audio:", text)
+            self.assertIn("narration 15.0s", text)
+            # 30 كلمة في 15 ثانية = 120 كلمة/دقيقة، والكونفيج لسه بيقول 100
+            self.assertIn("120 wpm", text)
+            self.assertIn("voice_wpm=100", text)
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
+class EnforceLoopTests(unittest.TestCase):
+    """الحلقة بتوقف على التفاوت المقبول، أو لما محاولة ما تغيّرش حاجة."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.work = self.dir
+        self.texts = ["مشهد عن الموضوع رقم %d" % (k + 1) for k in range(3)]
+        self.job = {"scenes": [{"narration": t, "tts": t, "audio": True, "clip": True}
+                               for t in self.texts]}
+        for i in range(3):
+            _mp3(os.path.join(self.work, "%d.mp3" % i), 2.0)
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def _gem(self):
+        calls = []
+
+        def fn(prompt):
+            calls.append(prompt)
+            # كل محاولة بتزيد على النص الحالي، زي الموديل الحقيقي
+            cur = [str(sc.get("narration") or "") for sc in self.job["scenes"]]
+            return {"scenes": [{"i": i, "narration": cur[i]
+                                + " تفاصيل وصفية إضافية عن المكان والزمان"}
+                               for i in range(3)]}
+        return fn, calls
+
+    def test_loop_stops_when_within_tolerance(self):
+        # 6 ثواني تعليق والهدف 6.1: الفرق 1.6% < 3% فمفيش توسيع خالص
+        gem, calls = self._gem()
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            grew = length.enforce(self.job, self.work, 6.1, {}, gemini_fn=gem)
+        self.assertFalse(grew)
+        self.assertEqual(calls, [])
+        self.assertIn("LENGTH ok", out.getvalue())
+
+    def test_loop_stops_when_a_pass_expands_nothing(self):
+        calls = []
+
+        def fn(prompt):
+            calls.append(prompt)
+            return {"scenes": []}
+
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            grew = length.enforce(self.job, self.work, 30.0, {}, gemini_fn=fn)
+        self.assertFalse(grew)
+        self.assertIn("expanded nothing, stopping", out.getvalue())
+        self.assertTrue(os.path.exists(os.path.join(self.work, "0.mp3")))
+
+    def test_loop_runs_two_passes_and_stops(self):
+        gem, calls = self._gem()
+        audio_runs = []
+
+        def audio_fn():
+            audio_runs.append(1)
+            for i in range(3):
+                _mp3(os.path.join(self.work, "%d.mp3" % i), 2.0 + 0.5 * len(audio_runs))
+            for sc in self.job["scenes"]:
+                sc["audio"] = True
+
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            grew = length.enforce(self.job, self.work, 40.0,
+                                  {"length_expand_passes": 2},
+                                  gemini_fn=gem, audio_fn=audio_fn)
+        text = out.getvalue()
+        self.assertTrue(grew)
+        self.assertEqual(len(audio_runs), 2, "محاولتين بس، مش حلقة مفتوحة")
+        self.assertIn("LENGTH pass 1:", text)
+        self.assertIn("LENGTH pass 2:", text)
+
+    def test_passes_zero_means_no_expansion(self):
+        gem, calls = self._gem()
+        with contextlib.redirect_stdout(io.StringIO()):
+            grew = length.enforce(self.job, self.work, 40.0,
+                                  {"length_expand_passes": 0}, gemini_fn=gem)
+        self.assertFalse(grew)
+        self.assertEqual(calls, [])
