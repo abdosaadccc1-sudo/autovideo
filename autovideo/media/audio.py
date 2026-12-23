@@ -10,11 +10,18 @@ from autovideo.media.video import duration
 # مهلة edge-tts للمشهد الواحد: 600 ثانية كانت بتسيب المشهد معلّق 10 دقايق
 TTS_TIMEOUT = 120
 
+
+class _BadVoice(Exception):
+    """الصوت رجع ملف فاضي أو ناقص: نجرب الصوت البديل بدل ما نوقف التشغيل."""
+
 # الصوت الافتراضي: فصحى سعودية رجالية، بسرعة 100 كلمة/دقيقة تقريبًا.
 # المقاسات الحقيقية على عيّنة 119 كلمة فصحى:
 #   ar-EG-ShakirNeural (القديم) بدون تعديل: 146 كلمة/دقيقة
 #   ar-SA-HamedNeural بدون تعديل: 126، وبـ-20%: 101، وبـ-25%: 95
 DEFAULT_VOICE = "ar-SA-HamedNeural"
+# صوت بديل بنفس اللهجة (فصحى سعودية) لو الأول فشل أو رجع ملف فاضي.
+# ar-EG-ShakirNeural كان بيرجع ملفات صفر بايت أحيانًا، والتشغيل كان بيقف عشانه.
+VOICE_FALLBACK = "ar-SA-ZariyahNeural"
 DEFAULT_RATE = "-20%"
 DEFAULT_PITCH = "-2Hz"
 
@@ -147,16 +154,27 @@ def make_audio_edge(i, scene, work=None, voice=None, rate=None, cfg=None):
                "--write-subtitles", vtt, "--rate=%s" % rate, "--pitch=%s" % pitch]
         subprocess.run(cmd, check=True, capture_output=True, text=True,
                        timeout=TTS_TIMEOUT)
+        if not os.path.exists(mp3) or os.path.getsize(mp3) < 1000:
+            # الأمر رجع بنجاح والصوت ما اتعملش (صفر بايت) - صوت بايظ
+            raise _BadVoice("edge-tts returned an empty file for %s" % v)
 
     used = voice
     try:
         _synth(voice)
     except FileNotFoundError:
         raise PermanentError("edge-tts مش متسطّب على الجهاز")
-    except subprocess.CalledProcessError as e:
-        err = ((e.stderr or e.stdout or "") if isinstance(e.stderr or e.stdout, str)
-               else "").strip()[-160:]
-        raise PermanentError("edge-tts فشل بالصوت %s: %s" % (voice, err or e))
+    except (_BadVoice, subprocess.CalledProcessError) as e:
+        # صوت بايظ مايوقفش التشغيل: بنجرب الصوت البديل مرة واحدة
+        if voice == VOICE_FALLBACK:
+            raise PermanentError("edge-tts فشل بالصوت %s: %s" % (voice, e))
+        print("TTS: voice %s failed on scene %d, using fallback %s"
+              % (voice, i + 1, VOICE_FALLBACK), flush=True)
+        used = VOICE_FALLBACK
+        try:
+            _synth(VOICE_FALLBACK)
+        except (_BadVoice, subprocess.CalledProcessError) as e2:
+            raise PermanentError("edge-tts فشل بالصوتين %s و%s: %s"
+                                 % (voice, VOICE_FALLBACK, e2))
     if not os.path.exists(mp3) or os.path.getsize(mp3) < 1000:
         raise PermanentError("edge-tts ما أنتجش صوت للمشهد %d" % (i + 1))
     # نفس سطر Azure بالظبط: الصوت اللي اتنطق فعلاً، الحروف، والثواني. من غير
