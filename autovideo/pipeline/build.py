@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 
-from autovideo import config, errors, history, state
+from autovideo import config, errors, history, state, upload_log
 from autovideo.errors import PermanentError, QuotaStop
 from autovideo.media import audio as media_audio
 from autovideo.media import images as media_images
@@ -620,6 +620,57 @@ def _find_uploaded(job):
     return find_uploaded(yt_headers(), job.get("title", ""))
 
 
+# أسماء المنصات ومفاتيح حالتها في state.json: من غير الجدول ده رسالة الفشل
+# بتقول "منصة مش مرفوعة" من غير اسمها ولا سببها.
+PLATFORM_LABEL = {"yt": "YouTube", "fb": "Facebook", "tt": "TikTok", "ig": "Instagram"}
+PLATFORM_ID = {"yt": "video_id", "fb": "fb_video_id", "tt": "tiktok_done",
+               "ig": "ig_media_id"}
+PLATFORM_UNCERTAIN = {"yt": "yt_upload_uncertain", "fb": "fb_upload_uncertain",
+                      "tt": "tiktok_upload_uncertain", "ig": "ig_publish_uncertain"}
+PLATFORM_FULL = {"yt": "youtube", "fb": "facebook", "tt": "tiktok", "ig": "instagram"}
+
+
+def last_upload_error(platform, job):
+    """آخر سبب رفع مسجّل للمنصة دي (upload_errors.jsonl)، لو موجود."""
+    full = PLATFORM_FULL.get(platform, platform)
+    title = (job.get("title") or "")[:120]
+    try:
+        rows = upload_log.tail_errors(200)
+    except Exception:
+        return ""
+    for rec in reversed(rows):
+        if str(rec.get("platform") or "") != full:
+            continue
+        if title and rec.get("title") and str(rec.get("title")) != title:
+            continue
+        why = str(rec.get("body") or rec.get("reason") or "").strip()
+        if why:
+            return why[:300]
+    return ""
+
+
+def publish_gaps(job):
+    """المنصات المطلوبة اللي ملهاش منشور: [(اسم المنصة، السبب)].
+
+    منصة مش مطلوبة في المهمة دي مابتظهرش هنا: تخطيها مش فشل.
+    """
+    required = job.get("required_uploads") or {}
+    if not isinstance(required, dict):
+        return []
+    gaps = []
+    for platform in ("yt", "fb", "tt", "ig"):
+        if not required.get(platform):
+            continue
+        if job.get(PLATFORM_ID[platform]):
+            continue
+        if job.get(PLATFORM_UNCERTAIN[platform]):
+            why = "الرفع ممكن يكون نجح - راجع المنصة قبل أي إعادة"
+        else:
+            why = last_upload_error(platform, job) or "مفيش معرّف منشور بعد محاولة الرفع"
+        gaps.append((PLATFORM_LABEL[platform], why))
+    return gaps
+
+
 def cli():
     """نقطة التشغيل الحقيقية: python -m autovideo.pipeline.build.
 
@@ -628,8 +679,9 @@ def cli():
     غير ما ينفّذ أي حاجة. الدالة دي هي اللي بتوصل لـ main() فعلاً.
 
     كود الخروج: 0 لو المهمة خلصت أو وقفت عند حالة معروفة، و1 لو فيه خطأ غير
-    متوقع. الخطأ بيتطبع في سطر واحد عشان يبان في لوج اللوحة أو الكرون بدل
-    الخروج الصامت.
+    متوقع أو لو منصة مطلوبة خلصت من غير نشر (تشغيل أخضر من غير نشر ممنوع).
+    الخطأ بيتطبع في سطر واحد عشان يبان في لوج اللوحة أو الكرون بدل الخروج
+    الصامت.
     """
     try:
         # الطبع سطر بسطر: من غير كده اللوج بيفضل فاضي لما التشغيل بيتقطع
@@ -637,7 +689,7 @@ def cli():
     except Exception:
         pass
     try:
-        main()
+        result = main()
     except SystemExit:
         raise
     except PermanentError as e:
@@ -650,6 +702,19 @@ def cli():
     except BaseException as e:
         print("BUILD FAILED: %s: %s" % (type(e).__name__, str(e)[:1500]), flush=True)
         return 1
+
+    # تشغيل أخضر اللي بيخلّي منصة مطلوبة من غير نشر هو بالظبط اللي مينفعش
+    # يعدّي: منصة مش مطلوبة بتتخطى وبتفضل خضرا، والمطلوبة بتفشل التشغيل.
+    if result == "INCOMPLETE":
+        try:
+            job = (state.load() or {}).get("job") or {}
+        except Exception:
+            job = {}
+        gaps = publish_gaps(job)
+        if gaps:
+            print("PUBLISH INCOMPLETE: " + "; ".join(
+                "%s - %s" % (name, why) for name, why in gaps), flush=True)
+            return 1
     return 0
 
 
