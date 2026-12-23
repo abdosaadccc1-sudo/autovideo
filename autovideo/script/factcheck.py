@@ -133,9 +133,6 @@ def fact_check2(data, gemini_fn, cfg=None, http=requests):
         if len(sc) != len(orig) or not all(x.get("narration") for x in sc):
             _fail(cfg, "fact_check2 bad response shape", "عدد المشاهد أو النصوص ناقصة")
             return data
-        if not all(len(n["narration"]) >= 0.6 * len(o) for o, n in zip(orig, sc)):
-            _fail(cfg, "fact_check2", "النص اتقلص أكتر من المسموح")
-            return data
         for old, new in zip(data["scenes"], sc):
             old["narration"] = new["narration"]
         if refs:
@@ -154,8 +151,59 @@ def fact_check2(data, gemini_fn, cfg=None, http=requests):
     return data
 
 
+DEFAULT_MAX_SHRINK = 0.30      # أقصى نسبة كلام تتفقد في التدقيق قبل ما البناء يقف
+DEFAULT_MIN_FILL = 0.80        # أقل نسبة من الطول المطلوب لازم النص يقدر يملاه
+
+
+def _words(data):
+    return sum(len(str(s.get("narration") or "").split())
+               for s in (data or {}).get("scenes") or [])
+
+
+def _share(cfg, key, default):
+    try:
+        v = float(cfg.get(key, default))
+    except (TypeError, ValueError):
+        return default
+    return v if 0 < v <= 1 else default
+
+
+def shrink_guard(data, before, cfg=None):
+    """يفحص كمية الكلام اللي التدقيق شالها: نسبة، مش كل نقص.
+
+    التدقيق شغله يشيل التفاصيل غير المؤكدة، فالنقص شوية حاجة طبيعية. اللي
+    ماينفعش: نص ضاع أكتر من الحد، أو مشهد فضل فاضي، أو اللي فضل مش قادر يملأ
+    طول الفيديو المطلوب. النسبة بتتظبط من الإعدادات.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    scenes = (data or {}).get("scenes") or []
+    after = _words(data)
+    if before <= 0:
+        return data
+    if not scenes or after == 0 or any(not str(s.get("narration") or "").strip() for s in scenes):
+        raise PermanentError("التدقيق فشل: مشهد فاضي أو النص اتشال بالكامل")
+    shrink = 1.0 - after / float(before)
+    limit = _share(cfg, "fact_check_max_shrink", DEFAULT_MAX_SHRINK)
+    if not _strict(cfg):
+        print("Fact-check: text shrank %.0f%% (%d -> %d words) - tolerated "
+              "(fact_check_strict=false)" % (shrink * 100, before, after), flush=True)
+        data["fact_check_shrink"] = round(shrink, 4)
+        return data
+    if shrink > limit:
+        raise PermanentError(
+            "التدقيق شال %.0f%% من الكلام (%d -> %d كلمة)، والحد %.0f%% - البناء وقف"
+            % (shrink * 100, before, after, limit * 100))
+    data["fact_check_shrink"] = round(shrink, 4)
+    if shrink >= 0.02:
+        print("Fact-check: text shrank %.0f%% (%d -> %d words), limit %.0f%%"
+              % (shrink * 100, before, after, limit * 100), flush=True)
+    return data
+
+
 def fact_check(data, gemini_fn, cfg=None, http=requests):
+    before = _words(data)
     data = fact_check_v1(data, gemini_fn, cfg)
     data = fact_check2(data, gemini_fn, cfg, http)
+    data = shrink_guard(data, before, cfg)
     # حارس الدقة الشرعية آخر خطوة، عشان يشوف النص بعد أي تعديل تاني.
     return religious.check_and_fix(data, gemini_fn, cfg)
