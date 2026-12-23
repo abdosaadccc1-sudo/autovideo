@@ -61,8 +61,8 @@ class ExpandScriptTests(unittest.TestCase):
 class EnforceLengthTests(unittest.TestCase):
     def test_script_at_target_makes_no_extra_call(self):
         calls = []
-        d = script(words_each=50, n=2)          # 100 كلمة = الهدف
-        writer.enforce_length(d, 1, 2, 50, gemini_fn=lambda p: calls.append(p),
+        d = script(words_each=70, n=2)          # 140 كلمة >= هدف 133 بالهامش
+        writer.enforce_length(d, 1, 2, 70, gemini_fn=lambda p: calls.append(p),
                               cfg={}, log=lambda m: None)
         self.assertEqual(calls, [])
 
