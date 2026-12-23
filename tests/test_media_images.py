@@ -84,9 +84,10 @@ class ImageRetryCapTests(unittest.TestCase):
                 mock.patch.object(I.time, "sleep", sleeps.append):
             path = I.ai_image(1, {"narration": "x"}, work=d,
                               cfg={"image_fallback": "pollinations"})
-        self.assertEqual(len(seen), I.IMAGE_ATTEMPTS)
+        # محاولة + 2 إعادة (image_fallback_retries=2)، وبينهم مهلة قصيرة
+        self.assertEqual(len(seen), 3)
         self.assertTrue(all(t == I.IMAGE_TIMEOUT for t in seen))
-        self.assertEqual(sleeps, [I.IMAGE_SLEEP] * I.IMAGE_ATTEMPTS)
+        self.assertEqual(sleeps, [5.0, 5.0])
         self.assertTrue(os.path.isfile(path))
 
 
