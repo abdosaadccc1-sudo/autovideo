@@ -90,7 +90,9 @@ class ReportTests(unittest.TestCase):
         tmp = tempfile.mkdtemp()
         with open(os.path.join(tmp, "history.json"), "w", encoding="utf-8") as f:
             json.dump([{"yt": "a"}], f)
-        self.assertEqual(R.main([], http=Fake(), base=tmp, headers=HEADERS), 0)
+        # الـFake مالوش contentDetails.relatedPlaylists، فالمسار الافتراضي
+        # بيقف صح؛ بنختبر مسار --history اللي مكتوب في رسالة الخطأ نفسها.
+        self.assertEqual(R.main(["--history"], http=Fake(), base=tmp, headers=HEADERS), 0)
         self.assertTrue(os.path.exists(os.path.join(tmp, R.REPORT)))
 
 

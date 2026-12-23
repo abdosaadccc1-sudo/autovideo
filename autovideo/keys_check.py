@@ -669,6 +669,44 @@ def _platform_item(result, platform):
     return None
 
 
+def _days_left(epoch, now=None):
+    """أيام فاضلة لتاريخ epoch، أو None لو مفيش تاريخ."""
+    try:
+        e = float(epoch)
+    except (TypeError, ValueError):
+        return None
+    if e <= 0:
+        return None
+    base = now if now is not None else datetime.now(timezone.utc).timestamp()
+    return (e - base) / 86400.0
+
+
+def expiry_lines(result, now=None, warn_days=14):
+    """سطر لكل منصة: أيام فاضلة لتوكنها، أو ليه مفيش تاريخ.
+
+    الفحص ده بيقول قبل ما التوكن يموت، مش بعد ما تشغيل يفشل بسببه. يوتيوب
+    ودرايف refresh token مالهمش تاريخ انتهاء ثابت (بيبطّلوا بالإلغاء أو بتغيير
+    كلمة السر)، فالسطر بيقول كده والفحص الحيّ هو الإشارة.
+    """
+    out = []
+    tok = _platform_item(result, "page_token") or {}
+    for label, key in (("facebook", "token_expires"),
+                       ("instagram", "data_access_expires")):
+        days = _days_left(tok.get(key), now)
+        if days is None:
+            out.append("KEY CHECK EXPIRY %s: no expiry reported (never-expiring or "
+                       "unknown)" % label)
+            continue
+        stamp = tok.get(key if key == "token_expires" else key)
+        note = "renew soon" if days < warn_days else "ok"
+        out.append("KEY CHECK EXPIRY %s: expires at %s (%.1f days left) - %s"
+                   % (label, _date(stamp) or stamp, days, note))
+    for label in ("youtube", "drive"):
+        out.append("KEY CHECK EXPIRY %s: refresh token has no fixed expiry - the live "
+                   "check above is the signal" % label)
+    return out
+
+
 def render(result):
     """سطر لكل منصة: المفاتيح اللي موجودة والناقصة، ونتيجة النداء الحقيقي.
 
@@ -744,6 +782,10 @@ def main(argv=None):
         return 2
     for line in render(result):
         print(line, flush=True)
+    # الصلاحية: أيام فاضلة قبل ما توكن يموت في نص تشغيل
+    expiry = expiry_lines(result)
+    for line in expiry:
+        print(line, flush=True)
 
     # الصور: التوكن ممكن يعدّي والنداء يرجع 429/402، وده اللي بيوقف الفيديو
     images = {"items": []} if no_images else image_report()
@@ -755,6 +797,7 @@ def main(argv=None):
         try:
             with open(summary_path, "a", encoding="utf-8") as f:
                 f.write(summary_markdown(result))
+                f.write("\n".join(expiry) + "\n")
                 if image_lines:
                     f.write("\n" + images_markdown(images))
         except OSError as e:
