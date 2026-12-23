@@ -3,7 +3,12 @@ name: comments-audit
 # قراءة فقط: بيطبع كل الردود على التعليقات اللي في comments_to_post.json،
 # ومعرّف قناتنا اللي بنقارن بيه. مابينشرش ومابيمسحش أي حاجة.
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      delete_ids:
+        description: "معرّفات ردودنا اللي تتمدح (فاضية = قراءة فقط)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -52,4 +57,14 @@ jobs:
         run: python -m autovideo.ci_config
 
       - name: Audit the replies
+        if: inputs.delete_ids == ''
         run: python -m autovideo.comments_audit --file comments_to_post.json
+
+      - name: Delete the given replies
+        if: inputs.delete_ids != ''
+        env:
+          DELETE_IDS: ${{ inputs.delete_ids }}
+        run: |
+          python -m autovideo.comments_audit --delete-ids "$DELETE_IDS"
+          echo "--- audit after the delete ---"
+          python -m autovideo.comments_audit --file comments_to_post.json
