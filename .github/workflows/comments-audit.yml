@@ -5,6 +5,10 @@ name: comments-audit
 on:
   workflow_dispatch:
     inputs:
+      ids:
+        description: "معرّفات التعليقات اللي تتقرا (فاضية = من الملف)"
+        type: string
+        default: ""
       delete_ids:
         description: "معرّفات ردودنا اللي تتمدح (فاضية = قراءة فقط)"
         type: string
@@ -58,7 +62,14 @@ jobs:
 
       - name: Audit the replies
         if: inputs.delete_ids == ''
-        run: python -m autovideo.comments_audit --file comments_to_post.json
+        env:
+          IDS: ${{ inputs.ids }}
+        run: |
+          if [ -n "$IDS" ]; then
+            python -m autovideo.comments_audit --ids "$IDS"
+          else
+            python -m autovideo.comments_audit --file comments_to_post.json
+          fi
 
       - name: Delete the given replies
         if: inputs.delete_ids != ''
@@ -67,4 +78,6 @@ jobs:
         run: |
           python -m autovideo.comments_audit --delete-ids "$DELETE_IDS"
           echo "--- audit after the delete ---"
-          python -m autovideo.comments_audit --file comments_to_post.json
+          if [ -f comments_to_post.json ]; then
+            python -m autovideo.comments_audit --file comments_to_post.json
+          fi
