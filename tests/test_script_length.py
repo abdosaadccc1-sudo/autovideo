@@ -117,14 +117,14 @@ class HeadroomTests(unittest.TestCase):
         logs = []
         writer.enforce_length(script(words_each=50, n=2), 1, 2, 50,
                               gemini_fn=lambda p: {}, cfg={}, log=logs.append)
-        self.assertTrue(any("target 105 (100 for the duration + 5% fact-check headroom)" in m
+        self.assertTrue(any("target 104 (99 for the duration + 5% fact-check headroom)" in m
                             for m in logs), logs)
 
     def test_headroom_is_configurable(self):
         logs = []
         writer.enforce_length(script(words_each=50, n=2), 1, 2, 50, gemini_fn=lambda p: {},
                               cfg={"fact_check_expected_shrink": 0.5}, log=logs.append)
-        self.assertTrue(any("target 200" in m for m in logs), logs)
+        self.assertTrue(any("target 198" in m for m in logs), logs)
 
     def test_a_25_percent_shrink_still_fills_the_length(self):
         from autovideo.pipeline import length as L
@@ -228,8 +228,8 @@ class OrderTests(unittest.TestCase):
         try:
             J.new_job({}, lambda st: None,
                       custom={"scenes": 2, "minutes": 1, "upload_yt": False},
-                      cfg={"scenes": 2, "words": 50, "proofread": False},
-                      gemini_fn=lambda p: script(words_each=50, n=2))
+                      cfg={"scenes": 2, "words": 80, "proofread": False},
+                      gemini_fn=lambda p: script(words_each=80, n=2))
         finally:
             writer.enforce_length, factcheck.fact_check = orig_w, orig_f
         self.assertEqual(self.calls, ["expand", "fact"])
