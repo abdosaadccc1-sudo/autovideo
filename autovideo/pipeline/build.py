@@ -238,6 +238,17 @@ def _assert_clips(job, work):
                              "من غير تعليق: " + "، ".join(bad))
 
 
+def mixed_voice_scenes(job):
+    """أرقام المشاهد اللي اتنطقت بصوت بديل (1-based)."""
+    return [i + 1 for i, sc in enumerate(job.get("scenes") or [])
+            if sc.get("voice_fallback")]
+
+
+def should_record_pace(job):
+    """هل نتعلم سرعة الصوت من التشغيل ده؟ لأ لو الفيديو بصوتين: السرعة خليط."""
+    return bool(job.get("measured_wpm")) and not mixed_voice_scenes(job)
+
+
 def _finish(st, rc):
     """نهاية تشغيل: نقفل العلامة قبل أي return، عشان الجدولة تعرف إنه خلص."""
     state.end_run(st)
@@ -411,7 +422,7 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     try:
         requested = float(job.get("requested_secs") or target or 0)
         measured = length.measured_target(job, work, requested, cfg)
-        if job.get("measured_wpm"):
+        if should_record_pace(job):
             # بنسجّل إحصاء النص والثواني مع السرعة: المعاملات بتتعلم من التشغيلات دي
             pace.record(job["measured_wpm"], cfg=cfg,
                         texts=[str(sc.get("tts") or sc.get("narration") or "")
@@ -466,6 +477,16 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     if cfg.get("hold_before_upload"):
         print("HOLD: stopping before upload for manual review")
         raise PermanentError("hold_before_upload")
+
+    mixed = mixed_voice_scenes(job)
+    if mixed:
+        # فيديو بصوتين مش مقبول على القناة: بيتعمل وبيتبلّغ، ومابينشرش لوحده
+        print("SUMMARY: MIXED VOICE - scenes %s narrated with the fallback voice"
+              % ", ".join(str(i) for i in mixed), flush=True)
+        if do_upload:
+            raise PermanentError(
+                "فيديو بصوتين: المشاهد %s اتنطقت بصوت بديل، ومش هينشر من غير تدخل - "
+                "شوف اللوج (MIXED VOICE) وقرر" % ", ".join(str(i) for i in mixed))
 
     if do_upload:
         _upload_all(job, required, final, st, cfg, hooks)
