@@ -43,9 +43,10 @@ RULES = (
 # ذكر النبي ﷺ بأي صيغة شائعة.
 _PROPHET = (r"(?:رسول\s+الله|النبي(?:\s+ﷺ)?|النبي\s+محمد|ﷺ|"
             r"صلى\s+الله\s+عليه\s+وسلم|الرسول\s+الكريم)")
-# أفعال النقل والوصف: بتحوّل الجملة من معلومة إلى رواية.
-_REPORT = (r"(?:قال|قالت|يقول|تقول|روى|يروي|روت|أخرج|أخرجه|أخرجته|حدث|يحدث|"
-           r"ذكر|يذكر|نقل|أورد|كان|كانت|أمر|نهى|أوصى|علّم|دعا|سأل|رأى|سمع)")
+# إطار النقل: فعل قول/رواية، أو صيغة استشهاد صريحة.
+# «أخرجه/نقل/ذكر» لوحدها مش إطار: «أخرجه للناس» كلام عن كتاب، مش نسبة حديث.
+_REPORT = (r"(?:قال|قالت|يقول|تقول|روى|يروي|رُوي|روت|حدث|يحدث|"
+           r"كان|كانت|أمر|نهى|أوصى|علّم|دعا)")
 _COLLECTOR = (r"(?:ال)?(?:بخاري|مسلم|الترمذي|أبو\s*داود|أبوداود|النسائي|"
               r"ابن\s*ماجه|أحمد|مالك|الدارمي|الحاكم|الطيالسي)")
 _BOOK = r"(?:صحيح|سنن|مسند|موطأ|جامع)"
@@ -57,11 +58,10 @@ QUOTE_PATTERNS = (
     r"الحديث\s*[:«\"]",
     r"الحديث[^.؟!]{0,15}(?:أن|عن)\s",
     r"حديث[^.؟!]{0,10}(?:أن|عن)\s",
-    r"(?:روى|يروي|أخرج|أخرجه|نقل)\s+\S+",
 )
 # مصدر حديث حقيقي: صيغة إسناد، مش كلمة.
 SOURCE_PATTERNS = (
-    r"(?:رواه|رواهُ|أخرجه|أخرجهُ|أخرج|عند|في)\s+" + _COLLECTOR,
+    r"(?:رواه|رواهُ|روى|يروي|أخرجه|أخرجهُ|أخرج|عند|في)\s+" + _COLLECTOR,
     _BOOK + r"\s+" + _COLLECTOR,
     r"متفق\s+عليه",
     _COLLECTOR + r"\s+و" + _COLLECTOR,
@@ -264,6 +264,57 @@ def _drop_or_fail(data, issues, cfg, log=print):
     log("Religious guard: %d scene(s) dropped, continuing with %d"
         % (len(bad), len(data["scenes"])))
     return data
+
+
+def guard_edit(before, after, cfg=None, where="", log=print):
+    """مرحلة عدّلت النص: المشهد المخالف يرجع لنصه القديم اللي عدّى الحارس.
+
+    نفس سياسة الإسقاط في check_and_fix: المحتوى المخالف مايتنشرش والبناء
+    بيكمل، والوقف بس لو الإصلاح زاد عن الحد أو المشهد مطلوب أو كل المشاهد
+    اتغيّرت. بيرجع `after` معدّلة.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    if not enabled(cfg):
+        return after
+    old_scenes = (before or {}).get("scenes") or []
+    scenes = (after or {}).get("scenes") or []
+    if not scenes:
+        return after
+    bad = []
+    for i, sc in enumerate(scenes):
+        for field in ("narration", "tts"):
+            for sentence in sentences(sc.get(field) or ""):
+                kind = _issue_kind(sentence)
+                if kind:
+                    bad.append((i, field, kind, sentence))
+                    break
+            else:
+                continue
+            break
+    if not bad:
+        return after
+    try:
+        limit = float(cfg.get("religious_guard_max_dropped_scenes", 0.2))
+    except (TypeError, ValueError):
+        limit = 0.2
+    n = len(scenes)
+    required = [i for i, _f, _k, _s in bad if (scenes[i] or {}).get("required")]
+    if required:
+        raise PermanentError("حارس الدقة الشرعية رفض مشهد مطلوب بعد %s: %s"
+                             % (where or "التعديل", _report(
+                                 [{"kind": k, "sentence": t} for _i, _f, k, t in bad])))
+    if len({i for i, _f, _k, _s in bad}) >= n or len(bad) > limit * n:
+        raise PermanentError(
+            "حارس الدقة الشرعية: %s أدخل مخالفات في %d مشهد من %d، أكتر من الحد %.0f%%: %s"
+            % (where or "التعديل", len({i for i, _f, _k, _s in bad}), n, limit * 100,
+               _report([{"kind": k, "sentence": t} for _i, _f, k, t in bad])))
+    for i, field, kind, sentence in bad:
+        old = old_scenes[i] if i < len(old_scenes) else {}
+        for f in ("narration", "tts"):
+            scenes[i][f] = str(old.get(f) or "")
+        log("%s reverted scene %d (%s): %s"
+            % (where or "Guard", i + 1, kind, sentence[:80]))
+    return after
 
 
 def verify_or_raise(data, cfg=None, where="", log=print):
