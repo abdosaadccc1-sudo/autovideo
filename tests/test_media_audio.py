@@ -105,6 +105,25 @@ class MakeAudioEdgeTests(unittest.TestCase):
         self.assertTrue(line.startswith("TTS ar-EG-SalmaNeural scene 1: 9 chars,"), line)
         self.assertIn("2.0s", line)
 
+    def test_the_line_names_the_voice_that_actually_spoke(self):
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            if len(calls) == 1:
+                raise audio.subprocess.CalledProcessError(1, cmd, stderr="bad voice")
+            out = cmd[cmd.index("--write-media") + 1]
+            with open(out, "wb") as f:
+                f.write(b"x" * 2000)
+            return mock.Mock(returncode=0)
+
+        buf = io.StringIO()
+        with mock.patch.object(audio.subprocess, "run", fake_run):
+            with contextlib.redirect_stdout(buf):
+                audio.make_audio_edge(0, {"narration": "نص"}, self.work,
+                                      cfg={"voice": "bad-voice"})
+        self.assertIn("TTS %s scene 1:" % audio.VOICE_FALLBACK, buf.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
