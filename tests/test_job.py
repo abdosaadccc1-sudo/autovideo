@@ -67,7 +67,9 @@ class JobTests(unittest.TestCase):
     def test_repeated_topic_is_asked_again(self):
         answers = [dict(SCRIPT), dict(SCRIPT, topic="موضوع جديد (New topic)")]
         def gem(prompt):
-            return answers.pop(0)
+            # أول نداءين لكتابة السكربت؛ النداءات اللي بعدها (تدقيق/تدقيق لغوي)
+            # بترجع نفس السكربت عشان الاختبار يفضل عن التكرار مش عن الشكل
+            return answers.pop(0) if answers else dict(SCRIPT)
         Path(history.HIST_FILE).write_text(
             json.dumps([{"id": 1, "topic": SCRIPT["topic"]}], ensure_ascii=False),
             encoding="utf-8")
