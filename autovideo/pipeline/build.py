@@ -61,16 +61,21 @@ def _reuse_missing_media(job, work, cfg):
             continue
         dst = os.path.join(work, "%d.mp4" % i)
         srcp = os.path.join(work, "%d.mp4" % src)
-        vf = ("crop=iw*0.86:ih*0.86:iw*0.07:ih*0.07,"
-              "scale=%d:%d,setsar=1" % (w, h))
+        vf = "crop=iw-160:ih-90:80:45,scale=%d:%d,setsar=1" % (w, h)
         cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", srcp,
                "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
                "-pix_fmt", "yuv420p", "-an", dst]
         try:
             subprocess.run(cmd, check=True, timeout=600,
                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        except subprocess.CalledProcessError as e:
+            err = e.stderr or b""
+            err = err.decode("utf-8", "replace") if isinstance(err, bytes) else str(err)
+            print("IMAGE scene %d: reuse failed (ffmpeg %s): %s"
+                  % (i + 1, e.returncode, err.strip()[-200:]), flush=True)
+            continue
         except Exception as e:
-            print("IMAGE scene %d: reuse failed (%s)" % (i + 1, repr(e)[:80]),
+            print("IMAGE scene %d: reuse failed (%s)" % (i + 1, repr(e)[:200]),
                   flush=True)
             continue
         items[i]["clip"] = True
