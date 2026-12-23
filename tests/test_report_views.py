@@ -10,7 +10,7 @@ import unittest
 
 import helpers  # noqa: F401
 
-import report_views as R
+from autovideo.legacy import report_views as R
 
 
 class Resp:
