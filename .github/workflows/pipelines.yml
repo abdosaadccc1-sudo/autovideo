@@ -1,7 +1,7 @@
 name: pipelines
 
 # الأذكار والحكم والقرآن من غير لابتوب: تشغيل واحد لكل مسار، والنشر مقفول
-# افتراضيًا. المسار الكامل للفيديو ليه workflow لوحده (scheduled-build).
+# افتراضيًا. المسار الكامل للفيديو ليه workflow لوحده (main).
 on:
   workflow_dispatch:
     inputs:
