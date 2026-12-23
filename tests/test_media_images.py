@@ -212,3 +212,45 @@ class MakeImageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class ReuseTests(unittest.TestCase):
+    """مفيش ميديا للمشهد: نعيد استخدام ميديا جار بقص مختلف، ومش بنكرر اللقطة."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.work = self.tmp.name
+        self.cfg = {"ai_first": True, "image_fallback": "none", "image_reuse_wait": 0}
+        self.scene = {"image_prompt": "a desert", "search_query": "desert"}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _run(self, i):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            kind = I.make_image(i, self.scene, work=self.work, cfg=self.cfg,
+                                providers={"cf_image": lambda prompt, path: False})
+        return kind, buf.getvalue()
+
+    def test_scene_without_media_reuses_the_previous_still(self):
+        src = make_jpg(os.path.join(self.work, "0.jpg"), size=(1280, 720))
+        with open(src, "rb") as f:
+            before = f.read()
+        kind, text = self._run(1)
+        self.assertEqual(kind, "image")
+        out = os.path.join(self.work, "1.jpg")
+        self.assertTrue(os.path.exists(out))
+        with open(out, "rb") as f:
+            self.assertNotEqual(f.read(), before, "قص مختلف، مش نفس الصورة")
+        self.assertIn("reusing the still from scene 1", text)
+
+    def test_first_scene_reuses_forward(self):
+        make_jpg(os.path.join(self.work, "1.jpg"), size=(1280, 720))
+        kind, text = self._run(0)
+        self.assertEqual(kind, "image")
+        self.assertTrue(os.path.exists(os.path.join(self.work, "0.jpg")))
+        self.assertIn("reusing the still from scene 2", text)
+
+    def test_no_media_at_all_still_stops(self):
+        with self.assertRaises(Exception):
+            self._run(0)
