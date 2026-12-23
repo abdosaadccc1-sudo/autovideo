@@ -36,6 +36,49 @@ VIDEO_NEVER = {"people", "person", "man", "men", "woman", "women", "child",
                "priest", "idols", "statues"}
 
 
+# أنواع مشاهد شمالية/باردة: مقطع غابة ثلجية في فيديو صحراوي مش «طبيعة»، ده
+# مشهد من مناخ تاني (حصل في تشغيل #35: غابة ثلجية في فيديو عن التاريخ الإسلامي).
+COLD_TYPES = {"forest", "trees", "tree", "woods", "woodland", "pine", "spruce",
+              "maple", "autumn", "foliage", "leaf", "leaves", "snow", "snowy",
+              "snowfall", "ice", "icy", "glacier", "polar", "arctic", "antarctic",
+              "tundra", "winter", "frost", "frozen", "blizzard", "hail", "lake"}
+
+# أنواع المشاهد اللي تناسب قناة صحراوية لما التعليق مايديش إشارة
+ARID_TYPES = {"desert", "sand", "dunes", "dune", "rock", "rocks", "stone", "ruins",
+              "mountain", "mountains", "canyon", "cliff", "sky", "clouds", "sea",
+              "ocean", "water", "waves", "river", "night", "stars", "space",
+              "sunset", "sunrise", "moon", "galaxy", "nebula"}
+
+
+def _cold_words():
+    """كلمات البرد/الشتاء (نفس قايمة مسار الصور، مستوردة عند الحاجة)."""
+    try:
+        from autovideo.media import images as _images
+        return _images.COLD_WORDS
+    except Exception:
+        return ("snow", "winter", "ice", "cold", "ثلج", "شتاء", "جليد", "برد")
+
+
+def _scene_text(scene):
+    return " ".join(str((scene or {}).get(k) or "")
+                    for k in ("narration", "tts", "image_prompt", "search_query")).lower()
+
+
+def climate_mismatch(scene, query, hit):
+    """سبب رفض المقطع لمناخ المشهد، أو "" لو مناسب.
+
+    المشهد اللي بيتكلم عن شتاء/برد مسموح له بالغابات والثلج؛ غيره لأ، إلا لو
+    المشهد نفسه طبيعته شمالية.
+    """
+    text = _scene_text(scene)
+    if any(w in text for w in _cold_words()):
+        return ""
+    words = set(re.findall(r"[a-z]{3,}",
+                           (str(query or "") + " " + str((hit or {}).get("tags") or "")).lower()))
+    bad = sorted(words & COLD_TYPES)
+    return ", ".join(bad[:3])
+
+
 def video_ok(scene):
     """هل نوع المشهد يسمح بفيديو ستوك؟ بيرجع (True/False, السبب).
 
@@ -221,7 +264,7 @@ def _record_asset(callback, asset):
 
 def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print,
                   asset_callback=None, used=None, min_secs=0.0, max_checks=3,
-                  index=None):
+                  index=None, scene=None):
     """يرجع out_path لو لقى فيديو مطابق، وإلا None (والمشهد يكمل بصور AI)."""
     key = cfg.get("pixabay_key")
     if not key or not query:
@@ -235,7 +278,8 @@ def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print,
         queries.append(topic_en)
     queries = queries[:6]
     seen, cands, seen_used = set(), [], 0
-    for q in queries:
+    rejected_climate = 0
+    for qi, q in enumerate(queries):
         for h in _search(key, q):
             if h["id"] in seen:
                 continue
@@ -245,8 +289,19 @@ def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print,
             if str(h["id"]) in used_ids:
                 seen_used += 1
                 continue
+            bad = climate_mismatch(scene, q, h)
+            if bad:
+                rejected_climate += 1
+                if rejected_climate <= 3:
+                    log("stock scene %s: type %s -> rejected (climate mismatch), trying %s"
+                        % (index + 1 if isinstance(index, int) else "?",
+                           bad, queries[qi + 1] if qi + 1 < len(queries) else "an image"))
+                continue
             tags = _words(h.get("tags", ""))
             score = 3 * len(tags & scene_words) + len(tags & subject)
+            # لما التعليق مايديش إشارة، الأنواع الجافة/الصحراوية بتتقّدم
+            if tags & ARID_TYPES:
+                score += 2
             # لازم المقطع يغطي المشهد، عشان ما نلفّش مقطع 4 ثواني على 11 ثانية
             need = max(3.0, float(min_secs or 0))
             if score >= 0 and float(h.get("duration") or 0) >= need:
@@ -411,7 +466,7 @@ def pick_video(cfg, model, work, topic_en, query, out_path, log=print,
                index=None):
     res = _pick_pixabay(cfg, model, work, topic_en, query, out_path, log,
                         asset_callback, used=used, min_secs=min_secs,
-                        max_checks=max_checks, index=index)
+                        max_checks=max_checks, index=index, scene=scene)
     if res:
         return res
     try:
