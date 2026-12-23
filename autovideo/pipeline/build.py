@@ -342,6 +342,39 @@ def _finish(st, rc):
     return rc
 
 
+def close_run_after_failure(why=""):
+    """تشغيل فشل بشكل مرئي: نقفل علامة التشغيل عشان الجدولة ماتتقفلش للأبد.
+
+    الفرق بين الفشل ده وبين قتل العملية: القتل بيسيب العلامة مفتوحة (احتمال
+    نشر مكرر)، فالتشغيل المجدول اللي بعده بيترفض. أما الفشل اللي شفناه
+    وطبعناه فبنعرف إن العملية وقفت قبل الرفع أو مع أعلام رفع مش متأكد، فبنقفل
+    العلامة والمهمة تفضل مفتوحة عشان التشغيل الجاي يكمّلها.
+    """
+    try:
+        if not os.path.exists(state.STATE_FILE):
+            return
+        st = state.load()
+    except Exception as e:
+        print("Run marker not closed: %r" % (e,), flush=True)
+        return
+    run = st.get("run")
+    if not isinstance(run, dict) or run.get("finished"):
+        return
+    job = st.get("job")
+    if isinstance(job, dict):
+        job["last_result"] = "FAILED"
+    run["finished"] = True
+    run["ended"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+    try:
+        state.save(st)
+    except Exception as e:
+        print("state save failed after failure: %r" % (e,), flush=True)
+        return
+    print("Run marker closed after failure (%s): the job stays open and a "
+          "scheduled run resumes it instead of being blocked" % (why or "error"),
+          flush=True)
+
+
 def set_youtube_thumbnail(job, video_id):
     """يرسم الغلاف ويرفعه ليوتيوب. بيرجع True/False."""
     from autovideo.media.thumbnails import make_thumb
@@ -883,9 +916,11 @@ def cli():
         if str(e) == "hold_before_upload":
             return 0
         print("BUILD FAILED: PermanentError: " + str(e)[:1500], flush=True)
+        close_run_after_failure("PermanentError")
         return 1
     except BaseException as e:
         print("BUILD FAILED: %s: %s" % (type(e).__name__, str(e)[:1500]), flush=True)
+        close_run_after_failure(type(e).__name__)
         return 1
 
     # تشغيل أخضر اللي بيخلّي منصة مطلوبة من غير نشر هو بالظبط اللي مينفعش
