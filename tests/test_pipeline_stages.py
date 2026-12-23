@@ -144,7 +144,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_the_full_build_workflow_is_untouched(self):
         body = self._build_workflow()
-        self.assertIn("python -m autovideo.pipeline.build", body)
+        self.assertIn("python -u -m autovideo.pipeline.build", body)
         for module in ("adhkar", "quotes", "quran"):
             self.assertNotIn(module, body)
 
