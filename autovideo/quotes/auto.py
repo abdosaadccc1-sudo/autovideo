@@ -119,4 +119,8 @@ def main(cfg=None, http=None, runner=None, now=None, hist_path=None, work_dir=No
 
 if __name__ == "__main__":
     import sys
+    # --dry-run: الحكمة تتعمل والنشر يتقفل (أعلام النشر في config.json)
+    if "--dry-run" in sys.argv[1:]:
+        from autovideo.pipeline import dryrun
+        sys.exit(main(cfg=dryrun.disable_publishing()))
     sys.exit(main())
