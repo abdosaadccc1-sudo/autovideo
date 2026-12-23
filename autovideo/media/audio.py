@@ -15,7 +15,6 @@ TTS_TIMEOUT = 120
 #   ar-EG-ShakirNeural (القديم) بدون تعديل: 146 كلمة/دقيقة
 #   ar-SA-HamedNeural بدون تعديل: 126، وبـ-20%: 101، وبـ-25%: 95
 DEFAULT_VOICE = "ar-SA-HamedNeural"
-VOICE_FALLBACK = "ar-EG-ShakirNeural"
 DEFAULT_RATE = "-20%"
 DEFAULT_PITCH = "-2Hz"
 
@@ -156,17 +155,7 @@ def make_audio_edge(i, scene, work=None, voice=None, rate=None, cfg=None):
     except subprocess.CalledProcessError as e:
         err = ((e.stderr or e.stdout or "") if isinstance(e.stderr or e.stdout, str)
                else "").strip()[-160:]
-        if voice == VOICE_FALLBACK:
-            raise PermanentError("edge-tts فشل بالصوت %s: %s" % (voice, err or e))
-        print("Voice %s failed (%s) - retrying with %s"
-              % (voice, err or "unknown error", VOICE_FALLBACK), flush=True)
-        try:
-            _synth(VOICE_FALLBACK)
-        except subprocess.CalledProcessError as e2:
-            err2 = ((e2.stderr or e2.stdout or "")
-                    if isinstance(e2.stderr or e2.stdout, str) else "").strip()[-160:]
-            raise PermanentError("edge-tts فشل بالصوتين %s و%s: %s"
-                                 % (voice, VOICE_FALLBACK, err2 or e2))
+        raise PermanentError("edge-tts فشل بالصوت %s: %s" % (voice, err or e))
     if not os.path.exists(mp3) or os.path.getsize(mp3) < 1000:
         raise PermanentError("edge-tts ما أنتجش صوت للمشهد %d" % (i + 1))
     return mp3
