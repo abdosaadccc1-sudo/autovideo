@@ -40,9 +40,66 @@ DEFAULT_IMAGE_STYLE = ("documentary photograph, cinematic natural light, "
 
 # قواعد ثابتة بتتضاف بعد قص الوصف، فمستحيل تتقطع بالقصر: من غيرها الصورة
 # بتطلع فيها وجوه أو كتابة، وحارس الدقة الشرعية بيعتمد على إن محدش بيتصوّر.
-HARD_RULES = ("no text", "no watermark", "no people", "no human figures",
+HARD_RULES = ("no text", "no watermark", "no letters", "no signage",
+              "no people", "no human figures",
               "no faces", "no depiction of any prophet, companion or angel",
               "no modern objects")
+
+# الأشياء الرمزية: «كورة منصهرة فيها جبال» اتحطّت على مشهد أصحاب الكهف. الموديل
+# بيسيب الموضوع الملموس ويرسم رمز لما الوصف يبقى مجرّد، فالفئة دي ممنوعة دايمًا.
+SURREAL_RULES = ("no surreal or symbolic objects", "no glowing orbs",
+                 "no floating spheres", "no abstract shapes", "no collage",
+                 "no split screen", "no illustration")
+
+# ممنوع حيوان في مشهد مالوش حيوان: صورة ميركاتس على مشهد عن راجل بيضحّك الناس.
+ANIMAL_RULE = "no animals"
+
+# كلمات بتخلي الوصف مش موضوعًا: لو الوصف كله كده، بناخد الموضوع من حكاية المشهد
+ABSTRACT = {
+    "fear", "hope", "power", "memory", "silence", "darkness", "light", "time",
+    "death", "life", "idea", "feeling", "emotion", "concept", "dream", "history",
+    "destiny", "faith", "truth", "justice", "wisdom", "meaning", "spirit",
+    "presence", "energy", "symbol", "symbolic", "metaphor", "abstract", "surreal",
+}
+
+# كلمات بتوصف شيئًا رمزيًا مش حاجة في الكادر
+SYMBOLIC = {
+    "sphere", "spheres", "orb", "orbs", "globe", "floating", "hovering",
+    "surreal", "symbol", "symbolic", "metaphor", "portal", "hologram",
+    "cosmic", "molten", "glowing", "ethereal", "swirl", "vortex",
+}
+
+# موضوع ملموس من حكاية المشهد لما الوصف والاستعلام مايدّوش حاجة
+AR_SUBJECTS = (
+    ("كهف", "cave entrance in a rocky mountain"), ("صخر", "rocky cliffs"),
+    ("جبل", "mountain ridge"), ("صحراء", "open desert dunes"),
+    ("رمل", "sand dunes"), ("بحر", "open sea"), ("نهر", "river bank"),
+    ("بئر", "stone well"), ("مدينة", "old city walls"),
+    ("قصر", "stone palace courtyard"), ("بيت", "stone house interior"),
+    ("باب", "heavy wooden door"), ("سوق", "old market street"),
+    ("سفينة", "wooden ship on water"), ("خيمة", "desert tent"),
+    ("نخل", "palm trees"), ("شجر", "old trees"), ("مطر", "rain over stone roofs"),
+    ("ليل", "night sky over dark hills"), ("فجر", "dawn light over dunes"),
+    ("شمس", "sun over the horizon"), ("قمر", "moon in a clear sky"),
+    ("نجوم", "starry night sky"), ("نار", "small fire in the dark"),
+    ("مخطوط", "old manuscript pages"), ("كتاب", "open old book"),
+    ("حجر", "carved stone blocks"), ("نقش", "ancient stone carvings"),
+    ("طريق", "empty road across sand"), ("بستان", "irrigated garden"),
+    ("مسافر", "dusty desert road"),
+)
+
+# وقت اليوم: جزء من وصف الكادر، وثابت افتراضيًا لو المشهد مالوش إشارة
+TIME_WORDS = (
+    (("dawn", "sunrise", "فجر", "الفجر", "شروق"), "at dawn"),
+    (("sunset", "dusk", "غروب", "المغرب", "غسق"), "at sunset"),
+    (("night", "midnight", "ليل", "الليل", "منتصف الليل"), "at night"),
+    (("noon", "midday", "ظهر", "الظهيرة"), "at midday"),
+    (("morning", "صباح", "الصباح"), "in the morning"),
+)
+DEFAULT_TIME = "in late afternoon light"
+
+ANIMAL_AR = ("حيوان", "حيوانات", "جمل", "جمال", "خيل", "حصان", "أسد", "طير",
+             "طيور", "كلب", "قطة", "ميركاتس", "فيل", "ذئب", "ثعبان", "سمك")
 
 # أقصى طول لوصف المشهد اللي الموديل بيكتبه (image_prompt_max): الوصف الطويل
 # بيخلي الموديلات المجانية تسيب الموضوع الأساسي وتضيع في التفاصيل.
@@ -128,12 +185,82 @@ def mentions_cold(scene):
     return any(w in text for w in COLD_WORDS)
 
 
+def scene_words(scene):
+    """كلمات المشهد (كل نصوصه) بحروف صغيرة."""
+    return " ".join(str((scene or {}).get(k) or "")
+                    for k in ("narration", "tts", "image_prompt", "search_query")).lower()
+
+
+def mentions_animal(scene):
+    """هل المشهد نفسه بيتكلم عن حيوان؟ (لو لأ، «no animals» قاعدة)"""
+    text = scene_words(scene)
+    if any(w in text for w in ANIMAL_AR):
+        return True
+    from autovideo.media import relevance
+    return bool(relevance.terms(text) & relevance.ANIMALS)
+
+
 def _rules_for(scene):
-    """القواعد الثابتة للمشهد: القواعد العامة + المناخ لو المشهد مش بارد."""
-    rules = list(HARD_RULES)
+    """القواعد الثابتة للمشهد: القواعد العامة + المناخ + نوع المشهد."""
+    rules = list(HARD_RULES) + list(SURREAL_RULES)
+    if not mentions_animal(scene):
+        rules.append(ANIMAL_RULE)
     if not mentions_cold(scene):
         rules += CLIMATE_RULES
     return rules
+
+
+def _chunk_subject(text):
+    """أول جزء ملموس من وصف: بلا كلمات مجرّدة ولا أشياء رمزية."""
+    import re as _re
+    for chunk in _re.split(r"[,.;]", str(text or "")):
+        words = _re.findall(r"[a-z]{3,}", chunk.lower())
+        if len(chunk.split()) < 2 or not words:
+            continue
+        if set(words) & SYMBOLIC:
+            continue
+        if not (set(words) - ABSTRACT):
+            continue
+        return " ".join(chunk.split())
+    return ""
+
+
+def subject_from(scene):
+    """(الموضوع الملموس، مصدره): image_prompt / search_query / narration / ""."""
+    scene = scene or {}
+    for key in ("image_prompt", "search_query"):
+        cand = _chunk_subject(depiction.strip_names(scene.get(key) or ""))
+        if cand:
+            return cand, key
+    text = scene_words(scene)
+    for ar, en in AR_SUBJECTS:
+        if ar in text:
+            return en, "narration"
+    return "", ""
+
+
+def concrete_subject(scene):
+    """موضوع ملموس للمشهد: من وصفه، وإلا من استعلامه، وإلا من حكايته."""
+    return subject_from(scene)[0]
+
+
+def _time_cue(text):
+    for cues, phrase in TIME_WORDS:
+        if any(c in text for c in cues):
+            return phrase
+    return ""
+
+
+def time_of_day(scene, anchor=""):
+    """وقت اليوم في الكادر: من المشهد، وإلا من المرساة، وإلا وقت ثابت."""
+    return (_time_cue(scene_words(scene)) or _time_cue(str(anchor or "").lower())
+            or DEFAULT_TIME)
+
+
+def is_symbolic(text):
+    """هل الوصف بيطلب شيئًا رمزيًا (كورة منصهرة، جسم مضيء طائر...)؟"""
+    import re as _re
+    return bool(set(_re.findall(r"[a-z]{3,}", str(text or "").lower())) & SYMBOLIC)
 
 
 def prompt_for(scene, style, anchor=None, cfg=None):
@@ -149,14 +276,39 @@ def prompt_for(scene, style, anchor=None, cfg=None):
     except (TypeError, ValueError):
         limit = PROMPT_MAX_CHARS
     raw = depiction.safe_description(scene, cfg)
+    if is_symbolic(raw):
+        # الوصف نفسه بيطلب رمز: بنرميه ونبني على الموضوع الملموس
+        print("IMAGE prompt: the scene description asks for a symbolic object - "
+              "using the concrete subject instead (%r)" % (raw[:80],), flush=True)
+        raw = ""
     base, cut = _cap(raw, limit)
     if cut:
         print("IMAGE prompt shortened: %d -> %d chars (image_prompt_max=%d)"
               % (len(raw), len(base), limit), flush=True)
-    if anchor:
-        base = (anchor + ". " + base) if base else anchor
-    out = base
-    for piece in (str(style or ""),) + tuple(_rules_for(scene)):
+    subject, source = subject_from(scene)
+    if not subject:
+        # مفيش موضوع في المشهد: بناخد المكان نفسه كموضوع، مش نسيب المرساة لوحدها
+        subject = _chunk_subject(anchor or "") or depiction.neutral_anchor(cfg)
+        print("IMAGE prompt: the scene has no concrete subject - using the setting (%r)"
+              % (subject[:80],), flush=True)
+    # الموضوع من وصف المشهد نفسه بقى جزء من الوصف؛ بنضيفه بس لما ييجي من
+    # مكان تاني (استعلام/حكاية)، عشان الوصف مايتكررش والحد الأقصى يفضل شغال.
+    parts = []
+    if subject and source != "image_prompt" \
+            and subject.lower() not in str(base or "").lower():
+        parts.append(subject)
+    if base:
+        parts.append(base)
+    body = ", ".join(p for p in parts if p)
+    anchor_txt = str(anchor or "").strip().rstrip(" .,")
+    if anchor_txt and body:
+        out = anchor_txt + ". " + body
+    else:
+        out = anchor_txt or body
+    # الستايل بعد الوصف، وبعده وقت اليوم، والقواعد آخر حاجة (مستحيل تتقطع)
+    pieces = [str(style or "").strip(), time_of_day(scene, anchor)]
+    pieces += [str(r) for r in _rules_for(scene)]
+    for piece in pieces:
         piece = piece.strip()
         if piece and piece.lower() not in out.lower():
             out = (out + ", " + piece) if out else piece
