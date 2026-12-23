@@ -5,6 +5,7 @@ import unittest
 
 import helpers  # noqa: F401
 
+from autovideo.errors import PermanentError
 from autovideo.script import religious, writer
 
 SCRIPT = {"title": "قصة", "description": "وصف",
@@ -66,6 +67,78 @@ class ViolationTests(unittest.TestCase):
         self.assertEqual(v[0]["field"], "title")
 
 
+class CitationStructureTests(unittest.TestCase):
+    """الكشف بالبنية: الكلمة العادية مش مصدر، وصيغة النقل هي اللي بتفرق."""
+
+    def kind(self, text):
+        v = religious.violations(scene(text))
+        return v[0]["kind"] if v else None
+
+    # أخطاء الحارس القديم (كانت بتعدي أو ما كانتش بتتكشف)
+    def test_ordinary_word_muslim_is_not_a_source(self):
+        self.assertEqual(self.kind("قال رسول الله: المسلم أخو المسلم."), "hadith")
+
+    def test_ordinary_word_sahih_is_not_a_source(self):
+        self.assertEqual(self.kind("قال النبي: صحيح أن الصبر خير."), "hadith")
+
+    def test_ordinary_word_ahmad_is_not_a_source(self):
+        self.assertEqual(self.kind("قال رسول الله: أحمد الله على نعمه."), "hadith")
+
+    def test_nabi_quote_without_a_colon_is_caught(self):
+        self.assertEqual(self.kind("قال النبي إن الصلاة عماد الدين."), "hadith")
+
+    def test_prophetic_practice_statement_needs_a_source(self):
+        self.assertEqual(self.kind("كان النبي ﷺ يصلي بالليل إحدى عشرة ركعة."), "hadith")
+
+    def test_hadith_phrase_without_source_is_caught(self):
+        self.assertEqual(self.kind("وفي الحديث: الصبر نصف الإيمان."), "hadith")
+
+    def test_verse_without_surah_is_caught(self):
+        self.assertEqual(self.kind("قال تعالى إن الله مع الصابرين."), "verse")
+
+    def test_verse_with_surah_but_no_number_is_caught(self):
+        self.assertEqual(self.kind("قال تعالى في سورة البقرة إن الله مع الصابرين."), "verse")
+
+    # ماينفعش نغلط في النص العادي (false positives)
+    def test_plain_sentence_with_the_word_muslim_is_clean(self):
+        self.assertIsNone(self.kind("المسلم أخو المسلم في الحق."))
+
+    def test_birth_statement_is_clean(self):
+        self.assertIsNone(self.kind("وُلد النبي ﷺ في مكة عام الفيل ونشأ فيها."))
+
+    def test_ordinary_name_is_clean(self):
+        self.assertIsNone(self.kind("أحمد شوقي شاعر مصري كبير."))
+
+    def test_fact_about_a_surah_is_clean(self):
+        self.assertIsNone(self.kind("سورة البقرة أطول سورة في القرآن."))
+
+    def test_hadith_with_a_real_citation_passes(self):
+        for text in ("قال رسول الله ﷺ: إنما الأعمال بالنيات، رواه البخاري.",
+                     "قال النبي: الدين النصيحة، رواه مسلم.",
+                     "قال رسول الله ﷺ: من غشنا فليس منا، متفق عليه.",
+                     "قال النبي: الطهور شطر الإيمان، سنن الترمذي.",
+                     "قال ﷺ: لا ضرر ولا ضرار، مسند أحمد."):
+            self.assertIsNone(self.kind(text), text)
+
+
+class PostEditGuardTests(unittest.TestCase):
+    """أي مرحلة بتغيّر النص لازم تعيد الفحص، والبناء يقف لو فيه مخالفة."""
+
+    def test_tts_text_is_checked_not_just_narration(self):
+        data = {"scenes": [{"narration": "مشهد عادي",
+                            "tts": "قال النبي إن الصلاة عماد الدين."}]}
+        with self.assertRaises(PermanentError):
+            religious.verify_or_raise(data, cfg={}, where="التشكيل")
+
+    def test_clean_text_passes(self):
+        data = {"scenes": [{"narration": "مشهد عادي", "tts": "مشهد عادي"}]}
+        self.assertIs(religious.verify_or_raise(data, cfg={}), data)
+
+    def test_disabled_guard_does_not_block(self):
+        data = {"scenes": [{"narration": "قال النبي إن كذا."}]}
+        self.assertIs(religious.verify_or_raise(data, cfg={"religious_guard": False}), data)
+
+
 class FixTests(unittest.TestCase):
     def test_disabled_guard_changes_nothing(self):
         d = json.loads(json.dumps(SCRIPT))
@@ -92,28 +165,32 @@ class FixTests(unittest.TestCase):
         self.assertEqual(religious.violations(out), [])
         self.assertIn("رواه البخاري", out["scenes"][0]["narration"])
 
-    def test_uncorrected_hadith_is_removed_not_kept(self):
+    def test_uncorrected_hadith_stops_the_build(self):
+        # الحذف الصامت اتشال: نص الحارس رفضه مايتنشرش، حتى لو اتصلّح بالحذف
         d = json.loads(json.dumps(SCRIPT))
-        out = religious.check_and_fix(d, lambda p: {"scenes": []}, {}, log=lambda m: None)
-        self.assertNotIn("قال رسول الله", out["scenes"][0]["narration"])
-        self.assertEqual(religious.violations(out), [])
-        # المشهد التاني برضه اتصلّح، والآية اللي بمصدر فضلت
-        self.assertNotIn("وفي الحديث", out["scenes"][1]["narration"])
-        self.assertIn("سورة البقرة", out["scenes"][2]["narration"])
+        with self.assertRaises(PermanentError) as ctx:
+            religious.check_and_fix(d, lambda p: {"scenes": []}, {}, log=lambda m: None)
+        self.assertIn("hadith", str(ctx.exception))
 
-    def test_model_returning_wrong_shape_falls_back_to_removal(self):
+    def test_model_returning_wrong_shape_stops_the_build(self):
         d = json.loads(json.dumps(SCRIPT))
-        out = religious.check_and_fix(d, lambda p: {"scenes": [{"narration": "x"}]}, {},
-                                      log=lambda m: None)
-        self.assertEqual(religious.violations(out), [])
+        with self.assertRaises(PermanentError):
+            religious.check_and_fix(d, lambda p: {"scenes": [{"narration": "x"}]}, {},
+                                    log=lambda m: None)
 
-    def test_model_error_falls_back_to_removal(self):
+    def test_model_error_stops_the_build(self):
         d = json.loads(json.dumps(SCRIPT))
 
         def boom(prompt):
             raise RuntimeError("gemini down")
-        out = religious.check_and_fix(d, boom, {}, log=lambda m: None)
-        self.assertEqual(religious.violations(out), [])
+        with self.assertRaises(PermanentError):
+            religious.check_and_fix(d, boom, {}, log=lambda m: None)
+
+    def test_model_correction_that_still_violates_stops_the_build(self):
+        d = json.loads(json.dumps(SCRIPT))
+        same = {"scenes": [{"narration": x["narration"]} for x in d["scenes"]]}
+        with self.assertRaises(PermanentError):
+            religious.check_and_fix(d, lambda p: same, {}, log=lambda m: None)
 
 
 if __name__ == "__main__":
