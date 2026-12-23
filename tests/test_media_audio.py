@@ -105,6 +105,29 @@ class MakeAudioEdgeTests(unittest.TestCase):
         self.assertTrue(line.startswith("TTS ar-EG-SalmaNeural scene 1: 9 chars,"), line)
         self.assertIn("2.0s", line)
 
+    def test_an_error_fallback_marks_the_scene_as_mixed(self):
+        # صوت بديل بسبب خطأ (مش سكوت) برضه فيديو بصوتين: لازم يتعلّم ويتوقف عن النشر
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            if len(calls) == 1:
+                raise audio.subprocess.CalledProcessError(1, cmd, stderr="bad voice")
+            out = cmd[cmd.index("--write-media") + 1]
+            with open(out, "wb") as f:
+                f.write(b"x" * 2000)
+            return mock.Mock(returncode=0)
+
+        scene = {"narration": "نص"}
+        buf = io.StringIO()
+        with mock.patch.object(audio.subprocess, "run", fake_run):
+            with contextlib.redirect_stdout(buf):
+                audio.make_audio_edge(0, scene, self.work, cfg={"voice": "bad-voice"})
+        self.assertTrue(scene.get("voice_fallback"))
+        self.assertEqual(scene.get("voice"), audio.VOICE_FALLBACK)
+        self.assertIn("MIXED VOICE: scene 1 narrated by %s after bad-voice failed"
+                      % audio.VOICE_FALLBACK, buf.getvalue())
+
     def test_the_line_names_the_voice_that_actually_spoke(self):
         calls = []
 
