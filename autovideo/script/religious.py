@@ -263,6 +263,12 @@ def _drop_or_fail(data, issues, cfg, log=print):
     bad = sorted({v["scene"] for v in issues if v.get("scene") is not None})
     if not bad:
         return data
+    # تدقيق متخطّى + حارس بيسقط مشاهد = فحصين واقعين في نفس التشغيل، والبناء بيقف
+    # بدل ما ينشر فيديو من غير تدقيق ولا حارس.
+    if (data or {}).get("fact_check_skipped"):
+        raise PermanentError(
+            "التدقيق اتخطّى وحارس الدقة الشرعية لقى مخالفات في %d مشهد - البناء وقف"
+            % len(bad))
     required = [i for i in bad if (scenes[i] or {}).get("required")]
     if required:
         raise PermanentError("حارس الدقة الشرعية رفض مشهد مطلوب: %s"
@@ -318,6 +324,10 @@ def guard_edit(before, after, cfg=None, where="", log=print):
             break
     if not bad:
         return after
+    if (after or {}).get("fact_check_skipped"):
+        raise PermanentError(
+            "التدقيق اتخطّى و%s رجّع %d مشهد لنصه القديم - البناء وقف"
+            % (where or "التعديل", len(bad)))
     try:
         limit = float(cfg.get("religious_guard_max_dropped_scenes", 0.2))
     except (TypeError, ValueError):
