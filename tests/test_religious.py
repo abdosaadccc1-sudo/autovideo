@@ -5,6 +5,7 @@ import unittest
 
 import helpers  # noqa: F401
 
+from autovideo import errors
 from autovideo.errors import PermanentError
 from autovideo.script import religious, writer
 
@@ -261,6 +262,8 @@ class PostEditGuardTests(unittest.TestCase):
 
 
 class FixTests(unittest.TestCase):
+    def setUp(self):
+        errors.reset_quota()
     def test_disabled_guard_changes_nothing(self):
         d = json.loads(json.dumps(SCRIPT))
         out = religious.check_and_fix(d, lambda p: {"scenes": []},
@@ -317,7 +320,50 @@ class FixTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
+class QuotaGuardTests(unittest.TestCase):
+    """الكوتة خلصت: مفيش نداء تصحيح، والإسقاط بيحصل عادي."""
+
+    def setUp(self):
+        errors.reset_quota()
+
+    def tearDown(self):
+        errors.reset_quota()
+
+    def _data(self, n=6, bad=(2,)):
+        scenes = []
+        for i in range(n):
+            scenes.append({"narration": ("قال النبي إن الصلاة عماد الدين."
+                                         if i in bad else "مشهد عادي عن الموضوع.")})
+        return {"title": "عنوان", "description": "وصف", "scenes": scenes}
+
+    def test_a_known_exhausted_quota_skips_the_correction_call(self):
+        errors.note_quota()
+        called = []
+        logs = []
+        religious.check_and_fix(self._data(), lambda p: called.append(p) or {},
+                                {}, log=logs.append)
+        self.assertEqual(called, [], "النداء محكوم عليه بالفشل، فمايتعملش")
+        self.assertTrue(any("correction call skipped" in m for m in logs), logs)
+        self.assertTrue(any("quota exhausted" in m for m in logs), logs)
+
+    def test_the_drop_still_happens_so_nothing_unchecked_is_published(self):
+        errors.note_quota()
+        out = religious.check_and_fix(self._data(), lambda p: {}, {},
+                                      log=lambda m: None)
+        self.assertEqual(len(out["scenes"]), 5, "المشهد المخالف بيتشال والباقي بيكمل")
+        self.assertEqual(out["religious_dropped"], [3])
+        self.assertEqual(religious.violations(out), [])
+
+    def test_the_call_is_made_again_when_the_quota_is_not_known_to_be_gone(self):
+        called = []
+        religious.check_and_fix(self._data(), lambda p: called.append(p) or {},
+                                {}, log=lambda m: None)
+        self.assertEqual(len(called), 1)
+
+
 class GuardShapeTests(unittest.TestCase):
+    def setUp(self):
+        errors.reset_quota()
     """لوج الحارس بيقول شكل الرد المرفوض، مش «الشكل غلط» وخلاص."""
 
     def _data(self):
