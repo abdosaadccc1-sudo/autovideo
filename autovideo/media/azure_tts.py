@@ -174,5 +174,5 @@ def make_audio(i, scene, work=None, cfg=None, log=print):
     if d <= 0:
         return None
     _vtt(text, d, vtt)
-    log("TTS azure %s scene %d: %d chars, %.1fs" % (name, i + 1, len(text), d))
+    log("TTS %s scene %d: %d chars, %.1fs" % (name, i + 1, len(text), d))
     return mp3
