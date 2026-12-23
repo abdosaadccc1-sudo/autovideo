@@ -39,7 +39,7 @@ def quota_boom(prompt):
 
 
 class ExpansionQuotaTests(unittest.TestCase):
-    """3 دقايق × 100 كلمة/دقيقة = 300 كلمة مطلوبة، والحد الأدنى 80% = 240."""
+    """٣ دقايق = 297 كلمة بالموديل، والهدف بالهامش 313، والحد الأدنى 80% = 238."""
 
     def test_quota_in_expansion_continues_with_the_short_script(self):
         calls, logs = [], []
@@ -53,7 +53,7 @@ class ExpansionQuotaTests(unittest.TestCase):
         self.assertIs(out, d)
         self.assertEqual(len(calls), 1)          # محاولة واحدة على الكوتة، مفيش إعادة
         self.assertEqual(writer.count_words(d), 260)
-        self.assertIn("QUOTA: expansion skipped, continuing with 260 words (target 316)",
+        self.assertIn("QUOTA: expansion skipped, continuing with 260 words (target 313)",
                       logs)
         self.assertTrue(any(m.startswith("QUOTA: continuing with the short script")
                             for m in logs), logs)
@@ -205,7 +205,7 @@ class RotationTests(unittest.TestCase):
         self.assertEqual(len(http.calls), 2)     # محاولة واحدة لكل موديل
         self.assertIs(out, d)
         self.assertEqual(writer.count_words(out), 260)
-        self.assertIn("QUOTA: expansion skipped, continuing with 260 words (target 316)",
+        self.assertIn("QUOTA: expansion skipped, continuing with 260 words (target 313)",
                       logs)
 
     def test_a_non_quota_error_still_fails_the_build(self):
