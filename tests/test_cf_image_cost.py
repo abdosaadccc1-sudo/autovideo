@@ -49,7 +49,7 @@ class CostTests(unittest.TestCase):
     def _run(self, responses, cfg, vw=1280, vh=720):
         calls = []
 
-        def fake_post(url, headers=None, files=None, timeout=None):
+        def fake_post(url, headers=None, files=None, timeout=None, json=None):
             token = str((headers or {}).get("Authorization", "")).replace("Bearer ", "")
             calls.append({"token": token, "url": url, "files": files})
             return responses(token)

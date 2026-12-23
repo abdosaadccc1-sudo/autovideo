@@ -32,7 +32,7 @@ class FakeRequests:
         self.responses = list(responses)
         self.calls = []
 
-    def post(self, url, headers=None, files=None, timeout=None):
+    def post(self, url, headers=None, files=None, timeout=None, json=None):
         self.calls.append(url)
         if not self.responses:
             return FakeResp(429)

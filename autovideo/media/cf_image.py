@@ -257,14 +257,27 @@ def generate(prompt, path, vw, vh, cfg, ref_path=None, log=print):
         url = ("https://api.cloudflare.com/client/v4/accounts/%s/ai/run/%s"
                % (acc, model))
         # التوليد صغير ورخيص، والتكبير على مقاس الفيديو بيحصل بعد كده
-        fields = {"prompt": (None, str(prompt)[:2000]),
-                  "width": (None, str(size)), "height": (None, str(size)),
-                  "steps": (None, str(steps))}
+        # flux-1-schnell بياخد JSON بس: multipart بيرجع 400/6003 "Request body
+        # is not valid json"، وwidth/height مش في مخططه أصلاً (prompt وsteps بس،
+        # والتكبير على مقاس الفيديو بيحصل بعد كده). الصورة المرجعية لوحدها محتاجة
+        # multipart لأنها bytes.
+        body = {"prompt": str(prompt)[:2000], "steps": steps}
+        multipart = None
         if ref:
-            fields["input_image_0"] = ("owl_reference.jpg", ref, "image/jpeg")
+            multipart = {"prompt": (None, body["prompt"]),
+                         "width": (None, str(size)), "height": (None, str(size)),
+                         "steps": (None, str(steps)),
+                         "input_image_0": ("owl_reference.jpg", ref, "image/jpeg")}
         try:
-            r = requests.post(url, headers={"Authorization": "Bearer " + tok},
-                              files=fields, timeout=(15, 120))
+            if multipart is None:
+                r = requests.post(
+                    url,
+                    headers={"Authorization": "Bearer " + tok,
+                             "Content-Type": "application/json"},
+                    json=body, timeout=(15, 120))
+            else:
+                r = requests.post(url, headers={"Authorization": "Bearer " + tok},
+                                  files=multipart, timeout=(15, 120))
         except requests.RequestException as e:
             transient += 1
             log("CF network error (%s), retry %d" % (type(e).__name__, attempt))
