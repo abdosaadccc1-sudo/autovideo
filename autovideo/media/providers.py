@@ -44,8 +44,9 @@ def build(cfg=None, work=None, scenes=None, style=None, ref_path=None, with_stoc
     # مرساة الموضوع لكل برومبت صورة: تمنع الانحراف لمنطقة/مناخ تاني
     anchor = ""
     if str(topic_en or "").strip():
-        anchor = ("%s. Same region, same climate and season as the narration; "
-                  "no snow, ice or polar scenery unless the narration mentions it"
+        # قاعدة الثلج انتقلت للقواعد الثابتة لكل مشهد (images.prompt_for)،
+        # عشان ما يبقاش في استثناء بيسمح بالثلج من غير ما نقصد
+        anchor = ("%s. Same region and the same climate and season as the narration"
                   % str(topic_en).strip())
     out["anchor"] = anchor
     # قايمة معرفات المقاطع المستخدمة: عايشة على المهمة في state.json
