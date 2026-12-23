@@ -222,13 +222,16 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
 
     # الترتيب زي النسخة القديمة: مراجعة الحقائق، بعدها التدقيق اللغوي.
     data = factcheck.fact_check(data, gemini_fn or writer.gemini, cfg=cfg)
+    before_proof = json.loads(json.dumps(data.get("scenes") or []))
     data = writer.proofread(data, gemini_fn=gemini_fn, cfg=cfg)
-    # التدقيق اللغوي بيغيّر النص بعد الحارس، فلازم يتفحص تاني قبول التشكيل
-    religious.verify_or_raise(data, cfg=cfg, where="التدقيق اللغوي")
+    # التدقيق اللغوي بيغيّر النص بعد الحارس: المشهد المخالف يرجع لنصه القديم
+    # (اللي عدّى الحارس خلاص)، والبناء بيكمل.
+    religious.guard_edit({"scenes": before_proof}, data, cfg=cfg, where="Proofread")
     if tashkeel_fn is not None:
+        before_tash = json.loads(json.dumps(data.get("scenes") or []))
         data = tashkeel_fn(data)
         # النسخة المشكّلة هي اللي بتتقرا بصوت، فبتتفحص كمان
-        religious.verify_or_raise(data, cfg=cfg, where="التشكيل")
+        religious.guard_edit({"scenes": before_tash}, data, cfg=cfg, where="Tashkeel")
 
     # هدف الطول: لو التدقيق قلّل النص، بنحسب هدف من الكلام اللي فضل بدل ما
     # نمدّه بتفاصيل جديدة، وبنقف لو اللي فضل مش قادر يملأ الطول المطلوب.
