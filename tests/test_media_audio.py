@@ -5,7 +5,10 @@
 `make_audio_edge(i, scene, work, cfg=cfg)` والدالة مكانتش بتقبل `cfg` خالص،
 فأول مشهد صوت في أي مهمة كان بيرمي TypeError بعد ما الصور تخلص.
 """
+import contextlib
+import io
 import os
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -78,6 +81,29 @@ class MakeAudioEdgeTests(unittest.TestCase):
     def test_missing_text_is_permanent(self):
         with self.assertRaises(PermanentError):
             audio.make_audio_edge(0, {}, self.work, cfg={})
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
+    def test_the_synthesis_line_has_voice_chars_and_seconds(self):
+        real_run = audio.subprocess.run
+
+        def fake_run(cmd, **kwargs):
+            if cmd and cmd[0] == "ffprobe":
+                return real_run(cmd, **kwargs)      # القياس يمشي على الحقيقي
+            out = cmd[cmd.index("--write-media") + 1]
+            real_run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+                      "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+                      "-t", "2.0", out], check=True)
+            return mock.Mock(returncode=0)
+
+        buf = io.StringIO()
+        with mock.patch.object(audio.subprocess, "run", fake_run):
+            with contextlib.redirect_stdout(buf):
+                audio.make_audio_edge(0, {"narration": "نص المشهد"}, self.work,
+                                      cfg={"voice": "ar-EG-SalmaNeural",
+                                           "voice_rate": "-8%"})
+        line = buf.getvalue().strip().splitlines()[-1]
+        self.assertTrue(line.startswith("TTS ar-EG-SalmaNeural scene 1: 9 chars,"), line)
+        self.assertIn("2.0s", line)
 
 
 if __name__ == "__main__":
