@@ -1,0 +1,93 @@
+name: comments-post
+
+# نشر الردود من ملف: comments_to_post.json في جذر الريبو، بالشكل
+#   [{"comment_id": "...", "platform": "youtube", "text": "..."}]
+# بينشر بنفس مسار الرد العادي: نفس فحص «متردش عليه قبل كده»، نفس حد المعدل،
+# ونفس اللوج في comments_log.jsonl. الملف بيتمسح في نفس الـcommit اللي
+# بيسجل النشر، فملف قديم مستحيل ينشر مرتين - ولو الملف فيه تعليق اترد عليه
+# قبل كده، الرفض بيحصل قبل أي نشر.
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+# نفس طابور أي حاجة بتكتب على main
+concurrency:
+  group: autovideo-state
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Config
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          python - <<'PY'
+          import os
+          open("config.json", "w", encoding="utf-8").write(os.environ.get("CONFIG_JSON") or "{}")
+          PY
+
+      # مفتاح واحد يتغيّر بسرّ واحد: الأسرار الفاضية مابتغيّرش حاجة
+      - name: Credential overrides
+        env:
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+        run: python -m autovideo.ci_config
+
+      - name: Post the replies
+        env:
+          COMMENTS_ENABLED: "1"
+        run: |
+          if [ ! -f comments_to_post.json ]; then
+            echo "::error::comments_to_post.json is missing - nothing to post"
+            exit 1
+          fi
+          python -m autovideo.comments --post-file comments_to_post.json
+
+      # الملف بيتمسح في نفس الـcommit اللي بيسجل الردود، بعد ما النشر ينجح
+      - name: Remove the file and commit
+        if: success()
+        run: |
+          set -eu
+          git config user.name "autovideo-bot"
+          git config user.email "autovideo@users.noreply.github.com"
+          git rm -q comments_to_post.json
+          if [ -f comments_log.jsonl ]; then git add -f comments_log.jsonl; fi
+          if [ -f comments_state.json ]; then git add -f comments_state.json; fi
+          if git diff --cached --quiet; then
+            echo "::error::nothing staged - the post did not record anything"
+            exit 1
+          fi
+          git commit -m "comments: posted the replies from comments_to_post.json"
+          if git push origin HEAD:main; then
+            echo "posted and pushed"
+            exit 0
+          fi
+          echo "push rejected - fetching main and re-applying"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
