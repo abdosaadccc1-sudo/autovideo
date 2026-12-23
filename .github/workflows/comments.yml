@@ -1,0 +1,91 @@
+name: comments
+
+# الرد على تعليقات الجمهور على يوتيوب وفيسبوك.
+#
+#   mode: check  ← فحص صلاحيات التوكن بس (قراءة + رد)، مفيش أي نشر
+#   mode: run    ← يقرأ التعليقات ويجهّز قائمة الردود. النشر مقفول إلا لو
+#                  publish = true، زي pipelines.yml.
+#
+# التشغيل اليدوي بس في الأول. لما القائمة تتعرض عليه ويوافق، نضيف schedule.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check = صلاحيات بس، run = اقرأ التعليقات واجهّز القائمة"
+        type: choice
+        default: check
+        options: [check, run]
+      publish:
+        description: "انشر الردود فعلاً (بدون كده مفيش رد بيطلع)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autovideo-comments
+  cancel-in-progress: false
+
+jobs:
+  comments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Config
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          python - <<'PY'
+          import os
+          open("config.json", "w", encoding="utf-8").write(os.environ.get("CONFIG_JSON") or "{}")
+          PY
+
+      - name: Publishing mode
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          python - <<'PY'
+          import os
+          on = str(os.environ.get("PUBLISH", "")).lower() in ("true", "1", "yes")
+          print("PUBLISHING: ON" if on else "PUBLISHING: OFF (dry run)")
+          PY
+
+      - name: Check comment scopes
+        if: inputs.mode == 'check'
+        env:
+          COMMENTS_ENABLED: "1"
+        run: python -m autovideo.comments --check
+
+      - name: Read comments and build the queue
+        if: inputs.mode == 'run'
+        env:
+          COMMENTS_ENABLED: "1"
+          COMMENTS_DRY_RUN: ${{ !inputs.publish }}
+        run: python -m autovideo.comments
+
+      - name: Queue and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: comments-queue
+          path: |
+            comments_queue.json
+            comments_log.jsonl
+          if-no-files-found: ignore
+          retention-days: 14
