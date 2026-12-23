@@ -118,5 +118,93 @@ class MainTests(unittest.TestCase):
             self.assertIn('if __name__ == "__main__":', f.read())
 
 
+class _Resp:
+    def __init__(self, code, content=b"", ctype="application/json", text=""):
+        self.status_code = code
+        self.ok = 200 <= code < 300
+        self.headers = {"content-type": ctype}
+        self.content = content
+        self.text = text
+
+
+class ImageProbeTests(unittest.TestCase):
+    """المفاتيح بتعدّي والصور بترجع 429/402: الفحص لازم يقول كده بالكود."""
+
+    def _report(self, cf_code, cf_content=b"", pol_code=200,
+                pol_content=b"x" * 2000, cfg=None):
+        cfg = cfg or {"cf_token": SECRET, "cf_account": "acc-1"}
+
+        def fake_post(url, headers=None, files=None, timeout=None):
+            return _Resp(cf_code, cf_content,
+                         "image/jpeg" if cf_content else "application/json",
+                         '{"errors":[{"code":%d}]}' % cf_code)
+
+        def fake_get(url, timeout=None):
+            return _Resp(pol_code, pol_content,
+                         "image/jpeg" if pol_code == 200 else "application/json")
+
+        with mock.patch.object(keys_check.requests, "post", fake_post), \
+             mock.patch.object(keys_check.requests, "get", fake_get):
+            return keys_check.image_report(cfg)
+
+    def test_a_429_from_cloudflare_is_reported_with_the_code(self):
+        result = self._report(429)
+        cf = [i for i in result["items"] if i["platform"].startswith("cloudflare_image")][0]
+        self.assertEqual(cf["state"], "429")
+        self.assertIn("429", cf["msg"])
+
+    def test_a_402_from_pollinations_is_reported_with_the_code(self):
+        result = self._report(200, b"x" * 2000, pol_code=402)
+        pol = [i for i in result["items"] if i["platform"] == "pollinations"][0]
+        self.assertEqual(pol["state"], "402")
+        self.assertIn("402", pol["msg"])
+
+    def test_an_image_that_arrives_is_ok_with_its_size(self):
+        result = self._report(200, b"y" * 4000)
+        states = {i["platform"]: i["state"] for i in result["items"]}
+        self.assertEqual(states.get("cloudflare_image_1"), "ok")
+        self.assertEqual(states.get("pollinations"), "ok")
+        text = json.dumps(result, ensure_ascii=False)
+        self.assertNotIn(SECRET, text)
+
+    def test_every_cloudflare_token_is_probed(self):
+        cfg = {"cf_pool": [{"token": SECRET, "account": "a1"},
+                           {"token": SECRET + "2", "account": "a2"}]}
+        result = self._report(429, cfg=cfg)
+        names = [i["platform"] for i in result["items"]]
+        self.assertIn("cloudflare_image_1", names)
+        self.assertIn("cloudflare_image_2", names)
+
+    def test_main_prints_the_image_section(self):
+        cfg = {"yt_client_id": SECRET, "yt_client_secret": SECRET,
+               "yt_refresh_token": SECRET}
+        out = io.StringIO()
+        with mock.patch.object(keys_check, "_read_config", lambda: cfg), \
+             mock.patch.dict(keys_check.CHECK_FUNCS, _fakes({"youtube": ("ok", "تمام")})), \
+             mock.patch.object(keys_check, "image_report",
+                               lambda *a, **k: {"items": [
+                                   {"platform": "cloudflare_image_1", "state": "429",
+                                    "msg": "HTTP 429 (الحد خلص/الطلب كتير)"},
+                                   {"platform": "pollinations", "state": "402",
+                                    "msg": "HTTP 402 (الدفع مطلوب)"}]}):
+            with contextlib.redirect_stdout(out):
+                code = keys_check.main([])
+        text = out.getvalue()
+        self.assertEqual(code, 0)
+        self.assertIn("KEY CHECK cloudflare_image_1: live 429", text)
+        self.assertIn("KEY CHECK pollinations: live 402", text)
+
+    def test_no_images_flag_skips_the_probe(self):
+        out = io.StringIO()
+        with mock.patch.object(keys_check, "_read_config", lambda: {}), \
+             mock.patch.dict(keys_check.CHECK_FUNCS, _fakes()), \
+             mock.patch.object(keys_check, "image_report",
+                               lambda *a, **k: (_ for _ in ()).throw(AssertionError("probed"))):
+            with contextlib.redirect_stdout(out):
+                code = keys_check.main(["--no-images"])
+        self.assertEqual(code, 0)
+        self.assertNotIn("KEY CHECK pollinations", out.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
