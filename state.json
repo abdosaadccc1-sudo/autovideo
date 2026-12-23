@@ -1,3 +1,312 @@
 {
- "job": null
+ "job": {
+  "topic": "خاتم الإمام أبو حنيفة النعمان (Imam Abu Hanifa Ring)",
+  "topic_en": "Imam Abu Hanifa Ring",
+  "title": "أين اختفى الخاتم الفضي للإمام أبي حنيفة؟",
+  "thumb_text": "خاتم أبو حنيفة",
+  "sources": [
+   {
+    "title": "أبو حنيفة النعمان",
+    "url": "https://ar.wikipedia.org/wiki/%D8%A3%D8%A8%D9%88_%D8%AD%D9%86%D9%8A%D9%81%D8%A9_%D8%A7%D9%84%D9%86%D8%B9%D9%85%D8%A7%D9%86"
+   },
+   {
+    "title": "أبو العلاء المعري",
+    "url": "https://ar.wikipedia.org/wiki/%D8%A3%D8%A8%D9%88_%D8%A7%D9%84%D8%B9%D9%84%D8%A7%D8%A1_%D8%A7%D9%84%D9%85%D8%B9%D8%B1%D9%8A"
+   },
+   {
+    "title": "Charikar",
+    "url": "https://en.wikipedia.org/wiki/Charikar"
+   }
+  ],
+  "style": "documentary photograph, cinematic natural light, muted warm palette, consistent color grade, 35mm lens",
+  "description": "خاتم الإمام أبي حنيفة النعمان يحمل قصة تاريخية مجهولة عن أثره الشخصي وعلاقته بدار القضاء في بغداد. تعرف على تفاصيل هذا الأثر النادر الذي غاب عن كتب التاريخ المطولة وكيف ترك علامة فارقة في زمنه. هل ترك الإمام وصية خاصة بشأن ممتلكاته الشخصية البسيطة؟",
+  "tags": [
+   "الإمام أبو حنيفة",
+   "تاريخ الفقه الإسلامي",
+   "علماء السلف",
+   "بغداد التاريخية",
+   "تراث بغداد"
+  ],
+  "hashtags": [
+   "#علماء_المسلمين",
+   "#التاريخ_الإسلامي",
+   "#الفقه_الإسلامي",
+   "#أبو_حنيفة",
+   "#خاتم_أبي_حنيفة"
+  ],
+  "chapters": [
+   "المقدمة",
+   "السؤال الأول",
+   "السؤال الثاني",
+   "السؤال الثالث",
+   "السؤال الرابع",
+   "السؤال الخامس",
+   "السؤال السادس",
+   "السؤال السابع",
+   "السؤال الثامن",
+   "السؤال التاسع",
+   "السؤال العاشر",
+   "السؤال الحادي عشر",
+   "السؤال الثاني عشر",
+   "السؤال الثالث عشر",
+   "السؤال الرابع عشر",
+   "السؤال الخامس عشر",
+   "السؤال السادس عشر",
+   "السؤال السابع عشر",
+   "السؤال الثامن عشر",
+   "السؤال التاسع عشر",
+   "الخاتمة"
+  ],
+  "scenes": [
+   {
+    "narration": "من الذي عثر على الخاتم الفضي الصغير الخاص بالإمام أبي حنيفة النعمان في مدينة بغداد؟",
+    "tts": "مَنْ الَّذِي عَثَرَ عَلَى الْخَاتَمِ الْفِضِّيِّ الصَّغِيرِ الْخَاصِّ بِالْإِمَامِ أَبِي حَنِيفَةَ النُّعْمَانِ فِي مَدِينَةِ بَغْدَادَ؟",
+    "image_prompt": "An ancient silver ring resting on a stone table in Baghdad",
+    "search_query": "Baghdad ancient silver ring",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "ما هي المادة المعدنية المصنوع منها خاتم الإمام أبي حنيفة في العصر العباسي الذي نعرفه تاريخياً؟",
+    "tts": "ما هي المادة المعدنية المصنوع منها خاتم الإمام أبي حنيفة في العصر العباسي الذي نعرفه تاريخياً؟",
+    "image_prompt": "A simple silver artifact inside a wooden display case",
+    "search_query": "Baghdad Museum silver artifact",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "أي نقش دقيق حُفر على فص ذلك الخاتم المصنوع من الفضة في عهد الدولة العباسية المباركة؟",
+    "tts": "أي نقش دقيق حُفر على فص ذلك الخاتم المصنوع من الفضة في عهد الدولة العباسية المباركة؟",
+    "image_prompt": "A macro shot of an engraved stone on a silver ring",
+    "search_query": "engraved silver ring stone",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "أين كان يضع الإمام أبو حنيفة خاتمه الفضي أثناء إلقاء دروس الفقه في حلقته الكبرى؟",
+    "tts": "أَيْنَ كَانَ يَضَعُ الْإِمَامُ أَبُو حَنِيفَةَ خَاتَمَهُ الْفِضِّيَّ أَثْنَاءَ إِلقَاءِ دُرُوسِ الْفِقْهِ فِي حَلْقَتِهِ الْكُبْرَى؟",
+    "image_prompt": "A weathered stone pillar inside a grand ancient mosque hall",
+    "search_query": "ancient mosque stone pillar",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "ما هو السوق القديم الذي شهد بيع وشراء المعادن النفيسة في زمن الإمام بالعاصمة العراقية؟",
+    "tts": "مَا هُوَ السُّوقُ الْقَدِيمُ الَّذِي شَهِدَ بَيْعَ وَشِرَاءَ الْمَعَادِنِ النَّفِيسَةِ فِي زَمَنِ الْإِمَامِ بِالْعَاصِمَةِ الْعِرَاقِيَّةِ؟",
+    "image_prompt": "Narrow alleyway of an old market with metalware shops",
+    "search_query": "Baghdad ancient metal market",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "كيف تم تقدير وزن ذلك الخاتم التاريخي حين وُزن بدقة على الميزان داخل دار القضاء الشرعي؟",
+    "tts": "كيف تم تقدير وزن ذلك الخاتم التاريخي حين وُزن بدقة على الميزان داخل دار القضاء الشرعي؟",
+    "image_prompt": "An antique brass weighing scale sitting on a wooden desk",
+    "search_query": "antique brass scale weights",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "كيف وصل الخاتم من يد الإمام إلى صندوق خشبي قديم مغلق بإحكام في بيت أحد طلابه المقربين؟",
+    "tts": "كيف وصل الخاتم من يد الإمام إلى صندوق خشبي قديم مغلق بإحكام في بيت أحد طلابه المقربين؟",
+    "image_prompt": "A closed old wooden storage box on a carpet",
+    "search_query": "old wooden storage box",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "ما هو لون حجر العقيق المثبت فوق قاعدة الخاتم الفضي الذي ارتداه العالم الجليل طويلاً؟",
+    "tts": "مَا هُوَ لَوْنُ حَجَرِ الْعَقِيقِ الْمُثَبَّتِ فَوْقَ قَاعِدَةِ الْخَاتَمِ الْفِضِّيِّ الَّذِي ارْتَدَاهُ الْعَالِمُ الْجَلِيلُ طَوِيلًا؟",
+    "image_prompt": "A polished red agate gemstone resting on dark velvet fabric",
+    "search_query": "red agate gemstone raw",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "أين توجد البئر القديمة التي سقط قربها الخاتم لفترة قصيرة قبل استرجاعه في مدينة الكوفة؟",
+    "tts": "أَيْنَ تُوجَدُ الْبِئْرُ الْقَدِيمَةُ الَّتِي سَقَطَ قُرْبَهَا الْخَاتَمُ لِفَتْرَةٍ قَصِيرَةٍ قَبْلَ اسْتِرْجَاعِهِ فِي مَدِينَةِ الْكُوفَةِ؟",
+    "image_prompt": "An ancient stone well with a wooden bucket in Kufa",
+    "search_query": "Kufa ancient stone well",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "ما هو الثوب المصنوع من القطن الخالص الذي كان يرتديه الإمام حين ضاع الخاتم منه بمرور الوقت والزمن؟",
+    "tts": "ما هو الثوب المصنوع من القطن الخالص الذي كان يرتديه الإمام حين ضاع الخاتم منه بمرور الوقت والزمن؟",
+    "image_prompt": "A fold of white cotton fabric on a wooden bench",
+    "search_query": "white cotton fabric roll",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "أي دار للكتب ضمت المخطوطة القديمة التي ذكرت قصة الخاتم وتفاصيل نقشه الفريد بدقة بالغة؟",
+    "tts": "أَيُّ دَارٍ لِلْكُتُبِ ضَمَّتِ الْمَخْطُوطَةَ الْقَدِيمَةَ الَّتِي ذَكَرَتْ قِصَّةَ الْخَاتَمِ وَتَفَاصِيلَ نَقْشِهِ الْفَرِيدِ بِدِقَّةٍ بَالِغَةٍ؟",
+    "image_prompt": "Open pages of an ancient manuscript with Arabic calligraphy",
+    "search_query": "ancient manuscript book pages",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "ما هو شكل الطاولة الخشبية التي استند إليها الإمام أثناء كتابة رسائله بخط يده الواضح؟",
+    "tts": "مَا هُوَ شَكْلُ الطَّاوِلَةِ الْخَشَبِيَّةِ الَّتِي اسْتَنَدَ إِلَيْهَا الْإِمَامُ أَثْنَاءَ كِتَابَةِ رَسَائِلِهِ بِخَطِّ يَدِهِ الْوَاضِحِ؟",
+    "image_prompt": "An antique wooden writing desk with an inkwell and quill",
+    "search_query": "wooden writing desk antique",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "أين وجد الحراس الصندوق الصغير المصنوع يدويّاً الذي احتفظ بأثمن ممتلكات العالم الراحل في ذلك الزمان؟",
+    "tts": "أين وجد الحراس الصندوق الصغير المصنوع يدويّاً الذي احتفظ بأثمن ممتلكات العالم الراحل في ذلك الزمان؟",
+    "image_prompt": "A small carved bone box resting on a stone ledge",
+    "search_query": "bone carved small box",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "ما هي الأداة الحديدية الصغيرة التي استخدمها الصائغ لتعديل حلقة الخاتم الفضي في دكانه الضيق المظلم بالسوق؟",
+    "tts": "ما هي الأداة الحديدية الصغيرة التي استخدمها الصائغ لتعديل حلقة الخاتم الفضي في دكانه الضيق المظلم بالسوق؟",
+    "image_prompt": "An old iron crafting tool on a wooden workbench",
+    "search_query": "blacksmith iron pliers tool",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "أي نهر عظيم جرت أحداث قصة ضياع الخاتم على ضفافه الرملية الطويلة في بلاد الرافدين قديماً؟",
+    "tts": "أَيُّ نَهْرٍ عَظِيمٍ جَرَتْ أَحْدَاثُ قِصَّةِ ضَيَاعِ الْخَاتَمِ عَلَى ضِفَافِهِ الرَّمْلِيَّةِ الطَّوِيلَةِ فِي بِلَادِ الرَّافِدَيْنِ قَدِيمًا؟",
+    "image_prompt": "Sandy river bank of the Tigris with gentle water ripples",
+    "search_query": "Tigris river bank sand",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "ما هو شكل المصباح الزجاجي الذي كان يضيء غرفة الإمام ليلاً أثناء تدوين المسائل الفقهية الكبرى؟",
+    "tts": "مَا هُوَ شَكْلُ الْمِصْبَاحِ الزُّجَاجِيِّ الَّذِي كَانَ يُضِيءُ غُرْفَةَ الْإِمَامِ لَيْلًا أَثْنَاءَ تَدْوِينِ الْمَسَائِلِ الْفِقْهِيَّةِ الْكُبْرَى؟",
+    "image_prompt": "An ancient glass oil lamp casting a warm orange glow",
+    "search_query": "ancient glass oil lamp",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "أين استقر خاتم الإمام الأخير بعد وفاة آخر ورثته في القرون الهجرية الأولى ببغداد العتيقة؟",
+    "tts": "أَيْنَ اسْتَقَرَّ خَاتَمُ الْإِمَامِ الْأَخِيرِ بَعْدَ وَفَاةِ آخِرِ وَرَثَتِهِ فِي الْقُرُونِ الْهِجْرِيَّةِ الْأُولَى بِبَغْدَادَ الْعَتِيقَةِ؟",
+    "image_prompt": "An ancient weathered brick wall in historic Baghdad",
+    "search_query": "Baghdad ancient brick wall",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "ما هو نوع السجاد الفاخر الذي فُرش بعناية داخل قاعة الاجتماعات الكبرى التي زارها الإمام مراراً وتكراراً؟",
+    "tts": "ما هو نوع السجاد الفاخر الذي فُرش بعناية داخل قاعة الاجتماعات الكبرى التي زارها الإمام مراراً وتكراراً؟",
+    "image_prompt": "A traditional patterned wool rug on a marble floor",
+    "search_query": "oriental wool rug pattern",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "أين وُجدت الوثيقة الرسمية التي تحمل ختم القاضي المصدق على ملكية الخاتم لأحد تلامذة الإمام الأوفياء؟",
+    "tts": "أَيْنَ وُجِدَتِ الوَثِيقَةُ الرَّسْمِيَّةُ الَّتِي تَحْمِلُ خَتْمَ الْقَاضِي الْمُصَدِّقِ عَلَى مِلْكِيَّةِ الْخَاتَمِ لِأَحَدِ تَلَامِذَةِ الْإِمَامِ الْأَوْفِيَاءِ؟",
+    "image_prompt": "An old parchment document with a red wax seal",
+    "search_query": "parchment paper document old",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "ما هو القصر العباسي الكبير الذي شهد المناظرات الفقهية الكبرى بحضور الإمام وأتباعه المقربين؟",
+    "tts": "مَا هُوَ الْقَصْرُ الْعَبَّاسِيُّ الْكَبِيرُ الَّذِي شَهِدَ الْمُنَاظَرَاتِ الْفِقْهِيَّةِ الْكُبْرَى بِحُضُورِ الْإِمَامِ وَأَتْبَاعِهِ الْمُقَرَّبِينَ؟",
+    "image_prompt": "Ruins of a grand Abbasid brick archway in the desert",
+    "search_query": "Abbasid palace archway ruins",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "هل تعتقد أن مثل هذه الآثار الشخصية للعلماء تستحق عناية أكبر لحفظ التاريخ الإسلامي العريق؟ لو عجبك المحتوى، لا تنسى الاشتراك وتفعيل زر الجرس.",
+    "tts": "هَلْ تَعْتَقِدُ أَنَّ مِثْلَ هَذِهِ الْآثَارِ الشَّخْصِيَّةِ لِلْعُلَمَاءِ تَسْتَحِقُّ عِنَايَةً أَكْبَرَ لِحِفْظِ التَّارِيخِ الْإِسْلَامِيِّ الْعَرِيقِ؟ لَوْ عَجَبَكَ الْمُحْتوَى لَا تَنْسَ الِاشْتِرَاكَ وَتَفْعِيلَ زِرِّ الْجَرَسِ.",
+    "image_prompt": "A dimly lit museum showcase with an empty velvet stand",
+    "search_query": "antique museum display lighting",
+    "image": true,
+    "audio": true,
+    "clip": true
+   }
+  ],
+  "final": true,
+  "uploaded": true,
+  "target_secs": 190.4,
+  "requested_secs": 210.0,
+  "fact_check_shrink": 0.0245,
+  "fact_check_skipped": false,
+  "required_uploads": {
+   "yt": false,
+   "fb": false,
+   "tt": false,
+   "ig": false
+  },
+  "save_local_required": false,
+  "history_pending": false,
+  "thumb_done": false,
+  "quote_done": false,
+  "attempts": 1,
+  "started_at": 1798017660.5776467,
+  "notified_start": true,
+  "used_stock": [],
+  "measured_wpm": 107.9,
+  "intro_d": 2.0,
+  "scene_starts": [
+   1.5,
+   9.28,
+   18.22,
+   26.68,
+   34.34,
+   42.36,
+   50.7,
+   59.56,
+   67.58,
+   76.08,
+   84.78,
+   93.52,
+   101.97999999999999,
+   111.16,
+   120.86,
+   129.6,
+   138.01999999999998,
+   146.15999999999997,
+   155.61999999999998,
+   165.11999999999998,
+   173.7
+  ],
+  "uncertain_since": {},
+  "hist_id": 1798018020686
+ },
+ "run": {
+  "id": "51296006705",
+  "started": "2026-12-23T09:20:28",
+  "finished": true,
+  "ended": "2026-12-23T09:27:02"
+ },
+ "last_fmt": "أسئلة وأجوبة: يطرح سؤالا في كل مشهد ثم يجيب عنه",
+ "recent_areas": [
+  "علماء وأئمة"
+ ],
+ "attempted_topics": [
+  "خاتم الإمام أبو حنيفة النعمان (Imam Abu Hanifa Ring)"
+ ]
 }
