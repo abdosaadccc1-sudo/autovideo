@@ -184,14 +184,16 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
         head = "اكتب سيناريو فيديو وثائقي عن الموضوع المطلوب بأسلوب راوٍ مشوّق."
         fmt = "قصة سردية متسلسلة"
         scenes_count = _int(custom.get("scenes"), scenes_for(minutes(custom, cfg), cfg))
-        words = _int(custom.get("words"), _int(cfg.get("words"), 60))
+        words = _int(custom.get("words"),
+                     _int(cfg.get("words"), _int(cfg.get("words_per_scene"), 60)))
         words = writer.words_for(minutes(custom, cfg), scenes_count, words, cfg=cfg)
     else:
         head = "اختر موضوعا مثيرا وحقيقيا لفيديو معلومات وثائقي، موضوعا جديدا تماما."
         fmt = topics.pick_format(state)
         scenes_count = scenes_for(minutes(custom, cfg), cfg)
         words = writer.words_for(minutes(custom, cfg), scenes_count,
-                                 _int(cfg.get("words"), 60), cfg=cfg)
+                                 _int(cfg.get("words"),
+                                      _int(cfg.get("words_per_scene"), 60)), cfg=cfg)
 
     if manual:
         topic_line = "الموضوع المطلوب: " + topic
@@ -212,6 +214,11 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
     except Exception:
         pass
     print("Scenes: %d, ~%d words each" % (scenes_count, words), flush=True)
+
+    # فرض طول السكربت قبل التدقيق: التعميق بعد التدقيق كان هيرجّع المعلومات
+    # اللي التدقيق شالها.
+    data = writer.enforce_length(data, minutes(custom, cfg), scenes_count, words,
+                                 gemini_fn=gemini_fn, cfg=cfg)
 
     # الترتيب زي النسخة القديمة: مراجعة الحقائق، بعدها التدقيق اللغوي.
     data = factcheck.fact_check(data, gemini_fn or writer.gemini, cfg=cfg)
