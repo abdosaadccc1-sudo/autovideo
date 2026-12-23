@@ -176,7 +176,9 @@ class TrimmedHistoryTests(unittest.TestCase):
         remote = os.path.join(self.tmp.name, "remote.git")
         subprocess.run(["git", "init", "--bare", "-q", remote], check=True)
         _git(self.repo, "remote", "add", "origin", remote)
-        _git(self.repo, "push", "-q", "-u", "origin", "HEAD")
+        # الحفظ بيدفع HEAD:main، فالفرع المحلي لازم يكون main
+        _git(self.repo, "branch", "-M", "main")
+        _git(self.repo, "push", "-q", "-u", "origin", "main")
         with open(os.path.join(self.repo, "state.json"), "w", encoding="utf-8") as f:
             json.dump({"used_topics": [], "run": {"id": "9"}}, f)
         orig = config.BASE
@@ -188,9 +190,97 @@ class TrimmedHistoryTests(unittest.TestCase):
             config.BASE = orig
         self.assertEqual(rc, 0)
         # والـcommit وصل للـremote فعلاً
-        shown = subprocess.run(["git", "--git-dir", remote, "log", "--format=%s"],
-                               capture_output=True, text=True).stdout
+        shown = subprocess.run(["git", "--git-dir", remote, "log", "main",
+                                "--format=%s"], capture_output=True, text=True).stdout
         self.assertIn("state: run 9", shown)
+
+
+class PushRaceTests(unittest.TestCase):
+    """الـpush من Actions: فرع صريح، ومحاولة تانية بعد ما ناخد الريموت."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.remote = os.path.join(self.tmp.name, "remote.git")
+        subprocess.run(["git", "init", "--bare", "-q", self.remote], check=True)
+        self.ours = os.path.join(self.tmp.name, "ours")
+        subprocess.run(["git", "clone", "-q", self.remote, self.ours], check=True)
+        _git(self.ours, "config", "user.email", "t@example.com")
+        _git(self.ours, "config", "user.name", "t")
+        _git(self.ours, "checkout", "-q", "-b", "main")
+        with open(os.path.join(self.ours, ".gitignore"), "w") as f:
+            f.write("state.json\nhistory.json\n")
+        with open(os.path.join(self.ours, "README.md"), "w") as f:
+            f.write("hi\n")
+        _git(self.ours, "add", ".gitignore", "README.md")
+        _git(self.ours, "commit", "-qm", "base")
+        _git(self.ours, "push", "-q", "-u", "origin", "main")
+        self.logs = []
+
+    def _other_clone_commits(self):
+        other = os.path.join(self.tmp.name, "other")
+        subprocess.run(["git", "clone", "-q", "-b", "main", self.remote, other], check=True)
+        _git(other, "config", "user.email", "o@example.com")
+        _git(other, "config", "user.name", "o")
+        with open(os.path.join(other, "other.txt"), "w") as f:
+            f.write("x\n")
+        _git(other, "add", "other.txt")
+        _git(other, "commit", "-qm", "other")
+        _git(other, "push", "-q", "origin", "main")
+
+    def _write_state(self):
+        path = os.path.join(self.ours, "state.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"used_topics": ["الأهرامات"], "run": {"id": "9"}}, f,
+                      ensure_ascii=False)
+        return path
+
+    def test_a_detached_checkout_pushes_to_main_by_branch_name(self):
+        self._write_state()
+        _git(self.ours, "checkout", "-q", "--detach")
+        status = state_commit.commit(base=self.ours, log=self.logs.append)
+        self.assertEqual(status, "committed", self.logs)
+        shown = subprocess.run(["git", "--git-dir", self.remote, "log", "main",
+                                "--format=%s"], capture_output=True, text=True).stdout
+        self.assertIn("state: run", shown)
+
+    def test_a_rejected_push_fetches_resets_and_pushes_again(self):
+        self._write_state()
+        self._other_clone_commits()          # الريموت بقى قدامنا
+        status = state_commit.commit(base=self.ours, log=self.logs.append)
+        self.assertEqual(status, "committed", self.logs)
+        files = subprocess.run(["git", "--git-dir", self.remote, "ls-tree", "-r",
+                                "--name-only", "main"], capture_output=True,
+                               text=True).stdout
+        self.assertIn("other.txt", files, "شغل التاني فضل موجود")
+        self.assertIn("state.json", files, "وحالتنا كمان اترفعت")
+        with open(os.path.join(self.ours, "state.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["used_topics"], ["الأهرامات"])
+
+    def test_the_message_carries_the_current_run_id(self):
+        self._write_state()
+        os.environ["GITHUB_RUN_ID"] = "777"
+        try:
+            state_commit.commit(base=self.ours, log=self.logs.append)
+        finally:
+            os.environ.pop("GITHUB_RUN_ID", None)
+        shown = subprocess.run(["git", "--git-dir", self.remote, "log", "main",
+                                "--format=%s"], capture_output=True, text=True).stdout
+        self.assertIn("state: run 777", shown)
+        self.assertNotIn("state: run 9", shown)
+
+
+class ConcurrencyTests(unittest.TestCase):
+    def test_every_state_writing_workflow_shares_one_group(self):
+        import yaml
+        base = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            ".github", "workflows")
+        groups = {}
+        for name in ("main.yml", "pipelines.yml"):
+            with open(os.path.join(base, name), encoding="utf-8") as f:
+                groups[name] = yaml.safe_load(f)["concurrency"]["group"]
+        self.assertEqual(len(set(groups.values())), 1, groups)
+        self.assertEqual(set(groups.values()), {"autovideo-state"})
 
 
 class MidJobGuardTests(unittest.TestCase):
