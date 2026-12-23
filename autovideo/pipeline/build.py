@@ -22,6 +22,7 @@ from autovideo.pipeline import length, local, maintenance, pace, review, verify
 from autovideo.pipeline import scenes
 from autovideo.pipeline.deliver import ig_deliver
 from autovideo.publish import facebook as facebook_publish
+from autovideo.publish import drive as drive_upload
 from autovideo.publish import orchestrator
 from autovideo.script import writer as writer_mod
 from autovideo.publish.instagram import cleanup_pending as ig_cleanup_pending
@@ -475,6 +476,17 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         job["final"] = True
         _save(st)
         scenes.stage_end("concat", t0)
+
+    # نسخة على Google Drive تتفرج عليها من الموبايل: بس لو الطلب قال
+    # upload_drive، وبتتسجل في الحالة عشان ما تترفعش مرتين.
+    if cfg.get("upload_drive") and not job.get("drive_file"):
+        try:
+            link = drive_upload.upload_final(final, cfg)
+            job["drive_file"] = link
+            _save(st)
+            print("DRIVE: %s" % link, flush=True)
+        except Exception as e:
+            print("DRIVE upload failed: %r" % (e,), flush=True)
 
     # الحفظ المحلي مستقل عن الرفع، ومابيتسجلش نجاحه غير بعد النسخ الفعلي
     if job.get("save_local_required") and not job.get("saved_file"):
