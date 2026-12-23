@@ -72,6 +72,25 @@ class VerifyRealVideoTests(unittest.TestCase):
             verify.verify_final(path or self.final, self.job, self.work, cfg or CFG)
         return buf.getvalue()
 
+    def test_video_ten_percent_short_of_a_measured_target_fails(self):
+        # الهدف بقى من الصوت المقاس؛ الفيديو أقصر منه بـ11% = عيب حقيقي
+        d = V.duration(self.final)
+        self.job["target_secs"] = d / 0.89
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            ok = verify.check_duration(self.final, self.job, CFG)
+        self.assertFalse(ok)
+        self.assertIn("FAIL", buf.getvalue())
+
+    def test_video_matching_the_measured_target_passes(self):
+        d = V.duration(self.final)
+        self.job["target_secs"] = d
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            ok = verify.check_duration(self.final, self.job, CFG)
+        self.assertTrue(ok)
+        self.assertIn("OK", buf.getvalue())
+
     def test_all_checks_pass_on_a_complete_video(self):
         out = self._run()
         self.assertIn("VERIFY duration:", out)
