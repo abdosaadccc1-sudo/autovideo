@@ -63,7 +63,8 @@ def last_model():
 
 def call_stats():
     return {"model": _STATE["model"], "models": list(_STATE["models"]),
-            "fails": _STATE["fails"], "quota": _STATE.get("quota", 0)}
+            "fails": _STATE["fails"], "quota": _STATE.get("quota", 0),
+            "roles": dict(_STATE.get("roles") or {})}
 
 
 def reset_stats():
@@ -71,6 +72,7 @@ def reset_stats():
     _STATE["models"] = []
     _STATE["fails"] = 0
     _STATE["quota"] = 0
+    _STATE["roles"] = {}
 
 
 def _note_model(model):
@@ -79,9 +81,28 @@ def _note_model(model):
         _STATE["models"].append(model)
 
 
-def note_model(model):
-    """يسجّل الموديل اللي أجاب فعلاً، من أي مزوّد (Gemini أو Groq)."""
+def note_model(model, role=None):
+    """يسجّل الموديل اللي أجاب فعلاً، من أي مزوّد، ولكل دور على حدة."""
     _note_model(model)
+    role = str(role or "").strip()
+    if role:
+        _STATE.setdefault("roles", {})[role] = model
+
+
+def role_models():
+    """{الدور: الموديل اللي أجاب فيه} للتشغيل الحالي."""
+    return dict(_STATE.get("roles") or {})
+
+
+def for_role(role):
+    """دالة نداء مربوطة بدور: نفس توقيع gemini_fn اللي كل المراحل بتستخدمه.
+
+    الدور بيحدد موديل OpenRouter اللي يرد لو كوتة Gemini خلصت، واللوج بيقول
+    الدور مع المزوّد والموديل.
+    """
+    def _call(prompt):
+        return gemini(prompt, role=role)
+    return _call
 
 
 class _ModelMissing(Exception):
@@ -92,14 +113,15 @@ class _ModelQuota(Exception):
     """الموديل ده خلصت كوتته (429): نجرب اللي بعده في gemini_fallbacks قبل ما نستسلم."""
 
 
-def gemini(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
-    """نداء النص من طبقة المزوّدين: Gemini الأول، وGroq بديل لو كوتة Gemini خلصت.
+def gemini(prompt, cfg=None, http=requests, sleep_fn=time.sleep, role=None):
+    """نداء النص من طبقة المزوّدين: Gemini الأول، وOpenRouter بديل لو الكوتة خلصت.
 
     نفس التوقيع ونفس الرد ونفس الأخطاء زي gemini_only، فكل اللي بينادي
-    writer.gemini بياخد الدوران على Groq من غير أي تغيير عنده. ومفتاح Groq
-    مش موجود = Gemini لوحده زي الأول بالظبط.
+    writer.gemini بياخد الدوران على OpenRouter من غير أي تغيير عنده. ومفتاح
+    OpenRouter مش موجود = Gemini لوحده زي الأول بالظبط. role بيحدد موديل
+    OpenRouter اللي يرد، واللوج بيسجّل الدور.
     """
-    return providers.text(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn)
+    return providers.text(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn, role=role)
 
 
 def gemini_only(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
@@ -283,7 +305,7 @@ def is_valid_script(d):
 def generate(head, topic_line, scenes_count, words, fmt, gemini_fn=None, on_repeat=None,
              cfg=None):
     """يطلب سيناريو، ويرفض موضوعا مكررا، ويعيد المحاولة 4 مرات."""
-    gemini_fn = gemini_fn or gemini
+    gemini_fn = gemini_fn or for_role("script")
     extra = religious.prompt_block(cfg)
     for attempt in range(4):
         d = gemini_fn(script_prompt(head, topic_line, scenes_count, words, fmt, extra))
@@ -312,7 +334,7 @@ def expand_script(data, target, scenes_count, gemini_fn=None, cfg=None, log=prin
     كل محاولة بتسجّل نتيجتها: كام مشهد اتعرض، وكام اتقبل، وكام اترفض وليه،
     أو خطأ النداء. محاولة ما غيّرتش حاجة بتتعاد مرة واحدة قبل ما تتحسب.
     """
-    gemini_fn = gemini_fn or gemini
+    gemini_fn = gemini_fn or for_role("style")
     scenes = (data or {}).get("scenes") or []
     if not scenes or target <= 0:
         return False
@@ -501,7 +523,7 @@ def expand_scenes(scenes, targets, gemini_fn=None, cfg=None):
     بيرجع {index: النص الجديد} للمشاهد اللي اتقبلت بس. بيرفض أي مشهد اتغيّر
     معناه (كلمات الأصل لازم تفضل موجودة) أو ما طالش بفارق واضح.
     """
-    gemini_fn = gemini_fn or gemini
+    gemini_fn = gemini_fn or for_role("style")
     if not targets:
         return {}
     items = [{"i": int(i), "words": int(targets[i]),
@@ -556,7 +578,7 @@ def proofread(data, gemini_fn=None, cfg=None):
     cfg = config.CFG if cfg is None else cfg
     if not cfg.get("proofread", True):
         return data
-    gemini_fn = gemini_fn or gemini
+    gemini_fn = gemini_fn or for_role("style")
     try:
         orig = [x["narration"] for x in data["scenes"]]
         inp = json.dumps({"title": data["title"], "description": data.get("description", ""),

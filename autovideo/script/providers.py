@@ -18,11 +18,22 @@ from autovideo.errors import PermanentError, QuotaStop
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
-# الموديل الافتراضي على OpenRouter (مجاني، لاحقة :free): Gemma 4 31B Instruct.
-# عربيته من ١٤٠+ لغة اللي جوجل درّبت عليها، وسياق 256K، وبيفهم response_format
-# فبيرجّع JSON على الشكل. البديل GLM-5.3 free (سياق مليون، JSON schema) بس
-# تفكيره شغال دايمًا ومكتوب إنه خارج الخدمة المجانية 7 يناير 2027.
-DEFAULT_OPENROUTER_MODEL = "google/gemma-4-31b-it:free"
+# الأدوار: كل دور ليه موديله المجاني على OpenRouter، والاسم في الإعدادات
+# (script_model و review_model و style_model) بيغيّره من غير أي كود.
+#   script: Gemma 4 31B Instruct — كتابة عربية طويلة + JSON صارم، 140+ لغة، 256K.
+#   review: Nemotron 3 Ultra 550B — أكبر موديل استنتاج في القائمة المجانية،
+#           وعيلة تانية خالص، فالمراجعة رأي تاني فعلاً مش نفس الموديل.
+#   style:  Nemotron 3.5 Lightning — أسرع وأرخص في الطلبات، والمرحلة دي أكتر
+#           مرحلة بتنادي (مشهد مشهد) وأقلها تفكيرًا.
+ROLE_DEFAULTS = {
+    "script": "google/gemma-4-31b-it:free",
+    "review": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "style": "nvidia/nemotron-3.5-lightning:free",
+}
+
+# الموديل الافتراضي لما مفيش دور (أو دور مش معروف): موديل الكتابة.
+DEFAULT_OPENROUTER_MODEL = ROLE_DEFAULTS["script"]
+# بديل واحد لكل الأدوار لو موديل الدور خلصت كوتته أو اتشال.
 DEFAULT_OPENROUTER_FALLBACKS = ("z-ai/glm-5.3:free",)
 
 OPENROUTER_TIMEOUT = 120
@@ -56,10 +67,20 @@ def openrouter_key(cfg=None):
     return str(key).strip()
 
 
-def openrouter_models(cfg=None):
-    """سلسلة موديلات OpenRouter: الأساسي ثم البدائل، بدون تكرار."""
+def openrouter_models(cfg=None, role=None):
+    """سلسلة موديلات OpenRouter للدور ده: موديله ثم البدائل، بدون تكرار.
+
+    الترتيب: <role>_model، وبعده openrouter_model (تجاوز عام لكل الأدوار)،
+    وبعده الافتراضي المخصص للدور. البدائل من openrouter_fallbacks.
+    """
     cfg = config.CFG if cfg is None else cfg
-    models = [str((cfg or {}).get("openrouter_model") or DEFAULT_OPENROUTER_MODEL)]
+    role = str(role or "").strip()
+    first = None
+    if role:
+        first = (cfg or {}).get(role + "_model")
+    first = (first or (cfg or {}).get("openrouter_model")
+             or ROLE_DEFAULTS.get(role) or DEFAULT_OPENROUTER_MODEL)
+    models = [str(first)]
     extra = (cfg or {}).get("openrouter_fallbacks")
     if extra is None:
         extra = DEFAULT_OPENROUTER_FALLBACKS
@@ -90,7 +111,8 @@ def _message_text(payload):
     return content
 
 
-def openrouter(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print):
+def openrouter(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print,
+               role=None):
     """نداء OpenRouter (متوافق مع OpenAI) بيرجع JSON.
 
     نفس سياسة Gemini: 429 على كل الموديلات = QuotaStop، 400/401/403 =
@@ -101,7 +123,7 @@ def openrouter(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print):
     key = openrouter_key(cfg)
     if not key:
         raise PermanentError("مفتاح OpenRouter غير موجود")
-    models = openrouter_models(cfg)
+    models = openrouter_models(cfg, role)
     attempts = len(RETRY_DELAYS) + 1
     headers = {"Authorization": "Bearer " + key, "X-Title": "autovideo"}
     last_error = None
@@ -135,7 +157,7 @@ def openrouter(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print):
                     raise OpenRouterTransientError("OpenRouter HTTP %s" % status)
                 result = _json_from_text(_message_text(r.json()))
                 from autovideo.script import writer   # مؤجل: writer بيستوردنا
-                writer.note_model(model)
+                writer.note_model(model, role)
                 if quota or missing:
                     log("OpenRouter answered from model %s (after %s)"
                         % (model, ", ".join(quota + missing)), flush=True)
@@ -188,7 +210,7 @@ def _next_model(models, model):
     return models[i + 1] if 0 <= i and i + 1 < len(models) else None
 
 
-def text(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print):
+def text(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print, role=None):
     """نداء النص من المزوّدين: Gemini الأول، وOpenRouter بديل لما كوتة Gemini تخلص.
 
     الدوران بس على QuotaStop: أي غلط تاني (مفتاح غلط، خطأ مؤقت، رد مش على
@@ -198,6 +220,8 @@ def text(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print):
     """
     cfg = config.CFG if cfg is None else cfg
     from autovideo.script import writer   # استيراد مؤجل: writer بيستورد الملف ده
+    role = str(role or "").strip()
+    where = " for role %s" % role if role else ""
 
     try:
         result = writer.gemini_only(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn)
@@ -207,7 +231,8 @@ def text(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print):
         log("TEXT: gemini out of quota (%s) - rotating to openrouter" % str(e)[:120],
             flush=True)
         try:
-            result = openrouter(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn, log=log)
+            result = openrouter(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn, log=log,
+                                role=role)
         except QuotaStop as e2:
             log("TEXT: both providers out of quota (%s / %s) - continuing short"
                 % (str(e)[:80], str(e2)[:80]), flush=True)
@@ -218,8 +243,9 @@ def text(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print):
             raise QuotaStop("OpenRouter failed after Gemini quota: %s" % str(e2)[:150])
         # OpenRouter رد، فالكوتة مش آخر الكلام: الخطوات اللي بعدها مش لازم تقف
         errors.reset_quota()
-        log("TEXT: openrouter answered (%s)" % (writer.last_model() or "unknown"),
-            flush=True)
+        log("TEXT: openrouter answered (%s)%s"
+            % (writer.last_model() or "unknown", where), flush=True)
         return result
-    log("TEXT: gemini answered (%s)" % (writer.last_model() or "unknown"), flush=True)
+    log("TEXT: gemini answered (%s)%s"
+        % (writer.last_model() or "unknown", where), flush=True)
     return result

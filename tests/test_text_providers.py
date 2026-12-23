@@ -17,7 +17,7 @@ from unittest import mock
 
 import helpers  # noqa: F401
 
-from autovideo import errors
+from autovideo import config, errors
 from autovideo.errors import PermanentError, QuotaStop
 from autovideo.script import providers, writer
 
@@ -221,6 +221,84 @@ class OpenRouterClientTests(Base):
 
     def test_the_default_model_is_a_free_variant(self):
         self.assertTrue(providers.DEFAULT_OPENROUTER_MODEL.endswith(":free"))
+
+
+class RoleTests(Base):
+    """توزيع الأدوار: كل دور ليه موديله المجاني، والاسم في الإعدادات."""
+
+    def _run(self, http, fn):
+        """نداء حقيقي من غير شبكة: requests.post بيتبدل، وconfig.CFG بالإعدادات."""
+        buf = io.StringIO()
+        with mock.patch.object(config, "CFG", CFG), \
+                mock.patch("requests.post", http.post):
+            with contextlib.redirect_stdout(buf):
+                result = fn()
+        return result, buf.getvalue()
+
+    def test_each_role_has_its_own_default_model(self):
+        self.assertEqual(providers.openrouter_models({}, "script")[0],
+                         providers.ROLE_DEFAULTS["script"])
+        self.assertEqual(providers.openrouter_models({}, "review")[0],
+                         providers.ROLE_DEFAULTS["review"])
+        self.assertEqual(providers.openrouter_models({}, "style")[0],
+                         providers.ROLE_DEFAULTS["style"])
+        self.assertNotEqual(providers.ROLE_DEFAULTS["script"],
+                            providers.ROLE_DEFAULTS["review"],
+                            "المراجع لازم يكون موديل تاني غير الكاتب")
+
+    def test_a_role_model_is_set_by_name_in_the_config(self):
+        cfg = {"review_model": "x/y:free"}
+        self.assertEqual(providers.openrouter_models(cfg, "review")[0], "x/y:free")
+
+    def test_the_global_override_still_beats_the_role_default(self):
+        cfg = {"openrouter_model": "g/h:free"}
+        self.assertEqual(providers.openrouter_models(cfg, "review")[0], "g/h:free")
+        cfg = {"openrouter_model": "g/h:free", "review_model": "x/y:free"}
+        self.assertEqual(providers.openrouter_models(cfg, "review")[0], "x/y:free")
+
+    def test_each_role_falls_to_the_shared_fallback(self):
+        models = providers.openrouter_models({}, "review")
+        self.assertEqual(models[1:], list(providers.DEFAULT_OPENROUTER_FALLBACKS))
+
+    def test_a_quota_on_a_role_model_rotates_inside_the_role(self):
+        http = Routed(gemini=[Resp(429, text="quota")],
+                      openrouter=[Resp(429, text="quota"), or_ok()])
+        result, out = self._run(http, lambda: writer.for_role("review")("prompt"))
+        self.assertEqual(result["topic"], "موضوع")
+        bodies = http.bodies("openrouter")
+        self.assertEqual(bodies[0]["model"], providers.ROLE_DEFAULTS["review"])
+        self.assertEqual(bodies[1]["model"], providers.DEFAULT_OPENROUTER_FALLBACKS[0])
+        self.assertIn("for role review", out)
+
+    def test_the_script_writer_uses_the_script_model_when_gemini_is_out(self):
+        http = Routed(gemini=[Resp(429, text="quota")], openrouter=[or_ok()])
+        data, out = self._run(
+            http, lambda: writer.generate("head", "topic", 2, 20, "short", cfg=CFG))
+        self.assertEqual(data["topic"], "موضوع")
+        self.assertEqual(http.bodies("openrouter")[0]["model"],
+                         providers.ROLE_DEFAULTS["script"])
+        self.assertIn("for role script", out)
+
+    def test_the_length_pass_uses_the_style_model(self):
+        http = Routed(gemini=[Resp(429, text="quota")],
+                      openrouter=[or_ok({"scenes": []})])
+        self._run(http, lambda: writer.expand_scenes(["نص قديم"], {0: 20}, cfg=CFG))
+        self.assertEqual(http.bodies("openrouter")[0]["model"],
+                         providers.ROLE_DEFAULTS["style"])
+
+    def test_the_proofread_pass_uses_the_style_model(self):
+        http = Routed(gemini=[Resp(429, text="quota")],
+                      openrouter=[or_ok({"scenes": [{"narration": "نص"}]})])
+        data = {"title": "t", "scenes": [{"narration": "نص"}]}
+        self._run(http, lambda: writer.proofread(data, cfg=dict(CFG, proofread=True)))
+        self.assertEqual(http.bodies("openrouter")[0]["model"],
+                         providers.ROLE_DEFAULTS["style"])
+
+    def test_the_answering_model_is_recorded_per_role(self):
+        http = Routed(gemini=[Resp(429, text="quota")], openrouter=[or_ok()])
+        self._run(http, lambda: writer.for_role("review")("prompt"))
+        self.assertEqual(writer.call_stats()["roles"],
+                         {"review": providers.ROLE_DEFAULTS["review"]})
 
 
 class CiConfigTests(unittest.TestCase):
