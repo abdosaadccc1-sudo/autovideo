@@ -15,9 +15,9 @@ on:
         type: boolean
         default: false
       adhkar_category:
-        description: "تصنيف الأذكار (رقم)"
+        description: "تصنيف الأذكار (رقم) - 2 بينزّل تسجيله، مش محتاج ملف محلي"
         type: string
-        default: "1"
+        default: "2"
       adhkar_dhikr:
         description: "ذكر واحد بس (رقمه، اختياري)"
         type: string
