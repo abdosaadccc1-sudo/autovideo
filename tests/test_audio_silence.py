@@ -55,20 +55,55 @@ class SilentMp3Tests(unittest.TestCase):
         self.assertEqual(len(self.calls), 1, "مفيش إعادة توليد لصوت سليم")
         self.assertNotIn("TTS SILENT", buf.getvalue())
 
-    def test_a_silent_mp3_is_re_synthesized_with_the_fallback_voice(self):
+    def test_a_silent_first_result_recovers_on_the_same_voice_retry(self):
+        # أول ملف ساكت، والتاني بنفس الصوت سليم
+        self._edge(silent_first=True, silent_second=False)
+        scene = {"narration": "نص"}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            path = audio.make_audio(0, scene, self.work, cfg={"tts_provider": "edge"})
+        self.assertTrue(os.path.exists(path))
+        self.assertEqual(len(self.calls), 2)
+        self.assertIsNone(self.calls[1], "إعادة بنفس الصوت، مش بصوت تاني")
+        self.assertNotIn("voice_fallback", scene, "صوت واحد، مفيش اختلاط")
+        out = buf.getvalue()
+        self.assertIn("retrying the same voice", out)
+        self.assertIn("recovered with", out)
+        self.assertNotIn("MIXED VOICE", out)
+
+    def test_the_text_probe_is_logged_with_the_failure(self):
         self._edge(silent_first=True, silent_second=False)
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            path = audio.make_audio(0, {"narration": "نص"}, self.work,
-                                    cfg={"tts_provider": "edge"})
-        self.assertTrue(os.path.exists(path))
-        self.assertEqual(len(self.calls), 2)
-        self.assertEqual(self.calls[1], audio.VOICE_FALLBACK)
+            audio.make_audio(0, {"narration": "١٩٩٠ كانت سنة مهمة"}, self.work,
+                             cfg={"tts_provider": "edge"})
         out = buf.getvalue()
-        self.assertIn("TTS SILENT: scene 1 measured", out)
-        self.assertIn("re-synthesizing with %s" % audio.VOICE_FALLBACK, out)
+        self.assertIn("chars, first word", out)
+        self.assertIn("starts with a digit", out)
 
-    def test_two_silent_mp3s_fail_at_the_audio_stage(self):
+    def test_the_fallback_voice_only_runs_after_the_same_voice_gives_up(self):
+        calls = []
+
+        def fake(i, scene, work=None, voice=None, cfg=None):
+            calls.append(voice)
+            path = os.path.join(self.work, "%d.mp3" % i)
+            # نفس الصوت: ساكت دايمًا. البديل: سليم.
+            silent = voice != audio.VOICE_FALLBACK
+            _mp3(path, 3.0, silent=silent)
+            return path
+        audio.make_audio_edge = fake
+        scene = {"narration": "نص"}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            audio.make_audio(0, scene, self.work, cfg={"tts_provider": "edge"})
+        self.assertEqual(len(calls), audio.SILENT_RETRIES + 2,
+                         "محاولة + إعادتين بنفس الصوت + محاولة بالبديل")
+        self.assertEqual(calls[-1], audio.VOICE_FALLBACK)
+        self.assertTrue(scene.get("voice_fallback"), "المشهد متعلّم إن صوته بديل")
+        out = buf.getvalue()
+        self.assertIn("MIXED VOICE: scene 1 narrated by %s" % audio.VOICE_FALLBACK, out)
+
+    def test_every_voice_failing_still_raises(self):
         self._edge(silent_first=True, silent_second=True)
         with self.assertRaises(PermanentError) as ctx:
             audio.make_audio(0, {"narration": "نص"}, self.work,
