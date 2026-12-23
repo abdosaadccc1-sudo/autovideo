@@ -68,7 +68,7 @@ class PromptCapTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             p = I.prompt_for({"image_prompt": long_prompt}, "STYLE",
                              cfg={"image_prompt_max": 40})
-        for rule in ("no text", "no watermark", "no faces, no close-up people"):
+        for rule in ("no text", "no watermark", "no people", "no faces"):
             self.assertIn(rule, p)
 
     def test_cap_is_configurable(self):
