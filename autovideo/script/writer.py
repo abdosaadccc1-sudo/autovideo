@@ -187,11 +187,16 @@ def script_prompt(head, topic_line, scenes_count, words, fmt, extra=""):
               'never generic words alone. Choose the most visually identifiable subject explicitly '
               'described in THIS scene narration; use its exact proper name when available. '
               'Avoid broad categories such as nature, history, science, or landscape. '
+              'Never a person, a people word, or the name of a prophet, companion, caliph '
+              'or angel. '
               'Do not add subjects, locations, or details absent from the narration. '
               'Keep the query focused on one main visual subject", '
               '"image_prompt": "English, 6-14 words: one concrete subject in one setting, '
               'literally depicting the exact visual content of THIS scene narration with the same '
               'specific place, objects, and animals. One short phrase, no sentences, no lists. '
+              'NO PEOPLE AT ALL: no men, women, children, faces or crowds, and never a prophet, '
+              'companion, caliph or angel. If the scene is about a person, describe the place and '
+              'objects around them instead (a wide shot of the setting). '
               'Do not invent or substitute subjects"}]}')
     return (head + "\n" + topic_line + "\n"
             "اكتب السيناريو بالعربية الفصحى المعاصرة في " + str(scenes_count) +
@@ -201,6 +206,9 @@ def script_prompt(head, topic_line, scenes_count, words, fmt, extra=""):
             "شكل الفيديو: " + fmt + "\n"
             "اكتب جملا واضحة وقصيرة (حتى ١٥ كلمة) بعلامات ترقيم سليمة، بدون أقواس أو رموز، "
             "ليسهل نطقها بصوت آلي.\n"
+            "كل مشهد لازم يذكر مكانا أو شيئا ملموسا (بيت، سوق، بئر، جبل، صحراء، حيوان، "
+            "أداة، ثوب، ضوء) عشان الصورة يكون لها حاجة محددة ترسمها، خصوصا المشاهد اللي "
+            "بطلها شخص.\n"
             "التعليق سرد فقط: ممنوع أي كلام عن المصادر أو عن صحة المعلومة أو أي جدال "
             "مع النفس زي «فهل نعتبر هذه القصة مما يروى أم نتحفظ على تفاصيلها»، وممنوع "
             "مخاطبة المشاهد بما يجب أن يعتقده. لو تفصيلة مشكوك فيها اسكت عنها ولا تناقشها. "
