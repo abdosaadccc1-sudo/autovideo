@@ -190,6 +190,16 @@ class VerseCheckTests(unittest.TestCase):
             self.assertEqual(self._kinds(s), ["verse_unverified"],
                              "من غير نص موثوق المشهد بيتشال")
 
+    def test_a_contiguous_five_word_quote_passes(self):
+        # معظم السكربتات بتقتبس جزء من الآية، بشرط إنه متتالي.
+        s = "قال تعالى ﴿الله لا إله إلا هو الحي القيوم﴾ سورة البقرة آية 255."
+        self.assertEqual(self._kinds(s), [])
+
+    def test_a_quote_whose_words_are_not_contiguous_fails(self):
+        # الكلمات موجودة في الآية لكن مش ورا بعضها: مش اقتباس.
+        s = "قال تعالى ﴿الله سِنَةٌ الحي﴾ سورة البقرة آية 255."
+        self.assertEqual(self._kinds(s), ["verse"])
+
     def test_the_reason_names_the_reference(self):
         why = religious.verse_mismatch(
             "قال تعالى ﴿إن الله يحب الصابرين﴾ سورة البقرة آية 255.")

@@ -160,9 +160,48 @@ def verse_mismatch(sentence, corpus=None):
     sura, aya = ref
     if not corpus.ayah(sura, aya):
         return "السورة %d ملهاش آية %d" % (sura, aya)
-    if not corpus.has_text(sentence, sura, aya):
+    words = _quote_words(sentence)
+    # التطبيع هنا بتاع الكوربس نفسه: هو اللي بيشيل ٱ والرموز العثمانية،
+    # ولو طبّعنا بتطبيع تاني الكلمات مش هتتقابل.
+    ayah_words = quran_corpus.plain(corpus.ayah(sura, aya) or "").split()
+    if not _contiguous_run(words, ayah_words, MIN_QUOTE_WORDS):
         return "الاقتباس مش في %d:%d" % (sura, aya)
     return ""
+
+
+# أقل عدد كلمات متتالية من الآية يعدّ اقتباسًا صحيحًا. أقل من كده = الشك
+# معناه إسقاط، لأن كلمتين متتاليتين بيلاقيهم في أي آية تقريبًا.
+MIN_QUOTE_WORDS = 5
+
+
+def _quote_words(sentence):
+    """كلمات الاقتباس في الجملة، من غير اسم السورة ورقم الآية."""
+    text = str(sentence or "")
+    m = _QUOTE_SPAN_RX.search(text)
+    if m:
+        text = m.group(1)
+    return quran_corpus.plain(text).split()
+
+
+_QUOTE_SPAN_RX = re.compile(r"﴿(.+?)﴾|«(.+?)»|\"(.+?)\"")
+
+
+def _contiguous_run(words, ayah_words, need):
+    """فيه need كلمة متتالية من words موجودة بالترتيب في الآية؟
+
+    الاقتباس الجزئي مسموح (معظم السكربتات بتقتبس جزء من الآية)، لكن لازم
+    يكون متتاليًا: كلمات متفرقة من الآية مش اقتباس.
+    """
+    words = [w for w in words if w]
+    if len(words) < need:
+        return False
+    hay = " ".join(ayah_words)
+    if not hay:
+        return False
+    for i in range(len(words) - need + 1):
+        if " ".join(words[i:i + need]) in hay:
+            return True
+    return False
 
 
 def verse_wording_ok(sentence):
@@ -191,9 +230,36 @@ def hadith_ok(sentence):
         # "match" هي العبارة المميزة اللي بنتعرف بيها على الحديث في الجملة،
         # و"text" هو نص الحديث الكامل اللي بنقبله، و"source" مصدره.
         phrase = entry.get("match") or ""
-        if phrase and _norm(phrase) and _norm(phrase) in norm:
-            return True, key
+        if not (phrase and _norm(phrase) and _norm(phrase) in norm):
+            continue
+        # لو السكربت سمّى مجموعة، لازم تكون هي نفسها مجموعة الحديث ده:
+        # عبارة من مسلم مكتوب معاها «رواه الترمذي» مش حديث الترمذي.
+        named = _named_collection(sentence)
+        collection = _norm(entry.get("collection") or "")
+        if named and collection and named not in collection:
+            continue
+        return True, key
     return False, "not in the accepted-hadith list"
+
+
+_COLLECTIONS = {
+    "البخاري": "البخاري", "بخاري": "البخاري",
+    "مسلم": "مسلم",
+    "الترمذي": "الترمذي", "ترمذي": "الترمذي",
+    "أبو داود": "أبو داود", "ابو داود": "أبو داود", "داود": "أبو داود",
+    "النسائي": "النسائي", "نسائي": "النسائي",
+    "ابن ماجه": "ابن ماجه", "ماجه": "ابن ماجه",
+    "أحمد": "أحمد", "الدارمي": "الدارمي", "مالك": "مالك",
+}
+
+
+def _named_collection(sentence):
+    """اسم المجموعة اللي السكربت سمّاها، مطبَّع، أو "" لو مسمّاش."""
+    norm = _norm(sentence)
+    for needle, canon in sorted(_COLLECTIONS.items(), key=lambda kv: -len(kv[0])):
+        if _norm(needle) in norm:
+            return _norm(canon)
+    return ""
 
 
 # ---------- بنية النقل ----------

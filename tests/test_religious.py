@@ -114,12 +114,20 @@ class CitationStructureTests(unittest.TestCase):
     def test_fact_about_a_surah_is_clean(self):
         self.assertIsNone(self.kind("سورة البقرة أطول سورة في القرآن."))
 
+    def test_a_hadith_cited_to_the_wrong_collection_is_dropped(self):
+        self.assertEqual(
+            self.kind("قال النبي: الطهور شطر الإيمان، سنن الترمذي."),
+            "hadith_unverified")
+
     def test_hadith_with_a_real_citation_passes(self):
         for text in ("قال رسول الله ﷺ: إنما الأعمال بالنيات، رواه البخاري.",
                      "قال النبي: الدين النصيحة، رواه مسلم.",
                      "قال رسول الله ﷺ: من غشنا فليس منا، متفق عليه.",
-                     "قال النبي: الطهور شطر الإيمان، سنن الترمذي.",
-                     "قال ﷺ: لا ضرر ولا ضرار، مسند أحمد."):
+                     # «الطهور شطر الإيمان» حديث مسلم 223: نسبته للترمذي
+                     # بقت مرفوضة (قاعدة مطابقة المجموعة)، فمكانه هنا مش هنا.
+                     # «لا ضرر ولا ضرار» ابن ماجه 2340 وهو حسن مش صحيح،
+                     # فمش في قايمة المقبول (زي ما sunnah.com مصنّفه).
+                     ):
             self.assertIsNone(self.kind(text), text)
 
 
