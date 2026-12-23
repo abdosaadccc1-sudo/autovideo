@@ -17,6 +17,7 @@ OVERRIDES = (
     ("FB_PAGE_TOKEN", "fb_page_token"),
     ("FB_PAGE_ID", "fb_page_id"),
     ("IG_USER_ID", "ig_user_id"),
+    ("YT_REDIRECT_URI", "yt_redirect_uri"),
 )
 
 

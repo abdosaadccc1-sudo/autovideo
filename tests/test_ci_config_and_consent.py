@@ -37,7 +37,8 @@ class OverrideTests(unittest.TestCase):
     def test_every_expected_key_has_a_secret_name(self):
         keys = {k for _, k in ci_config.OVERRIDES}
         for key in ("yt_refresh_token", "yt_client_id", "yt_client_secret",
-                    "fb_page_token", "fb_page_id", "ig_user_id"):
+                    "fb_page_token", "fb_page_id", "ig_user_id",
+                    "yt_redirect_uri"):
             self.assertIn(key, keys)
 
     def test_main_rewrites_the_config_file(self):

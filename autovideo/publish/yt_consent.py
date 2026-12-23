@@ -1,6 +1,9 @@
-"""توكن يوتيوب الجديد بأمر واحد: بيطبع رابط الموافقة، وبيستقبل الرجوع، وبيطبع التوكن.
+"""توكن يوتيوب جديد: فحص نوع العميل، رابط الموافقة، وتبديل الكود بتوكن.
 
-  python -m autovideo.publish.yt_consent
+  python -m autovideo.publish.yt_consent --probe     ← نوع العميل وأي redirect مقبول
+  python -m autovideo.publish.yt_consent --url       ← رابط الموافقة وبس
+  python -m autovideo.publish.yt_consent --code 4/0  ← يبدّل الكود ويطبع التوكن
+
 
 بيستخدم yt_client_id و yt_client_secret من config.json. آخر سطر في الخرج هو
 الـrefresh token وبس، عشان يتحط في السرّ YT_REFRESH_TOKEN زي ما هو.
@@ -65,6 +68,54 @@ def exchange(client_id, client_secret, code, redirect_uri, http=None):
     return "", str(data.get("error_description") or data.get("error") or "no refresh_token")[:300]
 
 
+CANDIDATE_REDIRECTS = ("http://localhost:8080",
+                       "http://127.0.0.1:8080",
+                       "urn:ietf:wg:oauth:2.0:oob")
+
+
+def probe(client_id, redirects=CANDIDATE_REDIRECTS, http=None, scopes=SCOPES):
+    """[{"redirect", "status", "error"}] لكل redirect مرشّح.
+
+    بيسأل Google من غير أي سرّ: لو العميل من نوع installed، أي منفذ على
+    localhost مقبول؛ ولو web application، لازم يكون الـURI مسجّل عنده.
+    """
+    opener = http or urllib.request.urlopen
+    out = []
+    for redirect in redirects:
+        url = consent_url(client_id, redirect, scopes=scopes)
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "autovideo-consent"})
+            with opener(req, timeout=30) as r:
+                body = r.read().decode("utf-8", "replace")
+                status = getattr(r, "status", 200)
+        except Exception as e:
+            status = getattr(e, "code", 0) or 0
+            try:
+                body = e.read().decode("utf-8", "replace")
+            except Exception:
+                body = str(e)
+        low = body.lower()
+        error = ""
+        for known in ("redirect_uri_mismatch", "invalid_client",
+                      "invalid_request", "disallowed_useragent"):
+            if known in low:
+                error = known
+                break
+        out.append({"redirect": redirect, "status": status, "error": error,
+                    "ok": status == 200 and not error})
+    return out
+
+
+def classify(results):
+    """(نوع العميل، redirect مقبول أو "") من نتيجة الفحص."""
+    for item in results or []:
+        if item.get("ok"):
+            return "installed/desktop (loopback accepted)", item["redirect"]
+    if any(i.get("error") == "redirect_uri_mismatch" for i in results or []):
+        return "web application (registered redirect required)", ""
+    return "unknown", ""
+
+
 def _wait_for_code(port=DEFAULT_PORT, timeout=600):
     """يستقبل /?code=... على اللوكال هوست ويرجّع الكود."""
     got = {}
@@ -84,7 +135,12 @@ def _wait_for_code(port=DEFAULT_PORT, timeout=600):
         def log_message(self, *a):
             pass
 
-    server = http.server.HTTPServer(("127.0.0.1", port), Handler)
+    try:
+        server = http.server.HTTPServer(("127.0.0.1", port), Handler)
+    except OSError as e:
+        print("المنفذ %d مشغول (%s) - جرّب --port 8090 أو استخدم --code" % (port, e),
+              flush=True)
+        raise SystemExit(2)
     server.timeout = 1
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -118,7 +174,22 @@ def main(argv=None):
     if not client_id or not client_secret:
         print("محتاج yt_client_id وyt_client_secret في config.json الأول", flush=True)
         return 2
-    redirect = "http://localhost:%d" % port
+    if "--probe" in argv:
+        results = probe(client_id)
+        kind, ok_redirect = classify(results)
+        for item in results:
+            print("%-32s HTTP %-4s %s" % (item["redirect"], item["status"],
+                                          item["error"] or "consent page"), flush=True)
+        print("CLIENT TYPE: " + kind, flush=True)
+        print("REDIRECT TO USE: " + (ok_redirect or "none accepted - register one in the console"),
+              flush=True)
+        return 0
+
+    redirect = str(cfg.get("yt_redirect_uri") or "").strip() or "http://localhost:%d" % port
+
+    if "--url" in argv:
+        print(consent_url(client_id, redirect, port), flush=True)
+        return 0
 
     if not code:
         print("افتح الرابط ده من المتصفح ووافق:\n", flush=True)
