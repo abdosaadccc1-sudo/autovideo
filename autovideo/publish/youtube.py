@@ -174,3 +174,4 @@ def upload_youtube(job, path, st=None, save_callback=None, build_desc_fn=None,
     except requests.RequestException as e:
         log_upload_error("youtube", job, None, type(e).__name__, str(e)[:300])
         raise
+
