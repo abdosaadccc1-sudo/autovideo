@@ -9,7 +9,20 @@ import re
 import requests
 
 from autovideo import config
+from autovideo.errors import PermanentError, QuotaStop
 from autovideo.script import religious
+
+
+def _strict(cfg):
+    """الفشل بيوقف البناء افتراضيًا: سكربت من غير تدقيق مايتنشرش."""
+    return bool(cfg.get("fact_check_strict", True))
+
+
+def _fail(cfg, what, err, log=print):
+    msg = "التدقيق فشل (%s): %s" % (what, str(err)[:200])
+    if _strict(cfg):
+        raise PermanentError(msg + " - البناء وقف بدل ما ينشر سكربت من غير مراجعة")
+    log(msg + " - بنكمل (fact_check_strict=false)")
 
 UA = {"User-Agent": "autovideo/1.0 (personal documentary project)"}
 
@@ -65,7 +78,7 @@ def fact_check_v1(data, gemini_fn, cfg=None):
             '"changes": ["وصف مختصر لكل تعديل"]}\n\n' + inp)
         sc = res.get("scenes", [])
         if len(sc) != len(data["scenes"]) or not all(x.get("narration") for x in sc):
-            print("Fact-check skipped: bad response shape")
+            _fail(cfg, "bad response shape", "عدد المشاهد أو النصوص ناقصة")
             return data
         for old, new in zip(data["scenes"], sc):
             old["narration"] = new["narration"]
@@ -77,8 +90,10 @@ def fact_check_v1(data, gemini_fn, cfg=None):
         print("Fact-check: %d change(s)" % len(ch))
         for c in ch[:8]:
             print(" -", str(c)[:120])
+    except (QuotaStop, PermanentError):
+        raise
     except Exception as e:
-        print("Fact-check skipped:", repr(e)[:80])
+        _fail(cfg, "fact_check_v1", e)
     return data
 
 
@@ -116,10 +131,10 @@ def fact_check2(data, gemini_fn, cfg=None, http=requests):
             '"action": "kept|softened|removed"}]}\n\n' + inp)
         sc = res.get("scenes", [])
         if len(sc) != len(orig) or not all(x.get("narration") for x in sc):
-            print("Fact-check2 skipped: bad response shape")
+            _fail(cfg, "fact_check2 bad response shape", "عدد المشاهد أو النصوص ناقصة")
             return data
         if not all(len(n["narration"]) >= 0.6 * len(o) for o, n in zip(orig, sc)):
-            print("Fact-check2 skipped: text shrank too much")
+            _fail(cfg, "fact_check2", "النص اتقلص أكتر من المسموح")
             return data
         for old, new in zip(data["scenes"], sc):
             old["narration"] = new["narration"]
@@ -132,8 +147,10 @@ def fact_check2(data, gemini_fn, cfg=None, http=requests):
         for c in cl[:10]:
             print(" -", str(c.get("confidence")), str(c.get("action")),
                   str(c.get("claim"))[:90])
+    except (QuotaStop, PermanentError):
+        raise
     except Exception as e:
-        print("Fact-check2 skipped:", repr(e)[:80])
+        _fail(cfg, "fact_check2", e)
     return data
 
 
