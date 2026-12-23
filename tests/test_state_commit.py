@@ -4,6 +4,8 @@
 التشغيل على Actions بيبدأ من نسخة نضيفة، فلو الحالة ما اتحفظتش كل تشغيل بينسى
 اللي اتنشر. والجدولة لازم ترفض تشتغل على حالة سايبة مهمة مفتوحة.
 """
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -49,8 +51,8 @@ class CommitTests(unittest.TestCase):
         self._write("state.json", {"used_topics": [], "job": {"video_id": "abc123"},
                                    "run": {"id": "42", "finished": True}})
         self._write("history.json", [{"topic": "x"}])
-        ok = state_commit.commit(base=self.repo, log=self.logs.append, push=False)
-        self.assertTrue(ok)
+        status = state_commit.commit(base=self.repo, log=self.logs.append, push=False)
+        self.assertEqual(status, "committed")
         self.assertEqual(self._log()[0], "state: run 42 (yt=abc123)")
         files = _git(self.repo, "show", "--name-only", "--format=", "HEAD").stdout
         self.assertIn("state.json", files)
@@ -60,19 +62,20 @@ class CommitTests(unittest.TestCase):
         self._write("state.json", {"used_topics": []})
         state_commit.commit(base=self.repo, log=self.logs.append, push=False)
         before = self._log()
-        self.assertFalse(state_commit.commit(base=self.repo, log=self.logs.append,
-                                             push=False))
+        self.assertEqual(state_commit.commit(base=self.repo, log=self.logs.append,
+                                             push=False), "no-change")
         self.assertEqual(self._log(), before)
         self.assertTrue(any("مفيش تغيير" in m for m in self.logs), self.logs)
 
     def test_a_failing_push_is_logged_and_never_raises(self):
         self._write("state.json", {"used_topics": [], "run": {"id": "7"}})
-        ok = state_commit.commit(base=self.repo, log=self.logs.append, push=True)
-        self.assertTrue(ok, "الـcommit اتعمل حتى لو الرفع فشل")
+        status = state_commit.commit(base=self.repo, log=self.logs.append, push=True)
+        self.assertEqual(status, "push-failed", "الـcommit اتعمل، والرفع فشل")
         self.assertTrue(any("push فشل" in m for m in self.logs), self.logs)
 
     def test_no_state_files_at_all_is_harmless(self):
-        self.assertFalse(state_commit.commit(base=self.repo, log=self.logs.append))
+        self.assertEqual(state_commit.commit(base=self.repo, log=self.logs.append),
+                         "no-files")
         self.assertTrue(any("مفيش ملفات حالة" in m for m in self.logs), self.logs)
 
     def test_the_message_names_every_published_platform(self):
@@ -81,6 +84,113 @@ class CommitTests(unittest.TestCase):
               "run": {"id": "99"}}
         self.assertEqual(state_commit.message(st),
                          "state: run 99 (yt=y1, fb=f2, ig=i3, tt=t4)")
+
+
+class TrimmedHistoryTests(unittest.TestCase):
+    """اللي بيتدفع للريبو: حقول المنع والاستكمال بس، من غير مسارات ولا جسم مهمة."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = self.tmp.name
+        _git(self.repo, "init", "-q")
+        _git(self.repo, "config", "user.email", "t@example.com")
+        _git(self.repo, "config", "user.name", "t")
+        with open(os.path.join(self.repo, ".gitignore"), "w") as f:
+            f.write("state.json\nhistory.json\n")
+        _git(self.repo, "add", ".gitignore")
+        _git(self.repo, "commit", "-qm", "base")
+        self.logs = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _full_history(self):
+        return [
+            {"id": "h1", "date": "2026-12-23 09:00", "topic": "الأهرامات",
+             "title": "سر الأهرامات", "yt": "v1", "fb": None, "tt": True,
+             "want": {"yt": True, "fb": False},
+             "saved": "/data/data/com.termux/files/home/storage/video.mp4",
+             "image_path": "/storage/emulated/0/autovideo/1.jpg",
+             "platform_copy": {"yt": {"description": "وصف طويل " * 40}},
+             "job": {"scenes": [{"narration": "نص", "image_prompt": "برومبت"}],
+                     "description": "وصف", "tags": ["وسم"]}},
+            {"id": "h2", "date": "2026-12-22 09:00", "topic": "النيل",
+             "title": "النيل", "video_id": "v2"},
+        ]
+
+    def test_the_committed_history_has_no_paths_and_no_job_body(self):
+        with open(os.path.join(self.repo, "history.json"), "w", encoding="utf-8") as f:
+            json.dump(self._full_history(), f, ensure_ascii=False)
+        state_commit.commit(base=self.repo, log=self.logs.append, push=False)
+        blob = _git(self.repo, "show", "HEAD:history.json").stdout
+        self.assertNotIn("termux", blob)
+        self.assertNotIn("/storage/emulated", blob)
+        self.assertNotIn("image_prompt", blob)
+        self.assertNotIn("platform_copy", blob)
+        rows = json.loads(blob)
+        self.assertEqual(rows[0]["topic"], "الأهرامات")
+        self.assertEqual(rows[0]["id"], "h1")
+        self.assertEqual(rows[0]["yt"], "v1")
+        self.assertEqual(rows[1]["video_id"], "v2")
+        self.assertNotIn("job", rows[0])
+
+    def test_the_full_history_stays_on_disk(self):
+        with open(os.path.join(self.repo, "history.json"), "w", encoding="utf-8") as f:
+            json.dump(self._full_history(), f, ensure_ascii=False)
+        state_commit.commit(base=self.repo, log=self.logs.append, push=False)
+        with open(os.path.join(self.repo, "history_full.json"), encoding="utf-8") as f:
+            full = json.load(f)
+        self.assertIn("job", full[0], "النسخة الكاملة بتفضل محليًا")
+
+    def test_dedupe_still_works_from_the_trimmed_file(self):
+        from autovideo import history
+        with open(os.path.join(self.repo, "history.json"), "w", encoding="utf-8") as f:
+            json.dump(self._full_history(), f, ensure_ascii=False)
+        state_commit.commit(base=self.repo, log=self.logs.append, push=False)
+        orig = history.HIST_FILE
+        history.HIST_FILE = os.path.join(self.repo, "history.json")
+        try:
+            topics = history.recent_topics(60)
+        finally:
+            history.HIST_FILE = orig
+        self.assertIn("الأهرامات", topics)
+        self.assertIn("النيل", topics)
+
+    def test_a_failed_push_marks_the_run_as_failed(self):
+        from autovideo import config
+        with open(os.path.join(self.repo, "state.json"), "w", encoding="utf-8") as f:
+            json.dump({"used_topics": [], "run": {"id": "9"}}, f)
+        orig = config.BASE
+        config.BASE = self.repo
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                rc = state_commit.main()
+        finally:
+            config.BASE = orig
+        self.assertEqual(rc, 1, "الحالة الضايعة مايصحش تبان تشغيل ناجح")
+        self.assertIn("::error::STATE COMMIT FAILED", buf.getvalue())
+
+    def test_a_successful_push_returns_zero(self):
+        from autovideo import config
+        remote = os.path.join(self.tmp.name, "remote.git")
+        subprocess.run(["git", "init", "--bare", "-q", remote], check=True)
+        _git(self.repo, "remote", "add", "origin", remote)
+        _git(self.repo, "push", "-q", "-u", "origin", "HEAD")
+        with open(os.path.join(self.repo, "state.json"), "w", encoding="utf-8") as f:
+            json.dump({"used_topics": [], "run": {"id": "9"}}, f)
+        orig = config.BASE
+        config.BASE = self.repo
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = state_commit.main()
+        finally:
+            config.BASE = orig
+        self.assertEqual(rc, 0)
+        # والـcommit وصل للـremote فعلاً
+        shown = subprocess.run(["git", "--git-dir", remote, "log", "--format=%s"],
+                               capture_output=True, text=True).stdout
+        self.assertIn("state: run 9", shown)
 
 
 class MidJobGuardTests(unittest.TestCase):
