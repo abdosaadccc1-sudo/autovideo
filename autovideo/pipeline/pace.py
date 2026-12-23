@@ -26,14 +26,33 @@ KEEP = 20           # بنحفظ 20 ونستخدم 5
 DEFAULT_WPM = 100.0
 
 # موديل مدة التعليق من النص نفسه، بدل «كلمة في الدقيقة» واحدة لكل تشغيل.
-# القيم الافتراضية دي مأخوذة من قياس تشغيل حقيقي (#42: 3374 حرف منطوق، 333 كلمة،
-# 22 نقطة، 216.8 ثانية)، مش من مقاطع صغيرة: 0.059 ثانية للحرف + 0.87 لكل نقطة
-# نهاية + 0.07 لكل فاصلة، على عدّ الحروف اللي الـTTS بيسجله (بالمسافات والتشكيل).
-# القياس على مقاطع قصيرة كان بيطلع 0.104 للحرف وضلّل التقدير 39% فوق الحقيقة.
-# المعاملات بتتعلم من pace_history.json أول ما يبقى فيه تشغيلات مقاسة.
-# الكلمة مش عامل مستقل: طولها ظاهر في الحروف، ولما دخلت في المعادلة طلع
-# معاملها قريب من الصفر (وسالب شوية)، فسبناه صفر وواضح هنا عشان يتظبط لو لزم.
-COEF = {"chars": 0.059, "words": 0.0, "stops": 0.87, "commas": 0.07}
+#
+# الأرقام دي معاد تركيبها من عشرة تشغيلات مقاسة (كلها ar-SA-HamedNeural/-8%)،
+# من pace_history.json: حروف وكلمات ونقط وفواصل مقابل الثواني المقاسة.
+#   #69  1202 حرف  217 كلمة 10 نقطة  0 فاصلة -> 117.5s
+#   #68   544      94        4        1        ->  51.7s
+#   ...  3748     370       22       21        -> 225.9s
+#        3646     373       22       25        -> 231.4s
+#        2735     291       21        1        -> 175.0s
+#        2729     303       21       19        -> 185.1s
+#        3275     340       24       22        -> 209.6s
+#        3328     354       22       19        -> 208.7s
+#        2725     339       22        0        -> 188.5s
+#        2844     306       21       24        -> 183.4s
+# المربعات الصغرى على الأربعة: 0.01328 ثانية للحرف، 0.451 للكلمة، 0.163 للنقطة،
+# 0.312 للفاصلة. البواقي: -2.0 -1.1 +0.9 -3.4 -3.7 -2.8 -2.0 +4.7 +4.2 +3.3
+# ثانية، يعني أقصى خطأ 4.7 ثانية على مدة 230 ثانية (2%)، وRMSE 3.1 ثانية.
+#
+# اللي كان غلط قبل كده: الكلمة كانت مسكوت عنها (معامل صفر) لأنها اتقاست على
+# تشغيل واحد (#42)، والتركيب على تلات معاملات بس (حروف/نقط/فواصل) بيطلع معامل
+# فاصلة سالب ومابيوصفش النص القصير خالص: تشغيل 69 (1202 حرف، 217 كلمة) اتوقّع
+# 78.9 ثانية واتقاس 117.5، لأن الكلمات هي اللي بتاكل الوقت في النص القصير.
+# المعاملات بتتعلم من pace_history.json أول ما يبقى فيه تشغيلات مقاسة، والأرقام
+# دي هي الاحتياطي لو التاريخ فاضي.
+COEF = {"chars": 0.01328, "words": 0.45106, "stops": 0.16251, "commas": 0.31158}
+
+# بواقي التركيب اللي فوق، للّوج: أقصى خطأ بالمطلق بالثواني.
+COEF_RESIDUAL = 4.7
 
 # متوسطات النص المنطوق (المشكّل، وبنفس حساب الحروف بتاع الـTTS: بالمسافات)،
 # للتحويل في الاتجاه التاني (مدة -> كلمات مطلوبة). التشغيل #42: 3374 حرف على
@@ -146,7 +165,9 @@ def fit(cfg=None, base=None, log=None):
     else:
         source = "history"
     if len(rows) >= FIT_MIN_FULL:
-        keys = ("chars", "stops", "commas")
+        # أربع معاملات: الكلمة عامل مستقل فعلاً في النص القصير (تشغيل 69:
+        # 217 كلمة على 1202 حرف، والكلمات لوحدها كانت 150 من 117 ثانية).
+        keys = ("chars", "words", "stops", "commas")
         A = [[0.0] * len(keys) for _ in keys]
         b = [0.0] * len(keys)
         for r in rows:
@@ -157,20 +178,38 @@ def fit(cfg=None, base=None, log=None):
                 b[i] += x[i] * float(r["secs"])
         coef = _solve(A, b)
         if coef and all(v >= 0 for v in coef):
-            out = {"chars": coef[0], "words": 0.0, "stops": coef[1], "commas": coef[2]}
+            out = dict(zip(keys, coef))
             if log:
-                log("PACE: %.3f s/char, %.2f s/stop, %.2f s/comma fitted from %d runs"
-                    % (out["chars"], out["stops"], out["commas"], len(rows)))
+                log("PACE: fitted from %d runs: %.5f s/char, %.3f s/word, "
+                    "%.3f s/stop, %.3f s/comma (max residual %+.1fs)"
+                    % (len(rows), out["chars"], out["words"], out["stops"],
+                       out["commas"], _max_residual(rows, out)))
             return out, "history"
     measured = sum(float(r["secs"]) for r in rows)
     predicted = sum(_default_secs(r, cfg) for r in rows)
     scale = measured / predicted if predicted > 0 else 1.0
     out = {k: COEF[k] * scale for k in COEF}
     if log:
-        log("PACE: %.3f s/char from %d measured run%s%s; %.3f default not used"
-            % (out["chars"], len(rows), "" if len(rows) == 1 else "s",
-               " (run #42 seed)" if source == "seed" else "", COEF["chars"]))
+        log("PACE: %.5f s/char, %.3f s/word, %.3f s/stop, %.3f s/comma from %d "
+            "measured run%s%s (recorded residuals within %+.1fs of the %d-run fit)"
+            % (out["chars"], out["words"], out["stops"], out["commas"], len(rows),
+               "" if len(rows) == 1 else "s",
+               " (seed)" if source == "seed" else "", COEF_RESIDUAL,
+               FIT_SEED_RUNS))
     return out, source
+
+
+FIT_SEED_RUNS = 10      # عدد التشغيلات اللي اتعمل عليها التركيب اللي فوق
+
+
+def _max_residual(rows, coef):
+    """أكبر فرق (بالثواني) بين الموديل والقياس في الصفوف دي."""
+    worst = 0.0
+    for r in rows:
+        pred = sum(coef[k] * float(r.get(k) or 0) for k in
+                   ("chars", "words", "stops", "commas"))
+        worst = max(worst, abs(pred - float(r["secs"])))
+    return worst
 
 
 def _solve(A, b):
@@ -400,8 +439,9 @@ def apply(cfg=None, base=None, log=print):
     wpm = round(60.0 / secs_per_word(cfg, base), 1)
     cfg["voice_wpm"] = wpm
     cfg["_pace_wpm_applied"] = True
-    log("PACE: text model %g wpm for average text (%.3f s/char, %.2f s/stop, %.2f s/comma, "
-        "source=%s)" % (wpm, coef["chars"], coef["stops"], coef["commas"], source))
+    log("PACE: text model %g wpm for average text (%.5f s/char, %.3f s/word, "
+        "%.3f s/stop, %.3f s/comma, source=%s)"
+        % (wpm, coef["chars"], coef["words"], coef["stops"], coef["commas"], source))
     hist, hsource, rows = resolve(cfg, base)
     log(log_line(hist, hsource, rows, cfg))
     return wpm

@@ -232,9 +232,10 @@ def measured_target(job, work=None, requested=0.0, cfg=None):
     texts = _texts(job.get("scenes") or [])
     stats = pace.text_stats(texts, cfg)
     predicted = pace.text_secs(texts, cfg)
-    print("LENGTH model: %d chars, %d words, %d stops = %.1fs predicted; "
+    print("LENGTH model: %d chars, %d words, %d stops, %d commas = %.1fs predicted; "
           "measured %.1fs (%+.0f%%)"
-          % (stats["chars"], stats["words"], stats["stops"], predicted, total,
+          % (stats["chars"], stats["words"], stats["stops"], stats["commas"],
+             predicted, total,
              (total / predicted - 1) * 100 if predicted else 0), flush=True)
     counted = _words(job.get("scenes") or [])
     spoken = _spoken_words(job.get("scenes") or [])

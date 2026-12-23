@@ -263,8 +263,8 @@ class MeasuredTargetTests(unittest.TestCase):
                 length.measured_target(job, d, 60.0, dict(FIXED))
             text = out.getvalue()
             # 30 كلمة «كلمة» = 148 حرف: 148 × 0.104 = 15.4 ثانية متوقعة
-            self.assertIn("LENGTH model: 148 chars, 30 words, 0 stops = 8.7s predicted; "
-                          "measured 15.0s (+72%)", text)
+            self.assertIn("LENGTH model: 148 chars, 30 words, 0 stops, 0 commas = "
+                          "8.7s predicted; measured 15.0s (+72%)", text)
 
     @unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
     def test_calibration_line_reports_the_measured_wpm(self):

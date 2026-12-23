@@ -117,11 +117,17 @@ class TextModelTests(unittest.TestCase):
                                0.059 * 153 + 0.87 + 0.07, places=3)
 
     def test_long_words_take_longer_than_short_ones(self):
+        # بعد تركيب الموديل على عشرة تشغيلات، الكلمة بقت هي اللي شايلة معظم
+        # الوقت (0.451 ثانية) والحرف بيضيف الباقي (0.0133)، فالكلمة الطويلة
+        # بتطول أكتر من القصيرة بنسبة أصغر من الأول - بس بتبقى أطول فعلاً.
         short = [" ".join(["من"] * 20)]
         long_ = [" ".join(["استراتيجية"] * 20)]
         self.assertEqual(pace.text_stats(short)["words"],
                          pace.text_stats(long_)["words"])
-        self.assertGreater(pace.text_secs(long_, {}), pace.text_secs(short, {}) * 1.5)
+        self.assertGreater(pace.text_secs(long_, {}), pace.text_secs(short, {}))
+        # وبالمعاملات المثبتة القديمة الفرق لسه واضح: الحروف هي كل الحكاية
+        self.assertGreater(pace.text_secs(long_, dict(FIXED)),
+                           pace.text_secs(short, dict(FIXED)) * 1.5)
 
     def test_punctuation_costs_time(self):
         plain = [" ".join(["كلمة"] * 20)]
@@ -145,7 +151,9 @@ class TextModelTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as base:
             coef, source = pace.fit({}, base=base)
             self.assertEqual(source, "seed")
-            pred = coef["chars"] * 3374 + coef["stops"] * 22
+            # البذرة = التشغيل #42: 3374 حرف، 333 كلمة، 22 نقطة، صفر فاصلة
+            pred = (coef["chars"] * 3374 + coef["words"] * 333
+                    + coef["stops"] * 22 + coef["commas"] * 0)
             self.assertAlmostEqual(pred, 216.8, delta=1.0)
             self.assertLess(coef["chars"], 0.104, "الافتراضي عالي، والتعلّم صحّحه")
 
@@ -157,8 +165,55 @@ class TextModelTests(unittest.TestCase):
             coef, source = pace.fit(dict(CFG), base=base)
             self.assertEqual(source, "history")
             st = pace.text_stats(texts)
-            self.assertAlmostEqual(coef["chars"] * st["chars"] + coef["stops"] * st["stops"],
-                                   100.0, delta=1.0)
+            pred = sum(coef[k] * st[k] for k in ("chars", "words", "stops", "commas"))
+            self.assertAlmostEqual(pred, 100.0, delta=1.0)
+
+
+class RefitTests(unittest.TestCase):
+    """الموديل بعد التركيب على عشرة تشغيلات مقاسة (ar-SA-HamedNeural، -8%)."""
+
+    # (حروف، كلمات، نقط، فواصل، ثواني مقاسة)
+    ROWS = [
+        (1202, 217, 10, 0, 117.5),     # #69
+        (544, 94, 4, 1, 51.7),         # #68
+        (3748, 370, 22, 21, 225.9),
+        (3646, 373, 22, 25, 231.4),
+        (2735, 291, 21, 1, 175.0),
+        (2729, 303, 21, 19, 185.1),
+        (3275, 340, 24, 22, 209.6),
+        (3328, 354, 22, 19, 208.7),
+        (2725, 339, 22, 0, 188.5),
+        (2844, 306, 21, 24, 183.4),
+    ]
+
+    def _pred(self, coef, row):
+        return sum(coef[k] * row[i] for i, k in
+                   enumerate(("chars", "words", "stops", "commas")))
+
+    def test_the_default_coefficients_describe_every_measured_run(self):
+        worst = max(abs(self._pred(pace.COEF, r) - r[4]) for r in self.ROWS)
+        self.assertLessEqual(worst, pace.COEF_RESIDUAL + 0.1)
+
+    def test_the_old_three_term_model_was_the_bug(self):
+        """حروف ونقط وفواصل بس (من غير كلمة) كانت بتضلّل النص القصير بـ32 ثانية."""
+        old = {"chars": 0.04226, "words": 0.0, "stops": 3.47285, "commas": -0.30889}
+        worst = max(abs(self._pred(old, r) - r[4]) for r in self.ROWS)
+        self.assertGreater(worst, 20.0)
+
+    def test_a_history_of_those_runs_fits_them_inside_five_seconds(self):
+        with tempfile.TemporaryDirectory() as base:
+            rows = [{"wpm": 100.0, "date": "2026-12-23", "voice": VOICE,
+                     "rate": "-8%", "chars": float(c), "words": float(w),
+                     "stops": float(st), "commas": float(cm), "secs": float(sc)}
+                    for c, w, st, cm, sc in self.ROWS]
+            with open(pace.history_path(base), "w", encoding="utf-8") as f:
+                json.dump(rows, f)
+            lines = []
+            coef, source = pace.fit(dict(CFG), base=base, log=lines.append)
+            self.assertEqual(source, "history")
+            worst = max(abs(self._pred(coef, r) - r[4]) for r in self.ROWS)
+            self.assertLess(worst, 5.0)
+            self.assertTrue(any("fitted from 10 runs" in l for l in lines), lines)
 
 
 class HistoryIsolationTests(unittest.TestCase):
