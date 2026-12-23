@@ -91,6 +91,61 @@ jobs:
           COMMENTS_DRY_RUN: ${{ !inputs.publish }}
         run: python -m autovideo.comments
 
+      - name: Print the queue
+        if: always()
+        run: |
+          python - <<'PY'
+          import json, os
+          path = "comments_queue.json"
+          if not os.path.exists(path):
+              print("no queue file")
+              raise SystemExit(0)
+          with open(path, encoding="utf-8") as handle:
+              data = json.load(handle)
+          for d in data.get("decisions", []):
+              print(
+                  "%s | %s | %s | %s | replies=%s | %s | %s"
+                  % (
+                      d.get("platform", ""),
+                      d.get("comment_id", ""),
+                      d.get("author", ""),
+                      d.get("published_at", ""),
+                      d.get("reply_count", 0),
+                      d.get("action", ""),
+                      (d.get("comment") or "").replace("\n", " "),
+                  )
+              )
+          PY
+
+      - name: Commit the queue
+        if: always()
+        run: |
+          set -eu
+          git config user.name "autovideo-bot"
+          git config user.email "autovideo@users.noreply.github.com"
+          git add -f comments_queue.json
+          if [ -f comments_log.jsonl ]; then git add -f comments_log.jsonl; fi
+          if git diff --cached --quiet; then
+            echo "queue unchanged - nothing to commit"
+            exit 0
+          fi
+          git commit -m "comments: queue for run ${GITHUB_RUN_ID}"
+          if git push origin HEAD:main; then
+            echo "queue pushed"
+            exit 0
+          fi
+          echo "push rejected - fetching main and re-applying the queue"
+          cp comments_queue.json /tmp/queue.json
+          cp comments_log.jsonl /tmp/log.jsonl 2>/dev/null || true
+          git fetch origin main
+          git reset --hard origin/main
+          cp /tmp/queue.json comments_queue.json
+          if [ -f /tmp/log.jsonl ]; then cp /tmp/log.jsonl comments_log.jsonl; fi
+          git add -f comments_queue.json
+          if [ -f comments_log.jsonl ]; then git add -f comments_log.jsonl; fi
+          git commit -m "comments: queue for run ${GITHUB_RUN_ID}"
+          git push origin HEAD:main
+
       - name: Queue and log
         if: always()
         uses: actions/upload-artifact@v4
