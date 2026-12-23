@@ -4,6 +4,8 @@
 ده الاختبار اللي بيضمن إن الترتيب والحراسة (فحص الاكتمال، منع إعادة المحاولة،
 تسجيل السجل) شغالين زي النسخة القديمة، من غير نت ولا ffmpeg.
 """
+import contextlib
+import io
 import json
 import os
 import tempfile
@@ -13,6 +15,7 @@ from pathlib import Path
 import helpers  # noqa: F401
 
 from autovideo import config, history, state
+from autovideo.errors import PermanentError
 from autovideo.pipeline import build
 
 SCRIPT = {"topic": "موضوع تجريبي (Test topic)", "title": "عنوان",
@@ -118,6 +121,35 @@ class BuildWiringTests(unittest.TestCase):
                               do_upload=do_upload), st
         finally:
             build.verify.verify_final = orig
+
+    def test_a_mixed_voice_video_does_not_publish(self):
+        orig = build.mixed_voice_scenes
+        build.mixed_voice_scenes = lambda job: [7]
+        try:
+            with self.assertRaises(PermanentError) as ctx:
+                self.run_build(do_upload=True)
+        finally:
+            build.mixed_voice_scenes = orig
+        self.assertIn("فيديو بصوتين", str(ctx.exception))
+        self.assertIn("7", str(ctx.exception))
+
+    def test_a_mixed_voice_run_does_not_teach_the_pace_model(self):
+        # السرعة المقاسة في تشغيل بصوتين خليط صوتين، مش سرعة صوت واحد
+        self.assertFalse(build.should_record_pace(
+            {"measured_wpm": 120, "scenes": [{}, {"voice_fallback": True}]}))
+        self.assertTrue(build.should_record_pace(
+            {"measured_wpm": 120, "scenes": [{}, {}]}))
+        self.assertFalse(build.should_record_pace({"scenes": [{}, {}]}))
+
+    def test_a_mixed_voice_video_still_builds_when_uploads_are_off(self):
+        orig = build.mixed_voice_scenes
+        build.mixed_voice_scenes = lambda job: [7]
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.run_build(do_upload=False)
+        finally:
+            build.mixed_voice_scenes = orig
+        self.assertIn("SUMMARY: MIXED VOICE", out.getvalue())
 
     def test_script_stage_stops_before_any_video_work(self):
         self.custom()
