@@ -1,0 +1,69 @@
+"""أسرار مفردة فوق config.json: توكن واحد يتغيّر من غير تعديل الـJSON كله.
+
+كل مفتاح ليه سرّ باسمه في GitHub. السرّ الفاضي معناه "سيب اللي في
+config.json زي ما هو"، فالأسرار القديمة مابتتمسحش بالغلط. القيم نفسها
+مابتتطبعش أبدًا: الأسماء بس.
+"""
+import json
+import os
+import sys
+
+from autovideo import config
+
+OVERRIDES = (
+    ("YT_REFRESH_TOKEN", "yt_refresh_token"),
+    ("YT_CLIENT_ID", "yt_client_id"),
+    ("YT_CLIENT_SECRET", "yt_client_secret"),
+    ("FB_PAGE_TOKEN", "fb_page_token"),
+    ("FB_PAGE_ID", "fb_page_id"),
+    ("IG_USER_ID", "ig_user_id"),
+)
+
+
+def merge(cfg, env=None, log=print):
+    """(الإعدادات بعد الدمج، أسماء الأسرار اللي اتطبّقت)."""
+    env = os.environ if env is None else env
+    out = dict(cfg or {})
+    applied = []
+    for secret, key in OVERRIDES:
+        value = str(env.get(secret) or "").strip()
+        if not value:
+            continue
+        out[key] = value
+        applied.append(secret)
+    if applied:
+        log("CONFIG OVERRIDES: applied " + ", ".join(applied)
+            + " (names only, values are never logged)")
+    else:
+        log("CONFIG OVERRIDES: none set, using config.json as is")
+    return out, applied
+
+
+def main(argv=None):
+    """`python -m autovideo.ci_config`: يدمج الأسرار في config.json في مكانه."""
+    path = os.path.join(config.BASE, "config.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            cfg = json.load(f)
+        if not isinstance(cfg, dict):
+            cfg = {}
+    except Exception as e:
+        print("CONFIG OVERRIDES: config.json مقروش (%r) - هبدأ من فاضي" % (e,),
+              flush=True)
+        cfg = {}
+    merged, applied = merge(cfg)
+    if not applied:
+        return 0
+    try:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(merged, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, path)
+    except Exception as e:
+        print("CONFIG OVERRIDES: الكتابة فشلت (%r)" % (e,), flush=True)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
