@@ -86,6 +86,16 @@ def _words(scenes):
                for sc in scenes or [])
 
 
+def _spoken_words(scenes):
+    """كلمات النص اللي بيتنطق فعلاً: المشكّل (tts) لو موجود، وإلا التعليق.
+
+    الصوت بيتعمل من tts، فعدّ التعليق بيدي سرعة مختلفة عن الحقيقة لما التشكيل
+    بيغيّر عدد الكلمات (وده مسموح لحد 20% في مرحلة التشكيل).
+    """
+    return sum(len(str(sc.get("tts") or sc.get("narration") or "").split())
+               for sc in scenes or [])
+
+
 def achievable_secs(scenes, cfg=None):
     """أطول فيديو الكلام الحالي يقدر يملاه بنفس السرعة والمشاهد."""
     cfg = config.CFG if cfg is None else cfg
@@ -201,12 +211,13 @@ def measured_target(job, work=None, requested=0.0, cfg=None):
           "%.1fs clip tails + %.1fs intro/outro - %.1fs crossfades)"
           % (meas, total, over, bits["tails"], bits["intro"] + bits["outro"],
              bits["fades"]), flush=True)
-    words = _words(job.get("scenes") or [])
-    wpm = words / total * 60.0
+    counted = _words(job.get("scenes") or [])
+    spoken = _spoken_words(job.get("scenes") or [])
+    wpm = spoken / total * 60.0
     # الرقم ده هو اللي بيتخزن ويتستخدم كسرعة في التشغيل اللي بعده
     job["measured_wpm"] = round(wpm, 1)
-    print("LENGTH calibration: %d words / %.1fs = %.0f wpm (voice_wpm used: %.0f)"
-          % (words, total, wpm, _wpm(cfg)), flush=True)
+    print("PACE: %d words counted, %d spoken, %.1fs = %.0f wpm (voice_wpm used: %.0f)"
+          % (counted, spoken, total, wpm, _wpm(cfg)), flush=True)
     if requested and requested > 0 and meas > requested:
         print("LENGTH: measured %.0fs is above the requested %.0fs - keeping the "
               "requested so an over-long video still fails" % (meas, requested),
