@@ -52,9 +52,26 @@ def mean_volume(path, ss=None, t=None):
     return float("-inf") if m.group(1) == "-inf" else float(m.group(1))
 
 
+QUIET_DB = -50.0     # أقل من كده = مفيش كلام فعلي في الملف
+
+
 def voice_ok(path, ss=0.2, t=None):
     v = mean_volume(path, ss, t)
-    return v is not None and v > -50.0
+    return v is not None and v > QUIET_DB
+
+
+def _level(path):
+    """متوسط مستوى الملف كله، أو None لو مقدرناش نقيسه."""
+    try:
+        return mean_volume(path)
+    except Exception:
+        return None
+
+
+def _is_silent(path):
+    """(ساكت؟, المستوى). ملف صوت طوله سليم ومفيهوش كلام = ساكت."""
+    v = _level(path)
+    return (v is not None and v <= QUIET_DB), v
 
 
 def make_audio(i, scene, work=None, cfg=None):
@@ -66,6 +83,7 @@ def make_audio(i, scene, work=None, cfg=None):
     work = work or config.WORK
     cfg = config.CFG if cfg is None else cfg
     provider = str(cfg.get("tts_provider") or "azure").strip().lower()
+    voice = str(cfg.get("voice") or DEFAULT_VOICE).strip()
     if provider == "azure":
         from autovideo.media import azure_tts
         if not azure_tts.available(cfg):
@@ -73,10 +91,34 @@ def make_audio(i, scene, work=None, cfg=None):
         else:
             path = azure_tts.make_audio(i, scene, work, cfg)
             if path:
-                return path
-            print("TTS azure failed on scene %d - falling back to edge-tts" % (i + 1),
-                  flush=True)
-    return make_audio_edge(i, scene, work, cfg=cfg)
+                silent, level = _is_silent(path)
+                if not silent:
+                    return path
+                print("TTS SILENT: scene %d measured %.1f dB from azure - trying edge-tts"
+                      % (i + 1, level), flush=True)
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+            else:
+                print("TTS azure failed on scene %d - falling back to edge-tts" % (i + 1),
+                      flush=True)
+    path = make_audio_edge(i, scene, work, cfg=cfg)
+    silent, level = _is_silent(path)
+    if not silent:
+        return path
+    # ملف بطول سليم ومفيهوش كلام: صوت بايظ. بنعيد مرة واحدة بالصوت البديل.
+    print("TTS SILENT: scene %d measured %.1f dB with %s - re-synthesizing with %s"
+          % (i + 1, level, voice, VOICE_FALLBACK), flush=True)
+    path = make_audio_edge(i, scene, work, voice=VOICE_FALLBACK, cfg=cfg)
+    silent, level = _is_silent(path)
+    if silent:
+        raise PermanentError(
+            "صوت المشهد %d ساكت: %.1f dB حتى بعد إعادة التوليد بصوت %s - البناء وقف "
+            "بدل ما يعمل فيديو من غير تعليق" % (i + 1, level, VOICE_FALLBACK))
+    print("TTS SILENT: scene %d recovered with %s (%.1f dB)"
+          % (i + 1, VOICE_FALLBACK, level), flush=True)
+    return path
 
 
 def silent_scenes(path, job, work=None):
@@ -96,10 +138,21 @@ def silent_scenes(path, job, work=None):
     if os.path.exists(ip):
         t += duration(ip)
     bad = []
-    for i in range(len(scenes)):
+    n = len(scenes)
+    for i in range(n):
         d = duration(os.path.join(work, "%d.mp4" % i))
         at = starts[i] if starts else t
-        if not voice_ok(path, at + 0.3, max(0.5, d - 1.0)):
+        # الحدود: أول مشهد بيتسحب عليه fade المقدمة، وآخر مشهد بيتسحب عليه
+        # fade الخاتمة، فنبدأ بعد الـfade ونقف قبله بدل ما نتهم المقطع.
+        begin = at + (0.5 if i == 0 else 0.3)
+        end = at + (d - 0.9 if i == n - 1 else d - 0.7)
+        length = max(0.5, end - begin)
+        level = mean_volume(path, begin, length)
+        ok = level is not None and level > QUIET_DB
+        print("NARR scene %d: window %.1f-%.1fs, mean %s dB"
+              % (i + 1, begin, begin + length,
+                 "?" if level is None else "%.1f" % level), flush=True)
+        if not ok:
             bad.append(i)
         t += d - 0.5
     return bad
