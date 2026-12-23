@@ -6,6 +6,7 @@
 import json
 import os
 import threading
+import time
 
 from autovideo import config
 from autovideo.errors import PermanentError
@@ -53,6 +54,48 @@ def save(st, path=None):
 def empty():
     """حالة جديدة، زي اللي panel.reset_state بيكتبها (بتحافظ على used_topics)."""
     return {"used_topics": [], "job": None}
+
+
+def run_id():
+    """معرّف التشغيل: من GitHub Actions لو موجود، وإلا الوقت الحالي."""
+    return os.environ.get("GITHUB_RUN_ID") or ("local-" + time.strftime("%Y%m%d%H%M%S"))
+
+
+def begin_run(st, rid=None):
+    """يعلّم بداية تشغيل. العلامة دي هي اللي بتمنع النشر المكرر في الجدولة."""
+    st["run"] = {"id": rid or run_id(), "started": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                 "finished": False}
+    return st["run"]["id"]
+
+
+def end_run(st):
+    """يعلّم إن التشغيل خلص. لو ما اتناداتش (انهيار)، العلامة تفضل مفتوحة."""
+    r = st.get("run")
+    if isinstance(r, dict):
+        r["finished"] = True
+        r["ended"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def mid_job_reason(st, rid=None):
+    """سبب رفض النشر في تشغيل مجدول، أو "" لو مفيش سبب.
+
+    الحالة اللي بنحمي منها: التشغيل اللي فات رفع الفيديو وما لحقش يسجّل، أو
+    وقف في نص المهمة، فالنسخة اللي معانا بتقول «مهمة مفتوحة». تشغيل جديد في
+    الحالة دي معناه احتمال نشر مكرر، فبنرفض ونطلب تدخل.
+    """
+    run = (st or {}).get("run") or {}
+    if not isinstance(run, dict) or not run.get("id"):
+        return ""
+    if run.get("finished") or (rid and run.get("id") == rid):
+        return ""
+    job = (st or {}).get("job")
+    if not job:
+        return ""
+    if not is_incomplete(job) and not has_uncertain_upload(job):
+        return ""
+    return ("التشغيل اللي فات (%s) ساب مهمة مفتوحة (%s)، ومش هننشر من غير تدخل: "
+            "شغّل مرة يدوي عشان تكمّل أو امسح job من state.json"
+            % (run.get("id"), run.get("stage") or "بدون مرحلة"))
 
 
 def is_incomplete(job):
