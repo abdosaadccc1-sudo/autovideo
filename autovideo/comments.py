@@ -418,6 +418,7 @@ class Comment:
     published_at: datetime
     permalink: str = ""
     replied: bool = False
+    reply_count: int = 0
 
 
 @dataclass
@@ -441,6 +442,7 @@ class Decision:
             "reply": self.reply_text,
             "published_at": self.comment.published_at.isoformat(),
             "permalink": self.comment.permalink,
+            "reply_count": self.comment.reply_count,
         }
 
 
@@ -452,7 +454,6 @@ class RunResult:
     sent: list[Decision] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     skipped_platforms: list[str] = field(default_factory=list)
-    read_platforms: list[str] = field(default_factory=list)
 
     @property
     def replies(self) -> list[Decision]:
@@ -470,18 +471,10 @@ class RunResult:
 class CommentsError(RuntimeError):
     """A call the module cannot continue past."""
 
-    def __init__(
-        self,
-        message: str,
-        *,
-        platform: str = "",
-        scope: bool = False,
-        permission: str = "",
-    ):
+    def __init__(self, message: str, *, platform: str = "", scope: bool = False):
         super().__init__(message)
         self.platform = platform
         self.scope = scope
-        self.permission = permission
 
 
 # --------------------------------------------------------------------------
@@ -682,6 +675,9 @@ def collect_youtube(
                 text=snippet.get("textOriginal") or snippet.get("textDisplay") or "",
                 published_at=_parse_time(snippet.get("publishedAt"), now),
                 replied=replied,
+                reply_count=int(
+                    (item.get("snippet") or {}).get("totalReplyCount") or len(replies)
+                ),
             )
         )
     return comments
@@ -696,7 +692,6 @@ def recent_facebook_targets(
     """The page's own recent posts and videos, so comments are found without
     depending on ids the publish path may not have recorded."""
     targets: list[str] = []
-    problems: list[CommentsError] = []
     for edge, fields in (("posts", "id,created_time"), ("videos", "id,created_time")):
         response = session.get(
             f"{GRAPH_API}/{auth.page_id}/{edge}",
@@ -706,16 +701,13 @@ def recent_facebook_targets(
         try:
             _check(response, "facebook", f"list {edge}")
         except CommentsError as error:
-            problems.append(error)
+            if errors is not None:
+                errors.append(f"facebook: {error}")
             continue
         for entry in response.json().get("data", []) or []:
             identifier = entry.get("id")
             if identifier and identifier not in targets:
                 targets.append(identifier)
-    if not targets and problems:
-        raise problems[0]
-    if errors is not None:
-        errors.extend(f"facebook: {problem}" for problem in problems)
     return targets
 
 
@@ -731,7 +723,6 @@ def collect_facebook(
     if not post_ids:
         return []
     comments: list[Comment] = []
-    problems: list[CommentsError] = []
     for post_id in post_ids:
         response = session.get(
             f"{GRAPH_API}/{post_id}/comments",
@@ -748,7 +739,8 @@ def collect_facebook(
         try:
             _check(response, "facebook", "read comments")
         except CommentsError as error:
-            problems.append(error)
+            if errors is not None:
+                errors.append(f"facebook: {error}")
             continue
         for item in response.json().get("data", []) or []:
             comment_id = item.get("id", "")
@@ -771,10 +763,6 @@ def collect_facebook(
                     replied=replied,
                 )
             )
-    if not comments and problems:
-        raise problems[0]
-    if errors is not None:
-        errors.extend(f"facebook: {problem}" for problem in problems)
     return comments
 
 
@@ -1193,13 +1181,6 @@ def _cell(text: str) -> str:
     return _short(text).replace("|", "\\|")
 
 
-def exit_code(result: RunResult) -> int:
-    """Red only when nothing at all could be read."""
-    if not result.enabled:
-        return 0
-    return 0 if result.read_platforms else 1
-
-
 def render_markdown(result: RunResult) -> str:
     lines = [
         "## تعليقات",
@@ -1207,8 +1188,6 @@ def render_markdown(result: RunResult) -> str:
         f"وضع: {'تجريبي - مفيش نشر' if result.dry_run else 'نشر فعلي'} · "
         f"ردود: {len(result.replies)} · للرد اليدوي: {len(result.escalations)} · "
         f"متخطي: {len(result.skipped)}",
-        "",
-        "منصات مقروءة: " + (", ".join(result.read_platforms) or "مفيش"),
         "",
         "| المنصة | التعليق | التصنيف | الرد | السبب |",
         "| --- | --- | --- | --- | --- |",
@@ -1239,6 +1218,128 @@ def render_markdown(result: RunResult) -> str:
     if result.errors:
         lines += ["", "أخطاء:"] + [f"- {error}" for error in result.errors]
     return "\n".join(lines) + "\n"
+
+
+def load_to_post(path: str) -> list[dict[str, Any]]:
+    """الملف اللي بيتنشر منه: [{comment_id, platform, text}] وبس."""
+    with open(path, encoding="utf-8") as handle:
+        data = json.load(handle)
+    if isinstance(data, dict):
+        data = data.get("comments") or data.get("replies") or []
+    if not isinstance(data, list):
+        raise CommentsError("comments_to_post.json لازم يكون list")
+    items: list[dict[str, Any]] = []
+    for entry in data:
+        if not isinstance(entry, dict):
+            raise CommentsError("كل عنصر في الملف لازم يكون object")
+        comment_id = str(entry.get("comment_id") or "").strip()
+        platform = str(entry.get("platform") or "").strip().lower()
+        text = str(entry.get("text") or "").strip()
+        if not comment_id or not platform or not text:
+            raise CommentsError("كل عنصر محتاج comment_id و platform و text")
+        if platform not in ("youtube", "facebook"):
+            raise CommentsError("منصة مش معروفة: %s" % platform)
+        items.append({"comment_id": comment_id, "platform": platform, "text": text})
+    if not items:
+        raise CommentsError("الملف فاضي - مفيش حاجة تتنشر")
+    return items
+
+
+def post_from_file(
+    path: str,
+    cfg: Mapping[str, Any],
+    *,
+    session: Any = None,
+    now: datetime | None = None,
+    store: Store | None = None,
+) -> RunResult:
+    """ينشر ردود من ملف، بنفس فحص الرد الموجود والحدود واللوج بتاع التشغيل العادي.
+
+    بيرفض الملف كله لو فيه تعليق اترد عليه قبل كده، وبيرفض أي رد مش متأكد
+    إنه الأول (fail closed).
+    """
+    now = now or datetime.now(timezone.utc)
+    if session is None:
+        session = _default_session()
+    store = store or Store.load(_get(cfg, "comments_state_path"))
+    items = load_to_post(path)
+
+    already = [
+        item["comment_id"]
+        for item in items
+        if store.already_replied(item["platform"], item["comment_id"])
+    ]
+    if already:
+        raise CommentsError(
+            "الملف فيه تعليقات اترد عليها قبل كده: %s" % ", ".join(already)
+        )
+
+    result = RunResult(dry_run=False)
+    youtube: YoutubeAuth | None = None
+    facebook: FacebookAuth | None = None
+    try:
+        youtube = youtube_auth_from_config(cfg, session)
+    except CommentsError as error:
+        result.errors.append("youtube: %s" % error)
+    try:
+        facebook = facebook_auth_from_config(cfg)
+    except CommentsError as error:
+        result.errors.append("facebook: %s" % error)
+
+    limit = _int(cfg, "comments_max_per_run")
+    delay = _int(cfg, "comments_delay_seconds")
+    records: list[dict[str, Any]] = []
+    posted = 0
+    for item in items:
+        if limit and posted >= limit:
+            result.errors.append(
+                "rate limit: الحد %s رد في التشغيل الواحد" % limit
+            )
+            break
+        comment = Comment(
+            platform=item["platform"],
+            comment_id=item["comment_id"],
+            parent_id="",
+            author_id="",
+            author_name="",
+            text="",
+            published_at=now,
+        )
+        decision = Decision(comment, "reply", "manual", "", item["text"])
+        verdict = _verify_not_answered(decision, youtube, facebook, session)
+        if verdict is None or verdict:
+            decision.action = "skip"
+            decision.reason = "unverified" if verdict is None else "already_replied"
+            result.decisions.append(decision)
+            records.append(_log_record(decision, "skipped", now))
+            continue
+        try:
+            if comment.platform == "youtube":
+                if youtube is None:
+                    raise CommentsError("مفيش بيانات اعتماد ليوتيوب")
+                send_youtube_reply(youtube, session, decision)
+            else:
+                if facebook is None:
+                    raise CommentsError("مفيش بيانات اعتماد لفيسبوك")
+                send_facebook_reply(facebook, session, decision)
+        except CommentsError as error:
+            result.errors.append("%s: %s" % (comment.platform, error))
+            result.decisions.append(decision)
+            records.append(_log_record(decision, "failed", now))
+            continue
+        store.mark_replied(
+            comment.platform, comment.comment_id, now.isoformat()
+        )
+        result.sent.append(decision)
+        result.decisions.append(decision)
+        records.append(_log_record(decision, "sent", now))
+        posted += 1
+        if delay:
+            time.sleep(delay)
+
+    log_records(_get(cfg, "comments_log_path"), records)
+    store.save()
+    return result
 
 
 def write_queue(path: str, result: RunResult) -> None:
@@ -1287,17 +1388,12 @@ def run(
     store = store or Store.load(_get(cfg, "comments_state_path"))
 
     comments: list[Comment] = []
-
-    # A platform we cannot read is skipped by name, with the permission it
-    # asked for, and the queue is still built from the ones we could read.
     try:
         youtube = youtube or youtube_auth_from_config(cfg, session)
         comments.extend(collect_youtube(youtube, session, now))
-        result.read_platforms.append("youtube")
     except CommentsError as error:
         result.errors.append(f"youtube: {error}")
         result.skipped_platforms.append("youtube")
-        out(_skip_line("youtube", error))
 
     try:
         facebook = facebook or facebook_auth_from_config(cfg)
@@ -1307,11 +1403,9 @@ def run(
             else _get(cfg, "comments_facebook_post_ids", []) or []
         )
         comments.extend(collect_facebook(facebook, session, ids, now, errors=result.errors))
-        result.read_platforms.append("facebook")
     except CommentsError as error:
         result.errors.append(f"facebook: {error}")
         result.skipped_platforms.append("facebook")
-        out(_skip_line("facebook", error))
 
     result.decisions = plan(comments, cfg, store, now)
 
@@ -1377,24 +1471,6 @@ def _body(response: Any) -> str:
     return _short(str(payload), 300)
 
 
-def _missing_permission(body: str) -> str:
-    """The permission Meta names in its own error, when it names one."""
-    match = re.search(r"requires the '([a-z_]+)' permission", body)
-    if match:
-        return match.group(1)
-    match = re.search(r"\b(pages_[a-z_]+)\b", body)
-    return match.group(1) if match else ""
-
-
-def _skip_line(platform: str, error: CommentsError) -> str:
-    if error.permission:
-        return (
-            f"SKIP {platform}: cannot read comments - "
-            f"{error.permission} is required ({error})"
-        )
-    return f"SKIP {platform}: cannot read comments - {error}"
-
-
 def _check(response: Any, platform: str, action: str) -> None:
     status = getattr(response, "status_code", 0)
     if 200 <= status < 300:
@@ -1402,12 +1478,10 @@ def _check(response: Any, platform: str, action: str) -> None:
     body = _body(response)
     folded = body.lower()
     scope = status in (401, 403) or "insufficient" in folded or "permission" in folded
-    permission = _missing_permission(body)
-    message = f"{action} failed: HTTP {status} {body}".strip()
-    if permission:
-        message += f" (needs {permission})"
     raise CommentsError(
-        message, platform=platform, scope=scope, permission=permission
+        f"{action} failed: HTTP {status} {body}".strip(),
+        platform=platform,
+        scope=scope,
     )
 
 
@@ -1450,6 +1524,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="report whether the credentials can read comments and post replies",
     )
+    parser.add_argument(
+        "--post-file",
+        help="post the replies listed in this JSON file (comment_id, platform, text)",
+    )
     parser.add_argument("--no-images", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
 
@@ -1461,6 +1539,35 @@ def main(argv: Sequence[str] | None = None) -> int:
             with open(summary, "a", encoding="utf-8") as handle:
                 handle.write(render_scope_markdown(lines))
         return 0 if all(line.status == "ok" for line in lines) else 1
+    if args.post_file:
+        try:
+            posted = post_from_file(args.post_file, cfg)
+        except CommentsError as error:
+            print("POST REFUSED: %s" % error, file=sys.stderr)
+            return 2
+        for decision in posted.sent:
+            print(
+                "POSTED %s %s -> %s"
+                % (
+                    decision.comment.platform,
+                    decision.comment.comment_id,
+                    decision.reply_text,
+                )
+            )
+        for decision in posted.decisions:
+            if decision.action == "skip":
+                print(
+                    "SKIPPED %s %s (%s)"
+                    % (
+                        decision.comment.platform,
+                        decision.comment.comment_id,
+                        decision.reason,
+                    )
+                )
+        if posted.errors:
+            print("\n".join(posted.errors), file=sys.stderr)
+            return 1
+        return 0
     if args.live:
         cfg["comments_dry_run"] = False
     result = run(cfg)
@@ -1470,7 +1577,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             handle.write(render_markdown(result))
     if result.errors:
         print("\n".join(result.errors), file=sys.stderr)
-    return exit_code(result)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
