@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """طول السكربت عند الكتابة: يتقاس بالكلمات، ويتعمّق قبل التدقيق مش بعده."""
+import contextlib
+import io
 import json
 import os
 import tempfile
@@ -8,6 +10,7 @@ import unittest
 import helpers  # noqa: F401
 
 from autovideo import history
+from autovideo.errors import GeminiTransientError
 from autovideo.pipeline import job as J
 from autovideo.script import factcheck, writer
 
@@ -234,3 +237,102 @@ class OrderTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class _Resp(object):
+    def __init__(self, status, payload=None):
+        self.status_code = status
+        self._payload = payload if payload is not None else {}
+        self.text = json.dumps(self._payload)[:200]
+
+    def json(self):
+        return self._payload
+
+
+def _ok_payload(obj):
+    return {"candidates": [{"content": {"parts": [{"text": json.dumps(obj)}]}}]}
+
+
+class ProviderRotationTests(unittest.TestCase):
+    """موديل بيفشل كل محاولاته لازم ينتقل للي بعده، مش يوقف التشغيل."""
+
+    def setUp(self):
+        writer.reset_stats()
+
+    def test_failing_model_rotates_and_succeeds(self):
+        seen = []
+
+        class Http(object):
+            def post(self, url, **kw):
+                seen.append(url)
+                if "m-b" in url:
+                    return _Resp(200, _ok_payload({"ok": 1}))
+                return _Resp(500)
+
+        cfg = {"gemini_key": "k", "gemini_model": "m-a", "gemini_fallbacks": ["m-b"]}
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            res = writer.gemini("p", cfg=cfg, http=Http(), sleep_fn=lambda s: None)
+        self.assertEqual(res, {"ok": 1})
+        self.assertEqual(writer.last_model(), "m-b")
+        self.assertEqual(writer.call_stats()["models"], ["m-b"])
+        self.assertEqual(writer.call_stats()["fails"], 1)
+        self.assertTrue(any("m-a" in u for u in seen))
+        self.assertTrue(any("m-b" in u for u in seen))
+        self.assertIn("rotating to m-b", out.getvalue())
+
+    def test_empty_candidates_raises_transient_not_indexerror(self):
+        class Http(object):
+            def post(self, url, **kw):
+                return _Resp(200, {"candidates": []})
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(GeminiTransientError) as ctx:
+                writer.gemini("p", cfg={"gemini_key": "k", "gemini_model": "m"},
+                              http=Http(), sleep_fn=lambda s: None)
+        self.assertIn("no candidates", str(ctx.exception))
+
+
+class UnchangedBatchTests(unittest.TestCase):
+    """رد بنفس النص = نداء فاشل، مش كل مشهد مرفوض."""
+
+    def setUp(self):
+        writer.reset_stats()
+
+    def test_unchanged_batch_is_retried_as_a_failure(self):
+        d = script(words_each=5, n=3)
+        same = {"scenes": [{"i": i, "narration": d["scenes"][i]["narration"]}
+                           for i in range(3)]}
+        calls = []
+        logs = []
+
+        def gem(p):
+            calls.append(1)
+            return same if len(calls) == 1 else longer(40, 3)
+
+        ok = writer.expand_script(d, 300, 3, gemini_fn=gem, cfg={}, log=logs.append)
+        self.assertTrue(ok)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(any("returned the input unchanged" in m for m in logs))
+        self.assertFalse(any("rejected 3" in m for m in logs))
+        self.assertEqual(writer.call_stats()["fails"], 1)
+        self.assertEqual(len(d["scenes"][0]["narration"].split()), 40)
+
+
+class YieldSummaryTests(unittest.TestCase):
+    """سطر الملخص لازم يقول الكلمات والموديلات اللي اشتغلت فعلا."""
+
+    def test_summary_line_reports_words_and_models(self):
+        writer.reset_stats()
+        d = script(words_each=50, n=2)
+        logs = []
+
+        def gem(p):
+            writer._note_model("gemini-3.6-flash")
+            return longer(80)
+
+        writer.enforce_length(d, 1, 2, 50, gemini_fn=gem, cfg={}, log=logs.append)
+        lines = [m for m in logs if m.startswith("SCRIPT YIELD")]
+        self.assertEqual(len(lines), 1)
+        self.assertIn("100 words written", lines[0])
+        self.assertIn("160 after expansion", lines[0])
+        self.assertIn("gemini-3.6-flash", lines[0])
+        self.assertIn("failed call", lines[0])
