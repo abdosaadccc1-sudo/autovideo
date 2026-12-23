@@ -120,7 +120,7 @@ class BuildReelTests(unittest.TestCase):
         class FakeResp:
             def __enter__(self): return self
             def __exit__(self, *a): return False
-            def read(self): return b"mp3data"
+            def read(self): return b"ID3" + b"\x00" * 30000
 
         def opener(url):
             fetched["url"] = url
