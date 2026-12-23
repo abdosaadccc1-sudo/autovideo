@@ -24,7 +24,7 @@
 """
 import re
 
-from autovideo import config
+from autovideo import config, errors
 from autovideo.errors import PermanentError
 
 RULES = (
@@ -214,17 +214,23 @@ def check_and_fix(data, gemini_fn, cfg=None, log=print):
         return data
     log("Religious guard: %d issue(s)" % len(issues))
     fixed = None
-    try:
-        res = gemini_fn(correction_prompt(data, issues))
-        why = _shape_problem(res, len(data.get("scenes") or []))
-        if why is None:
-            fixed = [str(x["narration"]) for x in res["scenes"]]
-        else:
-            log("Religious guard: correction response has the wrong shape: %s" % why)
-    except (PermanentError,):
-        raise
-    except Exception as e:
-        log("Religious guard: correction call failed: %r" % (e,))
+    if errors.quota_exhausted():
+        # الكوتة خلصت خلاص في التشغيل ده: النداء محكوم عليه بالفشل، فبنروح
+        # على طول لطريق الإسقاط (اللي هو أصلاً اللي بيحصل لما النداء يفشل).
+        log("Religious guard: correction call skipped (Gemini quota exhausted in this "
+            "run) - dropping the offending scene(s) instead")
+    else:
+        try:
+            res = gemini_fn(correction_prompt(data, issues))
+            why = _shape_problem(res, len(data.get("scenes") or []))
+            if why is None:
+                fixed = [str(x["narration"]) for x in res["scenes"]]
+            else:
+                log("Religious guard: correction response has the wrong shape: %s" % why)
+        except (PermanentError,):
+            raise
+        except Exception as e:
+            log("Religious guard: correction call failed: %r" % (e,))
     if fixed is not None:
         trial = {"scenes": [{"narration": t} for t in fixed]}
         left = violations(trial)
