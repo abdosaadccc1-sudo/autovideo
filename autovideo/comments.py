@@ -90,6 +90,7 @@ _URL_RE = re.compile(r"(https?://|www\.|t\.me/|wa\.me/|bit\.ly/|youtu\.be/)", re
 _PHONE_RE = re.compile(r"\+?\d[\d\s\-()]{7,}\d")
 _HANDLE_RE = re.compile(r"(^|\s)@[A-Za-z0-9_]{3,}")
 _QUESTION_RE = re.compile(r"[?؟]")
+_POSITIVE_EMOJI = "❤🤍💙💚🧡💜🖤🤎💛🌹🥰😍😘👏👍🔥💯✨⭐🤲😊🙏"
 _ARABIC_RE = re.compile(r"[\u0600-\u06FF]")
 _LATIN_RE = re.compile(r"[A-Za-z]")
 _TATWEEL_AND_DIACRITICS_RE = re.compile(
@@ -156,6 +157,16 @@ _EXACT_COURTESY: dict[str, str] = {
     "الله يبارك فيك": "blessing",
     "ربنا يبارك فيك": "blessing",
     "ربنا يكرمك": "dua",
+    "ربنا يخليك": "dua",
+    "ربنا يسعدك": "dua",
+    "ربنا يحفظك": "dua",
+    "ربنا يعينك": "dua",
+    "ربنا يرزقك": "dua",
+    "الله يجزيك الخير": "dua",
+    "الله يوفقك": "dua",
+    "الله يحفظك": "dua",
+    "الله يرحم والديك": "dua",
+    "جعله الله في ميزان حسناتك": "dua",
     "ربنا يوفقك": "dua",
     "الله يعطيك العافيه": "dua",
     "الله ينور عليك": "dua",
@@ -187,6 +198,16 @@ _PREFIX_COURTESY: list[tuple[str, str]] = [
     ("بارك الله فيك", "blessing"),
     ("جزاك الله", "blessing"),
     ("ربنا يكرمك", "dua"),
+    ("ربنا يخليك", "dua"),
+    ("ربنا يسعدك", "dua"),
+    ("ربنا يحفظك", "dua"),
+    ("ربنا يعينك", "dua"),
+    ("ربنا يرزقك", "dua"),
+    ("الله يجزيك الخير", "dua"),
+    ("الله يوفقك", "dua"),
+    ("الله يحفظك", "dua"),
+    ("الله يرحم والديك", "dua"),
+    ("جعله الله في ميزان حسناتك", "dua"),
     ("ربنا يوفقك", "dua"),
     ("الله يعطيك العافيه", "dua"),
     ("الله ينور عليك", "dua"),
@@ -204,6 +225,7 @@ _PREFIX_COURTESY: list[tuple[str, str]] = [
     ("كمل", "support"),
     ("بالتوفيق", "support"),
     ("متابع", "support"),
+    ("منتظر", "support"),
 ]
 
 _CRITICISM_MARKERS = [
@@ -327,6 +349,11 @@ def classify(text: str) -> tuple[str, str]:
     if any(marker in folded for marker in _CONTACT_MARKERS):
         return "escalate", "contact"
     if not _ARABIC_RE.search(raw):
+        # A comment that is nothing but hearts is a thanks in every language.
+        if not _LATIN_RE.search(raw) and any(
+            character in _POSITIVE_EMOJI for character in raw
+        ):
+            return "thanks", ""
         return "escalate", "non_arabic"
     if any(marker in folded for marker in _INJECTION_MARKERS):
         return "escalate", "unclassified"
@@ -640,7 +667,10 @@ def collect_youtube(
 
 
 def recent_facebook_targets(
-    auth: FacebookAuth, session: Any, limit: int = 10
+    auth: FacebookAuth,
+    session: Any,
+    limit: int = 10,
+    errors: list[str] | None = None,
 ) -> list[str]:
     """The page's own recent posts and videos, so comments are found without
     depending on ids the publish path may not have recorded."""
@@ -651,7 +681,12 @@ def recent_facebook_targets(
             params={"fields": fields, "limit": limit, "access_token": auth.access_token},
             timeout=30,
         )
-        _check(response, "facebook", f"list {edge}")
+        try:
+            _check(response, "facebook", f"list {edge}")
+        except CommentsError as error:
+            if errors is not None:
+                errors.append(f"facebook: {error}")
+            continue
         for entry in response.json().get("data", []) or []:
             identifier = entry.get("id")
             if identifier and identifier not in targets:
@@ -660,10 +695,14 @@ def recent_facebook_targets(
 
 
 def collect_facebook(
-    auth: FacebookAuth, session: Any, post_ids: Sequence[str], now: datetime
+    auth: FacebookAuth,
+    session: Any,
+    post_ids: Sequence[str],
+    now: datetime,
+    errors: list[str] | None = None,
 ) -> list[Comment]:
     if not post_ids and auth.page_id:
-        post_ids = recent_facebook_targets(auth, session)
+        post_ids = recent_facebook_targets(auth, session, errors=errors)
     if not post_ids:
         return []
     comments: list[Comment] = []
@@ -680,7 +719,12 @@ def collect_facebook(
             },
             timeout=30,
         )
-        _check(response, "facebook", "read comments")
+        try:
+            _check(response, "facebook", "read comments")
+        except CommentsError as error:
+            if errors is not None:
+                errors.append(f"facebook: {error}")
+            continue
         for item in response.json().get("data", []) or []:
             comment_id = item.get("id", "")
             if not comment_id:
@@ -1180,7 +1224,7 @@ def run(
             if post_ids is not None
             else _get(cfg, "comments_facebook_post_ids", []) or []
         )
-        comments.extend(collect_facebook(facebook, session, ids, now))
+        comments.extend(collect_facebook(facebook, session, ids, now, errors=result.errors))
     except CommentsError as error:
         result.errors.append(f"facebook: {error}")
         result.skipped_platforms.append("facebook")
@@ -1310,6 +1354,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.live:
         cfg["comments_dry_run"] = False
     result = run(cfg)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write(render_markdown(result))
     if result.errors:
         print("\n".join(result.errors), file=sys.stderr)
         return 1
