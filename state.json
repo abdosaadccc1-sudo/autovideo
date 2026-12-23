@@ -1,3 +1,318 @@
 {
- "job": null
+ "job": {
+  "topic": "طائر الهدهد وملكة سبأ (Hoopoe Bird and Queen of Sheba)",
+  "topic_en": "Hoopoe Bird and Queen of Sheba",
+  "title": "ماذا لو اختفى الهدهد الملكي من قصر سبأ للأبد؟",
+  "thumb_text": "طائر الهدهد وسليمان",
+  "sources": [],
+  "style": "documentary photograph, cinematic natural light, muted warm palette, consistent color grade, 35mm lens",
+  "description": "طائر الهدهد وملكة سبأ وقصة الهدهد مع نبي الله سليمان وعرش بلقيس في سبأ. يكشف هذا الفيديو الوثائقي الافتراضي عن تفاصيل من أخبار الأمم السابقة المذكورة في القرآن الكريم. كيف كان تأثير هذا الطائر الصغير على مسار التاريخ البشري والحضارات القديمة؟ شاركنا برأيك في التعليقات حول أسرار قصص القرآن.",
+  "tags": [
+   "قصص القرآن",
+   "الهدهد وسليمان",
+   "ملكة سبأ",
+   "أخبار الأمم السابقة",
+   "قصص انبياء الله"
+  ],
+  "hashtags": [
+   "#قصص_القرآن",
+   "#معجزات_القرآن",
+   "#أخبار_الأمم",
+   "#الهدهد",
+   "#سليمان"
+  ],
+  "chapters": [
+   "المقدمة",
+   "الفحص",
+   "الوعيد",
+   "الظهور",
+   "المملكة",
+   "العرش",
+   "الشمس",
+   "الشيطان",
+   "الرسالة",
+   "الانطلاق",
+   "القصر",
+   "الشورى",
+   "القوة",
+   "الهدية",
+   "الرفض",
+   "التهديد",
+   "التحدي",
+   "الإحضار",
+   "التغير",
+   "الإسلام",
+   "النهاية",
+   "الخاتمة"
+  ],
+  "scenes": [
+   {
+    "narration": "ماذا لو غاب طائر الهدهد الصغير عن مجلس نبي الله سليمان في الصحراء القاحلة الممتدة بلا حدود؟",
+    "tts": "مَاذَا لَوْ غَابَ طَائِرُ الهُدْهُدِ الصَّغِيرُ عَنْ مَجْلِسِ نَبِيِّ اللَّهِ سُلَيْمَانَ فِي الصَّحْرَاءِ القَاحِلَةِ المُمْتَدَّةِ بِلَا حُدُودٍ؟",
+    "image_prompt": "A single hoopoe bird perched on a dry rock in the vast desert",
+    "search_query": "Hoopoe bird desert",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "تفقّد نبي الله سليمان الطير فوق العرش الحجري المنيف فلم يجد الهدهد الواقف هناك بثبات.",
+    "tts": "تَفَقَّدَ نَبِيُّ اللَّهِ سُلَيْمَانُ الطَّيْرَ فَوْقَ العَرْشِ الحَجَرِيِّ المُنِيفِ فَلَمْ يَجِدِ الهُدْهُدَ الوَاقِفَ هُنَاكَ بِثَبَاتٍ.",
+    "image_prompt": "An empty ancient stone throne under a clear blue sky",
+    "search_query": "Ancient stone throne",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "توعد نبي الله سليمان الطير الغائب بعذاب شديد قرب جدار القصر الطيني العتيق المرتفع.",
+    "tts": "تَوَعَّدَ نَبِيُّ اللَّهِ سُلَيْمَانُ الطَّيْرَ الغَائِبَ بِعَذَابٍ شَدِيدٍ قُرْبَ جِدَارِ القَصْرِ الطِّينِيِّ العَتِيقِ المُرْتَفِعِ.",
+    "image_prompt": "A weathered mud brick wall of an ancient desert palace",
+    "search_query": "Mud brick palace wall",
+    "image": true,
+    "audio": true,
+    "clip": true,
+    "fallback_image": "crop"
+   },
+   {
+    "narration": "عاد الهدهد المحلّق فوق الرمال الذهبية حاملاً خبراً عظيماً وخطباً جليلاً لم يسمعه أحد من قبل.",
+    "tts": "عَادَ الهُدْهُدُ المُحَلِّقُ فَوْقَ الرِّمَالِ الذَّهَبِيَّةِ حَامِلًا خَبَرًا عَظِيمًا وَخَطْبًا جَلِيلًا لَمْ يَسْمَعْهُ أَحَدٌ مِنْ قَبْلُ.",
+    "image_prompt": "A hoopoe bird flying low over golden desert sand dunes",
+    "search_query": "Hoopoe bird flying",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "شاهد الهدهد مملكة سبأ العظيمة الممتدة المترامية الأطراف قرب سد مأرب الحجري المنيع الراسخ.",
+    "tts": "شَاهَدَ الهُدْهُدُ مَمْلَكَةَ سَبَأَ العَظِيمَةَ المُمْتَدَّةَ المُتَرَامِيَةَ الأَطْرَافِ قُرْبَ سَدِّ مَأْرِبَ الحَجَرِيِّ المَنِيعِ الرَّاسِخِ.",
+    "image_prompt": "Massive ancient stone dam ruins in a dry valley",
+    "search_query": "Ma'rib Dam ruins",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "رأى طائر الهدهد عرش ملكة سبأ المصنوع من الذهب الخالص اللامع والمرصع بالجوهر الثمين.",
+    "tts": "رَأَى طَائِرُ الهُدْهُدِ عَرْشَ مَلِكَةِ سَبَأَ المَصْنُوعَ مِنَ الذَّهَبِ الخَالِصِ اللَّامِعِ وَالمُرَصَّعِ بِالجَوْهَرِ الثَّمِينِ.",
+    "image_prompt": "A magnificent golden throne adorned with precious gems inside a hall",
+    "search_query": "Golden royal throne",
+    "image": true,
+    "audio": true,
+    "clip": true,
+    "fallback_image": "crop"
+   },
+   {
+    "narration": "كان أهل سبأ يسجدون للشمس المشرقة الساطعة من خلف جبال اليمن العالية الصخرية الشامخة.",
+    "tts": "كَانَ أَهْلُ سَبَأَ يَسْجُدُونَ لِلشَّمْسِ المُشْرِقَةِ السَّاطِعَةِ مِنْ خَلْفِ جِبَالِ اليَمَنِ العَالِيَةِ الصَّخْرِيَّةِ الشَّامِخَةِ.",
+    "image_prompt": "Bright sun rising over rugged rocky mountain peaks in Yemen",
+    "search_query": "Sunrise over mountains",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "زيّن الشيطان لهم أعمالهم الخبيثة فصدهم عن السبيل المستقيم الواضح في تلك البقعة النائية البعيدة.",
+    "tts": "زَيَّنَ الشَّيْطَانُ لَهُمْ أَعْمَالَهُمُ الخَبِيثَةَ فَصَدَّهُمْ عَنِ السَّبِيلِ المُسْتَقِيمِ الوَاضِحِ فِي تِلْكَ البُقْعَةِ النَّائِيَةِ البَعِيدَةِ.",
+    "image_prompt": "An ancient stone altar in a desolate desert valley",
+    "search_query": "Ancient stone altar",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "كتب نبي الله سليمان كتاباً مختوماً بخاتمه الملكي الثمين ليسلمه الطائر الأمين للملكة.",
+    "tts": "كَتَبَ نَبِيُّ اللَّهِ سُلَيْمَانُ كِتَابًا مَخْتُومًا بِخَاتَمِهِ المَلَكِيِّ الثَّمِينِ لِيُسَلِّمَهُ الطَّائِرُ الأَمِينُ لِلْمَلِكَةِ.",
+    "image_prompt": "A parchment scroll tied with string and stamped with a wax seal",
+    "search_query": "Royal wax seal",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "حمل الهدهد الرسالة الملكية الطاهرة في منقاره الصغير فوق سحاب السماء الصافية الزرقاء البديعة.",
+    "tts": "حَمَلَ الهُدْهُدُ الرِّسَالََةَ المَلَكِيَّةَ الطَّاهِرَةَ فِي مِنْقَارِهِ الصَّغِيرِ فَوْقَ سَحَابِ السَّمَاءِ الصَّافِيَةِ الزَّرْقَاءِ البَدِيعَةِ.",
+    "image_prompt": "A hoopoe bird carrying a small rolled scroll in its beak in midair",
+    "search_query": "Parchment scroll in beak",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "ألقى الهدهد الرسالة من أعلى سقف القصر الزجاجي الشفاف فوق بساط القاعة الواسعة الرحبة.",
+    "tts": "أَلْقَى الهُدْهُدُ الرِّسَالََةَ مِنْ أَعْلَى سَقْفِ القَصْرِ الزُّجَاجِيِّ الشَّفَّافِ فَوْقَ بِسَاطِ القَاعَةِ الوَاسِعَةِ الرَّحْبَةِ.",
+    "image_prompt": "A clear glass floor reflecting ornate pillars in an ancient hall",
+    "search_query": "Glass palace floor",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "جمعت ملكة سبأ قادتها حول طاولة الحجر الضخمة لتستشيرهم في الأمر الخطير والنبأ الجلل.",
+    "tts": "جَمَعَتْ مَلِكَةُ سَبَأَ قَادَتَهَا حَوْلَ طَاوِلَةِ الحَجَرِ الضَّخْمَةِ لِتَسْتَشِيرَهُمْ فِي الأَمْرِ الخَطِيرِ وَالنَّبَأِ الجَلِيلِ.",
+    "image_prompt": "A massive heavy stone table surrounded by empty wooden pillars",
+    "search_query": "Large stone table",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "أكدت الملكة لقادتها أنهم أولو قوة كبرى وأولو بأس شديد في ساحة الوغى والقتال.",
+    "tts": "أَكَّدَتِ المَلِكَةُ لِقَادَتِهَا أَنَّهُمْ أُولُو قُوَّةٍ كُبْرَى وَأُولُو بَأْسٍ شَدِيدٍ فِي سَاحَةِ الوَغَى وَالقِتَالِ.",
+    "image_prompt": "Stرstacked ancient bronze shields and iron spears against a stone wall",
+    "search_query": "Ancient bronze shields",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "قررت الملكة إرسال هدية عظيمة من الذهب والفضة على ظهور الجمال المحملة الثقيلة الصابرة.",
+    "tts": "قَرَّرَتِ المَلِكَةُ إِرْسَالَ هَدِيَّةٍ عَظِيمَةٍ مِنَ الذَّهَبِ وَالفِضَّةِ عَلَى ظُهُورِ الجِمَالِ المُحَمَّلَةِ الثَّقِيلَةِ الصَّابِرَةِ.",
+    "image_prompt": "A pack camel laden with wooden chests and sacks in a desert caravan",
+    "search_query": "Loaded pack camels",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "رفض نبي الله سليمان الهدية الفاخرة الملقاة على أرض القصر المرمرية الفسيحة اللامعة النظيفة.",
+    "tts": "رَفَضَ نَبِيُّ اللَّهِ سُلَيْمَانُ الهَدِيَّةَ الفَاخِرَةَ المُلْقَاةَ عَلَى أَرْضِ القَصْرِ المَرْمَرِيَّةِ الفَسِيحَةِ اللَّامِعَةِ النَّظِيفَةِ.",
+    "image_prompt": "A polished white marble floor inside a grand ancient hall",
+    "search_query": "Marble palace floor",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "هدد نبي الله سليمان بإخراجهم أذلة صاغرين من تلك المدينة الحجرية الحصينة المنيعة القوية.",
+    "tts": "هَدَّدَ نَبِيُّ اللَّهِ سُلَيْمَانُ بِإِخْرَاجِهِمْ أَذِلَّةً صَاغِرِينَ مِنْ تِلْكَ المَدِينَةِ الحَجَرِيَّةِ الحَصِينَةِ المَنِيعَةِ القَوِيَّةِ.",
+    "image_prompt": "A heavy wooden gate set into a thick fortified stone wall",
+    "search_query": "Fortified stone gate",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "طلب نبي الله سليمان إحضار عرش الملكة المستقر في قصرها البعيد المنيع المحصن.",
+    "tts": "طَلَبَ نَبِيُّ اللَّهِ سُلَيْمَانُ إِحْضَارَ عَرْشِ المَلِكَةِ المُسْتَقِرِّ فِي قَصْرِهَا البَعِيدِ المَنِيعِ المُحَصَّنِ.",
+    "image_prompt": "An empty royal courtyard paved with smooth flagstones under daylight",
+    "search_query": "Empty royal courtyard",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "استقر العرش الملكي الفاخر أمام نبي الله سليمان في طرفة عين بفضل الله ونعمه.",
+    "tts": "اسْتَقَرَّ العَرْشُ المَلَكِيُّ الفَاخِرُ أَمَامَ نَبِيِّ اللَّهِ سُلَيْمَانَ فِي طَرْفَةِ عَيْنٍ بِفَضْلِ اللَّهِ وَنِعَمِهِ.",
+    "image_prompt": "An ornate golden throne standing alone in a vast open hall",
+    "search_query": "Ornate golden throne",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "دخلت ملكة سبأ القصر فظنته لجة ماء عميق فكشفت عن ساقيها فوق الماء الصافي الرقراق.",
+    "tts": "دَخَلَتْ مَلِكَةُ سَبَأَ القَصْرَ فَظَنَّتْهُ لُجَّةَ مَاءٍ عَمِيقٍ فَكَشَفَتْ عَنْ سَاقَيْهَا فَوْقَ المَاءِ الصَّافِي الرَّقْرَاقِ.",
+    "image_prompt": "A clear reflective pool of water inside a polished stone pavilion",
+    "search_query": "Reflective water surface",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "أعلنت ملكة سبأ إسلامها لله رب العالمين داخل ذلك الصرح العظيم المنيف المشيد بالفضة والزجاج.",
+    "tts": "أَعْلَنَتْ مَلِكَةُ سَبَأَ إِسْلَامَهَا لِلَّهِ رَبِّ العَالَمِينَ دَاخِلَ ذَلِكَ الصَّرْحِ العَظِيمِ المُنِيفِ المُشَيَّدِ بِالفِضَّةِ وَالزُّجَاجِ.",
+    "image_prompt": "A grand stone archway entrance leading into a sunlit open courtyard",
+    "search_query": "Grand archway entrance",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "ماذا كان سيحدث لو لم يكتشف الهدهد أمر تلك المملكة الضائعة في التاريخ الغابر السحيق؟",
+    "tts": "مَاذَا كَانَ سَيَحْدُثُ لَوْ لَمْ يَكْتَشِفِ الهُدْهُدُ أَمْرَ تِلْكَ المَمْلَكَةِ الضَّائِعَةِ فِي التَّارِيخِ الغَابِرِ السَّحِيقِ؟",
+    "image_prompt": "Ancient stone ruins silhouetted against a dramatic sunset sky",
+    "search_query": "Ancient ruins sunset",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "لو عجبك المحتوى المقدم، لا تنس الاشتراك وتفعيل زر الجرس.",
+    "tts": "لَوْ أَعْجَبَكَ المُحْتَوَى المُقَدَّمُ فَلَا تَنْسَ الِاشْتِرَاكَ وَتَفْعِيلَ زِرِّ الجَرَسِ.",
+    "image_prompt": "A glowing digital bell icon on a dark textured background",
+    "search_query": "Subscription bell icon",
+    "image": true,
+    "audio": true,
+    "clip": true
+   }
+  ],
+  "final": true,
+  "uploaded": true,
+  "target_secs": 184.9,
+  "requested_secs": 210.0,
+  "fact_check_shrink": 0.0,
+  "fact_check_skipped": false,
+  "required_uploads": {
+   "yt": false,
+   "fb": false,
+   "tt": false,
+   "ig": false
+  },
+  "save_local_required": false,
+  "history_pending": false,
+  "thumb_done": false,
+  "quote_done": false,
+  "attempts": 1,
+  "started_at": 1798067731.591721,
+  "notified_start": true,
+  "used_stock": [
+   "115175",
+   "248341",
+   "60529",
+   "191309",
+   "366931"
+  ],
+  "measured_wpm": 102.2,
+  "intro_d": 2.0,
+  "scene_starts": [
+   1.5,
+   10.24,
+   18.380000000000003,
+   26.64,
+   35.38,
+   44.0,
+   52.019999999999996,
+   59.959999999999994,
+   68.82,
+   77.11999999999999,
+   85.74,
+   93.56,
+   101.82000000000001,
+   109.68,
+   118.10000000000001,
+   126.88000000000001,
+   135.82000000000002,
+   143.36,
+   151.02,
+   159.60000000000002,
+   168.70000000000002,
+   176.36
+  ],
+  "uncertain_since": {},
+  "hist_id": 1798068128955
+ },
+ "run": {
+  "id": "51460581239",
+  "started": "2026-12-23T23:13:03",
+  "finished": true,
+  "ended": "2026-12-23T23:22:10"
+ },
+ "last_fmt": "ماذا لو: سيناريو افتراضي مبني على حقائق علمية",
+ "recent_areas": [
+  "قصص القرآن وأخبار الأمم السابقة"
+ ],
+ "attempted_topics": [
+  "طائر الهدهد وملكة سبأ (Hoopoe Bird and Queen of Sheba)"
+ ]
 }
