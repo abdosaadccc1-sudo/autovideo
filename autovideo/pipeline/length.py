@@ -18,7 +18,8 @@ from autovideo.media.audio import duration as mp3_duration
 from autovideo.script import religious, writer
 
 DEFAULT_TOLERANCE = 0.03   # فرق مقبول بين التعليق والهدف قبل ما نعتبره خلص
-DEFAULT_OVERSHOOT = 1.05   # أقصى مدة مسموحة فوق الطول المطلوب
+DEFAULT_OVERSHOOT = 1.15   # السقف الصارم: 15% فوق الطول المطلوب
+DEFAULT_OVER_TOLERANCE = 0.10  # فرق مقبول فوق الهدف (10%) قبل السقف
 SHORT_RATIO = 0.92   # المشهد القصير عن نصيبه بالنسبة دي هو اللي يتطوّل
 
 
@@ -38,6 +39,18 @@ def within_tolerance(share, tol):
     كان بيكمل لحد ما الفيديو يطلع أطول من المطلوب بالضعف.
     """
     return (1.0 - tol) <= share <= (1.0 + tol)
+
+
+def _over_tolerance(cfg):
+    """الفرق المقبول فوق الطول المطلوب (length_over_tolerance، افتراضي 10%).
+
+    3:43 لفيديو مطلوب 3:30 مش عيب: 106% بتكمل، والسقف الصارم بعيد (115%).
+    """
+    try:
+        v = float(cfg.get("length_over_tolerance", DEFAULT_OVER_TOLERANCE))
+    except (TypeError, ValueError):
+        v = DEFAULT_OVER_TOLERANCE
+    return min(max(v, 0.0), 0.5)
 
 
 def _overshoot(cfg):
@@ -250,6 +263,7 @@ def enforce(job, work=None, target=0.0, cfg=None, gemini_fn=None, audio_fn=None)
         print("LENGTH: no target set, skipped", flush=True)
         return False
     tol = _tolerance(cfg)
+    over_tol = _over_tolerance(cfg)
     overshoot = _overshoot(cfg)
     req = _requested_secs(job, target)
     ceil = req * overshoot if req > 0 else 0.0
@@ -261,17 +275,25 @@ def enforce(job, work=None, target=0.0, cfg=None, gemini_fn=None, audio_fn=None)
             print("LENGTH ok: narration %.1fs vs target %.0fs (%.0f%%) within %.0f%% both ways"
                   % (total, target, share * 100, tol * 100), flush=True)
             return changed
-        if share > 1.0 + tol:
+        if share > 1.0 + over_tol:
             print("LENGTH over: narration %.1fs is %.0f%% of the %.0fs target - over the "
-                  "%.0f%% tolerance, not expanding"
-                  % (total, share * 100, target, tol * 100), flush=True)
-            if ceil and total > ceil:
+                  "%.0f%% tolerance (hard limit %.0f%%), not expanding"
+                  % (total, share * 100, target, over_tol * 100,
+                     (overshoot - 1.0) * 100), flush=True)
+            if ceil and total >= ceil:
                 raise PermanentError(
                     "التعليق أطول من الطول المطلوب: %.0fs مقابل %.0fs (%.0f%% من الهدف)، "
                     "والحد الأقصى %.0f%% - البناء وقف بدل ما ينشر فيديو أطول من المطلوب"
                     % (total, req, share * 100, (overshoot - 1.0) * 100))
             return changed
-        if ceil and total >= ceil:
+        if share > 1.0 + tol:
+            # فوق التفاوت الضيق بس جوّه السماح: مش عيب، والفيديو بيكمل
+            print("LENGTH over: narration %.0fs is %.0f%% of the %.0fs target - "
+                  "within the %.0f%% tolerance, continuing"
+                  % (total, share * 100, target, over_tol * 100), flush=True)
+            return changed
+        if req and total > req:
+            # أطول من اللي المستخدم طلبه أصلاً: التوسيع هيزوّد الطول مش هيظبطه
             print("LENGTH: pass skipped, narration already above the requested duration "
                   "(%.1fs of %.0fs)" % (total, req), flush=True)
             return changed
