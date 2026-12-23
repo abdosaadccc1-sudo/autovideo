@@ -234,7 +234,10 @@ def check_watermark(path, job, cfg):
         return False
     w = int(cfg.get("_vw") or 1280)
     h = int(cfg.get("_vh") or 720)
-    cw, ch = int(w * CORNER_W), max(20, int(h * CORNER_H))
+    # شريط الركن: في 720p كان 115 بكسل بالظبط على حد صندوق العلامة، فأي فرق
+    # بسيط في مقاس الخط يقلب الفحص. أقل ارتفاع 130 بكسل بيدي هامش آمن،
+    # وفي 1080p الأرقام زي ما هي (172 بكسل).
+    cw, ch = int(w * CORNER_W), max(20, int(h * CORNER_H), 130)
     need = max(4, int(ch * 0.12))
     times = sample_times(total, 12, 0.05, 0.95)
     hits, seen = 0, []
