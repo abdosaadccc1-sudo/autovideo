@@ -51,6 +51,28 @@ def voice_ok(path, ss=0.2, t=None):
     return v is not None and v > -50.0
 
 
+def make_audio(i, scene, work=None, cfg=None):
+    """التعليق الصوتي: Azure لو متظبط، وإلا edge-tts، والرجوع ليه لو Azure فشل.
+
+    البناء مايقفش عشان الصوت: مفتاح ناقص أو Azure رفض مشهد -> نفس المشهد
+    بيتعمل بالصوت المجاني.
+    """
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    provider = str(cfg.get("tts_provider") or "azure").strip().lower()
+    if provider == "azure":
+        from autovideo.media import azure_tts
+        if not azure_tts.available(cfg):
+            print("TTS azure: no key/region - using edge-tts", flush=True)
+        else:
+            path = azure_tts.make_audio(i, scene, work, cfg)
+            if path:
+                return path
+            print("TTS azure failed on scene %d - falling back to edge-tts" % (i + 1),
+                  flush=True)
+    return make_audio_edge(i, scene, work, cfg=cfg)
+
+
 def silent_scenes(path, job, work=None):
     """أرقام المشاهد (من 0) اللي صوت التعليق فيها ضايع في الفيديو النهائي.
 
