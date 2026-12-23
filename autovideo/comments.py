@@ -35,7 +35,7 @@ from typing import Any, Callable, Iterable, Mapping, Sequence
 
 YOUTUBE_API = "https://www.googleapis.com/youtube/v3"
 YOUTUBE_OAUTH = "https://oauth2.googleapis.com/token"
-GRAPH_API = "https://graph.facebook.com/v21.0"
+GRAPH_API = "https://graph.facebook.com/v27.0"  # same version keys_check uses
 
 MAX_COMMENT_CHARS = 1000
 MAX_COURTESY_CHARS = 60
@@ -546,8 +546,8 @@ def youtube_auth_from_config(
 ) -> YoutubeAuth:
     """Build YouTube auth from the repo's config keys.
 
-    Accepts an access token directly, or a refresh token plus client id and
-    secret, which is what the upload path already uses.
+    Accepts an access token directly, or the refresh-token triple the upload
+    path already uses (yt_client_id, yt_client_secret, yt_refresh_token).
     """
     token = _first_key(cfg, ["youtube_access_token", "yt_access_token"])
     channel = _first_key(
@@ -556,12 +556,12 @@ def youtube_auth_from_config(
     if token:
         return YoutubeAuth(access_token=token, channel_id=channel)
 
-    client_id = _first_key(cfg, ["youtube_client_id", "yt_client_id", "google_client_id"])
+    client_id = _first_key(cfg, ["yt_client_id", "youtube_client_id", "google_client_id"])
     client_secret = _first_key(
-        cfg, ["youtube_client_secret", "yt_client_secret", "google_client_secret"]
+        cfg, ["yt_client_secret", "youtube_client_secret", "google_client_secret"]
     )
     refresh = _first_key(
-        cfg, ["youtube_refresh_token", "yt_refresh_token", "google_refresh_token"]
+        cfg, ["yt_refresh_token", "youtube_refresh_token", "google_refresh_token"]
     )
     if not (client_id and client_secret and refresh):
         raise CommentsError(
@@ -592,12 +592,8 @@ def youtube_auth_from_config(
 
 
 def facebook_auth_from_config(cfg: Mapping[str, Any]) -> FacebookAuth:
-    token = _first_key(
-        cfg, ["facebook_page_token", "fb_page_token", "facebook_access_token"]
-    )
-    page = _first_key(
-        cfg, ["comments_facebook_page_id", "facebook_page_id", "fb_page_id"]
-    )
+    token = _first_key(cfg, ["fb_page_token", "page_token", "facebook_page_token"])
+    page = _first_key(cfg, ["fb_page_id", "page_id", "comments_facebook_page_id"])
     if not token:
         raise CommentsError(
             "no Facebook page token in config: looked for facebook_page_token, "
@@ -618,12 +614,28 @@ def _default_session() -> Any:
 # --------------------------------------------------------------------------
 
 
+def youtube_channel_id(auth: YoutubeAuth, session: Any) -> str:
+    """The token's own channel. No config key needed for it."""
+    response = session.get(
+        f"{YOUTUBE_API}/channels",
+        params={"part": "id", "mine": "true"},
+        headers=auth.headers(),
+        timeout=30,
+    )
+    if response.status_code != 200:
+        return ""
+    items = response.json().get("items") or []
+    return items[0].get("id", "") if items else ""
+
+
 def collect_youtube(
     auth: YoutubeAuth, session: Any, now: datetime, limit: int = 100
 ) -> list[Comment]:
     if not auth.channel_id:
+        auth.channel_id = youtube_channel_id(auth, session)
+    if not auth.channel_id:
         raise CommentsError(
-            "no YouTube channel id in config (comments_youtube_channel_id)",
+            "could not resolve the YouTube channel for this token",
             platform="youtube",
         )
     response = session.get(
@@ -976,15 +988,52 @@ FACEBOOK_READ_PERMISSIONS = ("pages_read_engagement", "pages_manage_engagement")
 FACEBOOK_REPLY_PERMISSIONS = ("pages_manage_engagement",)
 
 
+def _google_scopes(session: Any, access_token: str) -> list[str]:
+    response = session.get(
+        "https://oauth2.googleapis.com/tokeninfo",
+        params={"access_token": access_token},
+        timeout=30,
+    )
+    if response.status_code != 200:
+        return []
+    return str(response.json().get("scope", "")).split()
+
+
+def _facebook_scopes(
+    cfg: Mapping[str, Any], session: Any, token: str
+) -> list[str] | None:
+    """The permissions a page token actually carries.
+
+    A page token cannot read /me/permissions (Graph answers 400), so this is
+    the debug_token call keys_check already uses: app id and secret from
+    config, the page token as input_token, scopes out.
+    """
+    app_id = _first_key(cfg, ["fb_app_id"])
+    app_secret = _first_key(cfg, ["fb_app_secret"])
+    if not (app_id and app_secret):
+        return None
+    response = session.get(
+        f"{GRAPH_API}/debug_token",
+        params={"input_token": token, "access_token": f"{app_id}|{app_secret}"},
+        timeout=30,
+    )
+    if response.status_code != 200:
+        return None
+    data = response.json().get("data") or {}
+    if not data.get("is_valid", False):
+        return None
+    return list(data.get("scopes") or [])
+
+
 def check_scopes(
     cfg: Mapping[str, Any], session: Any = None, out: Callable[[str], None] = print
 ) -> list[ScopeLine]:
     """Report whether the credentials can read comments and post replies.
 
-    Uses the token introspection endpoints rather than a real write: Google's
-    tokeninfo lists the granted scopes, and /me/permissions lists the page
-    permissions. Each is followed by one harmless read so a scope that exists
-    on paper but is broken in practice still shows up.
+    Google's tokeninfo lists the granted scopes and Meta's debug_token lists
+    the page token's, so neither answer needs a write. Each is followed by one
+    harmless read, so a scope that exists on paper but fails in practice still
+    shows up.
     """
     session = session or _default_session()
     lines: list[ScopeLine] = []
@@ -995,24 +1044,13 @@ def check_scopes(
         lines.append(ScopeLine("youtube", "error", str(error)))
         auth = None
     if auth is not None:
-        scopes: list[str] = []
-        try:
-            info = session.get(
-                "https://oauth2.googleapis.com/tokeninfo",
-                params={"access_token": auth.access_token},
-                timeout=30,
-            )
-            if info.status_code == 200:
-                scopes = str(info.json().get("scope", "")).split()
-        except Exception as error:  # pragma: no cover - network failure
-            lines.append(ScopeLine("youtube", "error", f"tokeninfo: {error}"))
+        scopes = _google_scopes(session, auth.access_token)
         read_ok = any(scope in scopes for scope in YOUTUBE_READ_SCOPES)
         reply_ok = any(scope in scopes for scope in YOUTUBE_REPLY_SCOPES)
         detail = ", ".join(scope.rsplit("/", 1)[-1] for scope in scopes) or "no scopes reported"
         if not auth.channel_id:
-            read_ok = False
-            detail += "; comments_youtube_channel_id is empty"
-        if read_ok:
+            auth.channel_id = youtube_channel_id(auth, session)
+        if auth.channel_id:
             try:
                 probe = session.get(
                     f"{YOUTUBE_API}/commentThreads",
@@ -1027,19 +1065,24 @@ def check_scopes(
                 )
                 if probe.status_code == 200:
                     count = probe.json().get("pageInfo", {}).get("totalResults", 0)
-                    detail = f"{detail}; read ok ({count} threads)"
+                    detail += f"; read ok ({count} threads)"
                 else:
-                    detail = f"{detail}; read failed HTTP {probe.status_code} {_body(probe)}"
                     read_ok = False
-            except Exception as error:  # pragma: no cover
-                detail = f"{detail}; read failed: {error}"
+                    detail += f"; read failed HTTP {probe.status_code} {_body(probe)}"
+            except Exception as error:  # pragma: no cover - network failure
                 read_ok = False
+                detail += f"; read failed: {error}"
+        else:
+            read_ok = False
+            detail += "; no channel found for this token"
         lines.append(ScopeLine("youtube", "ok" if read_ok else "missing", f"read: {detail}"))
         lines.append(
             ScopeLine(
                 "youtube",
                 "ok" if reply_ok else "missing",
-                "reply: youtube.force-ssl" if reply_ok else "reply: youtube.force-ssl is not granted",
+                "reply: youtube.force-ssl"
+                if reply_ok
+                else "reply: youtube.force-ssl is not granted",
             )
         )
 
@@ -1049,36 +1092,41 @@ def check_scopes(
         lines.append(ScopeLine("facebook", "error", str(error)))
         facebook = None
     if facebook is not None:
-        granted: list[str] = []
-        try:
-            response = session.get(
-                f"{GRAPH_API}/me/permissions",
-                params={"access_token": facebook.access_token},
-                timeout=30,
-            )
-            if response.status_code == 200:
-                granted = [
-                    entry.get("permission", "")
-                    for entry in response.json().get("data", []) or []
-                    if entry.get("status") == "granted"
-                ]
-            else:
-                lines.append(
-                    ScopeLine("facebook", "error", f"permissions: HTTP {response.status_code} {_body(response)}")
+        scopes = _facebook_scopes(cfg, session, facebook.access_token)
+        if scopes is None:
+            lines.append(
+                ScopeLine(
+                    "facebook",
+                    "error",
+                    "cannot read this page token's permissions: needs fb_app_id and "
+                    "fb_app_secret in config (debug_token), and a valid token",
                 )
-        except Exception as error:  # pragma: no cover
-            lines.append(ScopeLine("facebook", "error", f"permissions: {error}"))
-        read_ok = any(permission in granted for permission in FACEBOOK_READ_PERMISSIONS)
-        reply_ok = any(permission in granted for permission in FACEBOOK_REPLY_PERMISSIONS)
-        detail = ", ".join(granted) or "no permissions reported"
-        lines.append(ScopeLine("facebook", "ok" if read_ok else "missing", f"read: {detail}"))
-        lines.append(
-            ScopeLine(
-                "facebook",
-                "ok" if reply_ok else "missing",
-                "reply: pages_manage_engagement" if reply_ok else "reply: pages_manage_engagement is not granted",
             )
-        )
+        else:
+            read_ok = any(permission in scopes for permission in FACEBOOK_READ_PERMISSIONS)
+            reply_ok = any(permission in scopes for permission in FACEBOOK_REPLY_PERMISSIONS)
+            detail = ", ".join(scopes) or "no permissions reported"
+            if facebook.page_id:
+                page = session.get(
+                    f"{GRAPH_API}/{facebook.page_id}",
+                    params={"fields": "id,name", "access_token": facebook.access_token},
+                    timeout=30,
+                )
+                if page.status_code == 200:
+                    detail += f"; page ok ({page.json().get('name', facebook.page_id)})"
+                else:
+                    read_ok = False
+                    detail += f"; page read failed HTTP {page.status_code} {_body(page)}"
+            lines.append(ScopeLine("facebook", "ok" if read_ok else "missing", f"read: {detail}"))
+            lines.append(
+                ScopeLine(
+                    "facebook",
+                    "ok" if reply_ok else "missing",
+                    "reply: pages_manage_engagement"
+                    if reply_ok
+                    else "reply: pages_manage_engagement is not granted",
+                )
+            )
 
     for line in lines:
         out(f"COMMENTS {line.provider}: {line.status} - {line.detail}")
@@ -1317,18 +1365,24 @@ def _load_config(path: str | None) -> dict[str, Any]:
         with open(path, "r", encoding="utf-8") as handle:
             return json.load(handle)
     try:
-        from autovideo.config import load_config  # type: ignore
+        from autovideo import config as av_config  # type: ignore
 
-        return load_config()
+        loader = getattr(av_config, "load", None) or getattr(av_config, "load_config", None)
+        if loader is not None:
+            loaded = loader()
+            if isinstance(loaded, dict):
+                return loaded
     except Exception:
-        if os.path.exists("config.json"):
-            try:
-                with open("config.json", "r", encoding="utf-8") as handle:
-                    data = json.load(handle)
-                return data if isinstance(data, dict) else {}
-            except (OSError, ValueError):
-                return {}
-        return {}
+        pass
+    if os.path.exists("config.json"):
+        try:
+            with open("config.json", "r", encoding="utf-8") as handle:
+                data = json.load(handle)
+            if isinstance(data, dict):
+                return data
+        except (OSError, ValueError):
+            pass
+    return {}
 
 
 def main(argv: Sequence[str] | None = None) -> int:
