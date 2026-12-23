@@ -12,6 +12,7 @@ import unittest
 
 import helpers  # noqa: F401
 
+from autovideo.errors import PermanentError
 from autovideo.pipeline import length
 from autovideo.script import writer
 
@@ -96,6 +97,36 @@ class ExpandTests(unittest.TestCase):
     def test_no_target_means_no_work(self):
         self.assertFalse(length.expand(self.job, self.work, 0.0, {}, self._gemini()))
         self.assertEqual(self.calls, [])
+
+
+class FitTargetTests(unittest.TestCase):
+    """هدف الطول بيتحسب من الكلام اللي فضل بعد التدقيق."""
+
+    def _scenes(self, words=10, n=3):
+        return [{"narration": " ".join(["كلمة"] * words)} for _ in range(n)]
+
+    def test_no_shrink_keeps_the_requested_target(self):
+        # 30 كلمة بسرعة 100 = 18 ثانية تعليق + هوامش المشاهد
+        self.assertEqual(length.fit_target(self._scenes(), 20, {}, shrink=0.0), 20)
+
+    def test_achievable_is_words_plus_scene_overheads(self):
+        ach = length.achievable_secs(self._scenes(), {})
+        self.assertAlmostEqual(ach, 18.0 + 1.2 + 2.0 + 2.5 - 1.5, delta=0.6)
+
+    def test_shrink_rebuilds_the_target_down(self):
+        got = length.fit_target(self._scenes(), 24, {}, shrink=0.25)
+        self.assertLess(got, 24)
+        self.assertGreater(got, 20)
+
+    def test_shrink_that_cannot_fill_the_target_fails(self):
+        with self.assertRaises(PermanentError):
+            length.fit_target(self._scenes(), 60, {}, shrink=0.25)
+
+    def test_min_fill_is_configurable(self):
+        with self.assertRaises(PermanentError):
+            length.fit_target(self._scenes(), 30, {"fact_check_min_fill": 0.95}, shrink=0.25)
+        got = length.fit_target(self._scenes(), 30, {"fact_check_min_fill": 0.6}, shrink=0.25)
+        self.assertLess(got, 30, "بيتبني هدف أقصر بدل ما البناء يقف")
 
 
 class ExpandScenesTests(unittest.TestCase):
