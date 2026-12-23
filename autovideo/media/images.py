@@ -139,6 +139,36 @@ IMAGE_DEADLINE = 600
 FALLBACK_MODES = ("none", "pollinations", "crop")
 FALLBACK_CROP = 0.10     # نسبة الشريط اللي بيتقص من تحت صورة Pollinations
 
+# Pollinations المجاني بيتظبط على IP: صورة واحدة كل 45 ثانية، وبعدها 402 مع
+# Retry-After. بنحترم الهيدر بدل الـ5 ثواني الثابتة، وبنسقّف مجموع الانتظار في
+# التشغيل كله عشان يوم صور وحش مايزودش ربع ساعة على البناء.
+POLL_WAIT_BUDGET = 60.0
+_poll_wait_spent = 0.0
+
+
+def _retry_after(resp, default):
+    """ثواني الانتظار اللي Pollinations طلبتها، وإلا الافتراضي."""
+    raw = (getattr(resp, "headers", None) or {}).get("Retry-After") or ""
+    try:
+        secs = float(str(raw).strip())
+    except (TypeError, ValueError):
+        return default
+    return max(1.0, min(secs, POLL_WAIT_BUDGET))
+
+
+def _poll_wait(secs, log):
+    """بينتظر في حدود ميزانية التشغيل كلها. False معناها الميزانية خلصت."""
+    global _poll_wait_spent
+    left = POLL_WAIT_BUDGET - _poll_wait_spent
+    if left <= 1.0:
+        log("Pollinations wait budget %.0fs used up - not waiting any more this run"
+            % POLL_WAIT_BUDGET)
+        return False
+    wait = min(secs, left)
+    _poll_wait_spent += wait
+    time.sleep(wait)
+    return True
+
 
 def fallback_mode(cfg=None):
     """وضع الصورة البديلة من الإعدادات، مع رفض أي قيمة غير معروفة."""
@@ -669,12 +699,15 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
         try:
             r = requests.get(url, timeout=IMAGE_TIMEOUT)
             if r.status_code in (429, 402, 503):
+                wait = _retry_after(r, backoff)
                 print("Pollinations attempt %d/%d (seed %d): limit %d%s"
                       % (attempt, attempts, seed, r.status_code,
-                         ", retrying in %.0fs" % backoff if attempt < attempts else ""),
+                         ", retrying in %.0fs (Retry-After)" % wait
+                         if attempt < attempts else ""),
                       flush=True)
                 if attempt < attempts:
-                    time.sleep(backoff)
+                    if not _poll_wait(wait, lambda m: print(m, flush=True)):
+                        break
                 continue
             if not r.ok:
                 raise ValueError("HTTP %d" % r.status_code)
