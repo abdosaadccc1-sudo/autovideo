@@ -29,6 +29,58 @@ def audio_total(job, work=None):
     return total
 
 
+DEFAULT_MIN_FILL = 0.80
+
+
+def _words(scenes):
+    return sum(len(str(sc.get("narration") or sc.get("tts") or "").split())
+               for sc in scenes or [])
+
+
+def achievable_secs(scenes, cfg=None):
+    """أطول فيديو الكلام الحالي يقدر يملاه بنفس السرعة والمشاهد."""
+    cfg = config.CFG if cfg is None else cfg
+    n = len(scenes or [])
+    if not n:
+        return 0.0
+    wpm = _wpm(cfg)
+    try:
+        intro = float(cfg.get("intro_sec", 2.0) or 0)
+        outro = float(cfg.get("outro_sec", 2.5) or 0)
+    except (TypeError, ValueError):
+        intro, outro = 2.0, 2.5
+    return _words(scenes) / wpm * 60.0 + 0.4 * n + intro + outro - 0.5 * n
+
+
+def fit_target(scenes, requested, cfg=None, shrink=0.0):
+    """يظبط هدف الطول على اللي النص بيقدر يملاه، ويقف لو مش قادر خالص.
+
+    لو التدقيق قلّل النص (shrink > 0) بنبني الهدف من الكلام اللي فضل بدل ما
+    نمدّ النص بتفاصيل جديدة. لو اللي فضل مش قادر يملأ 80% من الطول المطلوب،
+    البناء بيقف برسالة واضحة بدل فيديو أقصر من غير ما حد ياخد باله.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    if requested <= 0:
+        return requested
+    ach = achievable_secs(scenes, cfg)
+    try:
+        min_fill = float(cfg.get("fact_check_min_fill", DEFAULT_MIN_FILL))
+    except (TypeError, ValueError):
+        min_fill = DEFAULT_MIN_FILL
+    if shrink < 0.02:
+        # مفيش نقص من التدقيق: الهدف زي ما هو، ومرحلة الطول بتوسّع لو احتاجت
+        return requested
+    if ach < requested * min_fill:
+        raise PermanentError(
+            "النص مش كافي لطول الفيديو: يقدر يملأ %.0f ثانية من %.0f مطلوبة (أقل من %.0f%%)"
+            % (ach, requested, min_fill * 100))
+    if ach < requested * 0.98:
+        print("LENGTH target rebuilt from the text: %.0fs instead of %.0fs (shrink %.0f%%)"
+              % (ach, requested, shrink * 100), flush=True)
+        return round(ach)
+    return requested
+
+
 def _wpm(cfg):
     try:
         wpm = float(cfg.get("voice_wpm", 100) or 100)
