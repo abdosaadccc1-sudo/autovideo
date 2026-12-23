@@ -244,7 +244,9 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     # محاولة توسيع واحدة على المشاهد القصيرة، وبعدها صوتها بس بيتعاد.
     t0 = scenes.stage("length")
     try:
-        target = float(job_mod.minutes(custom, cfg) or 0) * 60.0
+        # هدف المهمة محسوب من النص بعد التدقيق، مش من الدقايق المطلوبة بس
+        target = float(job.get("target_secs")
+                       or float(job_mod.minutes(custom, cfg) or 0) * 60.0)
         grew = length.expand(job, work, target, cfg, gemini_fn=gemini_fn)
     except (QuotaStop, PermanentError):
         raise
