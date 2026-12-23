@@ -1,0 +1,121 @@
+name: apply-patch
+
+# تطبيق diff على main من غير أي متصفح: الصق الـdiff (base64) والرسالة، وهو
+# بيتطبق ويتعمل commit ويتدفع. لو الـpatch مش ملائم، بيفشل من غير commit
+# وبيطبع مخرجات git apply --check عشان تعرف أنهي hunk.
+on:
+  workflow_dispatch:
+    inputs:
+      patch_b64:
+        description: "الـdiff كـbase64 (مثال: base64 -w0 change.diff)"
+        type: string
+        required: true
+      message:
+        description: "رسالة الـcommit"
+        type: string
+        default: "patch: apply"
+
+permissions:
+  contents: write
+
+# نفس طابور أي حاجة بتكتب على main: مفيش تشغيلين في نفس الوقت
+concurrency:
+  group: autovideo-state
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Validate the patch input
+        env:
+          PATCH_B64: ${{ inputs.patch_b64 }}
+        run: |
+          size=${#PATCH_B64}
+          echo "patch_b64 length: $size"
+          if [ "$size" -eq 0 ]; then
+            echo "::error::patch_b64 is empty - nothing to apply"
+            exit 1
+          fi
+          if [ "$size" -gt 60000 ]; then
+            echo "::error::patch_b64 is $size characters, over the 60000 limit - split the patch per file"
+            exit 1
+          fi
+
+      - name: Decode the patch
+        env:
+          PATCH_B64: ${{ inputs.patch_b64 }}
+        run: |
+          printf '%s' "$PATCH_B64" > /tmp/patch.b64
+          base64 -d /tmp/patch.b64 > /tmp/patch.diff || base64 --decode /tmp/patch.b64 > /tmp/patch.diff
+          wc -l /tmp/patch.diff
+          head -5 /tmp/patch.diff
+
+      - name: Apply the patch
+        run: |
+          if git apply --check /tmp/patch.diff 2>/tmp/check.err; then
+            git apply --index /tmp/patch.diff
+            echo "applied cleanly"
+          elif git apply -3 --check /tmp/patch.diff 2>/tmp/check3.err; then
+            echo "clean apply failed, using 3-way"
+            git apply -3 --index /tmp/patch.diff
+          else
+            echo "::error::the patch does not apply to main"
+            echo "--- git apply --check ---"
+            cat /tmp/check.err
+            echo "--- git apply -3 --check ---"
+            cat /tmp/check3.err || true
+            exit 1
+          fi
+          git status --short | head -20
+
+      - name: Commit and push
+        env:
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          set -eu
+          git config user.name "autovideo-bot"
+          git config user.email "autovideo@users.noreply.github.com"
+          if git diff --cached --quiet; then
+            echo "::error::the patch changed nothing"
+            exit 1
+          fi
+          git commit -m "$MESSAGE"
+          sha=$(git rev-parse HEAD)
+          echo "commit $sha"
+          if git push origin HEAD:main; then
+            echo "pushed on the first try"
+          else
+            # نفس منطق حفظ الحالة: خد الريموت، رجّع الـcommit فوقه، وجرب تاني
+            echo "push rejected - fetching main and rebasing"
+            git fetch origin main
+            if git rebase origin/main; then
+              git push origin HEAD:main
+            else
+              git rebase --abort || true
+              echo "rebase conflicted - re-applying the patch on top of the remote"
+              git reset --hard origin/main
+              git apply --index /tmp/patch.diff
+              git commit -m "$MESSAGE"
+              git push origin HEAD:main
+            fi
+          fi
+          sha=$(git rev-parse HEAD)
+          {
+            echo "### Applied patch"
+            echo ""
+            echo "- commit: $sha"
+            echo "- message: $MESSAGE"
+            echo ""
+            echo '```'
+            git show --stat --format="%h %s" "$sha"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "APPLIED SHA: $sha"
