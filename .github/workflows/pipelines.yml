@@ -1,0 +1,122 @@
+name: pipelines
+
+# الأذكار والحكم والقرآن من غير لابتوب: تشغيل واحد لكل مسار، والنشر مقفول
+# افتراضيًا. المسار الكامل للفيديو ليه workflow لوحده (scheduled-build).
+on:
+  workflow_dispatch:
+    inputs:
+      pipeline:
+        description: "المسار اللي يتشغل"
+        type: choice
+        default: adhkar
+        options: [adhkar, quotes, quran]
+      publish:
+        description: "انشر فعلاً (بدون كده الفيديو بيتعمل ومابينشرش)"
+        type: boolean
+        default: false
+      adhkar_category:
+        description: "تصنيف الأذكار (رقم)"
+        type: string
+        default: "1"
+      adhkar_dhikr:
+        description: "ذكر واحد بس (رقمه، اختياري)"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: autovideo-pipelines
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version | head -1
+
+      - name: Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Config
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          python - <<'PY'
+          import os
+          open("config.json", "w", encoding="utf-8").write(os.environ.get("CONFIG_JSON") or "{}")
+          PY
+
+      # النشر مقفول إلا لو الطلب قال publish. الأذكار والحكم بيقروا أعلام
+      # النشر من config.json، والقرآن من ملف الجدولة، فالسطر بيمرر --dry-run
+      # للموديولات اللي بتفهمه.
+      - name: Publishing mode
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          python - <<'PY'
+          import os
+          if str(os.environ.get("PUBLISH", "")).lower() in ("true", "1", "yes"):
+              print("PUBLISHING: ON")
+          else:
+              print("PUBLISHING: OFF (dry run)")
+          PY
+
+      - name: Adhkar
+        if: inputs.pipeline == 'adhkar'
+        env:
+          PUBLISH: ${{ inputs.publish }}
+          CAT: ${{ inputs.adhkar_category }}
+          DHIKR: ${{ inputs.adhkar_dhikr }}
+        run: |
+          ARGS="--test ${CAT}"
+          if [ -n "${DHIKR}" ]; then ARGS="--test ${CAT} --dhikr ${DHIKR}"; fi
+          if [ "${PUBLISH}" != "true" ]; then ARGS="${ARGS} --dry-run"; fi
+          echo "python -m autovideo.adhkar.auto ${ARGS}"
+          python -m autovideo.adhkar.auto ${ARGS}
+
+      - name: Quotes
+        if: inputs.pipeline == 'quotes'
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          if [ "${PUBLISH}" != "true" ]; then
+            python -m autovideo.quotes.auto --dry-run
+          else
+            python -m autovideo.quotes.auto
+          fi
+
+      - name: Quran
+        if: inputs.pipeline == 'quran'
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          if [ "${PUBLISH}" != "true" ]; then
+            python -m autovideo.quran.auto --dry-run
+          else
+            python -m autovideo.quran.auto
+          fi
+
+      # الحفظ بعد التشغيل في كل الأحوال، زي البناء
+      - name: Save state
+        if: always()
+        run: python -m autovideo.state_commit
