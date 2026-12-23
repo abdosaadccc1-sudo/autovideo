@@ -363,32 +363,40 @@ def text(prompt, cfg=None, http=requests, sleep_fn=None, log=print, role=None):
     key = openrouter_key(cfg)
     # الدور المفضّل لـOpenRouter: بيبدأ هو، ولو وقع بأي شكل Gemini بيغطّي
     if key and role and role not in _DOWN and role_provider(role, cfg) == "openrouter":
+        t0 = time.monotonic()
         try:
             result = _openrouter()
         except OpenRouterTimeout:
             _mark_down(role)
-            log("TEXT: openrouter timed out after %ds%s - falling back to gemini"
-                % (int(OPENROUTER_BUDGET), where), flush=True)
+            log("TEXT: openrouter timed out after %ds%s - falling back to gemini "
+                "(the call was abandoned after %.1fs)"
+                % (int(OPENROUTER_BUDGET), where, time.monotonic() - t0), flush=True)
             result = _gemini()
             _answered("gemini")
             return result
         except Exception as e:
             _mark_down(role, permanent=isinstance(e, PermanentError))
-            log("TEXT: openrouter failed (%s: %s)%s - falling back to gemini"
-                % (type(e).__name__, str(e)[:120], where), flush=True)
+            log("TEXT: openrouter failed (%s: %s)%s - falling back to gemini (after %.1fs)"
+                % (type(e).__name__, str(e)[:120], where,
+                   time.monotonic() - t0), flush=True)
             result = _gemini()
             _answered("gemini")
             return result
         _answered("openrouter")
         return result
+    if key and role and role in _DOWN:
+        # الدور اتعلّم إنه واقع في التشغيل ده: مفيش نداء تاني ليه، وبنقولها
+        log("TEXT: role %s is marked down for this run - using gemini directly"
+            % role, flush=True)
 
+    t_gem = time.monotonic()
     try:
         result = _gemini()
     except QuotaStop as e:
         if not key:
             raise
-        log("TEXT: gemini out of quota (%s) - rotating to openrouter" % str(e)[:120],
-            flush=True)
+        log("TEXT: gemini out of quota (%s) - rotating to openrouter (after %.1fs)"
+            % (str(e)[:120], time.monotonic() - t_gem), flush=True)
         try:
             result = _openrouter()
         except QuotaStop as e2:

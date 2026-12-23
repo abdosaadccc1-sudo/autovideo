@@ -115,6 +115,11 @@ class _ModelQuota(Exception):
     """الموديل ده خلصت كوتته (429): نجرب اللي بعده في gemini_fallbacks قبل ما نستسلم."""
 
 
+# مهلة نداء Gemini الواحد: 120 ثانية كانت دقيقتين من لا شيء لما النداء يعلّق.
+# عدد المحاولات والمهل بينها زي ما هي - اللي بيتغير بس السقف الزمني للنداء.
+GEMINI_TIMEOUT = 45
+
+
 def gemini(prompt, cfg=None, http=requests, sleep_fn=None, role=None):
     """نداء النص من طبقة المزوّدين: Gemini الأول، وOpenRouter بديل لو الكوتة خلصت.
 
@@ -159,7 +164,7 @@ def gemini_only(prompt, cfg=None, http=requests, sleep_fn=None):
                 "generationConfig": {"responseMimeType": "application/json"}}
         for attempt in range(attempts):
             try:
-                r = http.post(url, headers=headers, json=body, timeout=120)
+                r = http.post(url, headers=headers, json=body, timeout=GEMINI_TIMEOUT)
                 status = r.status_code
                 if status == 429:
                     raise _ModelQuota("Gemini HTTP 429 for model %s" % model)
