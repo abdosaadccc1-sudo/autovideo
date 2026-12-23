@@ -13,7 +13,7 @@ import sys
 
 from autovideo import config
 
-FILES = ("state.json", "history.json")
+FILES = ("state.json", "history.json", "pace_history.json")
 
 
 def _git(args, base, check=False):
