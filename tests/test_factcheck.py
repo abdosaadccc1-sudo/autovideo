@@ -95,6 +95,33 @@ class FactCheckV1Tests(unittest.TestCase):
         self.assertEqual(out["scenes"][0]["narration"], "مشهد أول عن الأهرامات")
 
 
+class ShrinkAttributionTests(unittest.TestCase):
+    """النقص اللي سببه إسقاط مشهد مايتنسبش للتدقيق."""
+
+    def _scenes(self, n=4, words=12):
+        return [{"narration": " ".join(["كلمة"] * words)} for _ in range(n)]
+
+    def test_a_guard_drop_is_named_as_such(self):
+        scenes = self._scenes()
+        before = 48
+        del scenes[2]                     # مشهد واحد اتشال: 12 كلمة من 48 = 25%
+        d = {"scenes": scenes, "religious_dropped": [3]}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            factcheck.shrink_guard(d, before, cfg={})
+        out = buf.getvalue()
+        self.assertIn("1 scene(s) dropped by the religious guard", out)
+        self.assertIn("no scene text changed", out)
+        self.assertNotIn("text shrank", out)
+
+    def test_a_real_shrink_is_still_reported_as_a_shrink(self):
+        d = {"scenes": self._scenes()}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            factcheck.shrink_guard(d, 60, cfg={})       # 48 من 60 = نقص 20%
+        self.assertIn("text shrank", buf.getvalue())
+
+
 class ShrinkGuardTests(unittest.TestCase):
     """التدقيق شغله يشيل تفاصيل، فالنقص شوية طبيعي: النسبة هي اللي تحكم."""
 
