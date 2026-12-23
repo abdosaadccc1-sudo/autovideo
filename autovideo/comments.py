@@ -794,7 +794,7 @@ class Store:
 
     def __init__(self, path: str, data: dict[str, Any] | None = None):
         self.path = path
-        self.data = data or {"version": 1, "replied": {}, "escalated": {}}
+        self.data = data or {"version": 1, "replied": {}, "escalated": {}, "pending": {}}
 
     @classmethod
     def load(cls, path: str) -> "Store":
@@ -808,12 +808,24 @@ class Store:
             data.setdefault("version", 1)
             data.setdefault("replied", {})
             data.setdefault("escalated", {})
+            data.setdefault("pending", {})
             return cls(path, data)
         except (OSError, ValueError):
             return cls(path)
 
     def already_replied(self, platform: str, comment_id: str) -> bool:
-        return comment_id in (self.data.get("replied", {}).get(platform) or {})
+        if comment_id in (self.data.get("replied", {}).get(platform) or {}):
+            return True
+        # اللي اتكتب في الـpending قبل النشر بيتحسب برضه: لو التشغيل مات
+        # بين النشر والحفظ، إعادة المحاولة مابتكررش الرد.
+        return comment_id in (self.data.get("pending", {}).get(platform) or {})
+
+    def mark_pending(self, platform: str, comment_id: str, when: str) -> None:
+        self.data.setdefault("pending", {}).setdefault(platform, {})[comment_id] = when
+
+    def clear_pending(self, platform: str, comment_id: str) -> None:
+        bucket = self.data.get("pending", {}).get(platform) or {}
+        bucket.pop(comment_id, None)
 
     def mark_replied(self, platform: str, comment_id: str, when: str) -> None:
         self.data.setdefault("replied", {}).setdefault(platform, {})[comment_id] = when
@@ -1280,8 +1292,18 @@ def post_from_file(
     facebook: FacebookAuth | None = None
     try:
         youtube = youtube_auth_from_config(cfg, session)
+        # من غير channel_id الفحص بيرجع «محدش رد» دايمًا، والرد بيطلع مكرر.
+        # فبنجيبه هنا، ولو معرفناش نجيبه بنرفض النشر كله.
+        if youtube is not None and not youtube.channel_id:
+            youtube.channel_id = youtube_channel_id(youtube, session)
+        if youtube is not None and not youtube.channel_id:
+            raise CommentsError(
+                "مش قادر أحدد قناة يوتيوب - مش هنشر من غير ما أقدر أتحقق"
+            )
     except CommentsError as error:
         result.errors.append("youtube: %s" % error)
+        result.failures.append("youtube: %s" % error)
+        youtube = None
     try:
         facebook = facebook_auth_from_config(cfg)
     except CommentsError as error:
@@ -1314,6 +1336,9 @@ def post_from_file(
             result.decisions.append(decision)
             records.append(_log_record(decision, "skipped", now))
             continue
+        # السجل بيتكتب ويتحفظ قبل النشر، مش بعده
+        store.mark_pending(comment.platform, comment.comment_id, now.isoformat())
+        store.save()
         try:
             if comment.platform == "youtube":
                 if youtube is None:
@@ -1332,6 +1357,8 @@ def post_from_file(
         store.mark_replied(
             comment.platform, comment.comment_id, now.isoformat()
         )
+        store.clear_pending(comment.platform, comment.comment_id)
+        store.save()
         result.sent.append(decision)
         result.decisions.append(decision)
         records.append(_log_record(decision, "sent", now))
