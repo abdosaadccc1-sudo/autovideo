@@ -23,6 +23,13 @@ on:
           - full
           - script
         default: full
+      drive:
+        description: "true = ارفع الفيديو النهائي على Google Drive واطبع الرابط"
+        type: choice
+        options:
+          - "false"
+          - "true"
+        default: "false"
 
 env:
   AV_STAGE: ${{ inputs.stage || 'full' }}
@@ -70,12 +77,14 @@ jobs:
           CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
           PUBLISH: ${{ inputs.publish }}
           PRIVACY: ${{ inputs.privacy }}
+          DRIVE: ${{ inputs.drive }}
         run: |
           printf '%s' "$CONFIG_JSON" > config.json
           if [ "$PUBLISH" != "true" ]; then
             jq '.upload_youtube=false | .upload_facebook=false | .upload_tiktok=false | .upload_instagram=false' config.json > c.json && mv c.json config.json
           fi
           jq --arg p "$PRIVACY" '.privacy=$p' config.json > c.json && mv c.json config.json
+          jq --arg d "${DRIVE:-false}" '.upload_drive=($d=="true")' config.json > c.json && mv c.json config.json
           jq '.image_fallback="crop"' config.json > c.json && mv c.json config.json
           jq '.voice="ar-SA-HamedNeural" | .voice_rate="-8%" | .words_per_scene=16' config.json > c.json && mv c.json config.json
           cat pace_history.json 2>/dev/null || echo "pace_history: none"
