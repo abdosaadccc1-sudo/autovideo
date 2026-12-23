@@ -492,6 +492,131 @@ CHECK_FUNCS = {
 }
 
 
+# ---------- مزودو الصور: نداء حقيقي واحد لكل مزود ----------
+# المفاتيح بتعدّي، والصور بترجع 429/402: الفحص لازم يقول إن الصورة نفسها
+# بتتولد ولا لأ، مش بس إن التوكن صالح.
+IMAGE_PROBE_PROMPT = "empty desert dunes at dawn, no people"
+IMAGE_PROBE_SIZE = 256
+IMAGE_TIMEOUT = 90
+
+
+def _image_state(code):
+    """حالة المزود من كود HTTP: 402 و429 ليهم اسم صريح لأنهم اللي بيحصلوا."""
+    if code == 200:
+        return "ok"
+    if code == 402:
+        return "402"
+    if code == 429:
+        return "429"
+    if code in (401, 403):
+        return "auth"
+    return "error"
+
+
+def _image_item(platform, name, code, ok, size=0, extra=""):
+    state = _image_state(code) if not ok else "ok"
+    if ok:
+        msg = "صورة اتولدت (%d بايت)" % size
+    else:
+        label = {"402": "الدفع مطلوب", "429": "الحد خلص/الطلب كتير",
+                 "auth": "التوكن مرفوض"}.get(state, "خطأ")
+        msg = "HTTP %s (%s)%s" % (code if code else "?", label,
+                                  (" - " + extra) if extra else "")
+    return {"id": platform, "platform": platform, "name": name,
+            "state": state, "msg": msg, "http": code}
+
+
+def _probe_cloudflare_image(cfg, log=print):
+    """توكن توكن: هل بيرجع صورة ولا 429؟"""
+    items = []
+    try:
+        from autovideo.media import cf_image
+        creds = cf_image.pool(cfg)
+        model = cf_image.MODEL
+    except Exception as e:
+        return [_image_item("cloudflare_image", "Cloudflare image", 0, False,
+                            extra="cf_image مش متاح: %s" % repr(e)[:80])]
+    if not creds:
+        return [_image_item("cloudflare_image", "Cloudflare image", 0, False,
+                            extra="مفيش توكن/حساب Cloudflare")]
+    for n, (tok, acc) in enumerate(creds, 1):
+        url = ("https://api.cloudflare.com/client/v4/accounts/%s/ai/run/%s"
+               % (acc, model))
+        fields = {"prompt": (None, IMAGE_PROBE_PROMPT),
+                  "width": (None, str(IMAGE_PROBE_SIZE)),
+                  "height": (None, str(IMAGE_PROBE_SIZE))}
+        try:
+            r = requests.post(url, headers={"Authorization": "Bearer " + tok},
+                              files=fields, timeout=(15, IMAGE_TIMEOUT))
+        except requests.RequestException as e:
+            items.append(_image_item("cloudflare_image_%d" % n,
+                                     "Cloudflare image (token %d)" % n, 0, False,
+                                     extra=type(e).__name__))
+            continue
+        if r.ok:
+            try:
+                from autovideo.media.cf_image import _decode
+                img = _decode(r)
+            except Exception:
+                img = None
+            items.append(_image_item("cloudflare_image_%d" % n,
+                                     "Cloudflare image (token %d)" % n, 200,
+                                     bool(img), size=len(img or b"")))
+        else:
+            items.append(_image_item("cloudflare_image_%d" % n,
+                                     "Cloudflare image (token %d)" % n,
+                                     r.status_code, False,
+                                     extra=str(r.text or "")[:80].replace("\n", " ")))
+    return items
+
+
+def _probe_pollinations(cfg, log=print):
+    import urllib.parse
+    url = ("https://image.pollinations.ai/prompt/%s?width=%d&height=%d&nologo=true&seed=1"
+           % (urllib.parse.quote(IMAGE_PROBE_PROMPT), IMAGE_PROBE_SIZE,
+              IMAGE_PROBE_SIZE))
+    try:
+        r = requests.get(url, timeout=IMAGE_TIMEOUT)
+    except requests.RequestException as e:
+        return [_image_item("pollinations", "Pollinations", 0, False,
+                            extra=type(e).__name__)]
+    ctype = str((getattr(r, "headers", {}) or {}).get("content-type") or "")
+    ok = bool(r.ok and ctype.startswith("image/") and len(r.content) > 1000)
+    return [_image_item("pollinations", "Pollinations", r.status_code, ok,
+                        size=len(getattr(r, "content", b"") or b""))]
+
+
+def image_report(cfg=None):
+    """{"items": [...]} لكل مزود صورة، من غير أي قيمة سرية."""
+    if cfg is None:
+        try:
+            cfg = _read_config()
+        except Exception:
+            return {"items": [], "error": "تعذر قراءة config.json"}
+    items = _probe_cloudflare_image(cfg) + _probe_pollinations(cfg)
+    return {"items": items}
+
+
+def render_images(result):
+    lines = []
+    for item in result.get("items") or []:
+        lines.append("KEY CHECK %s: live %s - %s"
+                     % (item.get("platform") or "?", item.get("state") or "?",
+                        item.get("msg") or ""))
+    if result.get("error"):
+        lines.append("KEY CHECK images: " + str(result["error"]))
+    return lines
+
+
+def images_markdown(result):
+    rows = ["| image provider | live | detail |", "|---|---|---|"]
+    for item in result.get("items") or []:
+        rows.append("| %s | %s | %s |"
+                    % (item.get("platform") or "?", item.get("state") or "?",
+                       item.get("msg") or ""))
+    return "\n".join(["### Image providers", ""] + rows) + "\n"
+
+
 def _read_config():
     with open(CONFIG, "r", encoding="utf-8") as f:
         cfg = json.load(f)
@@ -607,8 +732,10 @@ def main(argv=None):
         if i + 1 < len(argv):
             summary_path = argv[i + 1]
         argv = argv[:i] + argv[i + 2:]
+    no_images = "--no-images" in argv
+    argv = [a for a in argv if a != "--no-images"]
     if argv and argv[0] in ("-h", "--help"):
-        print("usage: python -m autovideo.keys_check [--summary PATH]")
+        print("usage: python -m autovideo.keys_check [--summary PATH] [--no-images]")
         return 0
 
     result = get_keys()
@@ -617,10 +744,19 @@ def main(argv=None):
         return 2
     for line in render(result):
         print(line, flush=True)
+
+    # الصور: التوكن ممكن يعدّي والنداء يرجع 429/402، وده اللي بيوقف الفيديو
+    images = {"items": []} if no_images else image_report()
+    image_lines = render_images(images)
+    for line in image_lines:
+        print(line, flush=True)
+
     if summary_path:
         try:
             with open(summary_path, "a", encoding="utf-8") as f:
                 f.write(summary_markdown(result))
+                if image_lines:
+                    f.write("\n" + images_markdown(images))
         except OSError as e:
             print("KEY CHECK: could not write summary: %s" % (e,), flush=True)
     return 0
