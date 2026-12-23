@@ -31,7 +31,7 @@ on:
           - "true"
         default: "false"
       scenes:
-        description: "عدد المشاهد (فاضي = كامل). 4 = تجربة سريعة"
+        description: "عدد المشاهد (فاضي = كامل: مفيش قص، والسكربت هو اللي يحدد العدد). 4 = تجربة سريعة"
         type: string
         default: ""
 
@@ -137,13 +137,19 @@ jobs:
           jq '.image_fallback="crop"' config.json > c.json && mv c.json config.json
           jq '.voice="ar-SA-HamedNeural" | .voice_rate="-8%" | .words_per_scene=16' config.json > c.json && mv c.json config.json
           cat pace_history.json 2>/dev/null || echo "pace_history: none"
-          printf '{"mode":"auto","topic":"","scenes":10,"minutes":3.5,"save_local":false,"upload_yt":%s,"upload_facebook":%s,"upload_tiktok":false,"upload_instagram":false}' "$PUBLISH" "$PUBLISH" > custom_settings.json
+          # مفيش "scenes" في الإعدادات الافتراضية: الفاضي معناه كامل. التشغيل
+          # 69 كتب 21 مشهد لهدف 210 ثانية، وبعدين القص الافتراضي (scenes=10)
+          # رمى نص السكربت، والفيديو طلع دقيقتين من تلاتة ونص. القص بقى
+          # بيحصل بس لما حد يطلب عدد مشاهد بالنص.
+          printf '{"mode":"auto","topic":"","minutes":3.5,"save_local":false,"upload_yt":%s,"upload_facebook":%s,"upload_tiktok":false,"upload_instagram":false}' "$PUBLISH" "$PUBLISH" > custom_settings.json
           # وضع سريع: أول N مشاهد بنفس المراحل كلها (صور، ترجمة، علامة، VERIFY،
           # درايف) - الفاضي معناه التشغيل الكامل زي ما هو.
           if [ -n "${SCENES:-}" ]; then
             jq --argjson n "$SCENES" '.scenes=$n | .minutes=(((($n * 0.35) * 100) | round) / 100)' \
               custom_settings.json > c.json && mv c.json custom_settings.json
             echo "QUICK MODE: ${SCENES} scenes, $(jq -r .minutes custom_settings.json) minutes"
+          else
+            echo "FULL RUN: no scene cap - the script sets the scene count for the 3.5 minutes"
           fi
           python -c "import json;json.load(open('config.json'));json.load(open('custom_settings.json'));print('config ok')"
 
