@@ -265,3 +265,44 @@ class CreditsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class SimplerQueryTests(unittest.TestCase):
+    """البحث الفاضي بيتبعه استعلام أبسط، واللوج بيقول الاستعلام اللي جاب المقطع."""
+
+    def test_the_picker_retries_with_a_simpler_query(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        work = tmp.name
+        asked = []
+
+        def fake_search(key, q, n=30):
+            asked.append(q)
+            if q == "desert ruins":
+                return []
+            return [{"id": 7, "tags": "sand dunes desert", "duration": 20,
+                     "pageURL": "https://pixabay.com/videos/7", "user": "u",
+                     "videos": {"large": {"url": "https://x/7.mp4"}}}]
+
+        class R:
+            ok = True
+            content = b"x" * 20000
+
+        logs = []
+        with mock.patch.object(S, "_search", fake_search), \
+                mock.patch.object(S, "_thumb_bytes", lambda h: b"img"), \
+                mock.patch.object(S, "_vision_match", lambda *a: True), \
+                mock.patch.object(S.requests, "get", lambda url, **k: R()):
+            out = S._pick_pixabay({"pixabay_key": "k", "video_res": "1280x720"}, "m", work,
+                                  "desert", "desert ruins",
+                                  os.path.join(work, "0_src.mp4"),
+                                  log=logs.append, used=[], min_secs=5.0, index=0)
+        self.assertTrue(out)
+        self.assertGreaterEqual(len(asked), 2, "جرّب استعلام أبسط بعد ما الأول رجع فاضي")
+        self.assertEqual(asked[0], "desert ruins")
+        self.assertTrue(any("query='ruins'" in m for m in logs), logs)
+
+    def test_simpler_queries_shorten_the_phrase(self):
+        self.assertEqual(S._simpler_queries("desert ruins", "desert"),
+                         ["desert ruins", "ruins", "desert"])
+        self.assertEqual(S._simpler_queries("sand dunes at sunset", ""),
+                         ["sand dunes at sunset", "sunset", "sand"])
