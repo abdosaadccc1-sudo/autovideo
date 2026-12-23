@@ -88,11 +88,42 @@ def ar(s):
     return s
 
 
+# توكن عريان (مش جوه مفتاح سرّي): حروف وأرقام ورموز المفاتيح، من غير مسافات
+_TOKEN_RX = re.compile(r"^[A-Za-z0-9_\-\.=:+/]{20,}$")
+
+
+def _looks_like_token(value):
+    return bool(_TOKEN_RX.match(value))
+
+
+def _walk(value, secret_key, out, min_len=8):
+    """يلم أي نص جوه الإعدادات، سواء كان مباشر أو جوه dict أو list.
+
+    cf_pool قايمة dicts فيها token/account، وكانت بتتفوت لأن الشرط القديم
+    كان isinstance(v, str) على المستوى الأول بس، فالتوكنات ما كانتش بتتحط في
+    قايمة الحجب وكان أي repr(e) ممكن يطبعها في لوج GitHub بيحتفظ بيه.
+    """
+    if isinstance(value, str):
+        if len(value) >= min_len and (secret_key or _looks_like_token(value)):
+            out.append(value)
+        return
+    if isinstance(value, dict):
+        for k, v in value.items():
+            kk = str(k).lower()
+            _walk(v, secret_key or any(w in kk for w in _SECRET_WORDS), out, min_len)
+        return
+    if isinstance(value, (list, tuple, set)):
+        for v in value:
+            _walk(v, secret_key, out, min_len)
+
+
 def secrets(cfg=None):
+    """كل الأسرار في الإعدادات، بأي عمق، وبأي شكل (نص/قايمة/قاموس)."""
     cfg = config.CFG if cfg is None else cfg
-    return [v for k, v in cfg.items()
-            if isinstance(v, str) and len(v) >= 8
-            and any(w in k.lower() for w in _SECRET_WORDS)]
+    out = []
+    _walk(cfg, False, out)
+    # الأطول الأول عشان الحجب ما يسبش جزء من سر أطول
+    return sorted(set(out), key=len, reverse=True)
 
 
 def redact(text, cfg=None):
