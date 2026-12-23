@@ -121,6 +121,59 @@ class CitationStructureTests(unittest.TestCase):
             self.assertIsNone(self.kind(text), text)
 
 
+class DropTests(unittest.TestCase):
+    """مشهد مخالف واحد يسقط لوحده، والفيديو يكمل."""
+
+    def _data(self, n=6, bad=(2,)):
+        scenes = []
+        for i in range(n):
+            scenes.append({"narration": ("قال النبي إن الصلاة عماد الدين."
+                                         if i in bad else "مشهد عادي عن الموضوع.")})
+        return {"title": "عنوان", "description": "وصف", "scenes": scenes}
+
+    def test_one_bad_scene_is_dropped_and_the_build_continues(self):
+        d = self._data()
+        out = religious.check_and_fix(d, lambda p: {"scenes": []}, {}, log=lambda m: None)
+        self.assertEqual(len(out["scenes"]), 5)
+        self.assertEqual(out["religious_dropped"], [3])
+        self.assertEqual(religious.violations(out), [])
+
+    def test_dropping_more_than_the_limit_fails(self):
+        d = self._data(n=6, bad=(1, 2))       # 2/6 = 33% > 20%
+        with self.assertRaises(PermanentError) as ctx:
+            religious.check_and_fix(d, lambda p: {"scenes": []}, {}, log=lambda m: None)
+        self.assertIn("أكتر من الحد", str(ctx.exception))
+
+    def test_the_limit_is_configurable(self):
+        d = self._data(n=6, bad=(1, 2))
+        out = religious.check_and_fix(d, lambda p: {"scenes": []},
+                                      {"religious_guard_max_dropped_scenes": 0.5},
+                                      log=lambda m: None)
+        self.assertEqual(len(out["scenes"]), 4)
+
+    def test_a_required_scene_fails_the_build(self):
+        d = self._data(n=6)
+        d["scenes"][2]["required"] = True
+        with self.assertRaises(PermanentError) as ctx:
+            religious.check_and_fix(d, lambda p: {"scenes": []}, {}, log=lambda m: None)
+        self.assertIn("مطلوب", str(ctx.exception))
+
+    def test_all_scenes_bad_fails(self):
+        d = self._data(n=2, bad=(0, 1))
+        with self.assertRaises(PermanentError):
+            religious.check_and_fix(d, lambda p: {"scenes": []},
+                                    {"religious_guard_max_dropped_scenes": 0.9},
+                                    log=lambda m: None)
+
+    def test_title_sentence_is_stripped_not_fatal(self):
+        d = self._data(n=6, bad=())
+        d["title"] = "عنوان عادي. قال رسول الله: كلام بلا مصدر."
+        out = religious.check_and_fix(d, lambda p: {"scenes": []}, {}, log=lambda m: None)
+        self.assertNotIn("قال رسول الله", out["title"])
+        self.assertIn("عنوان عادي", out["title"])
+        self.assertEqual(len(out["scenes"]), 6)
+
+
 class PostEditGuardTests(unittest.TestCase):
     """أي مرحلة بتغيّر النص لازم تعيد الفحص، والبناء يقف لو فيه مخالفة."""
 
