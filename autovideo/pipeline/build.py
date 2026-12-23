@@ -235,31 +235,44 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         job, "image",
         lambda i: media_images.make_image(i, job["scenes"][i], work, cfg, style, providers),
         img_workers, st, _save)
-    scenes.parallel_phase(
-        job, "audio",
-        lambda i: media_audio.make_audio(i, job["scenes"][i], work, cfg=cfg),
-        3, st, _save)
+    def _audio(i):
+        return media_audio.make_audio(i, job["scenes"][i], work, cfg=cfg)
 
-    # فرض الطول: نقيس الصوت الفعلي، ولو الفيديو هيطلع أقصر من المطلوب بنعمل
-    # محاولة توسيع واحدة على المشاهد القصيرة، وبعدها صوتها بس بيتعاد.
+    scenes.parallel_phase(job, "audio", _audio, 3, st, _save)
+
+    # فرض الطول: نقيس الصوت الفعلي، وبنوسّع المشاهد القصيرة لحد
+    # length_expand_passes محاولات، وبعد كل محاولة بنعيد صوت اللي اتغيّر بس
+    # عشان القياس اللي بعدها يبقى على الصوت الجديد.
     t0 = scenes.stage("length")
+    grew = False
+    target = 0.0
     try:
         # هدف المهمة محسوب من النص بعد التدقيق، مش من الدقايق المطلوبة بس
         target = float(job.get("target_secs")
                        or float(job_mod.minutes(custom, cfg) or 0) * 60.0)
-        grew = length.expand(job, work, target, cfg, gemini_fn=gemini_fn)
+        grew = length.enforce(
+            job, work, target, cfg, gemini_fn=gemini_fn,
+            audio_fn=lambda: scenes.parallel_phase(job, "audio", _audio, 3, st, _save))
     except (QuotaStop, PermanentError):
         raise
     except Exception as e:
         print("Length enforcement skipped:", repr(e)[:150], flush=True)
-        grew = False
     scenes.stage_end("length", t0)
     if grew:
         _save(st)
-        scenes.parallel_phase(
-            job, "audio",
-            lambda i: media_audio.make_audio(i, job["scenes"][i], work, cfg=cfg),
-            3, st, _save)
+
+    # هدف التحقق النهائي بيتبنى من الصوت اللي اتقاس فعلًا + هوامش المقدمة
+    # والخاتمة، مش من كلمات ÷ ثابت: الهدف المقدّر كان بيوقّع الفيديو على طول
+    # قصير حتى لما كل كلام السكربت يكون اتنطق فعلًا.
+    try:
+        requested = float(job.get("requested_secs") or target or 0)
+        measured = length.measured_target(job, work, requested, cfg)
+        if measured and measured > 0 and abs(measured - float(job.get("target_secs") or 0)) > 0.5:
+            job["target_secs"] = measured
+            _save(st)
+    except Exception as e:
+        print("Measured target skipped:", repr(e)[:120], flush=True)
+
     scenes.parallel_phase(
         job, "clip",
         lambda i: media_video.make_clip(i, work, cfg,
