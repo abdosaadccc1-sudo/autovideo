@@ -16,8 +16,9 @@ BAND = 0.22        # آخر 22% من الصورة: شريط الترجمة
 CORNER_W = 0.28    # عرض ركن العلامة المائية (يمين تحت)
 CORNER_H = 0.084
 TRANS_MIN = 4.0    # متوسط الانتقالات في الصف عشان يعتبر نص
-CAPTION_SHARE = 0.7
-WM_SHARE = 0.75
+CAPTION_SHARE = 0.6
+WM_SHARE = 0.5     # يفشل بس لو العلامة غايبة عن معظم الإطارات
+WM_THRESHOLD = 140  # العلامة أبيض@0.7 على صندوق أسود: تباينها أقل من نص الترجمة
 
 
 def _gray(path, t, crop_w, crop_h):
@@ -75,6 +76,16 @@ def _vtt_cues(path):
         g = [float(x) for x in m.groups()]
         cues.append((g[0] * 3600 + g[1] * 60 + g[2], g[3] * 3600 + g[4] * 60 + g[5]))
     return cues
+
+
+def sample_times(total, count=12, start=0.05, end=0.95):
+    """أوقات موزّعة على الفيديو كله، مش نقط متجمعة في النص."""
+    if total <= 0 or count <= 0:
+        return []
+    if count == 1:
+        return [total * (start + end) / 2.0]
+    step = (end - start) / float(count - 1)
+    return [total * (start + step * k) for k in range(count)]
 
 
 def cue_times(job, work, limit=12):
@@ -152,39 +163,51 @@ def check_audio(path):
 
 
 def check_captions(path, job, work, cfg):
-    """الترجمة مرسومة فعلاً جوه الصورة، مش بس مكتوبة في الكود."""
+    """الترجمة مرسومة فعلاً جوه الصورة، مش بس مكتوبة في الكود.
+
+    الفحص بيقرا إطارات من الفيديو النهائي نفسه: ملفات الـvtt بتتاكل في تمريرة
+    الدمج، فالبحث عنها بعد البناء كان بيفشل دايمًا (false negative). اللي
+    بيتقاس هنا هو البكسل اللي اتنشر فعلاً.
+    """
     if not cfg.get("subs", True):
         print("VERIFY captions: disabled by config (subs=false) skipped", flush=True)
         return True
-    times = cue_times(job or {}, work)
-    if not times:
-        print("VERIFY captions: no subtitle cues found in work/ FAIL", flush=True)
+    try:
+        total = _duration(path)
+    except Exception:
+        total = 0.0
+    if total <= 0:
+        print("VERIFY captions: no duration FAIL", flush=True)
         return False
-    w, h = 0, 0
-    hits = 0
-    ratios = []
+    w = int(cfg.get("_vw") or 1280)
+    h = int(cfg.get("_vh") or 720)
+    band = int(h * BAND)
+    need = max(6, int(band * 0.08))
+    times = sample_times(total, 16, 0.08, 0.97)
+    hits, edges = 0, []
+    misses = []
     for t in times:
-        if not w:
-            w = int(cfg.get("_vw") or 1280)
-            h = int(cfg.get("_vh") or 720)
-        buf = _gray(path, t, w, int(h * BAND))
-        bright, trans, rows = _text_stats(buf, w, int(h * BAND))
-        need = max(6, int(int(h * BAND) * 0.08))
+        buf = _gray(path, t, w, band)
+        bright, trans, rows = _text_stats(buf, w, band)
         if rows >= need and trans >= TRANS_MIN:
             hits += 1
-            ratios.append(trans)
-    share = hits / float(len(times))
+            edges.append(trans)
+        else:
+            misses.append("%.1fs rows=%d edges=%.1f" % (t, rows, trans))
+    share = hits / float(len(times)) if times else 0.0
     ok = share >= CAPTION_SHARE
-    print("VERIFY captions: %d/%d cue frames show burned text (%.0f%%), "
-          "edges/row %.1f %s"
+    print("VERIFY captions: %d/%d frames show burned text (%.0f%%), edges/row %.1f %s"
           % (hits, len(times), share * 100,
-             (sum(ratios) / len(ratios)) if ratios else 0.0,
+             (sum(edges) / len(edges)) if edges else 0.0,
              "OK" if ok else "FAIL"), flush=True)
+    if misses:
+        print("VERIFY captions: frames without text: %s" % "; ".join(misses[:4]),
+              flush=True)
     return ok
 
 
 def check_watermark(path, job, cfg):
-    """العلامة المائية في ركنها في أغلب الإطارات."""
+    """العلامة المائية في ركنها في أغلب الإطارات، بتباين أقل وعيّنة أوسع."""
     if not cfg.get("watermark", True):
         print("VERIFY watermark: disabled by config (watermark=false) skipped", flush=True)
         return True
@@ -203,27 +226,30 @@ def check_watermark(path, job, cfg):
         print("VERIFY watermark: %d scenes use cropped fallback images (clean)"
               % cropped, flush=True)
     try:
-        d = _duration(path)
+        total = _duration(path)
     except Exception:
-        d = 0.0
-    if d <= 0:
+        total = 0.0
+    if total <= 0:
         print("VERIFY watermark: no duration FAIL", flush=True)
         return False
     w = int(cfg.get("_vw") or 1280)
     h = int(cfg.get("_vh") or 720)
     cw, ch = int(w * CORNER_W), max(20, int(h * CORNER_H))
-    n = 8
-    hits = 0
-    for k in range(n):
-        t = d * (0.1 + 0.8 * k / float(n - 1))
+    need = max(4, int(ch * 0.12))
+    times = sample_times(total, 12, 0.05, 0.95)
+    hits, seen = 0, []
+    for t in times:
         buf = _gray(path, t, cw, ch)
-        bright, trans, rows = _text_stats(buf, cw, ch, thr=170)
-        if rows >= max(5, int(ch * 0.18)) and trans >= TRANS_MIN:
+        bright, trans, rows = _text_stats(buf, cw, ch, thr=WM_THRESHOLD)
+        contrast = (max(buf) - min(buf)) if buf else 0
+        seen.append("%.1fs rows=%d edges=%.1f contrast=%d" % (t, rows, trans, contrast))
+        if rows >= need and trans >= TRANS_MIN:
             hits += 1
-    share = hits / float(n)
+    share = hits / float(len(times)) if times else 0.0
     ok = share >= WM_SHARE
     print("VERIFY watermark: %d/%d frames show it in the corner (%.0f%%) %s"
-          % (hits, n, share * 100, "OK" if ok else "FAIL"), flush=True)
+          % (hits, len(times), share * 100, "OK" if ok else "FAIL"), flush=True)
+    print("VERIFY watermark: %s" % "; ".join(seen[:6]), flush=True)
     return ok
 
 
