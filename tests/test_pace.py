@@ -42,7 +42,7 @@ class PaceTests(unittest.TestCase):
         cfg = dict(CFG)
         lines = []
         wpm = pace.apply(cfg, base=self.base, log=lines.append)
-        self.assertEqual(wpm, pace.model_wpm())
+        self.assertEqual(wpm, pace.model_wpm(base=self.base))
         self.assertEqual(cfg["voice_wpm"], wpm, "بتتكتب في الإعدادات لكل المراحل")
         self.assertIn("text model", lines[1])
         self.assertIn("93 wpm from 1 sample", lines[2], "التاريخ المقاس بيتطبع للمقارنة")
@@ -161,6 +161,33 @@ class TextModelTests(unittest.TestCase):
                                    100.0, delta=1.0)
 
 
+class HistoryIsolationTests(unittest.TestCase):
+    """التاريخ اللي بيتقرا لازم يكون اللي المتصل حدده، مش تاريخ الجهاز."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_a_measured_row_changes_the_estimate_only_in_its_own_base(self):
+        cfg = dict(CFG)
+        empty = pace.model_wpm(cfg, base=self.base)
+        pace.record(93.6, base=self.base, voice=VOICE, rate="-8%",
+                    texts=[" ".join(["كلمة"] * 200)], secs=183.4)
+        measured = pace.model_wpm(cfg, base=self.base)
+        self.assertNotEqual(measured, empty, "القياس في المجلد ده لازم يبان")
+        # ومجلد تاني (فاضي) مايشوفش القياس ده
+        other = tempfile.TemporaryDirectory()
+        try:
+            self.assertEqual(pace.model_wpm(cfg, base=other.name), empty)
+            self.assertNotEqual(pace.secs_to_words(60, cfg, other.name),
+                                pace.secs_to_words(60, cfg, self.base))
+        finally:
+            other.cleanup()
+
+
 class VoicePaceTests(unittest.TestCase):
     """صوتين بسرعتين مختلفتين مايتخلطوش في متوسط واحد."""
 
@@ -184,7 +211,8 @@ class VoicePaceTests(unittest.TestCase):
         lines = []
         cfg = dict(CFG)
         wpm = pace.apply(cfg, base=self.base, log=lines.append)
-        self.assertEqual(wpm, pace.model_wpm(), "التقدير من الموديل مش من تاريخ صوت تاني")
+        self.assertEqual(wpm, pace.model_wpm(base=self.base),
+                         "التقدير من الموديل مش من تاريخ صوت تاني")
         self.assertEqual(lines[2],
                          "PACE: no history for %s at -8%%, using 101 wpm from the "
                          "latest sample" % VOICE)
