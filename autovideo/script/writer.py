@@ -361,7 +361,9 @@ def expand_script(data, target, scenes_count, gemini_fn=None, cfg=None, log=prin
         'أعد JSON فقط بهذا الشكل: {"scenes": [{"i": 0, "narration": "..."}]}\n\n'
         + json.dumps({"scenes": items}, ensure_ascii=False))
     log("Script expansion: %d scene(s) offered, ~%d words each" % (len(short), per))
-    for try_no in (1, 2):          # محاولة + إعادة واحدة لو مفيش نتيجة
+    # محاولة واحدة بس: أي باس بيرجع من غير تغيير بيوقف التوسيع. إعادة تانية
+    # كانت نداء موديل كامل تاني بنفس النتيجة تقريبًا، والوقت هو اللي بيدفع.
+    for try_no in (1, 2):
         try:
             res = gemini_fn(prompt)
         except QuotaStop:
@@ -423,16 +425,18 @@ def expand_script(data, target, scenes_count, gemini_fn=None, cfg=None, log=prin
             # رد بنفس النص = النداء فشل، مش إن المحتوى مرفوض
             _STATE["fails"] += 1
             log("Script expansion attempt %d: expansion returned the input unchanged "
-                "(model=%s): treating as provider failure"
+                "(model=%s): treating as provider failure - stopping"
                 % (try_no, last_model() or "unknown"))
-            continue
+            break
         log("Script expansion attempt %d (model=%s): applied %d, rejected %d%s"
             % (try_no, last_model() or "unknown", applied, len(rejected),
                (" (" + "; ".join(rejected[:4]) + ")") if rejected else ""))
         if applied:
             return True
-        log("Script expansion attempt %d changed nothing - retrying once" % try_no)
-    log("Script expansion: gave up after 2 tries, no scene changed")
+        log("Script expansion attempt %d changed nothing - stopping "
+            "(a second pass is a full model call for the same result)" % try_no)
+        break
+    log("Script expansion: gave up after %d tries, no scene changed" % try_no)
     return False
 
 

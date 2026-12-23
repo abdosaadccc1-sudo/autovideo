@@ -303,6 +303,11 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
                  "retry" if keep_retry else "first attempt"), flush=True)
         if keep_retry:
             data, fill = again, fill2
+        else:
+            # إعادة كتابة كاملة من غير تحسّن = نداء موديل زيادة على الفاضي
+            print("SCRIPT RETRY %d: no improvement - stopping here" % attempt,
+                  flush=True)
+            break
 
     # هدف الطول: لو التدقيق قلّل النص، بنحسب هدف من الكلام اللي فضل بدل ما
     # نمدّه بتفاصيل جديدة، وبنقف لو اللي فضل مش قادر يملأ الطول المطلوب.
