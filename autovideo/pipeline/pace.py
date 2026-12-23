@@ -203,8 +203,12 @@ def secs_per_word(cfg=None, base=None):
             + _coef_from(cfg, coef, "commas") * AVG_COMMAS_PER_WORD)
 
 
-def secs_to_words(secs, cfg=None):
-    """كام كلمة تكفي لمدة معينة، على نص متوسط."""
+def secs_to_words(secs, cfg=None, base=None):
+    """كام كلمة تكفي لمدة معينة، على نص متوسط.
+
+    base بيوجّه قراءة التاريخ: أي حد بيقرا القياسات لازم يقدر يوجّهها لملف
+    تاني (الاختبارات بتقرا مجلدها المؤقت مش تاريخ الجهاز).
+    """
     cfg = config.CFG if cfg is None else cfg
     try:
         d = float(secs)
@@ -212,13 +216,16 @@ def secs_to_words(secs, cfg=None):
         return 0
     if d <= 0:
         return 0
-    per = secs_per_word(cfg)
+    per = secs_per_word(cfg, base)
     return int(round(d / per)) if per > 0 else 0
 
 
-def model_wpm(cfg=None):
-    """السرعة المكافئة للموديل على نص متوسط. رقم للعرض بس."""
-    per = secs_per_word(cfg)
+def model_wpm(cfg=None, base=None):
+    """السرعة المكافئة للموديل على نص متوسط. رقم للعرض بس.
+
+    زي secs_to_words: base بيوجّه قراءة التاريخ.
+    """
+    per = secs_per_word(cfg, base)
     return round(60.0 / per, 1) if per > 0 else DEFAULT_WPM
 
 
