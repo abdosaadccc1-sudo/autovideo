@@ -19,6 +19,31 @@ PLACEHOLDER_KEY = "ضع_مفتاح_جيميني_الجديد_هنا"
 # و٣١ ثانية كحد أقصى للموديل الواحد. بعدها ننتقل للموديل اللي بعده في السلسلة.
 RETRY_DELAYS = (3, 8, 20)
 
+# آخر موديل نجح، والموديلات المستخدمة، وعدد النداءات اللي فشلت في التشغيل.
+# بيتصفر مع كل محاولة فرض طول، وبيتطبع في سطر ملخص في الآخر.
+_STATE = {"model": "", "models": [], "fails": 0}
+
+
+def last_model():
+    return _STATE["model"]
+
+
+def call_stats():
+    return {"model": _STATE["model"], "models": list(_STATE["models"]),
+            "fails": _STATE["fails"]}
+
+
+def reset_stats():
+    _STATE["model"] = ""
+    _STATE["models"] = []
+    _STATE["fails"] = 0
+
+
+def _note_model(model):
+    _STATE["model"] = model
+    if model not in _STATE["models"]:
+        _STATE["models"].append(model)
+
 
 class _ModelMissing(Exception):
     """الموديل نفسه مش موجود عند جوجل (404): نجرب اللي بعده مش نوقف التشغيل."""
@@ -65,11 +90,18 @@ def gemini(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
                 if hasattr(r, "raise_for_status"):
                     r.raise_for_status()
                 payload = r.json()
-                txt = payload["candidates"][0]["content"]["parts"][0]["text"]
+                cands = (payload or {}).get("candidates") or []
+                if not cands:
+                    raise GeminiTransientError("Gemini returned no candidates")
+                parts = ((cands[0] or {}).get("content") or {}).get("parts") or []
+                if not parts or not isinstance(parts[0], dict) or "text" not in parts[0]:
+                    raise GeminiTransientError("Gemini returned no text part")
+                txt = parts[0]["text"]
                 txt = re.sub(r"^```(?:json)?|```$", "", txt, flags=re.M).strip()
                 result = json.loads(txt)
                 if not isinstance(result, (dict, list)):
                     raise ValueError("Gemini returned unexpected JSON")
+                _note_model(model)
                 return result
             except (QuotaStop, PermanentError):
                 raise
@@ -88,8 +120,13 @@ def gemini(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
                           flush=True)
                     sleep_fn(delay)
                 else:
-                    print("Gemini model %s failed all %d attempts (%s)"
-                          % (model, attempts, repr(e)[:120]), flush=True)
+                    _STATE["fails"] += 1
+                    nxt = models[models.index(model) + 1] if model in models and \
+                        models.index(model) + 1 < len(models) else None
+                    print("Gemini model %s failed all %d attempts (%s)%s"
+                          % (model, attempts, repr(e)[:120],
+                             ", rotating to %s" % nxt if nxt else ", no model left"),
+                          flush=True)
 
     names = ", ".join(models)
     if missing and len(missing) == len(models):
@@ -223,8 +260,9 @@ def expand_script(data, target, scenes_count, gemini_fn=None, cfg=None, log=prin
             log("Script expansion attempt %d: model call failed: %r" % (try_no, e))
             continue
         got = (res.get("scenes") or []) if isinstance(res, dict) else []
-        log("Script expansion attempt %d: model returned %d scene(s)" % (try_no, len(got)))
-        applied, rejected = 0, []
+        log("Script expansion attempt %d (model=%s): model returned %d scene(s)"
+            % (try_no, last_model() or "unknown", len(got)))
+        applied, rejected, unchanged = 0, [], 0
         for item in got:
             if not isinstance(item, dict):
                 rejected.append("item is not an object")
@@ -242,6 +280,9 @@ def expand_script(data, target, scenes_count, gemini_fn=None, cfg=None, log=prin
             if not new:
                 rejected.append("scene %d: empty text" % (i + 1))
                 continue
+            if new == old:
+                unchanged += 1
+                continue
             if len(new.split()) <= len(old.split()):
                 rejected.append("scene %d: not longer (%d -> %d words)"
                                 % (i + 1, len(old.split()), len(new.split())))
@@ -257,8 +298,15 @@ def expand_script(data, target, scenes_count, gemini_fn=None, cfg=None, log=prin
                 continue
             scenes[i]["narration"] = new
             applied += 1
-        log("Script expansion attempt %d: applied %d, rejected %d%s"
-            % (try_no, applied, len(rejected),
+        if applied == 0 and got and unchanged == len(got):
+            # رد بنفس النص = النداء فشل، مش إن المحتوى مرفوض
+            _STATE["fails"] += 1
+            log("Script expansion attempt %d: expansion returned the input unchanged "
+                "(model=%s): treating as provider failure"
+                % (try_no, last_model() or "unknown"))
+            continue
+        log("Script expansion attempt %d (model=%s): applied %d, rejected %d%s"
+            % (try_no, last_model() or "unknown", applied, len(rejected),
                (" (" + "; ".join(rejected[:4]) + ")") if rejected else ""))
         if applied:
             return True
@@ -276,6 +324,7 @@ def enforce_length(data, minutes, scenes_count, words, gemini_fn=None, cfg=None,
     بنطلب تعميق المشاهد القصيرة (مش إضافة معلومات) بعدد محاولات محدود.
     """
     cfg = config.CFG if cfg is None else cfg
+    reset_stats()
     try:
         wpm = float(cfg.get("voice_wpm", 100) or 100)
     except (TypeError, ValueError):
@@ -310,6 +359,7 @@ def enforce_length(data, minutes, scenes_count, words, gemini_fn=None, cfg=None,
         log("SCRIPT LENGTH: target %d (%d for the duration + %.0f%% fact-check headroom)"
             % (target, for_duration, head * 100))
     got = count_words(data)
+    first = got
     n_scenes = len((data or {}).get("scenes") or [])
     if n_scenes:
         log("SCRIPT LENGTH: asked ~%d words per scene (%d scenes), got %d words (%.1f/scene)"
@@ -317,12 +367,15 @@ def enforce_length(data, minutes, scenes_count, words, gemini_fn=None, cfg=None,
     log("SCRIPT LENGTH: %d words, target %d (attempt 0)" % (got, target))
     for attempt in range(1, max(0, attempts) + 1):
         if got >= target * share:
-            return data
+            break
         if not expand_script(data, target, scenes_count, gemini_fn, cfg, log):
             log("SCRIPT LENGTH: attempt %d produced no change" % attempt)
             continue
         got = count_words(data)
         log("SCRIPT LENGTH: %d words, target %d (attempt %d)" % (got, target, attempt))
+    st = call_stats()
+    log("SCRIPT YIELD: %d words written, %d after expansion, models %s, %d failed call(s)"
+        % (first, got, ",".join(st["models"]) or "unknown", st["fails"]))
     if got < target * share:
         log("SCRIPT LENGTH: still short (%d of %d, %.0f%%) - the min-fill gate decides"
             % (got, target, got * 100.0 / max(1, target)))
