@@ -8,15 +8,55 @@ import re
 
 from autovideo import config
 
-# أسماء ومنصبات دينية ماينفعش تظهر في برومبت صورة ولا في استعلام ستوك
-SACRED_TERMS = (
+# أسماء ومنصبات دينية ماينفعش تظهر في برومبت صورة ولا في استعلام ستوك.
+# العربي بيتقارن كجزء من النص (الصيغ بتختلف بال prefixes واللاحقات)، والإنجليزي
+# بكلمة كاملة، عشان «primary» مايتحسبش «Mary» و«a lot of sand» مايتحسبش «Lot».
+SACRED_AR = (
+    # منصبات عامة
     "محمد", "النبي", "الرسول", "رسول الله", "ﷺ", "نبي", "أنبياء", "الأنبياء",
     "صحابي", "صحابة", "الصحابة", "أبو بكر", "عمر بن", "عثمان بن", "علي بن",
     "الخليفة", "خلفاء", "الخلفاء", "جبريل", "ملاك", "ملائكة", "الملائكة",
-    "عيسى", "موسى", "إبراهيم", "يوسف", "مريم", "داود", "سليمان", "يونس",
-    "prophet", "muhammad", "mohammed", "messenger", "companion", "companions",
-    "caliph", "angel", "angels", "jesus", "moses", "abraham", "mary", "noah",
+    # أنبياء
+    "آدم", "إدريس", "نوح", "هود", "صالح", "لوط", "شعيب", "أيوب", "زكريا",
+    "يحيى", "إلياس", "اليسع", "ذو الكفل", "داود", "سليمان", "يونس", "عيسى",
+    "موسى", "إبراهيم", "إسماعيل", "إسحاق", "يعقوب", "يوسف", "مريم",
+    # شخصيات دينية متنازع على تقديسها - القناة بتعاملها زي الأنبياء
+    "ذو القرنين", "ذوالقرنين", "لقمان", "الخضر", "أصحاب الكهف", "أهل الكهف",
+    "مؤمن آل يس", "حبيب النجار", "ملكة سبأ", "بلقيس", "طالوت", "جالوت",
+    "هاروت", "ماروت", "أصحاب الفيل", "أبرهة", "أصحاب الأخدود", "عزير",
 )
+
+SACRED_EN = (
+    "prophet", "prophets", "muhammad", "mohammed", "messenger", "messengers",
+    "companion", "companions", "caliph", "caliphs", "angel", "angels",
+    # أنبياء
+    "adam", "idris", "noah", "hud", "salih", "shuayb", "zakariya", "yahya",
+    "elias", "elisha", "david", "solomon", "jonah", "jesus", "moses",
+    "abraham", "ishmael", "isaac", "jacob", "joseph", "mary",
+    # شخصيات دينية متنازع على تقديسها
+    "dhu al-qarnayn", "dhul-qarnayn", "dhul qarnayn", "zulqarnain",
+    "luqman", "lokman", "al-khidr", "khidr", "al khidr",
+    "people of the cave", "companions of the cave", "seven sleepers",
+    "believer of ya-sin", "habib al-najjar", "queen of sheba", "sheba",
+    "bilqis", "talut", "jalut", "saul", "goliath", "harut", "marut",
+    "people of the elephant", "ashab al-fil", "abraha",
+    "companions of the pit",
+)
+
+# توافق: القايمة المجمّعة
+SACRED_TERMS = SACRED_AR + SACRED_EN
+
+_EN_RE = None
+
+
+def _en_re():
+    """تعبير إنجليزي بكلمة كاملة (مش جزء من كلمة)."""
+    global _EN_RE
+    if _EN_RE is None:
+        parts = sorted({re.escape(t) for t in SACRED_EN}, key=len, reverse=True)
+        _EN_RE = re.compile(r"(?<![a-z])(?:%s)(?![a-z])" % "|".join(parts), re.I)
+    return _EN_RE
+
 
 # كلمات بشرية: المشهد بيتحوّل لمنظر عام بدل شخص. الكلمات القصيرة بتتقارن
 # ككلمة كاملة (man) عشان «manuscript» و«handmade» مايترفضوش بالغلط.
@@ -42,12 +82,13 @@ def _hay(text):
 
 
 def sacred_term(text):
-    """أول اسم/منصب ديني في النص، أو "" لو مفيش."""
+    """أول اسم/منصب ديني في النص زي ما هو مكتوب، أو "" لو مفيش."""
     low = _hay(text)
-    for term in SACRED_TERMS:
+    for term in SACRED_AR:
         if term in low:
             return term
-    return ""
+    m = _en_re().search(str(text or ""))
+    return m.group(0) if m else ""
 
 
 def has_people(text):
@@ -81,8 +122,9 @@ def safe_anchor(topic="", topic_en="", scenes=None, cfg=None, log=print):
 def strip_names(text):
     """يشيل الأسماء المقدسة من وصف/استعلام بدل ما نرفض المشهد كله."""
     out = str(text or "")
-    for term in SACRED_TERMS:
+    for term in SACRED_AR:
         out = re.sub(re.escape(term), " ", out, flags=re.I)
+    out = _en_re().sub(" ", out)
     return " ".join(out.split()).strip(" ,.;:-")
 
 
