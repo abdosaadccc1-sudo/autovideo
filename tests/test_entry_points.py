@@ -121,6 +121,46 @@ class BuildCliTests(unittest.TestCase):
         self.assertIn("RuntimeError", out.getvalue())
         self.assertIn("boom", out.getvalue())
 
+    def _cli_with(self, result, job, errors=None):
+        out = io.StringIO()
+        with mock.patch.object(build, "main", return_value=result), \
+             mock.patch.object(build.state, "load", return_value={"job": job}), \
+             mock.patch.object(build.upload_log, "tail_errors",
+                               return_value=errors or []):
+            with contextlib.redirect_stdout(out):
+                code = build.cli()
+        return code, out.getvalue()
+
+    def test_an_incomplete_required_upload_fails_the_run(self):
+        # تشغيل أخضر من غير نشر هو بالظبط اللي مينفعش يعدي
+        code, text = self._cli_with(
+            "INCOMPLETE", {"required_uploads": {"yt": True, "fb": True},
+                           "video_id": "yt-1", "title": "عنوان"})
+        self.assertEqual(code, 1)
+        self.assertIn("PUBLISH INCOMPLETE", text)
+        self.assertIn("Facebook", text)
+
+    def test_the_message_names_the_platform_and_the_reason(self):
+        code, text = self._cli_with(
+            "INCOMPLETE", {"required_uploads": {"fb": True}, "title": "عنوان"},
+            errors=[{"platform": "facebook", "title": "عنوان",
+                     "reason": "permanent", "body": "رمز الصفحة غير صالح"}])
+        self.assertEqual(code, 1)
+        self.assertIn("Facebook - رمز الصفحة غير صالح", text)
+
+    def test_a_platform_that_is_not_required_stays_green(self):
+        code, text = self._cli_with(
+            "INCOMPLETE", {"required_uploads": {"yt": True, "ig": False},
+                           "video_id": "yt-1"})
+        self.assertEqual(code, 0)
+        self.assertNotIn("PUBLISH INCOMPLETE", text)
+
+    def test_a_complete_publish_exits_zero(self):
+        code, _ = self._cli_with(
+            "SUCCESS", {"required_uploads": {"yt": True, "fb": True},
+                        "video_id": "yt-1", "fb_video_id": "fb-1"})
+        self.assertEqual(code, 0)
+
     def test_cli_treats_hold_before_upload_as_a_clean_stop(self):
         with mock.patch.object(build, "main",
                                side_effect=PermanentError("hold_before_upload")):
