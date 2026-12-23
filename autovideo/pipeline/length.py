@@ -142,9 +142,40 @@ def expand(job, work=None, target=0.0, cfg=None, gemini_fn=None):
     if not new:
         print("LENGTH: expansion returned nothing usable", flush=True)
         return False
-    # التوسيع بيغيّر النص، فلازم يعدّي الحارس الشرعي قبل ما يتطبق
-    trial = {"scenes": [{"narration": new[i], "tts": new[i]} for i in sorted(new)]}
-    religious.verify_or_raise(trial, cfg=cfg, where="توسيع المشاهد")
+    # التوسيع بيغيّر النص، فلازم يعدّي الحارس الشرعي قبل ما يتطبق.
+    # نفس سياسة حارس new_job: المحتوى المخالف مايتنشرش، والبناء بيكمل. هنا
+    # «إسقاط المشهد» معناه إرجاع نصه القديم (اللي عدّى الحارس خلاص)، لأن
+    # حذف مشهد في المرحلة دي بيزحزح أرقام ملفات كل المشاهد اللي بعده.
+    accepted, reverted = {}, []
+    for i, text in sorted(new.items()):
+        issues = religious.issues_in_texts([text])
+        if issues:
+            reverted.append((i, issues[0]))
+        else:
+            accepted[i] = text
+    if reverted:
+        try:
+            limit = float(cfg.get("religious_guard_max_dropped_scenes", 0.2))
+        except (TypeError, ValueError):
+            limit = 0.2
+        n = len(job.get("scenes") or [])
+        required = [i for i, _ in reverted if (job["scenes"][i] or {}).get("required")]
+        if required:
+            raise PermanentError("حارس الدقة الشرعية رفض مشهد مطلوب بعد التوسيع: %s"
+                                 % " | ".join(x[1]["sentence"][:80] for x in reverted[:3]))
+        if len(reverted) >= n or len(reverted) > limit * max(1, n):
+            raise PermanentError(
+                "حارس الدقة الشرعية: التوسيع أدخل مخالفات في %d مشهد من %d، أكتر من الحد %.0f%%: %s"
+                % (len(reverted), n, limit * 100,
+                   " | ".join(x[1]["sentence"][:80] for x in reverted[:3])))
+        for i, iss in reverted:
+            print("LENGTH expansion reverted scene %d (%s): %s"
+                  % (i + 1, iss["kind"], iss["sentence"][:80]), flush=True)
+        print("LENGTH expansion: %d scene(s) kept as they were, %d expanded"
+              % (len(reverted), len(accepted)), flush=True)
+    new = accepted
+    if not new:
+        return False
     changed = 0
     for i, text in new.items():
         sc = scenes[i]
