@@ -95,11 +95,18 @@ def _git(args, base, check=False):
 
 
 def run_label(st):
-    """معرّف التشغيل من الحالة أو من بيئة Actions."""
+    """معرّف التشغيل الحالي.
+
+    GITHUB_RUN_ID الأول: الحالة المستعادة من الريبو فيها رقم تشغيل قديم،
+    والرسالة كانت بتقول «run 51316191580» على تشغيل تاني خالص.
+    """
+    current = str(os.environ.get("GITHUB_RUN_ID") or "").strip()
+    if current:
+        return current
     run = (st or {}).get("run") or {}
     if isinstance(run, dict) and run.get("id"):
         return str(run["id"])
-    return os.environ.get("GITHUB_RUN_ID") or "local"
+    return "local"
 
 
 def published_ids(st):
@@ -133,7 +140,57 @@ def _read_state(base):
         return {}
 
 
-def commit(base=None, log=print, push=True, trim=True):
+def _read_bytes(path):
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except Exception:
+        return None
+
+
+def _push_after_fetch(base, present, ident, msg, branch, log=print):
+    """fetch + reset على الريموت + إعادة ملفات الحالة + commit + push.
+
+    بيرجع True لو اترفع. مابيرميش.
+    """
+    saved = {f: _read_bytes(os.path.join(base, f)) for f in present}
+    ok, out = _git(["fetch", "origin", branch], base)
+    if not ok:
+        log("STATE COMMIT: git fetch فشل: %s" % out)
+        return False
+    ok, out = _git(["reset", "--hard", "origin/%s" % branch], base)
+    if not ok:
+        log("STATE COMMIT: git reset فشل: %s" % out)
+        return False
+    for name, data in saved.items():
+        if data is None:
+            continue
+        try:
+            with open(os.path.join(base, name), "wb") as f:
+                f.write(data)
+        except Exception as e:
+            log("STATE COMMIT: مش قدرت أرجع %s بعد الـreset (%r)" % (name, e))
+            return False
+    ok, out = _git(["add", "-f"] + present, base)
+    if not ok:
+        log("STATE COMMIT: git add بعد الـreset فشل: %s" % out)
+        return False
+    ok, out = _git(["diff", "--cached", "--quiet"], base)
+    if ok:
+        # مفيش فرق: الريموت عنده نفس الحالة، والمحاولة اللي فشلت كانت تكرار
+        return True
+    ok, out = _git(ident + ["commit", "-m", msg], base)
+    if not ok:
+        log("STATE COMMIT: git commit بعد الـreset فشل: %s" % out)
+        return False
+    ok, out = _git(["push", "origin", "HEAD:%s" % branch], base)
+    if not ok:
+        log("STATE COMMIT: push بعد الـreset فشل: %s" % out)
+        return False
+    return True
+
+
+def commit(base=None, log=print, push=True, trim=True, branch="main"):
     """يحفظ الحالة في commit ويحاول يرفعها. بيرجع الحالة كنص.
 
     الحالات: no-files، no-change، add-failed، commit-failed، committed،
@@ -164,18 +221,17 @@ def commit(base=None, log=print, push=True, trim=True):
     log("STATE COMMIT: %s" % msg)
     if not push:
         return "committed"
-    ok, out = _git(["push"], base)
+    ok, out = _git(["push", "origin", "HEAD:%s" % branch], base)
     if ok:
         log("STATE COMMIT: اترفع")
         return "committed"
-    # race: حد تاني رفع في نفس الوقت، أو الشبكة قطعت. بنحاول مرة واحدة بعد rebase
-    log("STATE COMMIT: push فشل (%s) - بحاول تاني بعد rebase" % out)
-    _git(["pull", "--rebase", "--autostash"], base)
-    ok, out = _git(["push"], base)
-    if ok:
+    # race: حد تاني رفع في نفس الوقت. بنجيب الريموت، بنرجع عليه، بنعيد ملفات
+    # الحالة (اللي كانت هتتمسح مع reset) وبنعمل commit ونبعت تاني.
+    log("STATE COMMIT: push فشل (%s) - بحاول تاني بعد ما آخد الريموت" % out)
+    if _push_after_fetch(base, present, ident, msg, branch, log):
         log("STATE COMMIT: اترفع من المحاولة التانية")
         return "committed"
-    log("STATE COMMIT: push فشل تاني (%s) - الحالة اتحفظت محليًا ومش مرفوعة" % out)
+    log("STATE COMMIT: push فشل تاني - الحالة اتحفظت محليًا ومش مرفوعة")
     return "push-failed"
 
 
