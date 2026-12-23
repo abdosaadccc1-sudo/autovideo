@@ -121,6 +121,74 @@ class CitationStructureTests(unittest.TestCase):
             self.assertIsNone(self.kind(text), text)
 
 
+class QuoteFrameTests(unittest.TestCase):
+    """فعل النقل لوحده مش نسبة: لازم إطار نقل + ذكر النبي."""
+
+    def kind(self, text):
+        v = religious.violations(scene(text))
+        return v[0]["kind"] if v else None
+
+    def test_a_book_being_described_is_not_a_hadith(self):
+        # الجملة اللي وقفت run #19: كلام عن كتاب البخاري، مش نسبة حديث
+        self.assertIsNone(self.kind(
+            "فاستخلص منها كتاب الجامع الصحيح الذي أخرجه للناس خلاصة لعمل دؤوب استمر سنوات."))
+
+    def test_a_real_attribution_is_still_caught(self):
+        self.assertEqual(self.kind("روى فلان عن النبي ﷺ: إنما الأعمال بالنيات."), "hadith")
+
+    def test_a_real_attribution_with_its_source_passes(self):
+        self.assertIsNone(self.kind(
+            "روى البخاري عن النبي ﷺ: إنما الأعمال بالنيات."))
+
+    def test_akhrajahu_with_a_collector_is_a_citation_not_a_quote(self):
+        # «أخرجه أحمد» مصدر، مش إطار نقل: الجملة من غير ذكر النبي مش استشهاد
+        self.assertIsNone(self.kind("أخرجه أحمد في مسنده."))
+
+
+class GuardEditTests(unittest.TestCase):
+    """أي مرحلة تعديل: المشهد المخالف يرجع لنصه القديم والبناء يكمل."""
+
+    def _pair(self, n=6, bad=(2,)):
+        before = {"scenes": [{"narration": "مشهد عادي رقم %d" % (i + 1), "tts": ""}
+                             for i in range(n)]}
+        scenes = []
+        for i in range(n):
+            text = "مشهد عادي رقم %d" % (i + 1)
+            if i in bad:
+                text += " روى فلان عن النبي ﷺ حديثا بلا مصدر."
+            scenes.append({"narration": text, "tts": ""})
+        return before, {"scenes": scenes}
+
+    def test_offending_rewrite_is_reverted(self):
+        before, after = self._pair()
+        out = religious.guard_edit(before, after, {}, where="Proofread",
+                                   log=lambda m: None)
+        self.assertEqual(out["scenes"][2]["narration"], "مشهد عادي رقم 3")
+        self.assertEqual(out["scenes"][3]["narration"], "مشهد عادي رقم 4")
+
+    def test_a_clean_rewrite_is_left_alone(self):
+        before, after = self._pair(bad=())
+        out = religious.guard_edit(before, after, {}, log=lambda m: None)
+        self.assertIs(out, after)
+
+    def test_too_many_reverted_scenes_fail(self):
+        before, after = self._pair(n=4, bad=(0, 1))     # 50% > 20%
+        with self.assertRaises(PermanentError):
+            religious.guard_edit(before, after, {}, log=lambda m: None)
+
+    def test_the_limit_is_configurable(self):
+        before, after = self._pair(n=4, bad=(0, 1))
+        out = religious.guard_edit(before, after, {"religious_guard_max_dropped_scenes": 0.6},
+                                   log=lambda m: None)
+        self.assertEqual(out["scenes"][0]["narration"], "مشهد عادي رقم 1")
+
+    def test_a_required_scene_fails(self):
+        before, after = self._pair()
+        after["scenes"][2]["required"] = True
+        with self.assertRaises(PermanentError):
+            religious.guard_edit(before, after, {}, log=lambda m: None)
+
+
 class DropTests(unittest.TestCase):
     """مشهد مخالف واحد يسقط لوحده، والفيديو يكمل."""
 
