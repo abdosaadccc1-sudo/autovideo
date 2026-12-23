@@ -461,6 +461,10 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
                                   where="after the script phase")
 
     job = st["job"]
+
+    # بوابة بشرية: اقتباسات شرعية كتير بلا مصدر في نفس الجملة = وقفة للمراجعة
+    if script_gate(job, cfg, st, _save):
+        return "SCRIPT"
     # وضع سريع: أول N مشاهد بس. الوضع التلقائي بيحسب عدد المشاهد من الدقايق
     # (scenes_for) وبيتجاهل custom_settings.scenes، فبنقص هنا بعد ما المهمة
     # اتعملت وقبل أي صورة أو صوت. الشرط إن المشاهد لسه فاضية عشان ما نقصّش
@@ -616,6 +620,13 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
             _save(st)
     except Exception as e:
         print("Measured target skipped:", repr(e)[:120], flush=True)
+
+    # بوابة القِصر: تعليق أقل من length_accept_share من الهدف = فشل صريح
+    try:
+        length.check_accept(job, work, float(job.get("target_secs") or target or 0), cfg)
+    except PermanentError:
+        _save(st)
+        raise
 
     # مقاطع قديمة بعد إعادة توليد الصوت كانت بتوصل للدمج من غير تعليق
     if _refresh_stale_clips(job, work):
@@ -838,6 +849,49 @@ def _upload_all(job, required, final, st, cfg, hooks):
         job["thumb_done"] = bool(hooks.set_thumbnail(job, job["video_id"]))
         job["thumb_pending"] = not job["thumb_done"]
         _save(st)
+
+
+SCRIPT_GATE_MAX = 2     # أكتر من كده اقتباسات بلا مصدر = وقفة بشرية
+
+
+def unsourced_citations(data):
+    """اقتباسات شرعية (حديث/آية) بلا مصدر في نفس الجملة."""
+    from autovideo.script import religious
+    return [i for i in religious.violations(data)
+            if i.get("kind") in ("hadith", "verse")]
+
+
+def script_gate(job, cfg=None, st=None, save=None, log=print):
+    """أكتر من SCRIPT_GATE_MAX اقتباس بلا مصدر: وقفة قبل أي ميديا.
+
+    البوابة بتحصل مرة واحدة للمهمة: بتسجّل نفسها في المهمة، والتشغيل اللي بعده
+    بيكمّل (يعني هو شافها وقرر). الحارس الشرعي مش بديل عنها: دي بتوقف حتى لو
+    الحارس عدّى النص.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    try:
+        limit = int(cfg.get("script_gate_max_unsourced", SCRIPT_GATE_MAX))
+    except (TypeError, ValueError):
+        limit = SCRIPT_GATE_MAX
+    issues = unsourced_citations(job)
+    if len(issues) <= limit or job.get("script_gate_shown"):
+        return False
+    log("SCRIPT GATE: %d unsourced citations - waiting for review" % len(issues),
+        flush=True)
+    for i in issues[:5]:
+        log("  - [%s] %s" % (i.get("kind"), str(i.get("sentence"))[:90]), flush=True)
+    job["script_gate_shown"] = True
+    job["script_gate_issues"] = len(issues)
+    try:
+        print(review.review_text(job), flush=True)
+        path = review.write(job)
+        print("Script saved for review: %s" % path, flush=True)
+    except Exception as e:
+        print("Could not write the review file:", repr(e)[:150], flush=True)
+    if st is not None and save is not None:
+        save(st)
+    log("SCRIPT GATE: the job is kept; run again to build the video", flush=True)
+    return True
 
 
 def _find_uploaded(job):

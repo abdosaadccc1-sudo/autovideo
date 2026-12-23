@@ -21,6 +21,9 @@ DEFAULT_TOLERANCE = 0.03   # فرق مقبول بين التعليق والهد�
 DEFAULT_OVERSHOOT = 1.15   # السقف الصارم: 15% فوق الطول المطلوب
 DEFAULT_OVER_TOLERANCE = 0.10  # فرق مقبول فوق الهدف (10%) قبل السقف
 SHORT_RATIO = 0.92   # المشهد القصير عن نصيبه بالنسبة دي هو اللي يتطوّل
+# أقل من النسبة دي من الهدف = فيديو قصير، والبناء بيقف. كان بيعدّي بسطر في
+# اللوج، والفيديو اللي طلع دقيقتين من تلاتة ونص هو اللي خلّى الشرط ده إلزامي.
+DEFAULT_ACCEPT_SHARE = 0.90
 
 
 def _tolerance(cfg):
@@ -30,6 +33,48 @@ def _tolerance(cfg):
     except (TypeError, ValueError):
         tol = DEFAULT_TOLERANCE
     return min(max(tol, 0.0), 0.2)
+
+
+def _accept_share(cfg):
+    """أقل نسبة مقبولة من الهدف (length_accept_share، افتراضي 90%)."""
+    try:
+        v = float(cfg.get("length_accept_share", DEFAULT_ACCEPT_SHARE))
+    except (TypeError, ValueError):
+        v = DEFAULT_ACCEPT_SHARE
+    return min(max(v, 0.0), 1.0)
+
+
+def short_allowed(cfg):
+    """الخروج الصريح من بوابة القِصر (allow_short_video، مقفول افتراضيًا)."""
+    return bool(cfg.get("allow_short_video", False))
+
+
+def check_accept(job, work=None, target=0.0, cfg=None, log=print):
+    """التعليق النهائي أقل من النسبة المقبولة = PermanentError، إلا لو مسموح.
+
+    بيرجع True لو عدّى. الرسالة بتسمّي الرقمين (اللي اتطلع واللي كان مطلوب)
+    عشان السبب يبان من غير ما حد يفتح اللوج كله.
+    """
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    if target <= 0:
+        return True
+    total = audio_total(job, work)
+    share = total / target if target else 0.0
+    floor = _accept_share(cfg)
+    if share >= floor:
+        log("LENGTH accept: narration %.1fs is %.0f%% of the %.0fs target "
+            "(floor %.0f%%)" % (total, share * 100, target, floor * 100), flush=True)
+        return True
+    if short_allowed(cfg):
+        log("LENGTH accept: narration %.1fs is only %.0f%% of the %.0fs target, under "
+            "the %.0f%% floor - allowed by allow_short_video"
+            % (total, share * 100, target, floor * 100), flush=True)
+        return True
+    raise PermanentError(
+        "الفيديو قصير: التعليق %.0fs من هدف %.0fs (%.0f%%، والحد الأدنى %.0f%%) - "
+        "البناء وقف بدل ما ينشر فيديو ناقص. لو القِصر مقصود: allow_short_video=true"
+        % (total, target, share * 100, floor * 100))
 
 
 def within_tolerance(share, tol):

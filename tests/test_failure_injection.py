@@ -162,7 +162,10 @@ class Harness(unittest.TestCase):
         ctx = contextlib.redirect_stdout(buf) if quiet else contextlib.nullcontext()
         with ctx:
             result = build.main(hooks=self.hooks(thumb),
-                                cfg={"scenes": 2, "proofread": False, "words": 60},
+                                # الميديا وهمية فمدة التعليق صفر: بوابة القِصر
+                                # ليها اختبارها في test_gates
+                                cfg={"scenes": 2, "proofread": False, "words": 60,
+                                     "allow_short_video": True},
                                 st=st, gemini_fn=gemini, do_upload=do_upload)
         return result, st, buf.getvalue()
 

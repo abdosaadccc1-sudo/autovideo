@@ -115,8 +115,11 @@ class BuildWiringTests(unittest.TestCase):
         orig = build.verify.verify_final
         build.verify.verify_final = lambda *a, **k: True
         try:
-            return build.main(hooks=self.hooks(), cfg={"scenes": 2, "proofread": False,
-                                                       "words": 60},
+            # الميديا هنا بايتات وهمية، فمدة التعليق بتتقاس صفر: بوابة القِصر
+            # ليها اختبارها الحقيقي في test_gates
+            return build.main(hooks=self.hooks(),
+                              cfg={"scenes": 2, "proofread": False, "words": 60,
+                                   "allow_short_video": True},
                               st=st, gemini_fn=lambda p: dict(SCRIPT),
                               do_upload=do_upload), st
         finally:
