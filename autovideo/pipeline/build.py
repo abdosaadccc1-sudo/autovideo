@@ -7,6 +7,7 @@
 import os
 import subprocess
 import sys
+import threading
 import time
 
 from autovideo import config, errors, history, state, upload_log
@@ -99,6 +100,14 @@ def _reuse_missing_media(job, work, cfg):
 STALE_JOB_HOURS = 6
 MAX_JOB_ATTEMPTS = 3
 STAGE_ENV = "AV_STAGE"
+
+# عمال المراحل: الصور والصوت نداءات شبكة، فالتوازي هو اللي بيقصّر الوقت.
+# الصور 6 (نفس السقف القديم، بس الافتراضي بقى 6) والصوت 6، والاتنين
+# بيتظبطوا من config.json لو مزود وقع أو رمى 429.
+IMAGE_WORKERS = 6
+MAX_IMAGE_WORKERS = 6
+AUDIO_WORKERS = 6
+MAX_AUDIO_WORKERS = 6
 
 # أعلام النشر عايشة في ملفين: الفيديو بيقرا custom_settings.json (upload_yt...)،
 # والإذكار والاقتباسات بيقروا config.json (upload_youtube...). لو اتنين منهم
@@ -390,21 +399,45 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
             topic_en=job.get("topic_en", ""), topic=job.get("topic", ""),
             used_stock=job.setdefault("used_stock", []))
     providers = hooks.image_providers
-    # عدد عمال الصور أقل من باقي المراحل: مزود الصور بيرفض الطلبات المتوازية
-    # بسرعة (429)، فالتوازي العالي بيحرق الحصة بدل ما يسرّع.
+    # مزود الصور بيرمي 429 على الطلبات المتوازية كتير، فالسقف 6 وبيتظبط من
+    # config.json (image_workers) لو احتاجنا ننزّله.
     try:
-        img_workers = int(cfg.get("image_workers", 2) or 2)
+        img_workers = int(cfg.get("image_workers", IMAGE_WORKERS) or IMAGE_WORKERS)
     except (TypeError, ValueError):
-        img_workers = 2
-    img_workers = max(1, min(6, img_workers))
-    scenes.parallel_phase(
-        job, "image",
-        lambda i: media_images.make_image(i, job["scenes"][i], work, cfg, style, providers),
-        img_workers, st, _save)
+        img_workers = IMAGE_WORKERS
+    img_workers = max(1, min(MAX_IMAGE_WORKERS, img_workers))
+    try:
+        audio_workers = int(cfg.get("audio_workers", AUDIO_WORKERS) or AUDIO_WORKERS)
+    except (TypeError, ValueError):
+        audio_workers = AUDIO_WORKERS
+    audio_workers = max(1, min(MAX_AUDIO_WORKERS, audio_workers))
+
     def _audio(i):
         return media_audio.make_audio(i, job["scenes"][i], work, cfg=cfg)
 
-    scenes.parallel_phase(job, "audio", _audio, 3, st, _save)
+    # الصور والصوت مالهمش علاقة ببعض: كل مشهد بيكتب ملفه هو (i.jpg / i.mp3)
+    # وكل مرحلة بتعلّم علمها هي، فترتيب المشاهد في الفيديو زي ما هو بالظبط.
+    # بنشغل الصوت في خيط ورا بعضه مع الصور بدل ما نستنى الصور تخلص.
+    audio_box = {}
+
+    def _audio_phase():
+        try:
+            audio_box["done"] = scenes.parallel_phase(
+                job, "audio", _audio, audio_workers, st, _save)
+        except Exception as e:
+            audio_box["error"] = e
+
+    audio_thread = threading.Thread(target=_audio_phase, name="audio-phase", daemon=True)
+    audio_thread.start()
+    try:
+        scenes.parallel_phase(
+            job, "image",
+            lambda i: media_images.make_image(i, job["scenes"][i], work, cfg, style, providers),
+            img_workers, st, _save)
+    finally:
+        audio_thread.join()
+    if audio_box.get("error") is not None:
+        print(("Parallel phase audio failed: %r" % (audio_box["error"],))[:150], flush=True)
 
     # فرض الطول: نقيس الصوت الفعلي، وبنوسّع المشاهد القصيرة لحد
     # length_expand_passes محاولات، وبعد كل محاولة بنعيد صوت اللي اتغيّر بس
