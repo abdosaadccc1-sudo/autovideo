@@ -10,10 +10,12 @@
 المزودون (Cloudflare / ستوك / كومنز) بيتوصلوا من برّه في dict، عشان
 media/ ما يعرفش حاجة عن باقي المشروع.
 """
+import difflib
 import os
 import random
 import shutil
 import subprocess
+import threading
 import time
 import urllib.parse
 from io import BytesIO
@@ -42,6 +44,16 @@ HARD_RULES = ("no text", "no watermark", "no faces, no close-up people, crowds o
 # أقصى طول لوصف المشهد اللي الموديل بيكتبه (image_prompt_max): الوصف الطويل
 # بيخلي الموديلات المجانية تسيب الموضوع الأساسي وتضيع في التفاصيل.
 PROMPT_MAX_CHARS = 200
+
+# قاعدة المناخ: مشهد مافيهوش ذكر شتاء/ثلج/جليد/برد مايجيبش صورة ثلجية.
+# كانت في المرساة بصيغة «إلا لو التعليق ذكرها»، فمشهد بيقول «ليلة باردة»
+# كان بيفتح باب الثلج في فيديو صحراوي (تشغيل #35).
+CLIMATE_RULES = ("no snow", "no ice", "no polar scenery")
+
+COLD_WORDS = ("snow", "snowy", "snowfall", "ice", "icy", "glacier", "arctic",
+              "antarctic", "polar", "winter", "frost", "frozen", "blizzard", "hail",
+              "ثلج", "ثلوج", "ثلجية", "جليد", "جليدي", "شتاء", "شتوي", "صقيع",
+              "متجمد", "برد", "بارد", "باردة")
 
 SHOT_SUFFIX = ["", ", wide establishing shot", ", close-up detail",
                ", different angle, dramatic lighting", ", low angle shot",
@@ -106,6 +118,21 @@ def _cap(text, limit):
     return cut.rstrip(" ,.;:-"), True
 
 
+def mentions_cold(scene):
+    """هل المشهد نفسه بيتكلم عن شتاء/ثلج/جليد/برد؟"""
+    text = " ".join(str((scene or {}).get(k) or "")
+                    for k in ("narration", "tts", "image_prompt", "search_query")).lower()
+    return any(w in text for w in COLD_WORDS)
+
+
+def _rules_for(scene):
+    """القواعد الثابتة للمشهد: القواعد العامة + المناخ لو المشهد مش بارد."""
+    rules = list(HARD_RULES)
+    if not mentions_cold(scene):
+        rules += CLIMATE_RULES
+    return rules
+
+
 def prompt_for(scene, style, anchor=None, cfg=None):
     """البرومبت النهائي: مرساة الموضوع + وصف المشهد + ستايل واحد + قواعد ثابتة.
 
@@ -126,7 +153,7 @@ def prompt_for(scene, style, anchor=None, cfg=None):
     if anchor:
         base = (anchor + ". " + base) if base else anchor
     out = base
-    for piece in (str(style or ""),) + HARD_RULES:
+    for piece in (str(style or ""),) + tuple(_rules_for(scene)):
         piece = piece.strip()
         if piece and piece.lower() not in out.lower():
             out = (out + ", " + piece) if out else piece
@@ -232,6 +259,38 @@ def reuse_neighbour(i, work=None, cfg=None):
     print("IMAGE scene %d: no media of its own, reusing the still from scene %d "
           "(different crop)" % (i + 1, j + 1), flush=True)
     return True
+
+
+# برومبتات المشاهد في نفس مجلد العمل، لمقارنة التكرار (بيتفرغ مع كل تشغيل)
+_PROMPT_LOCK = threading.Lock()
+_PROMPTS = {}
+
+
+def log_prompt(i, prompt, work=None, log=print):
+    """سطر البرومبت لكل مشهد، وتحذير لو برومبتين متشابهين جدًا.
+
+    التكرار في الصور ممكن يجي من البرومبت مش من الموديل، والسطر ده بيفرق
+    بينهم من غير ما نمنع حاجة.
+    """
+    log("IMAGE prompt scene %d: %s" % (i + 1, prompt))
+    work = work or config.WORK
+    dup = None
+    with _PROMPT_LOCK:
+        seen = _PROMPTS.setdefault(work, {})
+        for j, other in list(seen.items()):
+            if j == i:
+                continue
+            ratio = difflib.SequenceMatcher(None, prompt, other).ratio()
+            if ratio > 0.90:
+                dup = (j, ratio)
+                break
+        seen[i] = prompt
+        if len(seen) > 80:
+            for k in sorted(seen)[:len(seen) - 80]:
+                seen.pop(k, None)
+    if dup:
+        log("IMAGE prompt scene %d is %.0f%% similar to scene %d - expect a repeated "
+            "image, the prompts are near-identical" % (i + 1, dup[1] * 100, dup[0] + 1))
 
 
 def img_ok(path):
@@ -508,8 +567,8 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
         return "video"
 
     if cfg.get("ai_first", True):
-        print("IMAGE prompt scene %d: %s"
-              % (i + 1, prompt_for(scene, style, anchor, cfg)), flush=True)
+        log_prompt(i, prompt_for(scene, style, anchor, cfg), work,
+                   log=lambda m: print(m, flush=True))
         try:
             if ai_shots(i, scene, work, cfg, style, cf, anchor=anchor):
                 print("✅ Scene %d: AI shots (Cloudflare)" % (i + 1))
@@ -535,8 +594,8 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
         print("✅ Scene %d: using Unsplash image" % (i + 1))
         return _still(why)
     if not photo:
-        print("IMAGE prompt scene %d: %s"
-              % (i + 1, prompt_for(scene, style, anchor, cfg)), flush=True)
+        log_prompt(i, prompt_for(scene, style, anchor, cfg), work,
+                   log=lambda m: print(m, flush=True))
         try:
             ai_image(i, scene, work, cfg, style, cf)
         except Exception as e:
