@@ -46,6 +46,51 @@ class AnchorTests(unittest.TestCase):
         self.assertEqual(out["anchor"], D.DEFAULT_NEUTRAL_ANCHOR)
 
 
+class DisputedFigureTests(unittest.TestCase):
+    """شخصيات القناة بتعاملها كأنبياء: اسمها مايدخلش في أي برومبت صورة."""
+
+    TOPICS = (
+        ("The Dam of Dhu al-Qarnayn", "Dhu al-Qarnayn"),
+        ("حكمة لقمان (Luqman the Wise)", "لقمان"),
+        ("The People of the Cave", "People of the Cave"),
+        ("أصحاب الكهف", "أصحاب الكهف"),
+        ("The Queen of Sheba", "Queen of Sheba"),
+        ("Talut and Jalut", "Talut"),
+        ("Harut and Marut", "Harut"),
+        ("أصحاب الفيل (People of the Elephant)", "أصحاب الفيل"),
+        ("The Believer of Ya-Sin", "Believer of Ya-Sin"),
+        ("الخضر عند البحر (al-Khidr by the sea)", "الخضر"),
+    )
+
+    def test_each_figure_gets_the_neutral_anchor(self):
+        for topic, term in self.TOPICS:
+            with self.subTest(topic=topic):
+                logs = []
+                anchor = D.safe_anchor(topic, topic, cfg={}, log=logs.append)
+                self.assertEqual(anchor, D.DEFAULT_NEUTRAL_ANCHOR)
+                self.assertNotIn(term.lower(), anchor.lower())
+                self.assertTrue(any("using neutral anchor" in m for m in logs), logs)
+
+    def test_the_log_names_the_matched_term(self):
+        logs = []
+        D.safe_anchor("The Dam of Dhu al-Qarnayn", "", cfg={}, log=logs.append)
+        self.assertTrue(any("Dhu al-Qarnayn" in m for m in logs), logs)
+
+    def test_historical_places_keep_their_topic(self):
+        for topic in ("The Library of Alexandria", "The Battle of Badr"):
+            with self.subTest(topic=topic):
+                anchor = D.safe_anchor(topic, topic, cfg={}, log=lambda m: None)
+                self.assertIn(topic, anchor)
+                self.assertNotEqual(anchor, D.DEFAULT_NEUTRAL_ANCHOR)
+
+    def test_ordinary_words_do_not_trigger_it(self):
+        # «a lot of sand» مش «Lot»، و«primary colours» مش «Mary»
+        for text in ("a lot of sand", "primary colours in the sky",
+                     "a manuscript on a wooden table"):
+            with self.subTest(text=text):
+                self.assertEqual(D.sacred_term(text), "")
+
+
 class DescriptionTests(unittest.TestCase):
     """وصف المشهد: مفيش أسماء مقدسة، ومفيش أشخاص خالص."""
 
