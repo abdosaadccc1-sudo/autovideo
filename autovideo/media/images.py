@@ -385,6 +385,7 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
     sv = providers.get("stock_video")
     if sv is not None:
         if not cfg.get("ai_first", True):
+            # المسار القديم بياخد (query, out) بس حسب عقد المزودين
             vid = sv(query, src_video)
             why = "legacy stock-first path"
         elif cfg.get("stock_video", True):
@@ -393,7 +394,7 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
                 # طول المشهد لسه مش معروف قبل الصوت، فبنقدّره من عدد كلمات التعليق
                 est = max(3.0, len(str(scene.get("narration") or "").split()) / 2.25)
                 vid = sv(query, src_video, used=providers.get("used_stock"),
-                         min_secs=est, scene=scene)
+                         min_secs=est, scene=scene, index=i)
                 if not vid:
                     why = "no clip passed the checks (%s)" % why
     if vid:
