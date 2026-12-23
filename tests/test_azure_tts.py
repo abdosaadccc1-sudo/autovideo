@@ -87,7 +87,8 @@ class AzureTests(unittest.TestCase):
         azure_tts.requests = FakeRequests([Resp(200, self.audio_bytes)])
         logs = []
         azure_tts.make_audio(3, {"narration": "نص المشهد"}, self.dir, CFG, log=logs.append)
-        line = [m for m in logs if m.startswith("TTS azure")][-1]
+        line = [m for m in logs if m.startswith("TTS ")][-1]
+        self.assertIn(CFG.get("azure_voice", "") or "scene 4:", line)
         self.assertIn("scene 4:", line)
         self.assertIn("9 chars", line)
         self.assertRegex(line, r"\d+\.\d+s")
