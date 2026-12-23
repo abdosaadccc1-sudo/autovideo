@@ -129,6 +129,61 @@ class FitTargetTests(unittest.TestCase):
         self.assertLess(got, 30, "بيتبني هدف أقصر بدل ما البناء يقف")
 
 
+@unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
+class ExpansionGuardTests(unittest.TestCase):
+    """التوسيع اللي بيدخل حديث بلا مصدر بيترجع، والبناء بيكمل."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.work = self.dir
+        self.n = 6
+        self.texts = ["مشهد قصير عن الموضوع رقم %d" % (k + 1) for k in range(self.n)]
+        self.job = {"scenes": [{"narration": t, "tts": t, "audio": True, "clip": True}
+                               for t in self.texts]}
+        for i in range(self.n):
+            _mp3(os.path.join(self.work, "%d.mp3" % i), 2.0)
+            open(os.path.join(self.work, "%d.vtt" % i), "w").close()
+            open(os.path.join(self.work, "%d.mp4" % i), "w").close()
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def _gemini(self, bad_index):
+        def fn(prompt):
+            out = []
+            for i, t in enumerate(self.texts):
+                if i == bad_index:
+                    out.append({"i": i, "narration": t + " قال النبي إن الصلاة عماد الدين."})
+                else:
+                    out.append({"i": i, "narration": t + " تفاصيل وصفية إضافية عن المكان والزمان"})
+            return {"scenes": out}
+        return fn
+
+    def test_offending_expansion_is_reverted_and_the_build_continues(self):
+        grew = length.expand(self.job, self.work, 30.0, {}, self._gemini(2))
+        self.assertTrue(grew)
+        # المشهد المخالف رجع لنصه القديم ولم يتلمس
+        self.assertEqual(self.job["scenes"][2]["narration"], self.texts[2])
+        self.assertTrue(self.job["scenes"][2]["audio"])
+        self.assertTrue(os.path.exists(os.path.join(self.work, "2.mp3")))
+        # والباقي اتوسّع واتلمس من جديد
+        self.assertIn("تفاصيل", self.job["scenes"][0]["narration"])
+        self.assertFalse(self.job["scenes"][0]["audio"])
+        self.assertFalse(os.path.exists(os.path.join(self.work, "0.mp3")))
+
+    def test_too_many_reverted_scenes_fail_the_build(self):
+        # 3 مشاهد من 6 = 50% > الحد الافتراضي 20%
+        small = {"scenes": self.job["scenes"][:3]}
+        texts = self.texts[:3]
+        self.texts = texts
+        self.job = small
+        def fn(prompt):
+            return {"scenes": [{"i": i, "narration": t + " قال النبي إن الصلاة عماد الدين."}
+                               for i, t in enumerate(texts)]}
+        with self.assertRaises(PermanentError):
+            length.expand(self.job, self.work, 30.0, {}, fn)
+
+
 class ExpandScenesTests(unittest.TestCase):
     def test_rejects_shorter_text(self):
         scenes = ["نص أصلي طويل بما يكفي للحكم"]
