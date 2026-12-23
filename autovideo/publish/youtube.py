@@ -97,9 +97,12 @@ def upload_youtube(job, path, st=None, save_callback=None, build_desc_fn=None,
     headers_fn = headers_fn or (lambda: yt_headers(cfg))
     find_fn = find_fn or find_uploaded
     h = headers_fn()
-    privacy = str(privacy if privacy is not None else cfg.get("privacy", "public")).lower()
+    # الافتراضي unlisted جوه الكود نفسه: تشغيل من غير input ماينفعش ينشر public
+    privacy = str(privacy if privacy is not None
+                  else cfg.get("privacy", "unlisted")).lower()
     if privacy not in ("public", "private", "unlisted"):
-        privacy = "public"
+        print("privacy=%r غير معروف؛ بنستخدم unlisted" % privacy, flush=True)
+        privacy = "unlisted"
     meta = {"snippet": {"title": job["title"][:100],
                         "description": build_desc_fn(job, "yt"),
                         "tags": job.get("tags", [])[:15],
@@ -171,4 +174,3 @@ def upload_youtube(job, path, st=None, save_callback=None, build_desc_fn=None,
     except requests.RequestException as e:
         log_upload_error("youtube", job, None, type(e).__name__, str(e)[:300])
         raise
-
