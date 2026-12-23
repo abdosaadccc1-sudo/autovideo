@@ -7,13 +7,78 @@
 
 الملفات دي في .gitignore، فبنستخدم git add -f.
 """
+import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 
 from autovideo import config
 
 FILES = ("state.json", "history.json", "pace_history.json")
+
+# history.json الكامل بيقعد على الجهاز (وبيبقى في history_full.json بعد الحفظ)،
+# واللي بيتدفع للريبو نسخة مقلّمة: اللي منع التكرار والاستكمال محتاجه بس.
+# الجسم الكامل للمهمة (نص كل مشهد، أوصاف، وسوم، كابشنات) وعشرات المسارات
+# المحلية مش لازمة في الريبو، وبتخلي الملف نص ميجا.
+HISTORY_KEEP = ("id", "date", "topic", "title", "type", "want",
+                "yt", "fb", "tt", "ig", "ig_media_id",
+                "video_id", "fb_video_id", "tiktok_id")
+
+_PATH_RX = re.compile(r"^(?:/|[A-Za-z]:[\\/]|~/)")
+
+
+def trim_history(rows):
+    """[{...}] بحقول المنع والاستكمال بس، من غير أي مسار محلي."""
+    out = []
+    for r in rows if isinstance(rows, list) else []:
+        if not isinstance(r, dict):
+            continue
+        keep = {}
+        for k in HISTORY_KEEP:
+            if k not in r:
+                continue
+            v = r[k]
+            if isinstance(v, str):
+                if _PATH_RX.match(v.strip()):
+                    continue            # مسار محلي: مايتدفعش
+                if len(v) > 300:
+                    v = v[:300]
+            keep[k] = v
+        out.append(keep)
+    return out
+
+
+def trim_history_file(base, log=print):
+    """يقلّم history.json في مكانه، وبيسيب النسخة الكاملة في history_full.json."""
+    path = os.path.join(base, "history.json")
+    if not os.path.exists(path):
+        return 0
+    try:
+        with open(path, encoding="utf-8") as f:
+            rows = json.load(f)
+    except Exception as e:
+        log("STATE COMMIT: history.json مقروش (%r) - هيتدفع زي ما هو" % (e,))
+        return 0
+    trimmed = trim_history(rows)
+    try:
+        shutil.copyfile(path, os.path.join(base, "history_full.json"))
+    except Exception as e:
+        log("STATE COMMIT: مش قدرت أحفظ النسخة الكاملة محليًا (%r)" % (e,))
+    try:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(trimmed, f, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except Exception as e:
+        log("STATE COMMIT: تقليم history.json فشل (%r)" % (e,))
+        return 0
+    log("STATE COMMIT: history %d entry, %d bytes after trimming"
+        % (len(trimmed), os.path.getsize(path)))
+    return len(trimmed)
 
 
 def _git(args, base, check=False):
@@ -68,51 +133,66 @@ def _read_state(base):
         return {}
 
 
-def commit(base=None, log=print, push=True):
-    """يحفظ الملفين في commit ويحاول يرفعه. بيرجع True لو حصل commit.
+def commit(base=None, log=print, push=True, trim=True):
+    """يحفظ الحالة في commit ويحاول يرفعها. بيرجع الحالة كنص.
 
-    مابيرميش في أي حالة: الفشل بيتطبع وبيترجع False.
+    الحالات: no-files، no-change، add-failed، commit-failed، committed،
+    push-failed. مابيرميش في أي حالة - القرار في main.
     """
     base = base or config.BASE
     st = _read_state(base)
     present = [f for f in FILES if os.path.exists(os.path.join(base, f))]
     if not present:
         log("STATE COMMIT: مفيش ملفات حالة تحفظها (%s)" % ", ".join(FILES))
-        return False
+        return "no-files"
+    if trim:
+        trim_history_file(base, log=log)
     ok, out = _git(["add", "-f"] + present, base)
     if not ok:
         log("STATE COMMIT: git add فشل: %s" % out)
-        return False
+        return "add-failed"
     ok, out = _git(["diff", "--cached", "--quiet"], base)
     if ok:
         log("STATE COMMIT: مفيش تغيير في الحالة، مش هعمل commit")
-        return False
+        return "no-change"
     ident = ["-c", "user.name=autovideo-bot", "-c", "user.email=autovideo@users.noreply.github.com"]
     msg = message(st)
     ok, out = _git(ident + ["commit", "-m", msg], base)
     if not ok:
         log("STATE COMMIT: git commit فشل: %s" % out)
-        return False
+        return "commit-failed"
     log("STATE COMMIT: %s" % msg)
     if not push:
-        return True
+        return "committed"
     ok, out = _git(["push"], base)
     if ok:
         log("STATE COMMIT: اترفع")
-        return True
+        return "committed"
     # race: حد تاني رفع في نفس الوقت، أو الشبكة قطعت. بنحاول مرة واحدة بعد rebase
     log("STATE COMMIT: push فشل (%s) - بحاول تاني بعد rebase" % out)
     _git(["pull", "--rebase", "--autostash"], base)
     ok, out = _git(["push"], base)
     if ok:
         log("STATE COMMIT: اترفع من المحاولة التانية")
-    else:
-        log("STATE COMMIT: push فشل تاني (%s) - الحالة مش محفوظة، والتشغيل بيكمل" % out)
-    return True
+        return "committed"
+    log("STATE COMMIT: push فشل تاني (%s) - الحالة اتحفظت محليًا ومش مرفوعة" % out)
+    return "push-failed"
+
+
+FAILED_STATES = ("add-failed", "commit-failed", "push-failed")
 
 
 def main(argv=None):
-    commit()
+    """يرجع 0 لو الحالة اتحفظت وارتفعت، و1 لو ضاعت.
+
+    الحالة الضايعة معناها التشغيل اللي بعده ممكن يعيد نشر فيديو اتنشر خلاص،
+    فمش مسموح إن التشغيل يبان ناجح.
+    """
+    status = commit()
+    if status in FAILED_STATES:
+        print("::error::STATE COMMIT FAILED (%s) - الحالة مش محفوظة في الريبو، "
+              "والتشغيل اللي بعده ممكن يكرر النشر" % status, flush=True)
+        return 1
     return 0
 
 
