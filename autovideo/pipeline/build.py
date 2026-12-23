@@ -176,6 +176,68 @@ def _save(st):
     state.save(st)
 
 
+def _refresh_stale_clips(job, work):
+    """مقطع أقدم من صوته أو أقصر منه = مقطع مش مطابق: لازم يتعاد.
+
+    ده اللي كان بيخلي مشهد يتوسّع بعد ما اتعمل صوته، فيفضل مقطعه القديم
+    (بصوت قديم أو من غير صوت) ويوصل للدمج كده.
+    """
+    fixed = 0
+    for i, sc in enumerate(job.get("scenes") or []):
+        if not sc.get("clip"):
+            continue
+        mp4 = os.path.join(work, "%d.mp4" % i)
+        mp3 = os.path.join(work, "%d.mp3" % i)
+        try:
+            stale = (not os.path.exists(mp4) or not os.path.exists(mp3)
+                     or os.path.getmtime(mp4) < os.path.getmtime(mp3))
+            if not stale:
+                d_clip = media_video.duration_or_zero(mp4)
+                d_mp3 = media_video.duration_or_zero(mp3)
+                stale = d_mp3 > 0 and d_clip + 0.05 < d_mp3
+                if stale:
+                    print("CLIP STALE: scene %d clip %.2fs < audio %.2fs - rebuilding"
+                          % (i + 1, d_clip, d_mp3), flush=True)
+            if stale:
+                if os.path.exists(mp4) and os.path.exists(mp3) and \
+                        os.path.getmtime(mp4) < os.path.getmtime(mp3):
+                    print("CLIP STALE: scene %d clip is older than its audio - rebuilding"
+                          % (i + 1), flush=True)
+                sc["clip"] = False
+                fixed += 1
+        except Exception as e:
+            print("CLIP STALE: scene %d could not be checked (%r) - rebuilding"
+                  % (i + 1, e), flush=True)
+            sc["clip"] = False
+            fixed += 1
+    return fixed
+
+
+def _assert_clips(job, work):
+    """قبل الدمج: كل مقطع فيه صوت وطوله يغطي صوت مشهده.
+
+    الفحص ده كان بيحصل بعد الدمج (٢١٠ ثانية شغل) وبيرمي برسالة عن المشاهد
+    الضايعة؛ هنا بيوقف قبل الدمج وباسم المشهد وسببه.
+    """
+    bad = []
+    for i, sc in enumerate(job.get("scenes") or []):
+        mp4 = os.path.join(work, "%d.mp4" % i)
+        mp3 = os.path.join(work, "%d.mp3" % i)
+        if not os.path.exists(mp4):
+            bad.append("%d (مفيش مقطع)" % (i + 1))
+            continue
+        if not media_video.has_audio(mp4):
+            bad.append("%d (المقطع من غير مسار صوت)" % (i + 1))
+            continue
+        d_clip = media_video.duration_or_zero(mp4)
+        d_mp3 = media_video.duration_or_zero(mp3)
+        if d_mp3 > 0 and d_clip + 0.05 < d_mp3:
+            bad.append("%d (المقطع %.2fs أقصر من صوته %.2fs)" % (i + 1, d_clip, d_mp3))
+    if bad:
+        raise PermanentError("مقاطع مش سليمة قبل الدمج - البناء وقف بدل ما يعمل فيديو "
+                             "من غير تعليق: " + "، ".join(bad))
+
+
 def _finish(st, rc):
     """نهاية تشغيل: نقفل العلامة قبل أي return، عشان الجدولة تعرف إنه خلص."""
     state.end_run(st)
@@ -350,13 +412,20 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         requested = float(job.get("requested_secs") or target or 0)
         measured = length.measured_target(job, work, requested, cfg)
         if job.get("measured_wpm"):
-            pace.record(job["measured_wpm"], cfg=cfg)
+            # بنسجّل إحصاء النص والثواني مع السرعة: المعاملات بتتعلم من التشغيلات دي
+            pace.record(job["measured_wpm"], cfg=cfg,
+                        texts=[str(sc.get("tts") or sc.get("narration") or "")
+                               for sc in job.get("scenes") or []],
+                        secs=length.audio_total(job, work))
         if measured and measured > 0 and abs(measured - float(job.get("target_secs") or 0)) > 0.5:
             job["target_secs"] = measured
             _save(st)
     except Exception as e:
         print("Measured target skipped:", repr(e)[:120], flush=True)
 
+    # مقاطع قديمة بعد إعادة توليد الصوت كانت بتوصل للدمج من غير تعليق
+    if _refresh_stale_clips(job, work):
+        _save(st)
     scenes.parallel_phase(
         job, "clip",
         lambda i: media_video.make_clip(i, work, cfg,
@@ -376,6 +445,7 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         raise RuntimeError("scenes incomplete: " + ",".join(missing))
 
     if not job.get("final") or not os.path.isfile(final):
+        _assert_clips(job, work)
         t0 = scenes.stage("concat")
         media_video.concat(job, work, cfg, image_fn=providers.get("image"))
         media_video.check_video(final, job, work)
