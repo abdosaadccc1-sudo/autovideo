@@ -6,6 +6,7 @@
 import os
 
 from autovideo import config
+from autovideo.media import depiction
 from autovideo.media import cf_image, commons_pick, images, stock_pick
 
 
@@ -30,7 +31,7 @@ def cf_generate(cfg=None, vw=None, vh=None, ref_path=None):
 
 def build(cfg=None, work=None, scenes=None, style=None, ref_path=None, with_stock=None,
           with_commons=None, topic_en="", asset_callback=None, use_stock=True,
-          use_commons=True, used_stock=None):
+          use_commons=True, used_stock=None, topic=""):
     """dict المزودين اللي بيتوصل لـ images.make_image و build.py.
 
     with_stock / with_commons: دوال جاهزة (query, out_path) -> bool، وبتحل
@@ -42,12 +43,9 @@ def build(cfg=None, work=None, scenes=None, style=None, ref_path=None, with_stoc
     model = cfg.get("gemini_model", "gemini-3.6-flash")
     out = {"cf_image": cf_generate(cfg, ref_path=ref_path)}
     # مرساة الموضوع لكل برومبت صورة: تمنع الانحراف لمنطقة/مناخ تاني
-    anchor = ""
-    if str(topic_en or "").strip():
-        # قاعدة الثلج انتقلت للقواعد الثابتة لكل مشهد (images.prompt_for)،
-        # عشان ما يبقاش في استثناء بيسمح بالثلج من غير ما نقصد
-        anchor = ("%s. Same region and the same climate and season as the narration"
-                  % str(topic_en).strip())
+    # المرساة: اسم الموضوع لو ما فيهوش نبي/صحابي، وإلا مرساة محايدة بلا أسماء.
+    # كل صورة في الفيديو كانت بتحمل اسم النبي ﷺ في أول البرومبت (تشغيل #37).
+    anchor = depiction.safe_anchor(topic, topic_en, scenes, cfg)
     out["anchor"] = anchor
     # قايمة معرفات المقاطع المستخدمة: عايشة على المهمة في state.json
     out["used_stock"] = used_stock if isinstance(used_stock, list) else []
