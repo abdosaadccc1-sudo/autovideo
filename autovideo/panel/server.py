@@ -81,7 +81,12 @@ def _net_measure():
 
 
 def _platforms(new=None):
-    """قراءة/كتابة مفاتيح المنصات في config.json (نفس أسماء القديم)."""
+    """منصات الإذكار: قراءة/كتابة في config.json بالأسماء القديمة.
+
+    ده مش إعداد الفيديو: الفيديو بيقرا custom_settings.json (upload_yt...) عن
+    طريق panel/jobs.py build_cfg، والإذكار والاقتباسات بيقروا config.json
+    (upload_youtube...). عشان كده الكتابة هنا في config.json مقصودة.
+    """
     path = os.path.join(config.BASE, "config.json")
     c = _read_json(path, {})
     if new:
