@@ -100,6 +100,11 @@ def _ayah_text(s, a, opener=None):
 def ai_choose(cands, cfg=None, http=requests, opener=None, log=print):
     """Gemini بيختار رقم من المرشحين بس. لو مردش: أول مرشح (وهو أصلا عشوائي)."""
     cfg = config.CFG if cfg is None else cfg
+    key = config.gemini_key(cfg)
+    if not key:
+        # مفتاح ناقص مش "مردش": لازم يبان باسمه بدل ما يتحول لاختيار عشوائي
+        raise RuntimeError("gemini_key مش موجود في config.json - "
+                           "اختيار الآية محتاج مفتاح Gemini")
     try:
         items = []
         for i, (s, a) in enumerate(cands):
@@ -107,8 +112,8 @@ def ai_choose(cands, cfg=None, http=requests, opener=None, log=print):
         prompt = AI_PROMPT % "\n".join(items)
         r = http.post(
             "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent"
-            % cfg.get("gemini_model", "gemini-3.6-flash"),
-            headers={"x-goog-api-key": cfg["gemini_key"]},
+            % config.gemini_model(cfg),
+            headers={"x-goog-api-key": key},
             json={"contents": [{"parts": [{"text": prompt}]}],
                   "generationConfig": {"responseMimeType": "application/json"}},
             timeout=60)
@@ -117,8 +122,11 @@ def ai_choose(cands, cfg=None, http=requests, opener=None, log=print):
         if 1 <= n <= len(cands):
             log("اختيار الذكاء الاصطناعي: %d من %d" % (n, len(cands)))
             return cands[n - 1]
+    except KeyError as e:
+        # مفتاح أو حقل ناقص في الاستجابة: بنسمّي المفتاح والاستثناء
+        log("Gemini مردش: KeyError على %s (%r) - اختيار عشوائي" % (e, e))
     except Exception as e:
-        log("Gemini مردش، اختيار عشوائي (%s)" % type(e).__name__)
+        log("Gemini مردش: %s: %s - اختيار عشوائي" % (type(e).__name__, str(e)[:200]))
     return cands[0]
 
 

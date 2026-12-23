@@ -96,6 +96,24 @@ def page_id(cfg=None):
     return _first(CFG if cfg is None else cfg, PAGE_ID_KEYS)
 
 
+GEMINI_KEYS = ("gemini_key", "gemini_api_key", "google_api_key")
+PIXABAY_KEYS = ("pixabay_key", "pixabay_api_key")
+
+
+def gemini_key(cfg=None):
+    """مفتاح Gemini، بأي اسم من الأسماء اللي اتكتبت في الإعدادات."""
+    return _first(CFG if cfg is None else cfg, GEMINI_KEYS) or ""
+
+
+def pixabay_key(cfg=None):
+    """مفتاح Pixabay، بنفس فكرة المفاتيح اللي ليها أكتر من اسم."""
+    return _first(CFG if cfg is None else cfg, PIXABAY_KEYS) or ""
+
+
+def gemini_model(cfg=None, default="gemini-3.6-flash"):
+    return str((CFG if cfg is None else cfg).get("gemini_model") or default).strip() or default
+
+
 def adhkar_dir(cfg=None):
     """مجلد فيديوهات الأذكار.
 

@@ -37,13 +37,13 @@ def _clean(hit):
 
 def _vision(cfg, thumb_url, http=requests):
     """True/False من Gemini، أو None لو مقدرش يتحقق."""
-    key = cfg.get("gemini_key")
+    key = config.gemini_key(cfg)
     if not key or not thumb_url:
         return None
     try:
         img = http.get(thumb_url, headers=UA, timeout=30).content
         r = http.post("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent"
-                      % cfg.get("gemini_model", "gemini-3.6-flash"),
+                      % config.gemini_model(cfg),
                       headers={"x-goog-api-key": key}, timeout=60,
                       json={"contents": [{"parts": [{"text": VISION_PROMPT}, {"inline_data": {
                           "mime_type": "image/jpeg", "data": base64.b64encode(img).decode()}}]}],
@@ -74,9 +74,9 @@ def _candidates(key, kind, query, http=requests):
 def pick(cfg, count, work, log=print, asset_callback=None, http=requests, used_path=None,
          vision_fn=None):
     """قايمة [(مسار, 'video'|'photo')] بالتبادل بين فيديو وصورة."""
-    key = cfg.get("pixabay_key")
+    key = config.pixabay_key(cfg)
     if not key:
-        raise SystemExit("مفتاح Pixabay غير مضبوط في config.json")
+        raise SystemExit("مفتاح Pixabay (pixabay_key) مش موجود في config.json")
     used_file = used_path or USED_FILE
     vision_fn = vision_fn or (lambda c, t: _vision(c, t, http))
     try:
@@ -87,15 +87,19 @@ def pick(cfg, count, work, log=print, asset_callback=None, http=requests, used_p
 
     queries = random.sample(QUERIES, len(QUERIES))
     out = []
+    tried = seen = rejected = 0
     for i in range(count * 3):
         if len(out) >= count:
             break
         kind = "video" if len(out) % 2 == 0 else "photo"
+        tried += 1
         found = list(_candidates(key, kind, queries[i % len(queries)], http))
+        seen += len(found)
         random.shuffle(found)
         found.sort(key=lambda c: c[1] in used)   # الجديد الأول
         for hit, uid, url, thumb in found[:8]:
             if not _clean(hit) or any(uid in p for p, _ in out) or vision_fn(cfg, thumb) is False:
+                rejected += 1
                 continue
             path = os.path.join(work, "bg_%s.%s" % (uid, "mp4" if kind == "video" else "jpg"))
             try:
@@ -137,7 +141,10 @@ def pick(cfg, count, work, log=print, asset_callback=None, http=requests, used_p
             break
 
     if not out:
-        raise SystemExit("ملقتش خلفيات طبيعية (راجع النت ومفتاح Pixabay)")
+        # السبب الحقيقي مش المفتاح (المفتاح اتأكد فوق): نت أو حد أو كلهم مرفوضين
+        raise SystemExit("ملقتش خلفيات طبيعية: جربت %d استعلام، %d نتيجة، "
+                         "والمرشحين المرفوضين %d (راجع النت أو حد Pixabay)"
+                         % (tried, seen, rejected))
     with open(used_file, "w") as f:
         json.dump(used[-400:], f)
     return out
