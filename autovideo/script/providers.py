@@ -9,6 +9,7 @@
 import json
 import os
 import re
+import threading
 import time
 
 import requests
@@ -25,25 +26,40 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 #           وعيلة تانية خالص، فالمراجعة رأي تاني فعلاً مش نفس الموديل.
 #   style:  Nemotron 3.5 Lightning — أسرع وأرخص في الطلبات، والمرحلة دي أكتر
 #           مرحلة بتنادي (مشهد مشهد) وأقلها تفكيرًا.
+# فحص حي بمفتاح البايبلاين (24 ديسمبر 2026، بروبت عربي قصير لكل موديل):
+#   gemma-4-31b-it     429 (0.1s)      gemma-4-26b-a4b-it 429 (0.1s)
+#   glm-5.3            429 Retry-After 5s
+#   intellect-4        429 Retry-After 1s
+#   nemotron-3-ultra   404 (مش موجود في الخطة المجانية)
+#   nemotron-3.5-super-vl   رد 200 في 0.9s
+#   nemotron-3.5-lightning  رد 200 في 1.0s
+# يعني: عيلة gemma وglm وintellect واقعة دلوقتي، واللي بيرد فعلاً هو النيموترون.
+# فالسلسلة بتبدأ باللي بيرد، والباقي بيتحط ورا كاحتياطي لو رجع تاني.
 ROLE_DEFAULTS = {
     "script": "google/gemma-4-31b-it:free",
-    # GLM 5.3 free: عيلة مختلفة عن الكاتب، JSON schema، 95.6% استقرار و31 tok/s.
-    # ملاحظة مهمة: النسخة المجانية بتاعت z-ai/glm-5.3 مكتوب على صفحتها إنها
-    # بتخرج من الخطة المجانية 7 يناير 2027. لو خرجت، النداء بيرجع 404 والدوران
-    # بيمشي على البديل اللي بعده في السلسلة، لكن لازم حد يختار بديل دائم قبلها.
-    "review": "z-ai/glm-5.3:free",
-    # Gemma 4 26B A4B: بيدعم JSON mode (lightning مابيدعموش خالص)، وأسرع من
-    # 31B (41 مقابل 33 tok/s) وبنفس عيلة العربية.
-    "style": "google/gemma-4-26b-a4b-it:free",
+    # المراجعة على nemotron-3.5-super-vl: أكبر موديل بيرد فعلاً، وبيدعم JSON
+    # mode، وهو نفسه اللي رد في تشغيل 66 و67 لما glm وقع.
+    "review": "nvidia/nemotron-3.5-super-vl:free",
+    # التنقيح على نفس الموديل: بيدعم JSON mode (lightning مابيدعموش)، ورد فعلاً.
+    "style": "nvidia/nemotron-3.5-super-vl:free",
 }
 
 # سلسلة كل دور، بالترتيب: لو موديل الدور زحم أو اتشال، اللي بعده على طول.
+# ملاحظة على script: الكاتب على Gemini أصلاً، وسلسلة OpenRouter دي بتشتغل بس لو
+# كوتة Gemini خلصت. موديلها الأول gemma-4-31b-it سايبه زي ما هو لأن المراجع لازم
+# يفضل عيلة تانية غير الكاتب (وده مثبت في الاختبارات)، وهو بيقع في 0.1s فالدوران
+# بيوصل للنيموترون على طول.
 ROLE_FALLBACKS = {
-    "script": ("google/gemma-4-26b-a4b-it:free", "z-ai/glm-5.3:free"),
-    "review": ("nvidia/nemotron-3.5-super-vl:free",
-               "nvidia/nemotron-3-ultra-550b-a55b:free"),
-    "style": ("prime-intellect/intellect-4:free",
-              "nvidia/nemotron-3.5-lightning:free"),
+    "script": ("nvidia/nemotron-3.5-super-vl:free",
+               "nvidia/nemotron-3.5-lightning:free",
+               "google/gemma-4-26b-a4b-it:free",
+               "z-ai/glm-5.3:free"),
+    "review": ("nvidia/nemotron-3.5-lightning:free",
+               "z-ai/glm-5.3:free",
+               "prime-intellect/intellect-4:free"),
+    "style": ("nvidia/nemotron-3.5-lightning:free",
+              "google/gemma-4-26b-a4b-it:free",
+              "prime-intellect/intellect-4:free"),
 }
 
 # مين يبدأ لكل دور: الكتابة Gemini الأول (جودة النثر العربي هي صوت القناة)،
@@ -177,6 +193,32 @@ def _message_text(payload):
     return content
 
 
+def _post_within(http, url, headers, body, budget):
+    """نداء HTTP بسقف على الساعة، مش على السوكيت.
+
+    مهلة requests بتتحسب بين البايتات: مزوّد بيقطّر الرد بيفضل يفتح السوكيت
+    ويعدّي الميزانية من غير ما يرمي Timeout. فبندي النداء لثريد ونستناه
+    بالساعة: عدّى الميزانية = فشل، والثريد البطيء بيتساب لوحده (daemon).
+    """
+    box = {}
+
+    def _run():
+        try:
+            box["r"] = http.post(url, headers=headers, json=body, timeout=budget)
+        except BaseException as e:      # يتنقل للخيط اللي مستني
+            box["e"] = e
+
+    worker = threading.Thread(target=_run, daemon=True)
+    worker.start()
+    worker.join(budget)
+    if worker.is_alive():
+        raise OpenRouterTimeout(
+            "OpenRouter timed out after %ds" % int(OPENROUTER_BUDGET))
+    if "e" in box:
+        raise box["e"]
+    return box["r"]
+
+
 def openrouter(prompt, cfg=None, http=requests, sleep_fn=None, log=print,
                role=None, deadline=None):
     """نداء OpenRouter (متوافق مع OpenAI) بيرجع JSON.
@@ -187,6 +229,11 @@ def openrouter(prompt, cfg=None, http=requests, sleep_fn=None, log=print,
     """
     cfg = config.CFG if cfg is None else cfg
     sleep_fn = sleep_fn or time.sleep
+    # الميزانية هنا، في المكان اللي كل نداء بيعدي عليه: أي مرحلة بتنادي
+    # openrouter من غير ما تعدّي deadline بتاخد 25 ثانية برضه، فمفيش مرحلة
+    # بتنسى الميزانية وتقعد دقايق على رد.
+    if deadline is None:
+        deadline = time.monotonic() + OPENROUTER_BUDGET
     key = openrouter_key(cfg)
     if not key:
         raise PermanentError("مفتاح OpenRouter غير موجود")
@@ -204,16 +251,13 @@ def openrouter(prompt, cfg=None, http=requests, sleep_fn=None, log=print,
                     "messages": [{"role": "user", "content": prompt}]}
             if json_mode:
                 body["response_format"] = {"type": "json_object"}
-            timeout = OPENROUTER_TIMEOUT
-            if deadline is not None:
-                left = deadline - time.monotonic()
-                if left <= 0:
-                    raise OpenRouterTimeout(
-                        "OpenRouter timed out after %ds" % int(OPENROUTER_BUDGET))
-                timeout = min(OPENROUTER_TIMEOUT, left)
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise OpenRouterTimeout(
+                    "OpenRouter timed out after %ds" % int(OPENROUTER_BUDGET))
+            timeout = min(OPENROUTER_TIMEOUT, left)
             try:
-                r = http.post(OPENROUTER_URL, headers=headers, json=body,
-                              timeout=timeout)
+                r = _post_within(http, OPENROUTER_URL, headers, body, timeout)
                 status = getattr(r, "status_code", None)
                 text = str(getattr(r, "text", "") or "")
                 if status == 429:

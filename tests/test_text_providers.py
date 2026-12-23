@@ -12,6 +12,7 @@ import contextlib
 import io
 import json
 import os
+import time
 import unittest
 from unittest import mock
 
@@ -260,26 +261,30 @@ class RoleTests(Base):
     def test_each_role_has_its_own_fallback_chain_in_order(self):
         self.assertEqual(providers.openrouter_models({}, "script"),
                          ["google/gemma-4-31b-it:free",
+                          "nvidia/nemotron-3.5-super-vl:free",
+                          "nvidia/nemotron-3.5-lightning:free",
                           "google/gemma-4-26b-a4b-it:free",
                           "z-ai/glm-5.3:free"])
         self.assertEqual(providers.openrouter_models({}, "review"),
-                         ["z-ai/glm-5.3:free",
-                          "nvidia/nemotron-3.5-super-vl:free",
-                          "nvidia/nemotron-3-ultra-550b-a55b:free"])
+                         ["nvidia/nemotron-3.5-super-vl:free",
+                          "nvidia/nemotron-3.5-lightning:free",
+                          "z-ai/glm-5.3:free",
+                          "prime-intellect/intellect-4:free"])
         self.assertEqual(providers.openrouter_models({}, "style"),
-                         ["google/gemma-4-26b-a4b-it:free",
-                          "prime-intellect/intellect-4:free",
-                          "nvidia/nemotron-3.5-lightning:free"])
+                         ["nvidia/nemotron-3.5-super-vl:free",
+                          "nvidia/nemotron-3.5-lightning:free",
+                          "google/gemma-4-26b-a4b-it:free",
+                          "prime-intellect/intellect-4:free"])
 
     def test_a_role_fallback_chain_can_be_set_by_name(self):
         cfg = {"review_fallbacks": ["a/one:free"]}
         self.assertEqual(providers.openrouter_models(cfg, "review"),
-                         ["z-ai/glm-5.3:free", "a/one:free"])
+                         ["nvidia/nemotron-3.5-super-vl:free", "a/one:free"])
 
     def test_the_global_fallback_list_still_wins(self):
         cfg = {"openrouter_fallbacks": ["g/one:free"]}
         self.assertEqual(providers.openrouter_models(cfg, "review"),
-                         ["z-ai/glm-5.3:free", "g/one:free"])
+                         ["nvidia/nemotron-3.5-super-vl:free", "g/one:free"])
 
     def test_every_chain_rotates_to_its_second_model(self):
         http = Routed(gemini=[Resp(429, text="quota")],
@@ -287,7 +292,7 @@ class RoleTests(Base):
         result, _out = self._run(http, lambda: writer.for_role("review")("prompt"))
         self.assertEqual(result["topic"], "موضوع")
         self.assertEqual(http.bodies("openrouter")[1]["model"],
-                         "nvidia/nemotron-3.5-super-vl:free")
+                         "nvidia/nemotron-3.5-lightning:free")
 
     def test_a_quota_on_a_role_model_rotates_inside_the_role(self):
         http = Routed(gemini=[Resp(429, text="quota")],
@@ -458,6 +463,47 @@ class BudgetTests(Base):
             used, limit = providers.free_budget(NO_KEY, http)
         self.assertEqual((used, limit), (None, None))
         self.assertEqual(http.calls, [])
+
+
+class CallBudgetTests(unittest.TestCase):
+    """الميزانية في المكان اللي كل نداء بيعدي عليه، مش عند المتصل.
+
+    طول الليل النداء اللي بيسيب السوكيت مفتوح ويقطّر الرد عدّى الميزانية من
+    غير ما يرمي Timeout، والمرحلة قعدت دقايق. فالسقف بقى على الساعة.
+    """
+
+    def setUp(self):
+        writer.reset_stats()
+        errors.reset_quota()
+        self.addCleanup(errors.reset_quota)
+
+    class Slow:
+        """مزوّد بيرد بعد ثانيتين، وبيتسجل إنه اتنداء."""
+
+        def __init__(self):
+            self.calls = []
+
+        def post(self, url, **kw):
+            self.calls.append(kw)
+            time.sleep(2.0)
+            return or_ok()
+
+    def test_a_call_that_forgot_the_deadline_still_gets_the_budget(self):
+        http = self.Slow()
+        with mock.patch.object(providers, "OPENROUTER_BUDGET", 0.3):
+            t0 = time.monotonic()
+            with self.assertRaises(providers.OpenRouterTimeout):
+                providers.openrouter("prompt", CFG, http, lambda s: None,
+                                     log=lambda *a, **k: None, role="style")
+            elapsed = time.monotonic() - t0
+        self.assertLess(elapsed, 1.5)
+        self.assertEqual(len(http.calls), 1)
+
+    def test_a_fast_answer_without_a_deadline_is_untouched(self):
+        http = Routed(openrouter=[or_ok()])
+        result = providers.openrouter("prompt", CFG, http, lambda s: None,
+                                      log=lambda *a, **k: None, role="style")
+        self.assertEqual(result["topic"], "موضوع")
 
 
 class CiConfigTests(unittest.TestCase):
