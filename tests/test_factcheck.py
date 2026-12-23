@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 """script/factcheck.py: الشكل المطلوب، ورفض الردود الغلط، وتسجيل المراجع."""
+import contextlib
+import io
+import json
 import unittest
 
 import helpers  # noqa: F401
@@ -107,18 +110,119 @@ class ShrinkGuardTests(unittest.TestCase):
 
 
 class FactCheck2Tests(unittest.TestCase):
-    def test_shrunk_text_stops_the_build(self):
+    def test_flagged_removals_that_shrink_too_much_stop_the_build(self):
+        # المشاهد اللي فيها إزالة معلنة بتاخد النص الجديد، والنقص الكبير بيوقف البناء
         def gem(p):
-            return {"scenes": [{"narration": "أ"}, {"narration": "ب"}]}
+            return {"scenes": [{"narration": "أ"}, {"narration": "ب"}],
+                    "claims": [{"claim": "معلومة", "confidence": "low",
+                                "action": "removed", "scene": 0},
+                               {"claim": "معلومة تانية", "confidence": "low",
+                                "action": "removed", "scene": 1}]}
         with self.assertRaises(PermanentError):
             factcheck.fact_check(data(), gem, cfg={"wiki_check": False})
 
-    def test_shrunk_text_is_tolerated_when_not_strict(self):
+    def test_unflagged_shrink_keeps_the_original_text(self):
+        # مفيش إزالة معلنة = إعادة صياغة أقصر، بنرجّع النص الأصلي
         def gem(p):
             return {"scenes": [{"narration": "أ"}, {"narration": "ب"}]}
-        out = factcheck.fact_check(data(), gem,
-                                   cfg={"wiki_check": False, "fact_check_strict": False})
-        self.assertEqual(out["scenes"][0]["narration"], "أ")
+        out = factcheck.fact_check(data(), gem, cfg={"wiki_check": False})
+        self.assertEqual([x["narration"] for x in out["scenes"]],
+                         ["مشهد أول عن الأهرامات", "مشهد تاني عن الأهرامات"])
+        self.assertEqual(out["fact_check_shrink"], 0.0)
+
+
+class KeepRemovedOnlyTests(unittest.TestCase):
+    """التدقيق بيغيّر مشهد بس لما يشيل منه حاجة فعلًا، مش لما يعيد صياغته."""
+
+    def _data(self):
+        return {"topic": "الأهرامات (Egyptian pyramids)", "title": "عنوان",
+                "description": "وصف",
+                "scenes": [{"narration": " ".join(["كلمة"] * 10)},
+                           {"narration": " ".join(["سطر"] * 10)}]}
+
+    def _gem(self, v2_scenes, claims):
+        def gem(p):
+            if "مدقق حقائق صارم" in p:
+                return {"scenes": json.loads(json.dumps(self._data()["scenes"])),
+                        "changes": []}
+            if "مراجع حقائق متشكك" in p:
+                return {"scenes": v2_scenes, "claims": claims}
+            return {}
+        return gem
+
+    def _run(self, v2_scenes, claims):
+        d = self._data()
+        orig = [x["narration"] for x in d["scenes"]]
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            out = factcheck.fact_check(d, self._gem(v2_scenes, claims),
+                                       cfg={"wiki_check": False})
+        return out, orig, buf.getvalue()
+
+    def test_scene_with_no_claims_is_kept_verbatim(self):
+        out, orig, _ = self._run([{"narration": " ".join(["كلمة"] * 5)},
+                                  {"narration": " ".join(["سطر"] * 5)}], [])
+        self.assertEqual([x["narration"] for x in out["scenes"]], orig)
+        self.assertEqual(out["fact_check_shrink"], 0.0)
+
+    def test_scene_with_a_removed_claim_takes_the_rewrite(self):
+        short = " ".join(["كلمة"] * 7)
+        out, orig, _ = self._run(
+            [{"narration": short}, {"narration": " ".join(["سطر"] * 4)}],
+            [{"claim": "معلومة مش مؤكدة", "confidence": "low",
+              "action": "removed", "scene": 0}])
+        self.assertEqual(out["scenes"][0]["narration"], short)
+        self.assertEqual(out["scenes"][1]["narration"], orig[1])
+
+    def test_longer_rewrite_with_no_claims_is_kept_as_written(self):
+        out, orig, _ = self._run([{"narration": " ".join(["كلمة"] * 20)},
+                                  {"narration": " ".join(["سطر"] * 20)}], [])
+        self.assertEqual([x["narration"] for x in out["scenes"]], orig)
+
+    def test_softened_claim_keeps_the_rewrite(self):
+        # تعميم معلومة (softened) تعديل حقيقي، فالنص الجديد بيكمل
+        short = " ".join(["كلمة"] * 8)
+        out, _, _ = self._run(
+            [{"narration": short}, {"narration": " ".join(["سطر"] * 4)}],
+            [{"claim": "رقم غير مؤكد", "confidence": "medium",
+              "action": "softened", "scene": 0}])
+        self.assertEqual(out["scenes"][0]["narration"], short)
+
+    def test_reworded_change_is_kept_as_written(self):
+        # kind=reworded معناه صياغة بس، فالنص الأصلي هو اللي يفضل
+        d = self._data()
+        orig = [x["narration"] for x in d["scenes"]]
+
+        def gem(p):
+            if "مدقق حقائق صارم" in p:
+                return {"scenes": [{"narration": " ".join(["كلمة"] * 4)},
+                                   {"narration": " ".join(["سطر"] * 10)}],
+                        "changes": [{"scene": 0, "note": "إعادة صياغة",
+                                     "kind": "reworded"}]}
+            if "مراجع حقائق متشكك" in p:
+                return {"scenes": [{"narration": " ".join(["كلمة"] * 4)},
+                                   {"narration": " ".join(["سطر"] * 10)}], "claims": []}
+            return {}
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            out = factcheck.fact_check(d, gem, cfg={"wiki_check": False})
+        self.assertEqual([x["narration"] for x in out["scenes"]], orig)
+
+    def test_log_lines_report_both_cases(self):
+        _, _, text = self._run(
+            [{"narration": " ".join(["كلمة"] * 7)}, {"narration": " ".join(["سطر"] * 4)}],
+            [{"claim": "معلومة مش مؤكدة", "confidence": "low",
+              "action": "removed", "scene": 0}])
+        self.assertIn("FACTCHECK scene 1: rewritten, shorter by 3 words, 1 claim removed", text)
+        self.assertIn("FACTCHECK scene 2: kept as written", text)
+
+    def test_totals_still_add_up(self):
+        out, _, text = self._run(
+            [{"narration": " ".join(["كلمة"] * 7)}, {"narration": " ".join(["سطر"] * 10)}],
+            [{"claim": "معلومة مش مؤكدة", "confidence": "low",
+              "action": "removed", "scene": 0}])
+        self.assertAlmostEqual(out["fact_check_shrink"], 0.15, places=2)
+        self.assertIn("Fact-check: text shrank 15% (20 -> 17 words)", text)
 
     def test_sources_are_recorded_from_wikipedia(self):
         class Http:
