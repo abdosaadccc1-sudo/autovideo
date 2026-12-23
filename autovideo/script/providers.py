@@ -45,7 +45,15 @@ DEFAULT_OPENROUTER_MODEL = ROLE_DEFAULTS["script"]
 # بديل واحد لكل الأدوار لو موديل الدور خلصت كوتته أو اتشال.
 DEFAULT_OPENROUTER_FALLBACKS = ("z-ai/glm-5.3:free",)
 
-OPENROUTER_TIMEOUT = 120
+OPENROUTER_TIMEOUT = 30      # سقف صلب للنداء الواحد؛ الميزانية تحت هي اللي بتحكم
+# ميزانية نداء OpenRouter الواحد: الموديلات المجانية بتقعد دقايق على الطلب،
+# والمهمة كلها بتستنى. النداء اللي عدّى 25 ثانية بنعتبره فشل، الدور يتعلّم
+# إنه واقع، وGemini يغطي باقي التشغيل.
+OPENROUTER_BUDGET = 25.0
+
+
+class OpenRouterTimeout(Exception):
+    """نداء OpenRouter عدّى الميزانية: فشل الدور، مش عيب في المحتوى."""
 # نفس مهل Gemini: ٣ ثم ٨ ثم ٢٠ ثانية، يعني ٤ محاولات للموديل الواحد
 RETRY_DELAYS = (3, 8, 20)
 
@@ -153,7 +161,7 @@ def _message_text(payload):
 
 
 def openrouter(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print,
-               role=None):
+               role=None, deadline=None):
     """نداء OpenRouter (متوافق مع OpenAI) بيرجع JSON.
 
     نفس سياسة Gemini: 429 على كل الموديلات = QuotaStop، 400/401/403 =
@@ -178,9 +186,16 @@ def openrouter(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print,
                     "messages": [{"role": "user", "content": prompt}]}
             if json_mode:
                 body["response_format"] = {"type": "json_object"}
+            timeout = OPENROUTER_TIMEOUT
+            if deadline is not None:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    raise OpenRouterTimeout(
+                        "OpenRouter timed out after %ds" % int(OPENROUTER_BUDGET))
+                timeout = min(OPENROUTER_TIMEOUT, left)
             try:
                 r = http.post(OPENROUTER_URL, headers=headers, json=body,
-                              timeout=OPENROUTER_TIMEOUT)
+                              timeout=timeout)
                 status = getattr(r, "status_code", None)
                 text = str(getattr(r, "text", "") or "")
                 if status == 429:
@@ -203,8 +218,11 @@ def openrouter(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print,
                     log("OpenRouter answered from model %s (after %s)"
                         % (model, ", ".join(quota + missing)), flush=True)
                 return result
-            except (QuotaStop, PermanentError):
+            except (QuotaStop, PermanentError, OpenRouterTimeout):
                 raise
+            except requests.Timeout:
+                raise OpenRouterTimeout(
+                    "OpenRouter timed out after %ds" % int(OPENROUTER_BUDGET))
             except _ModelMissing as e:
                 last_error = e
                 missing.append(model)
@@ -269,7 +287,7 @@ def text(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print, role=N
 
     def _openrouter():
         return openrouter(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn, log=log,
-                          role=role)
+                          role=role, deadline=time.monotonic() + OPENROUTER_BUDGET)
 
     def _answered(provider):
         log("TEXT: %s answered (%s)%s"
@@ -280,6 +298,13 @@ def text(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print, role=N
     if key and role and role not in _DOWN and role_provider(role, cfg) == "openrouter":
         try:
             result = _openrouter()
+        except OpenRouterTimeout:
+            _mark_down(role)
+            log("TEXT: openrouter timed out after %ds%s - falling back to gemini"
+                % (int(OPENROUTER_BUDGET), where), flush=True)
+            result = _gemini()
+            _answered("gemini")
+            return result
         except Exception as e:
             _mark_down(role, permanent=isinstance(e, PermanentError))
             log("TEXT: openrouter failed (%s: %s)%s - falling back to gemini"
