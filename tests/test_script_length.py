@@ -158,16 +158,18 @@ class NarrationRuleTests(unittest.TestCase):
         self.assertIn("لا تختلق حديثا", prompts[0])
         self.assertIn("اذكر مصدره", prompts[0])
 
-    def test_empty_expansion_logs_the_reason_and_retries_once(self):
+    def test_empty_expansion_logs_the_reason_and_stops(self):
+        # باس واحد بس: أي باس بيرجع من غير تغيير بيوقف التوسيع، لأن الإعادة
+        # التانية نداء موديل كامل تاني بنفس النتيجة تقريبًا.
         logs = []
         calls = []
         writer.expand_script(script(), 100, 2,
                              gemini_fn=lambda p: calls.append(p) or {"scenes": []},
                              cfg={}, log=logs.append)
-        self.assertEqual(len(calls), 2, "محاولة + إعادة واحدة")
+        self.assertEqual(len(calls), 1, "باس واحد من غير إعادة")
         self.assertTrue(any("model returned 0 scene(s)" in m for m in logs), logs)
-        self.assertTrue(any("retrying once" in m for m in logs), logs)
-        self.assertTrue(any("gave up after 2 tries" in m for m in logs), logs)
+        self.assertTrue(any("changed nothing - stopping" in m for m in logs), logs)
+        self.assertTrue(any("gave up after 1 tries" in m for m in logs), logs)
 
     def test_model_error_is_logged_and_retried(self):
         logs = []
@@ -305,7 +307,8 @@ class UnchangedBatchTests(unittest.TestCase):
     def setUp(self):
         writer.reset_stats()
 
-    def test_unchanged_batch_is_retried_as_a_failure(self):
+    def test_unchanged_batch_counts_as_a_failure_and_stops(self):
+        # رد بنفس النص بيتحسب فشل نداء، والتوسيع بيوقف عليه بدل ما يجرب تاني
         d = script(words_each=5, n=3)
         same = {"scenes": [{"i": i, "narration": d["scenes"][i]["narration"]}
                            for i in range(3)]}
@@ -314,15 +317,16 @@ class UnchangedBatchTests(unittest.TestCase):
 
         def gem(p):
             calls.append(1)
-            return same if len(calls) == 1 else longer(40, 3)
+            return same
 
         ok = writer.expand_script(d, 300, 3, gemini_fn=gem, cfg={}, log=logs.append)
-        self.assertTrue(ok)
-        self.assertEqual(len(calls), 2)
+        self.assertFalse(ok)
+        self.assertEqual(len(calls), 1)
         self.assertTrue(any("returned the input unchanged" in m for m in logs))
+        self.assertTrue(any("treating as provider failure - stopping" in m for m in logs))
         self.assertFalse(any("rejected 3" in m for m in logs))
         self.assertEqual(writer.call_stats()["fails"], 1)
-        self.assertEqual(len(d["scenes"][0]["narration"].split()), 40)
+        self.assertEqual(len(d["scenes"][0]["narration"].split()), 5)
 
 
 class YieldSummaryTests(unittest.TestCase):
