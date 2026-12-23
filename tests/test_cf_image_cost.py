@@ -51,7 +51,7 @@ class CostTests(unittest.TestCase):
 
         def fake_post(url, headers=None, files=None, timeout=None, json=None):
             token = str((headers or {}).get("Authorization", "")).replace("Bearer ", "")
-            calls.append({"token": token, "url": url, "files": files})
+            calls.append({"token": token, "url": url, "files": files, "json": json})
             return responses(token)
 
         path = os.path.join(self.work, "0.jpg")
@@ -74,10 +74,12 @@ class CostTests(unittest.TestCase):
         cfg = {"cf_token": "t1", "cf_account": "a1"}
         ok, path, calls = self._run(lambda t: _Resp(200, _jpeg(), "image/jpeg"), cfg)
         self.assertTrue(ok, self.logs)
-        fields = calls[0]["files"]
-        self.assertEqual(fields["width"][1], "512")
-        self.assertEqual(fields["height"][1], "512")
-        self.assertEqual(fields["steps"][1], "4")
+        # الموديل بياخد JSON: prompt وsteps بس، والمقاس بيتعمل بعد كده بالتكبير
+        body = calls[0]["json"]
+        self.assertIsNone(calls[0]["files"], "multipart مش المفروض يتبعت من غير صورة مرجعية")
+        self.assertEqual(body["steps"], 4)
+        self.assertNotIn("width", body)
+        self.assertNotIn("height", body)
 
     def test_the_upscale_produces_the_video_frame_size(self):
         cfg = {"cf_token": "t1", "cf_account": "a1"}
