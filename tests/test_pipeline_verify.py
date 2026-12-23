@@ -118,6 +118,37 @@ class VerifyRealVideoTests(unittest.TestCase):
         out = self._run(cfg=cfg)
         self.assertIn("disabled by config", out)
 
+    def test_a_faint_watermark_still_passes(self):
+        faint = os.path.join(self.work, "faint.mp4")
+        wm = (V._watermark_filter()
+              .replace("fontcolor=white@0.7", "fontcolor=white@0.45")
+              .replace("boxcolor=black@0.4", "boxcolor=black@0.2"))
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", self.clip,
+                        "-vf", wm, "-c:v", "libx264", "-preset", "ultrafast",
+                        "-crf", "20", "-c:a", "copy", faint], check=True)
+        self.assertTrue(verify.check_watermark(faint, self.job, CFG))
+
+    def test_watermark_sampling_covers_the_timeline(self):
+        seen = []
+        real = verify._gray
+        verify._gray = lambda path, t, w, h: (seen.append(t), real(path, t, w, h))[1]
+        try:
+            verify.check_watermark(self.final, self.job, CFG)
+        finally:
+            verify._gray = real
+        total = V.duration(self.final)
+        self.assertGreaterEqual(len(seen), 10)
+        self.assertLess(min(seen), total * 0.15)
+        self.assertGreater(max(seen), total * 0.85)
+
+    def test_sample_times_are_evenly_spread(self):
+        ts = verify.sample_times(100.0, 12, 0.05, 0.95)
+        self.assertEqual(len(ts), 12)
+        self.assertAlmostEqual(ts[0], 5.0, places=2)
+        self.assertAlmostEqual(ts[-1], 95.0, places=2)
+        gaps = [round(b - a, 6) for a, b in zip(ts, ts[1:])]
+        self.assertEqual(len(set(gaps)), 1, "الخطوات لازم تكون متساوية: %s" % gaps)
+
     def test_text_metric_separates_text_from_plain_background(self):
         # الشريط فيه نص -> صفوف نص كتير، ونفس الشريط بدون نص -> صفر
         bare = os.path.join(self.work, "bare2")
