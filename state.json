@@ -1,15 +1,116 @@
 {
- "job": null,
+ "job": {
+  "topic": "وثيقة صلح الحديبية الخفية (The Hidden Treaty of Hudaybiyyah)",
+  "topic_en": "The Hidden Treaty of Hudaybiyyah",
+  "title": "السر خلف وثيقة صلح الحديبية الذي غيّر تاريخ الإسلام",
+  "thumb_text": "وثيقة صلح الحديبية",
+  "sources": [
+   {
+    "title": "أبو سفيان بن حرب",
+    "url": "https://ar.wikipedia.org/wiki/%D8%A3%D8%A8%D9%88_%D8%B3%D9%81%D9%8A%D8%A7%D9%86_%D8%A8%D9%86_%D8%AD%D8%B1%D8%A8"
+   },
+   {
+    "title": "عرب",
+    "url": "https://ar.wikipedia.org/wiki/%D8%B9%D8%B1%D8%A8"
+   },
+   {
+    "title": "Sirin bint Shamun",
+    "url": "https://en.wikipedia.org/wiki/Sirin_bint_Shamun"
+   }
+  ],
+  "style": "documentary photograph, cinematic natural light, muted warm palette, consistent color grade, 35mm lens",
+  "description": "وثيقة صلح الحديبية التي غيرت مسار التاريخ الإسلامي بطريقة لم يدركها الصحابة في لحظتها الأولى. كيف تم توثيق هذا العهد العظيم في أرض الحديبية وما هي الأسرار خلف الكواليس لتلك اللحظة الفارقة؟ شاركنا برأيك في التعليقات حول أعظم درس استخلصته من هذا الصلح العظيم.",
+  "tags": [
+   "صلح الحديبية",
+   "السيرة النبوية",
+   "وثيقة الحديبية",
+   "تاريخ الإسلام",
+   "غزوات النبي"
+  ],
+  "hashtags": [
+   "#السيرة_النبوية",
+   "#صلح_الحديبية",
+   "#التاريخ_الإسلامي",
+   "#قصص_السيرة",
+   "#معجزات_النبي"
+  ],
+  "chapters": [
+   "المشهد الأول",
+   "المشهد الثاني",
+   "المشهد الثالث",
+   "المشهد الرابع"
+  ],
+  "scenes": [
+   {
+    "narration": "هل تعلمون كيف تمت كتابة وثيقة مصالحة في صحراء الجزيرة العربية آنذاك؟",
+    "tts": "هَلْ تَعْلَمُونَ كَيْفَ تَمَّتْ كِتَابَةُ وَثِيقَةِ مُصَالَحَةٍ فِي صَحْرَاءِ الْجَزِيرَةِ الْعَرَبِيَّةِ آنِئَذٍ؟",
+    "image_prompt": "An old piece of camel leather resting on sand in the desert",
+    "search_query": "camel leather parchment desert",
+    "image": true,
+    "audio": true,
+    "clip": false
+   },
+   {
+    "narration": "يُعتقد أن صحابياً جلس قرب ماءٍ لكتابة وثيقة الصلح بالقلم على الرق سعياً إلى السلم ودرء القتال بين القبائل في تلك الفترة التاريخية الكريمة واسعة جداً و تاريخ",
+    "tts": "يُعتقد أن صحابياً جلس قرب ماءٍ لكتابة وثيقة الصلح بالقلم على الرق سعياً إلى السلم ودرء القتال بين القبائل في تلك الفترة التاريخية الكريمة واسعة جداً و تاريخ",
+    "image_prompt": "An ancient dry stone water well in the open desert landscape",
+    "search_query": "dry desert water well",
+    "image": true,
+    "audio": true,
+    "clip": false
+   },
+   {
+    "narration": "يُقال إن طرفاً ثانياً رفض كتابة عبارت دينية في بداية الاتفاق سعياً لاستمرار المفاوضات ودرء التعارض بين الأطراف في تلك الفترة التاريخية الكريمة واسعة و تاريخ سماء وغيم",
+    "tts": "يُقال إن طرفاً ثانياً رفض كتابة عبارت دينية في بداية الاتفاق سعياً لاستمرار المفاوضات ودرء التعارض بين الأطراف في تلك الفترة التاريخية الكريمة واسعة و تاريخ سماء وغيم",
+    "image_prompt": "A wooden reed pen lying beside an empty parchment scroll",
+    "search_query": "ink reed pen scroll",
+    "image": true,
+    "audio": true,
+    "clip": false,
+    "fallback_image": "crop"
+   },
+   {
+    "narration": "تم استبدال الصيغة بصيغة أخرى في الوثيقة سعياً للاستمرارية ودرء النزاع بين الأطراف المتصالحة في تلك الفترة التاريخية",
+    "tts": "تم استبدال الصيغة بصيغة أخرى في الوثيقة سعياً للاستمرارية ودرء النزاع بين الأطراف المتصالحة في تلك الفترة التاريخية",
+    "image_prompt": "An ancient smooth stone tablet resting on dry ground",
+    "search_query": "stone tablet carving",
+    "image": true,
+    "audio": true,
+    "clip": false,
+    "fallback_image": "crop"
+   }
+  ],
+  "final": false,
+  "uploaded": false,
+  "target_secs": 69,
+  "requested_secs": 84.0,
+  "fact_check_shrink": 0.0991,
+  "fact_check_skipped": false,
+  "required_uploads": {
+   "yt": false,
+   "fb": false,
+   "tt": false,
+   "ig": false
+  },
+  "save_local_required": false,
+  "history_pending": false,
+  "thumb_done": false,
+  "quote_done": false,
+  "attempts": 1,
+  "started_at": 1798063693.4133184,
+  "notified_start": true,
+  "used_stock": []
+ },
  "run": {
-  "id": "51444547230",
-  "started": "2026-12-23T21:43:33",
+  "id": "51447025707",
+  "started": "2026-12-23T21:56:37",
   "finished": false
  },
- "last_fmt": "قصة سردية متسلسلة بحبكة وذروة",
+ "last_fmt": "خلف الكواليس: ما لا يعرفه الناس عن كيف حدث الشيء ولماذا",
  "recent_areas": [
-  "أخلاق النبي ﷺ وسلوكه"
+  "السيرة النبوية"
  ],
  "attempted_topics": [
-  "حصاة النبي محمد وفناء بيت السيدة عائشة (Prophet Muhammad pebble and Aisha house courtyard)"
+  "وثيقة صلح الحديبية الخفية (The Hidden Treaty of Hudaybiyyah)"
  ]
 }
