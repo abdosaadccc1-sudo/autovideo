@@ -11,7 +11,7 @@ import os
 from autovideo import config
 from autovideo.errors import PermanentError, QuotaStop
 from autovideo.media.audio import duration as mp3_duration
-from autovideo.script import writer
+from autovideo.script import religious, writer
 
 MIN_RATIO = 0.92     # أقل من كده يعتبر قصير ويستاهل محاولة توسيع
 SHORT_RATIO = 0.92   # المشهد القصير عن نصيبه بالنسبة دي هو اللي يتطوّل
@@ -90,6 +90,9 @@ def expand(job, work=None, target=0.0, cfg=None, gemini_fn=None):
     if not new:
         print("LENGTH: expansion returned nothing usable", flush=True)
         return False
+    # التوسيع بيغيّر النص، فلازم يعدّي الحارس الشرعي قبل ما يتطبق
+    trial = {"scenes": [{"narration": new[i], "tts": new[i]} for i in sorted(new)]}
+    religious.verify_or_raise(trial, cfg=cfg, where="توسيع المشاهد")
     changed = 0
     for i, text in new.items():
         sc = scenes[i]
