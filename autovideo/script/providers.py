@@ -76,11 +76,24 @@ DEFAULT_OPENROUTER_MODEL = ROLE_DEFAULTS["script"]
 # بديل احتياطي لأي دور مالوش سلسلة مكتوبة فوق.
 DEFAULT_OPENROUTER_FALLBACKS = ("z-ai/glm-5.3:free",)
 
-OPENROUTER_TIMEOUT = 30      # سقف صلب للنداء الواحد؛ الميزانية تحت هي اللي بتحكم
-# ميزانية نداء OpenRouter الواحد: الموديلات المجانية بتقعد دقايق على الطلب،
-# والمهمة كلها بتستنى. النداء اللي عدّى 25 ثانية بنعتبره فشل، الدور يتعلّم
-# إنه واقع، وGemini يغطي باقي التشغيل.
+# ميزانية نداء OpenRouter بالدور: الموديلات المجانية بتقعد دقايق على الطلب،
+# والمهمة كلها بتستنى. السقف هنا بيقتل النداء المعلّق، مش النداء الكبير.
+#   review 90: البرومبت هو السكربت كله، والرد verdicts لكل مشهد - 25 ثانية
+#              كانت بتقتله وهو شغال (تشغيل 68: اتساب بعد 25.0s ورجع لـGemini).
+#   style  30: مشهد مشهد، والرد قصير.
+#   script 60: بيشتغل بس لو كوتة Gemini خلصت، والرد سكربت كامل.
+OPENROUTER_BUDGETS = {
+    "review": 90.0,
+    "style": 30.0,
+    "script": 60.0,
+}
+# الافتراضي لأي دور مش مذكور فوق (أو دور فاضي).
 OPENROUTER_BUDGET = 25.0
+
+
+def openrouter_budget(role):
+    """ميزانية النداء الواحد للدور ده بالثواني."""
+    return float(OPENROUTER_BUDGETS.get(str(role or "").strip(), OPENROUTER_BUDGET))
 
 
 class OpenRouterTimeout(Exception):
@@ -213,7 +226,7 @@ def _post_within(http, url, headers, body, budget):
     worker.join(budget)
     if worker.is_alive():
         raise OpenRouterTimeout(
-            "OpenRouter timed out after %ds" % int(OPENROUTER_BUDGET))
+            "OpenRouter timed out after %ds" % int(budget))
     if "e" in box:
         raise box["e"]
     return box["r"]
@@ -232,8 +245,9 @@ def openrouter(prompt, cfg=None, http=requests, sleep_fn=None, log=print,
     # الميزانية هنا، في المكان اللي كل نداء بيعدي عليه: أي مرحلة بتنادي
     # openrouter من غير ما تعدّي deadline بتاخد 25 ثانية برضه، فمفيش مرحلة
     # بتنسى الميزانية وتقعد دقايق على رد.
+    budget = openrouter_budget(role)
     if deadline is None:
-        deadline = time.monotonic() + OPENROUTER_BUDGET
+        deadline = time.monotonic() + budget
     key = openrouter_key(cfg)
     if not key:
         raise PermanentError("مفتاح OpenRouter غير موجود")
@@ -254,8 +268,10 @@ def openrouter(prompt, cfg=None, http=requests, sleep_fn=None, log=print,
             left = deadline - time.monotonic()
             if left <= 0:
                 raise OpenRouterTimeout(
-                    "OpenRouter timed out after %ds" % int(OPENROUTER_BUDGET))
-            timeout = min(OPENROUTER_TIMEOUT, left)
+                    "OpenRouter timed out after %ds" % int(budget))
+            # السوكيت والثريد على نفس السقف: الباقي من ميزانية الدور، فنداء
+            # المراجعة بياخد الـ90 بتاعته كاملة بدل ما يموت على 30.
+            timeout = left
             try:
                 r = _post_within(http, OPENROUTER_URL, headers, body, timeout)
                 status = getattr(r, "status_code", None)
@@ -284,7 +300,7 @@ def openrouter(prompt, cfg=None, http=requests, sleep_fn=None, log=print,
                 raise
             except requests.Timeout:
                 raise OpenRouterTimeout(
-                    "OpenRouter timed out after %ds" % int(OPENROUTER_BUDGET))
+                    "OpenRouter timed out after %ds" % int(budget))
             except _ModelMissing as e:
                 last_error = e
                 missing.append(model)
@@ -398,7 +414,8 @@ def text(prompt, cfg=None, http=requests, sleep_fn=None, log=print, role=None):
 
     def _openrouter():
         return openrouter(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn, log=log,
-                          role=role, deadline=time.monotonic() + OPENROUTER_BUDGET)
+                          role=role,
+                          deadline=time.monotonic() + openrouter_budget(role))
 
     def _answered(provider):
         log("TEXT: %s answered (%s)%s"
@@ -414,7 +431,8 @@ def text(prompt, cfg=None, http=requests, sleep_fn=None, log=print, role=None):
             _mark_down(role)
             log("TEXT: openrouter timed out after %ds%s - falling back to gemini "
                 "(the call was abandoned after %.1fs)"
-                % (int(OPENROUTER_BUDGET), where, time.monotonic() - t0), flush=True)
+                % (int(openrouter_budget(role)), where, time.monotonic() - t0),
+                flush=True)
             result = _gemini()
             _answered("gemini")
             return result

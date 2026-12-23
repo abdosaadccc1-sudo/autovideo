@@ -490,7 +490,7 @@ class CallBudgetTests(unittest.TestCase):
 
     def test_a_call_that_forgot_the_deadline_still_gets_the_budget(self):
         http = self.Slow()
-        with mock.patch.object(providers, "OPENROUTER_BUDGET", 0.3):
+        with mock.patch.object(providers, "OPENROUTER_BUDGETS", {"style": 0.3}):
             t0 = time.monotonic()
             with self.assertRaises(providers.OpenRouterTimeout):
                 providers.openrouter("prompt", CFG, http, lambda s: None,
@@ -498,6 +498,14 @@ class CallBudgetTests(unittest.TestCase):
             elapsed = time.monotonic() - t0
         self.assertLess(elapsed, 1.5)
         self.assertEqual(len(http.calls), 1)
+
+    def test_each_role_has_its_own_call_budget(self):
+        """السقف بيقتل النداء المعلّق مش الكبير: المراجعة 90، التنقيح 30، الكاتب 60."""
+        self.assertEqual(providers.openrouter_budget("review"), 90.0)
+        self.assertEqual(providers.openrouter_budget("style"), 30.0)
+        self.assertEqual(providers.openrouter_budget("script"), 60.0)
+        self.assertEqual(providers.openrouter_budget(""), providers.OPENROUTER_BUDGET)
+        self.assertEqual(providers.openrouter_budget(None), providers.OPENROUTER_BUDGET)
 
     def test_a_fast_answer_without_a_deadline_is_untouched(self):
         http = Routed(openrouter=[or_ok()])
