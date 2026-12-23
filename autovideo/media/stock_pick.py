@@ -54,6 +54,24 @@ def video_ok(scene):
     return True, "scene type: " + ", ".join(good[:3])
 
 
+def _simpler_queries(query, topic_en=""):
+    """الاستعلام زي ما هو، وبعده نسخ أبسط منه: «desert ruins» -> «ruins» -> «desert».
+
+    البحث بترجع فاضية كتير للمواضيع الدينية/التاريخية، والاستعلام المركّب
+    هو أول حاجة بتفشل. الأبسط بيجيب حاجة قريبة بدل ما المشهد يخرج بلا ميديا.
+    """
+    q = " ".join(str(query or "").split())
+    out = [q] if q else []
+    words = [w for w in re.findall(r"[a-z]{3,}", q.lower()) if w not in STOP]
+    for cand in (" ".join(words[-1:]), " ".join(words[:1])):
+        if cand and cand not in out:
+            out.append(cand)
+    topic = str(topic_en or "").strip().lower()
+    if topic and topic not in out:
+        out.append(topic)
+    return out
+
+
 def _used_path(work):
     return os.path.join(work, "used_stock.json")
 
@@ -211,14 +229,11 @@ def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print,
     used_ids = _load_used(used)
     scene_words = _words(query)
     subject = _words(topic_en)
-    queries = [query]
+    queries = _simpler_queries(query, topic_en)
     if topic_en:
         queries.append((topic_en + " " + query)[:100])
         queries.append(topic_en)
-        queries.append((topic_en + " cinematic")[:100])
-        queries.append((topic_en + " background")[:100])
-        queries.append("documentary b-roll " + topic_en)
-    queries = queries[:4]
+    queries = queries[:6]
     seen, cands, seen_used = set(), [], 0
     for q in queries:
         for h in _search(key, q):
@@ -235,17 +250,17 @@ def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print,
             # لازم المقطع يغطي المشهد، عشان ما نلفّش مقطع 4 ثواني على 11 ثانية
             need = max(3.0, float(min_secs or 0))
             if score >= 0 and float(h.get("duration") or 0) >= need:
-                cands.append((score, h))
+                cands.append((score, h, q))
     cands.sort(key=lambda x: -x[0])
     if not cands:
         if seen_used:
             log("stock: no unused clip for scene %s, using an image instead"
                 % (index + 1 if isinstance(index, int) else "?"))
         else:
-            log("no stock clip >= %.1fs for %r"
-                % (max(3.0, float(min_secs or 0)), query))
+            log("no stock clip >= %.1fs for %r (tried: %s)"
+                % (max(3.0, float(min_secs or 0)), query, ", ".join(queries)))
         return None
-    for score, h in cands[:max_checks]:
+    for score, h, q in cands[:max_checks]:
         if not _claim(used, h["id"]):
             log("stock %s already used in this job, skipping" % h["id"])
             continue
@@ -293,8 +308,8 @@ def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print,
                 })
                 used_ids.add(h["id"])
                 _save_used(used, used_ids)
-                log("stock video %s accepted (score %d, %ss, vision=%s)"
-                    % (h["id"], score, h.get("duration"), ok))
+                log("stock video %s accepted (query=%r, score %d, %ss, vision=%s)"
+                    % (h["id"], q, score, h.get("duration"), ok))
                 return out_path
             _unclaim(h["id"])
         except Exception:
