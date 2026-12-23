@@ -1,6 +1,7 @@
 name: autovideo
 
 on:
+  # schedule: [{cron: "0 6 * * *"}]        # ← 06:00 UTC كل يوم (شيل # للتفعيل)
   workflow_dispatch:
     inputs:
       publish:
@@ -26,8 +27,13 @@ on:
 env:
   AV_STAGE: ${{ inputs.stage || 'full' }}
 
+# لازم write عشان حفظ state.json و history.json بعد التشغيل
+permissions:
+  contents: write
+
+# تشغيل واحد بس في نفس الوقت: اتنين مع بعض = نشر مكرر
 concurrency:
-  group: autovideo
+  group: autovideo-build
   cancel-in-progress: false
 
 jobs:
@@ -36,6 +42,8 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0            # الـrebase وقت حفظ الحالة محتاج التاريخ
 
       - uses: actions/setup-python@v5
         with:
@@ -109,3 +117,9 @@ jobs:
             state.json
             history.json
           key: autovideo-state-${{ github.run_id }}
+
+      # الحفظ بعد التشغيل في كل الأحوال: التشغيل اللي بيفشل برضه بيسيب حالة
+      # لازم تتسجل، وإلا التشغيل اللي بعده يبدأ من الصفر وينشر تاني.
+      - name: Save state
+        if: always()
+        run: python -m autovideo.state_commit
