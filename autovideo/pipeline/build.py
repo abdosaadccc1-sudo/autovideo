@@ -237,7 +237,7 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         img_workers, st, _save)
     scenes.parallel_phase(
         job, "audio",
-        lambda i: media_audio.make_audio_edge(i, job["scenes"][i], work, cfg=cfg),
+        lambda i: media_audio.make_audio(i, job["scenes"][i], work, cfg=cfg),
         3, st, _save)
 
     # فرض الطول: نقيس الصوت الفعلي، ولو الفيديو هيطلع أقصر من المطلوب بنعمل
@@ -258,7 +258,7 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         _save(st)
         scenes.parallel_phase(
             job, "audio",
-            lambda i: media_audio.make_audio_edge(i, job["scenes"][i], work, cfg=cfg),
+            lambda i: media_audio.make_audio(i, job["scenes"][i], work, cfg=cfg),
             3, st, _save)
     scenes.parallel_phase(
         job, "clip",
