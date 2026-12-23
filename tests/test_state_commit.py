@@ -11,6 +11,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import helpers  # noqa: F401
 
@@ -51,7 +52,9 @@ class CommitTests(unittest.TestCase):
         self._write("state.json", {"used_topics": [], "job": {"video_id": "abc123"},
                                    "run": {"id": "42", "finished": True}})
         self._write("history.json", [{"topic": "x"}])
-        status = state_commit.commit(base=self.repo, log=self.logs.append, push=False)
+        # على CI مفيش GITHUB_RUN_ID فاضي، وrun_label بياخده الأول
+        with mock.patch.dict(os.environ, {"GITHUB_RUN_ID": ""}):
+            status = state_commit.commit(base=self.repo, log=self.logs.append, push=False)
         self.assertEqual(status, "committed")
         self.assertEqual(self._log()[0], "state: run 42 (yt=abc123)")
         files = _git(self.repo, "show", "--name-only", "--format=", "HEAD").stdout
@@ -82,8 +85,9 @@ class CommitTests(unittest.TestCase):
         st = {"job": {"video_id": "y1", "fb_video_id": "f2", "ig_media_id": "i3",
                       "tiktok_done": True, "tiktok_id": "t4"},
               "run": {"id": "99"}}
-        self.assertEqual(state_commit.message(st),
-                         "state: run 99 (yt=y1, fb=f2, ig=i3, tt=t4)")
+        with mock.patch.dict(os.environ, {"GITHUB_RUN_ID": ""}):
+            self.assertEqual(state_commit.message(st),
+                             "state: run 99 (yt=y1, fb=f2, ig=i3, tt=t4)")
 
 
 class TrimmedHistoryTests(unittest.TestCase):
@@ -184,7 +188,8 @@ class TrimmedHistoryTests(unittest.TestCase):
         orig = config.BASE
         config.BASE = self.repo
         try:
-            with contextlib.redirect_stdout(io.StringIO()):
+            with mock.patch.dict(os.environ, {"GITHUB_RUN_ID": ""}), \
+                 contextlib.redirect_stdout(io.StringIO()):
                 rc = state_commit.main()
         finally:
             config.BASE = orig

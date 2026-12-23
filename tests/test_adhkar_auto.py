@@ -111,6 +111,83 @@ class DueSlotTests(unittest.TestCase):
         self.assertEqual(key, "2026-12-17|18:15|1|id=12")
 
 
+class CategoryPickTests(Base):
+    """الدوران لازم يبقى جوّه التصنيف اللي بيتبني: تصنيف 2 فيه 4 أذكار بس."""
+
+    now = datetime.datetime(2026, 12, 17, 18, 30)   # الخميس = 3
+
+    def setUp(self):
+        super().setUp()
+        data = [
+            {"category": "تصنيف 1", "audio": "/a.mp3",
+             "array": [{"id": i, "text": "ذكر"} for i in range(1, 25)]},
+            {"category": "تصنيف 2", "audio": "/b.mp3",
+             "array": [{"id": i, "text": "ذكر"} for i in range(1, 5)]},
+            {"category": "تصنيف 3", "audio": "/c.mp3",
+             "array": [{"id": i, "text": "ذكر"} for i in range(1, 14)]},
+        ]
+        Path(self.raw).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    def test_a_category_two_run_picks_only_from_category_two(self):
+        ids, _ = auto.get_next_dhikr_ids(3, self.raw, self.state, category=2)
+        self.assertTrue(all(1 <= int(i) <= 4 for i in ids), ids)
+
+    def test_the_pick_is_logged_with_its_category(self):
+        logs = []
+        with mock.patch.object(auto, "log", logs.append), \
+             mock.patch.object(auto, "_latest_video", lambda d: None), \
+             mock.patch.object(auto, "runner", None, create=True):
+            auto.run(2, False, True, cfg={"adhkar_dir": self.out},
+                     runner=lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, "", ""),
+                     out_dir=self.out, raw_path=self.raw, state_path=self.state)
+        text = "\n".join(logs)
+        self.assertIn("cat 2 -> dhikrs", text)
+
+    def test_each_category_keeps_its_own_position(self):
+        auto.save_state("2", self.state, category=2)
+        ids, _ = auto.get_next_dhikr_ids(1, self.raw, self.state, category=2)
+        self.assertEqual(ids, ["3"])
+        # التصنيف 1 لسه في أوله
+        ids1, _ = auto.get_next_dhikr_ids(1, self.raw, self.state, category=1)
+        self.assertEqual(ids1, ["1"])
+
+    def test_a_slot_category_wins_over_the_default(self):
+        sched = {"days": {str(self.now.weekday()): [{"t": "18:15", "c": "2", "on": True}]},
+                 "fb": False, "save": True}
+        Path(self.sched).write_text(json.dumps(sched), encoding="utf-8")
+        seen = []
+        auto.main([], now=self.now, run_fn=lambda cat, fb, save, **kw: seen.append(cat))
+        self.assertEqual(seen, [2])
+
+    def test_an_explicit_category_overrides_the_slot(self):
+        sched = {"days": {str(self.now.weekday()): [{"t": "18:15", "c": "2", "on": True}]},
+                 "fb": False, "save": True}
+        Path(self.sched).write_text(json.dumps(sched), encoding="utf-8")
+        seen = []
+        auto.main(["--cat", "3"], now=self.now,
+                  run_fn=lambda cat, fb, save, **kw: seen.append(cat))
+        self.assertEqual(seen, [3])
+
+    def test_the_override_is_logged_and_the_slot_is_left_alone(self):
+        sched = {"days": {str(self.now.weekday()): [{"t": "18:15", "c": "2", "on": True}]},
+                 "fb": False, "save": True}
+        Path(self.sched).write_text(json.dumps(sched), encoding="utf-8")
+        logs = []
+        with mock.patch.object(auto, "log", logs.append):
+            auto.main(["--cat", "3"], now=self.now,
+                      run_fn=lambda cat, fb, save, **kw: None)
+        self.assertIn("--cat 3 بدل تصنيف الموعد 2", "\n".join(logs))
+
+    def test_a_junk_category_keeps_the_slot_category(self):
+        sched = {"days": {str(self.now.weekday()): [{"t": "18:15", "c": "2", "on": True}]},
+                 "fb": False, "save": True}
+        Path(self.sched).write_text(json.dumps(sched), encoding="utf-8")
+        seen = []
+        auto.main(["--cat", "تلاتة"], now=self.now,
+                  run_fn=lambda cat, fb, save, **kw: seen.append(cat))
+        self.assertEqual(seen, [2])
+
+
 class RunTests(Base):
     def setUp(self):
         super().setUp()

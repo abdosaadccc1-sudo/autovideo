@@ -131,8 +131,19 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('default: "2"', body)
         self.assertNotIn('default: "1"', body)
 
+    # اسم ملف البناء الكامل اتغيّر في الريبو، فبندوّر على الموجود
+    BUILD_NAMES = ("main.yml", "scheduled-build.yml")
+
+    def _build_workflow(self):
+        base = os.path.join(BASE, ".github", "workflows")
+        for name in self.BUILD_NAMES:
+            if os.path.exists(os.path.join(base, name)):
+                return self._read(name)
+        self.fail("مفيش ملف بناء كامل في .github/workflows: %s"
+                  % sorted(os.listdir(base)))
+
     def test_the_full_build_workflow_is_untouched(self):
-        body = self._read("scheduled-build.yml")
+        body = self._build_workflow()
         self.assertIn("python -m autovideo.pipeline.build", body)
         for module in ("adhkar", "quotes", "quran"):
             self.assertNotIn(module, body)

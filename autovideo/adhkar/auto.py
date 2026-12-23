@@ -29,30 +29,72 @@ WINDOW_SECONDS = 1800      # الموعد بيتنفّذ لو عدّى عليه 
 COUNT_PER_SLOT = 3         # كل موعد بينشر 3 أذكار
 
 
-def get_next_dhikr_ids(count=COUNT_PER_SLOT, raw_path=None, state_path=None):
-    """الأرقام اللي بعد آخر ذكر اتنشر، بيلف على الأول لما يخلصوا."""
+def category_index(category=None, raw_path=None):
+    """(index التصنيف، عدد التصنيفات): تصنيف غلط بيرجع للافتراضي مع سطر لوج."""
+    data = library.raw(raw_path)
+    total = len(data)
+    if category is None:
+        return (1 if total > 1 else 0), total
+    try:
+        index = int(category)
+    except (TypeError, ValueError):
+        index = -1
+    if 0 <= index < total:
+        return index, total
+    fallback = 1 if total > 1 else 0
+    log("ADHKAR: category %r out of range (%d categories) - using %d"
+        % (category, total, fallback))
+    return fallback, total
+
+
+def _read_state(state_path):
+    try:
+        with open(state_path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def get_next_dhikr_ids(count=COUNT_PER_SLOT, raw_path=None, state_path=None,
+                       category=None):
+    """الأرقام اللي بعد آخر ذكر اتنشر **في نفس التصنيف**، بيلف على الأول.
+
+    التصنيفات مختلفة الأحجام (تصنيف فيه 24 ذكر وتصنيف فيه 4)، فالدوران لازم
+    يبقى جوّه التصنيف اللي بيتبني، وإلا بيطلب ذكر مش موجود.
+    """
     state_path = state_path or STATE_FILE
     data = library.raw(raw_path)
-    all_ids = [str(x["id"]) for x in data[1].get("array", []) if "id" in x]
+    index, total = category_index(category, raw_path)
+    cat = data[index] if data else {}
+    all_ids = [str(x["id"]) for x in (cat.get("array") or []) if "id" in x]
     if not all_ids:
         return [], "0"
 
-    last_id = "0"
-    if os.path.exists(state_path):
-        try:
-            with open(state_path, encoding="utf-8") as f:
-                last_id = str(json.load(f).get("last_id", "0"))
-        except Exception:
-            pass
+    state = _read_state(state_path)
+    per_cat = state.get("by_cat") if isinstance(state.get("by_cat"), dict) else {}
+    last_id = str(per_cat.get(str(index)) or "")
+    if not last_id and index == 1:
+        # توافق مع الحالة القديمة: كان فيه last_id واحد للتصنيف الافتراضي
+        last_id = str(state.get("last_id") or "0")
 
     start = all_ids.index(last_id) + 1 if last_id in all_ids else 0
     selected = [all_ids[(start + i) % len(all_ids)] for i in range(count)]
     return selected, selected[-1] if selected else last_id
 
 
-def save_state(last_id, state_path=None):
-    with open(state_path or STATE_FILE, "w", encoding="utf-8") as f:
-        json.dump({"last_id": str(last_id)}, f)
+def save_state(last_id, state_path=None, category=None):
+    """يحفظ آخر ذكر لكل تصنيف على حدة، وبيسيب last_id القديم زي ما هو."""
+    path = state_path or STATE_FILE
+    state = _read_state(path)
+    if category is None:
+        state["last_id"] = str(last_id)
+    else:
+        per_cat = state.get("by_cat") if isinstance(state.get("by_cat"), dict) else {}
+        per_cat[str(category)] = str(last_id)
+        state["by_cat"] = per_cat
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(state, f)
 
 
 def log(m, log_file=None):
@@ -107,7 +149,10 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
     # المجلد بيتعمل لو مش موجود: على runner مفيش ~/storage أصلًا
     os.makedirs(out_dir, exist_ok=True)
     dhikr_list, last_dhikr = (([int(dhikr)], None) if dhikr is not None
-                              else get_next_dhikr_ids(COUNT_PER_SLOT, raw_path, state_path))
+                              else get_next_dhikr_ids(COUNT_PER_SLOT, raw_path,
+                                                      state_path, category=cat))
+    if dhikr is None:
+        log("ADHKAR: cat %d -> dhikrs %s" % (cat, ", ".join(str(d) for d in dhikr_list)))
 
     for dhikr in dhikr_list:
         print("\n▶️ جاري تجهيز الذكر رقم %s..." % dhikr)
@@ -213,6 +258,16 @@ def main(argv=None, now=None, run_fn=None):
         run(int(a[1]), "--fb" in a, True, dhikr=dhikr, cfg=dry_cfg)
         return 0
 
+    # --cat: يغلب تصنيف الموعد للتشغيل ده بس، والمواعيد اللي بعده زي ما هي
+    cat_override = None
+    if "--cat" in a:
+        i = a.index("--cat")
+        if i + 1 < len(a):
+            try:
+                cat_override = int(a[i + 1])
+            except ValueError:
+                log("ADHKAR: --cat %r مش رقم - هكمّل بتصنيف الموعد" % (a[i + 1],))
+
     lock = open(LOCK_FILE, "w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -236,7 +291,11 @@ def main(argv=None, now=None, run_fn=None):
             kwargs = {"dhikr": dhikr}
             if dry_cfg is not None:
                 kwargs["cfg"] = dry_cfg
-            run_fn(int(slot["c"]),
+            cat = int(slot["c"]) if cat_override is None else cat_override
+            if cat_override is not None and cat_override != int(slot["c"]):
+                log("ADHKAR: --cat %d بدل تصنيف الموعد %s"
+                    % (cat_override, slot.get("c")))
+            run_fn(cat,
                    s["sched"]["fb"] if dhikr is None else False,
                    s["sched"]["save"] if dhikr is None else True,
                    **kwargs)
