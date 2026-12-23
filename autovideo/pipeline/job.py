@@ -262,7 +262,7 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
 
         # الترتيب زي النسخة القديمة: مراجعة الحقائق، بعدها التدقيق اللغوي.
         # المراجعة الشرعية والوقائع بدور مستقل: موديل تاني بيفحص شغل الكاتب
-        d = factcheck.fact_check(d, gemini_fn or writer.for_role("review"), cfg=cfg)
+        d = factcheck.fact_check(d, gemini_fn or writer.for_role("review", cfg), cfg=cfg)
         before_proof = json.loads(json.dumps(d.get("scenes") or []))
         d = writer.proofread(d, gemini_fn=gemini_fn, cfg=cfg)
         # التدقيق اللغوي بيغيّر النص بعد الحارس: المشهد المخالف يرجع لنصه القديم

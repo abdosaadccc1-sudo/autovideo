@@ -301,6 +301,83 @@ class RoleTests(Base):
                          {"review": providers.ROLE_DEFAULTS["review"]})
 
 
+class RoleProviderPreferenceTests(Base):
+    """مين يبدأ لكل دور: الكتابة Gemini، والمراجعة والتنقيح OpenRouter."""
+
+    def _run(self, http, fn):
+        buf = io.StringIO()
+        with mock.patch.object(config, "CFG", CFG), \
+                mock.patch("requests.post", http.post), \
+                mock.patch("time.sleep", lambda s: None):
+            with contextlib.redirect_stdout(buf):
+                result = fn()
+        return result, buf.getvalue()
+
+    def test_review_starts_on_openrouter_even_when_gemini_is_healthy(self):
+        http = Routed(gemini=[gemini_ok()], openrouter=[or_ok()])
+        result, out = self._run(http, lambda: writer.for_role("review")("prompt"))
+        self.assertEqual(result["topic"], "موضوع")
+        self.assertEqual(http.urls("gemini"), [], "المراجعة مش لازم تلمس Gemini وهو سليم")
+        self.assertEqual(http.bodies("openrouter")[0]["model"],
+                         providers.ROLE_DEFAULTS["review"])
+        self.assertIn("TEXT: openrouter answered", out)
+        self.assertIn("for role review", out)
+
+    def test_the_style_pass_starts_on_openrouter_too(self):
+        http = Routed(gemini=[gemini_ok()], openrouter=[or_ok({"scenes": []})])
+        self._run(http, lambda: writer.expand_scenes(["نص"], {0: 20}, cfg=CFG))
+        self.assertEqual(http.urls("gemini"), [])
+        self.assertEqual(http.bodies("openrouter")[0]["model"],
+                         providers.ROLE_DEFAULTS["style"])
+
+    def test_the_writer_still_starts_on_gemini(self):
+        http = Routed(gemini=[gemini_ok()], openrouter=[or_ok()])
+        result, out = self._run(http, lambda: writer.for_role("script")("prompt"))
+        self.assertEqual(result["topic"], "موضوع")
+        self.assertEqual(http.urls("openrouter"), [])
+        self.assertIn("TEXT: gemini answered", out)
+
+    def test_an_openrouter_failure_falls_back_to_gemini_and_keeps_going(self):
+        http = Routed(gemini=[gemini_ok()], openrouter=[Resp(429, text="quota"),
+                                                        Resp(429, text="quota")])
+        result, out = self._run(http, lambda: writer.for_role("review")("prompt"))
+        self.assertEqual(result["topic"], "موضوع")
+        self.assertIn("falling back to gemini", out)
+        self.assertIn("TEXT: gemini answered", out)
+
+    def test_a_role_that_failed_goes_straight_to_gemini_next_time(self):
+        http = Routed(gemini=[gemini_ok(), gemini_ok()],
+                      openrouter=[Resp(429, text="quota"), Resp(429, text="quota")])
+        self._run(http, lambda: writer.for_role("review")("prompt"))
+        calls_after_first = len(http.urls("openrouter"))
+        self._run(http, lambda: writer.for_role("review")("prompt"))
+        self.assertEqual(len(http.urls("openrouter")), calls_after_first,
+                         "الدور اللي وقع مايتحاولش تاني في نفس التشغيل")
+        self.assertEqual(providers.down_roles(), {"review"})
+
+    def test_a_bad_key_marks_every_role_down(self):
+        http = Routed(gemini=[gemini_ok()], openrouter=[Resp(401, text="bad key")])
+        self._run(http, lambda: writer.for_role("style")("prompt"))
+        self.assertEqual(providers.down_roles(), set(providers.ROLE_PROVIDERS))
+
+    def test_no_key_means_gemini_first_for_every_role(self):
+        http = Routed(gemini=[gemini_ok()])
+        with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": ""}):
+            result, out = self._run(http, lambda: writer.for_role("review", NO_KEY)(
+                "prompt"))
+        self.assertEqual(result["topic"], "موضوع")
+        self.assertEqual(http.urls("openrouter"), [])
+        self.assertIn("TEXT: gemini answered", out)
+
+    def test_the_preference_is_set_by_name_in_the_config(self):
+        http = Routed(gemini=[gemini_ok()], openrouter=[or_ok({"scenes": []})])
+        cfg = dict(CFG, style_provider="gemini")
+        self._run(http, lambda: writer.expand_scenes(["نص"], {0: 20}, cfg=cfg))
+        self.assertEqual(http.urls("openrouter"), [])
+        self.assertEqual(providers.role_provider("style", cfg), "gemini")
+        self.assertEqual(providers.role_provider("style", {}), "openrouter")
+
+
 class CiConfigTests(unittest.TestCase):
     def test_the_openrouter_secret_lands_on_the_config_key(self):
         from autovideo import ci_config

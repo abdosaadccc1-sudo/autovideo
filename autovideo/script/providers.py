@@ -31,6 +31,15 @@ ROLE_DEFAULTS = {
     "style": "nvidia/nemotron-3.5-lightning:free",
 }
 
+# مين يبدأ لكل دور: الكتابة Gemini الأول (جودة النثر العربي هي صوت القناة)،
+# والمراجعة والتنقيح OpenRouter الأول (عيلة تانية فعلاً، وبتخفّف الحمل عن
+# Gemini في أيام الـ503). الاسم في الإعدادات: <role>_provider.
+ROLE_PROVIDERS = {
+    "script": "gemini",
+    "review": "openrouter",
+    "style": "openrouter",
+}
+
 # الموديل الافتراضي لما مفيش دور (أو دور مش معروف): موديل الكتابة.
 DEFAULT_OPENROUTER_MODEL = ROLE_DEFAULTS["script"]
 # بديل واحد لكل الأدوار لو موديل الدور خلصت كوتته أو اتشال.
@@ -88,6 +97,38 @@ def openrouter_models(cfg=None, role=None):
         if isinstance(m, str) and m and m not in models:
             models.append(m)
     return models
+
+
+def role_provider(role, cfg=None):
+    """مين يبدأ للدور ده: "openrouter" أو "gemini"."""
+    cfg = config.CFG if cfg is None else cfg
+    role = str(role or "").strip()
+    if not role:
+        return "gemini"
+    value = str((cfg or {}).get(role + "_provider")
+                or ROLE_PROVIDERS.get(role) or "gemini").strip().lower()
+    return "openrouter" if value.startswith("openrouter") else "gemini"
+
+
+# أدوار اتأكد في التشغيل ده إن OpenRouter مش هيرد فيها (كوتة أو مفتاح غلط):
+# بنروح على Gemini على طول بدل ما نحرق طلب فاشل مع كل نداء.
+_DOWN = set()
+
+
+def reset_down():
+    """بداية تشغيل جديد: OpenRouter يبدأ من الأول."""
+    _DOWN.clear()
+
+
+def down_roles():
+    return set(_DOWN)
+
+
+def _mark_down(role, permanent=False):
+    if permanent or not role:
+        _DOWN.update(ROLE_PROVIDERS)
+    else:
+        _DOWN.add(role)
 
 
 def _json_from_text(txt):
@@ -223,29 +264,54 @@ def text(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print, role=N
     role = str(role or "").strip()
     where = " for role %s" % role if role else ""
 
+    def _gemini():
+        return writer.gemini_only(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn)
+
+    def _openrouter():
+        return openrouter(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn, log=log,
+                          role=role)
+
+    def _answered(provider):
+        log("TEXT: %s answered (%s)%s"
+            % (provider, writer.last_model() or "unknown", where), flush=True)
+
+    key = openrouter_key(cfg)
+    # الدور المفضّل لـOpenRouter: بيبدأ هو، ولو وقع بأي شكل Gemini بيغطّي
+    if key and role and role not in _DOWN and role_provider(role, cfg) == "openrouter":
+        try:
+            result = _openrouter()
+        except Exception as e:
+            _mark_down(role, permanent=isinstance(e, PermanentError))
+            log("TEXT: openrouter failed (%s: %s)%s - falling back to gemini"
+                % (type(e).__name__, str(e)[:120], where), flush=True)
+            result = _gemini()
+            _answered("gemini")
+            return result
+        _answered("openrouter")
+        return result
+
     try:
-        result = writer.gemini_only(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn)
+        result = _gemini()
     except QuotaStop as e:
-        if not openrouter_key(cfg):
+        if not key:
             raise
         log("TEXT: gemini out of quota (%s) - rotating to openrouter" % str(e)[:120],
             flush=True)
         try:
-            result = openrouter(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn, log=log,
-                                role=role)
+            result = _openrouter()
         except QuotaStop as e2:
+            _mark_down(role)
             log("TEXT: both providers out of quota (%s / %s) - continuing short"
                 % (str(e)[:80], str(e2)[:80]), flush=True)
             raise
         except Exception as e2:
+            _mark_down(role, permanent=isinstance(e2, PermanentError))
             log("TEXT: openrouter failed (%s: %s) - continuing short"
                 % (type(e2).__name__, str(e2)[:120]), flush=True)
             raise QuotaStop("OpenRouter failed after Gemini quota: %s" % str(e2)[:150])
         # OpenRouter رد، فالكوتة مش آخر الكلام: الخطوات اللي بعدها مش لازم تقف
         errors.reset_quota()
-        log("TEXT: openrouter answered (%s)%s"
-            % (writer.last_model() or "unknown", where), flush=True)
+        _answered("openrouter")
         return result
-    log("TEXT: gemini answered (%s)%s"
-        % (writer.last_model() or "unknown", where), flush=True)
+    _answered("gemini")
     return result

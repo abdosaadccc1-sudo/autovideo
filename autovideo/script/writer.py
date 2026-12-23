@@ -68,6 +68,7 @@ def call_stats():
 
 
 def reset_stats():
+    providers.reset_down()
     _STATE["model"] = ""
     _STATE["models"] = []
     _STATE["fails"] = 0
@@ -94,14 +95,15 @@ def role_models():
     return dict(_STATE.get("roles") or {})
 
 
-def for_role(role):
+def for_role(role, cfg=None):
     """دالة نداء مربوطة بدور: نفس توقيع gemini_fn اللي كل المراحل بتستخدمه.
 
-    الدور بيحدد موديل OpenRouter اللي يرد لو كوتة Gemini خلصت، واللوج بيقول
-    الدور مع المزوّد والموديل.
+    الدور بيحدد المزوّد اللي يبدأ وموديل OpenRouter اللي يرد، واللوج بيقول
+    الدور مع المزوّد والموديل. cfg بتتبعت مع كل نداء عشان إعدادات المرحلة
+    هي اللي تتحكم، مش الإعدادات العامة بس.
     """
     def _call(prompt):
-        return gemini(prompt, role=role)
+        return gemini(prompt, cfg=cfg, role=role)
     return _call
 
 
@@ -305,7 +307,7 @@ def is_valid_script(d):
 def generate(head, topic_line, scenes_count, words, fmt, gemini_fn=None, on_repeat=None,
              cfg=None):
     """يطلب سيناريو، ويرفض موضوعا مكررا، ويعيد المحاولة 4 مرات."""
-    gemini_fn = gemini_fn or for_role("script")
+    gemini_fn = gemini_fn or for_role("script", cfg)
     extra = religious.prompt_block(cfg)
     for attempt in range(4):
         d = gemini_fn(script_prompt(head, topic_line, scenes_count, words, fmt, extra))
@@ -334,7 +336,7 @@ def expand_script(data, target, scenes_count, gemini_fn=None, cfg=None, log=prin
     كل محاولة بتسجّل نتيجتها: كام مشهد اتعرض، وكام اتقبل، وكام اترفض وليه،
     أو خطأ النداء. محاولة ما غيّرتش حاجة بتتعاد مرة واحدة قبل ما تتحسب.
     """
-    gemini_fn = gemini_fn or for_role("style")
+    gemini_fn = gemini_fn or for_role("style", cfg)
     scenes = (data or {}).get("scenes") or []
     if not scenes or target <= 0:
         return False
@@ -523,7 +525,7 @@ def expand_scenes(scenes, targets, gemini_fn=None, cfg=None):
     بيرجع {index: النص الجديد} للمشاهد اللي اتقبلت بس. بيرفض أي مشهد اتغيّر
     معناه (كلمات الأصل لازم تفضل موجودة) أو ما طالش بفارق واضح.
     """
-    gemini_fn = gemini_fn or for_role("style")
+    gemini_fn = gemini_fn or for_role("style", cfg)
     if not targets:
         return {}
     items = [{"i": int(i), "words": int(targets[i]),
@@ -578,7 +580,7 @@ def proofread(data, gemini_fn=None, cfg=None):
     cfg = config.CFG if cfg is None else cfg
     if not cfg.get("proofread", True):
         return data
-    gemini_fn = gemini_fn or for_role("style")
+    gemini_fn = gemini_fn or for_role("style", cfg)
     try:
         orig = [x["narration"] for x in data["scenes"]]
         inp = json.dumps({"title": data["title"], "description": data.get("description", ""),
