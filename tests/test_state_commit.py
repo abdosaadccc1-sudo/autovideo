@@ -281,9 +281,14 @@ class ConcurrencyTests(unittest.TestCase):
         base = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                             ".github", "workflows")
         groups = {}
-        for name in ("main.yml", "pipelines.yml"):
+        for name in sorted(os.listdir(base)):
+            if not name.endswith((".yml", ".yaml")):
+                continue
             with open(os.path.join(base, name), encoding="utf-8") as f:
-                groups[name] = yaml.safe_load(f)["concurrency"]["group"]
+                doc = yaml.safe_load(f) or {}
+            if isinstance(doc, dict) and "concurrency" in doc:
+                groups[name] = doc["concurrency"]["group"]
+        self.assertTrue(groups, "مفيش workflow فيه concurrency")
         self.assertEqual(len(set(groups.values())), 1, groups)
         self.assertEqual(set(groups.values()), {"autovideo-state"})
 
