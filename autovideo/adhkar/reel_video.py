@@ -12,7 +12,7 @@ from autovideo import config
 from autovideo.adhkar import library, reel
 
 AUDIO_DEFAULT = os.path.join(config.BASE, "custom_audio.mp3")
-OUT_DIR = os.path.expanduser("~/storage/downloads/Adhkar")
+OUT_DIR = config.adhkar_dir()
 WORK_DIR = os.path.join(config.BASE, "work", "adhkar_reel")
 UA = {"User-Agent": "Mozilla/5.0"}
 
@@ -65,6 +65,7 @@ def build_reel(cat_index, dhikr_id=None, raw_path=None, outdir=None, work_dir=No
 
     work = work_dir or WORK_DIR
     out = outdir or OUT_DIR
+    os.makedirs(out, exist_ok=True)
     os.makedirs(work, exist_ok=True)
     os.makedirs(out, exist_ok=True)
 
@@ -106,9 +107,10 @@ def main(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("--cat", type=int, required=True)
     p.add_argument("--dhikr", type=int)
+    p.add_argument("--out", default=None, help="مجلد الحفظ (الافتراضي من الإعدادات)")
     args = p.parse_args(argv)
 
-    r = build_reel(args.cat, args.dhikr)
+    r = build_reel(args.cat, args.dhikr, outdir=args.out)
     print("VIDEO:", r["video"])
     print("CATEGORY:", r["category"])
     print("DHIKR_ID:", r["dhikr_id"])
