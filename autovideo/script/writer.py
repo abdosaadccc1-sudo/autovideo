@@ -12,7 +12,7 @@ from autovideo import config, errors
 from autovideo.errors import GeminiTransientError, PermanentError, QuotaStop
 from autovideo.media.text import word_recall
 from autovideo.pipeline import pace
-from autovideo.script import religious
+from autovideo.script import providers, religious
 
 PLACEHOLDER_KEY = "ضع_مفتاح_جيميني_الجديد_هنا"
 
@@ -79,6 +79,11 @@ def _note_model(model):
         _STATE["models"].append(model)
 
 
+def note_model(model):
+    """يسجّل الموديل اللي أجاب فعلاً، من أي مزوّد (Gemini أو Groq)."""
+    _note_model(model)
+
+
 class _ModelMissing(Exception):
     """الموديل نفسه مش موجود عند جوجل (404): نجرب اللي بعده مش نوقف التشغيل."""
 
@@ -88,6 +93,16 @@ class _ModelQuota(Exception):
 
 
 def gemini(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
+    """نداء النص من طبقة المزوّدين: Gemini الأول، وGroq بديل لو كوتة Gemini خلصت.
+
+    نفس التوقيع ونفس الرد ونفس الأخطاء زي gemini_only، فكل اللي بينادي
+    writer.gemini بياخد الدوران على Groq من غير أي تغيير عنده. ومفتاح Groq
+    مش موجود = Gemini لوحده زي الأول بالظبط.
+    """
+    return providers.text(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn)
+
+
+def gemini_only(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
     """نداء Gemini اللي بيرجع JSON. بيرمي QuotaStop / PermanentError / GeminiTransientError.
 
     خطأ مؤقت (5xx أو 408/425 أو قطع اتصال أو رد مش على الشكل) بيتعاد بعد مهلة

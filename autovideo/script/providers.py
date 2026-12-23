@@ -1,0 +1,225 @@
+"""مزوّدو النص: Gemini الأول، وOpenRouter بديل لما كوتة Gemini تخلص.
+
+المزوّد مواصلة مش سلوك: نفس البرومبت، ونفس الرد المطلوب (JSON)، ونفس الرفض لو
+الرد مش على الشكل. اللي بيتغيّر هو مين بيرد، واللوج بيقول مين وبأنهي موديل.
+
+مفيش مفتاح OpenRouter = السلوك القديم بالظبط: Gemini لوحده، ومفيش أي نداء
+لـOpenRouter ومفيش أي خطأ زيادة.
+"""
+import json
+import os
+import re
+import time
+
+import requests
+
+from autovideo import config, errors
+from autovideo.errors import PermanentError, QuotaStop
+
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+
+# الموديل الافتراضي على OpenRouter (مجاني، لاحقة :free): Gemma 4 31B Instruct.
+# عربيته من ١٤٠+ لغة اللي جوجل درّبت عليها، وسياق 256K، وبيفهم response_format
+# فبيرجّع JSON على الشكل. البديل GLM-5.3 free (سياق مليون، JSON schema) بس
+# تفكيره شغال دايمًا ومكتوب إنه خارج الخدمة المجانية 7 يناير 2027.
+DEFAULT_OPENROUTER_MODEL = "google/gemma-4-31b-it:free"
+DEFAULT_OPENROUTER_FALLBACKS = ("z-ai/glm-5.3:free",)
+
+OPENROUTER_TIMEOUT = 120
+# نفس مهل Gemini: ٣ ثم ٨ ثم ٢٠ ثانية، يعني ٤ محاولات للموديل الواحد
+RETRY_DELAYS = (3, 8, 20)
+
+
+class OpenRouterTransientError(Exception):
+    """خطأ مؤقت من OpenRouter (5xx أو قطع اتصال أو رد مش على الشكل). يُعاد المحاولة."""
+
+
+class _ModelQuota(Exception):
+    """الموديل ده خلصت كوتته (429): نجرب اللي بعده عند نفس المزوّد."""
+
+
+class _ModelMissing(Exception):
+    """الموديل مش موجود (404): نجرب اللي بعده."""
+
+
+def openrouter_key(cfg=None):
+    """مفتاح OpenRouter من الإعدادات أو من البيئة. فاضي = OpenRouter مقفول.
+
+    بيقبل الاسمين openrouter_key و openrouter_api_key عشان تغيير الاسم بعدين
+    ما يكسرش حاجة.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    key = ((cfg or {}).get("openrouter_key")
+           or (cfg or {}).get("openrouter_api_key")
+           or os.environ.get("OPENROUTER_API_KEY")
+           or "")
+    return str(key).strip()
+
+
+def openrouter_models(cfg=None):
+    """سلسلة موديلات OpenRouter: الأساسي ثم البدائل، بدون تكرار."""
+    cfg = config.CFG if cfg is None else cfg
+    models = [str((cfg or {}).get("openrouter_model") or DEFAULT_OPENROUTER_MODEL)]
+    extra = (cfg or {}).get("openrouter_fallbacks")
+    if extra is None:
+        extra = DEFAULT_OPENROUTER_FALLBACKS
+    for m in extra or []:
+        if isinstance(m, str) and m and m not in models:
+            models.append(m)
+    return models
+
+
+def _json_from_text(txt):
+    """JSON من نص الرد، مع أو بدون سياج ```json."""
+    clean = re.sub(r"^```(?:json)?|```$", "", str(txt or ""), flags=re.M).strip()
+    result = json.loads(clean)
+    if not isinstance(result, (dict, list)):
+        raise ValueError("OpenRouter returned unexpected JSON")
+    return result
+
+
+def _message_text(payload):
+    """نص الرد من شكل OpenAI: choices[0].message.content."""
+    choices = (payload or {}).get("choices") or []
+    if not choices:
+        raise OpenRouterTransientError("OpenRouter returned no choices")
+    message = (choices[0] or {}).get("message") or {}
+    content = message.get("content")
+    if not isinstance(content, str) or not content.strip():
+        raise OpenRouterTransientError("OpenRouter returned no text")
+    return content
+
+
+def openrouter(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print):
+    """نداء OpenRouter (متوافق مع OpenAI) بيرجع JSON.
+
+    نفس سياسة Gemini: 429 على كل الموديلات = QuotaStop، 400/401/403 =
+    PermanentError من غير إعادة، والباقي بيتعاد بعد مهل قصيرة ثم ينتقل
+    للموديل اللي بعده. 404 معناه الموديل اتشال، فبندور على اللي بعده.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    key = openrouter_key(cfg)
+    if not key:
+        raise PermanentError("مفتاح OpenRouter غير موجود")
+    models = openrouter_models(cfg)
+    attempts = len(RETRY_DELAYS) + 1
+    headers = {"Authorization": "Bearer " + key, "X-Title": "autovideo"}
+    last_error = None
+    missing = []
+    quota = []
+    for model in models:
+        # JSON mode بيزوّد الالتزام بالشكل، ولو الموديل رفضه بنعيد من غيره مرة
+        json_mode = True
+        for attempt in range(attempts):
+            body = {"model": model,
+                    "messages": [{"role": "user", "content": prompt}]}
+            if json_mode:
+                body["response_format"] = {"type": "json_object"}
+            try:
+                r = http.post(OPENROUTER_URL, headers=headers, json=body,
+                              timeout=OPENROUTER_TIMEOUT)
+                status = getattr(r, "status_code", None)
+                text = str(getattr(r, "text", "") or "")
+                if status == 429:
+                    raise _ModelQuota("OpenRouter HTTP 429 for model %s" % model)
+                if status == 404:
+                    raise _ModelMissing("OpenRouter HTTP 404 for model %s" % model)
+                if status == 400 and json_mode:
+                    json_mode = False
+                    log("OpenRouter model %s refused response_format (HTTP 400) - "
+                        "retrying without JSON mode" % model, flush=True)
+                    continue
+                if 400 <= status < 500 and status not in (408, 425):
+                    raise PermanentError("OpenRouter HTTP %s: %s" % (status, text[:150]))
+                if status >= 500 or status in (408, 425):
+                    raise OpenRouterTransientError("OpenRouter HTTP %s" % status)
+                result = _json_from_text(_message_text(r.json()))
+                from autovideo.script import writer   # مؤجل: writer بيستوردنا
+                writer.note_model(model)
+                if quota or missing:
+                    log("OpenRouter answered from model %s (after %s)"
+                        % (model, ", ".join(quota + missing)), flush=True)
+                return result
+            except (QuotaStop, PermanentError):
+                raise
+            except _ModelMissing as e:
+                last_error = e
+                missing.append(model)
+                nxt = _next_model(models, model)
+                log("OpenRouter model %s not available (HTTP 404)%s"
+                    % (model, ", rotating to %s" % nxt if nxt else ", no model left"),
+                    flush=True)
+                break
+            except _ModelQuota as e:
+                last_error = e
+                quota.append(model)
+                nxt = _next_model(models, model)
+                log("OpenRouter model %s out of quota (HTTP 429)%s"
+                    % (model, ", rotating to %s" % nxt if nxt else ", no model left"),
+                    flush=True)
+                break
+            except Exception as e:
+                last_error = e
+                if attempt + 1 < attempts:
+                    delay = RETRY_DELAYS[attempt]
+                    log("OpenRouter retry %d/%d (model=%s, %s) in %ds"
+                        % (attempt + 1, len(RETRY_DELAYS), model, repr(e)[:120], delay),
+                        flush=True)
+                    sleep_fn(delay)
+                else:
+                    nxt = _next_model(models, model)
+                    log("OpenRouter model %s failed all %d attempts (%s)%s"
+                        % (model, attempts, repr(e)[:120],
+                           ", rotating to %s" % nxt if nxt else ", no model left"),
+                        flush=True)
+
+    names = ", ".join(models)
+    if quota and len(quota) + len(missing) == len(models):
+        raise QuotaStop("OpenRouter quota exhausted (429) on %s" % ", ".join(quota))
+    if missing and len(missing) == len(models):
+        raise PermanentError("كل موديلات OpenRouter غير موجودة (%s): %s"
+                             % (names, str(last_error)[:150]))
+    raise OpenRouterTransientError("فشل OpenRouter بعد كل المحاولات (%s): %s"
+                                   % (names, str(last_error)[:150]))
+
+
+def _next_model(models, model):
+    i = models.index(model) if model in models else -1
+    return models[i + 1] if 0 <= i and i + 1 < len(models) else None
+
+
+def text(prompt, cfg=None, http=requests, sleep_fn=time.sleep, log=print):
+    """نداء النص من المزوّدين: Gemini الأول، وOpenRouter بديل لما كوتة Gemini تخلص.
+
+    الدوران بس على QuotaStop: أي غلط تاني (مفتاح غلط، خطأ مؤقت، رد مش على
+    الشكل) بيمشي زي النهارده ومش بيدوّر على OpenRouter. ولو OpenRouter نفسه
+    فشل بأي شكل بعد ما Gemini خلص، بنرجع QuotaStop برضه - يعني نكمل بالسكربت
+    اللي معانا زي السلوك القديم - بدل ما التشغيل يموت بسبب المزوّد البديل.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    from autovideo.script import writer   # استيراد مؤجل: writer بيستورد الملف ده
+
+    try:
+        result = writer.gemini_only(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn)
+    except QuotaStop as e:
+        if not openrouter_key(cfg):
+            raise
+        log("TEXT: gemini out of quota (%s) - rotating to openrouter" % str(e)[:120],
+            flush=True)
+        try:
+            result = openrouter(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn, log=log)
+        except QuotaStop as e2:
+            log("TEXT: both providers out of quota (%s / %s) - continuing short"
+                % (str(e)[:80], str(e2)[:80]), flush=True)
+            raise
+        except Exception as e2:
+            log("TEXT: openrouter failed (%s: %s) - continuing short"
+                % (type(e2).__name__, str(e2)[:120]), flush=True)
+            raise QuotaStop("OpenRouter failed after Gemini quota: %s" % str(e2)[:150])
+        # OpenRouter رد، فالكوتة مش آخر الكلام: الخطوات اللي بعدها مش لازم تقف
+        errors.reset_quota()
+        log("TEXT: openrouter answered (%s)" % (writer.last_model() or "unknown"),
+            flush=True)
+        return result
+    log("TEXT: gemini answered (%s)" % (writer.last_model() or "unknown"), flush=True)
+    return result
