@@ -316,3 +316,31 @@ class FixTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class GuardShapeTests(unittest.TestCase):
+    """لوج الحارس بيقول شكل الرد المرفوض، مش «الشكل غلط» وخلاص."""
+
+    def _data(self):
+        scenes = [{"narration": "قال رسول الله ﷺ: من صلى الفجر فهو في ذمة الله."}]
+        scenes += [{"narration": "مشهد عادي عن الصحراء رقم %d" % i} for i in range(2, 7)]
+        return {"scenes": scenes}
+
+    def _logs(self, reply):
+        logs = []
+        religious.check_and_fix(self._data(), lambda p: reply, cfg={}, log=logs.append)
+        return " | ".join(logs)
+
+    def test_missing_key_is_named(self):
+        out = self._logs({"text": "x"})
+        self.assertIn("wrong shape", out)
+        self.assertIn("no scenes key", out)
+
+    def test_wrong_count_is_named(self):
+        out = self._logs({"scenes": [{"narration": "أ"}]})
+        self.assertIn("got 1 scene(s), expected 6", out)
+
+    def test_empty_list_is_named(self):
+        self.assertIn("scenes is empty", self._logs({"scenes": []}))
+
+    def test_non_object_reply_is_named(self):
+        self.assertIn("top level is list", self._logs([{"narration": "أ"}]))
