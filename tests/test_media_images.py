@@ -254,3 +254,57 @@ class ReuseTests(unittest.TestCase):
     def test_no_media_at_all_still_stops(self):
         with self.assertRaises(Exception):
             self._run(0)
+
+class ClimateRuleTests(unittest.TestCase):
+    """قاعدة الثلج ثابتة في آخر البرومبت، وبتتفتح بس لما المشهد نفسه بارد."""
+
+    def test_desert_scene_forbids_snow_in_the_hard_rules(self):
+        p = I.prompt_for({"image_prompt": "a desert at noon"}, "STYLE")
+        self.assertIn("no snow", p)
+        self.assertIn("no polar scenery", p)
+        self.assertTrue(p.endswith("no polar scenery"), "آخر حاجة في البرومبت")
+
+    def test_a_cold_scene_keeps_the_option(self):
+        p = I.prompt_for({"image_prompt": "a snowy forest", "narration": "في الشتاء"}, "STYLE")
+        self.assertNotIn("no snow", p)
+
+    def test_arabic_cold_word_counts_as_permission(self):
+        self.assertTrue(I.mentions_cold({"narration": "ليلة باردة في الصحراء"}))
+        self.assertFalse(I.mentions_cold({"narration": "الصحراء في الظهيرة"}))
+
+    def test_the_climate_rule_survives_truncation(self):
+        long_prompt = " ".join(["word"] * 80)
+        with contextlib.redirect_stdout(io.StringIO()):
+            p = I.prompt_for({"image_prompt": long_prompt}, "STYLE",
+                             cfg={"image_prompt_max": 40})
+        self.assertIn("no snow", p)
+        self.assertIn("no faces", p)
+
+    def test_the_anchor_no_longer_carries_the_snow_exception(self):
+        from autovideo.media import providers as P
+        out = P.build(cfg={}, work=tempfile.mkdtemp(), scenes=[], topic_en="Islamic history")
+        self.assertIn("Islamic history", out["anchor"])
+        self.assertNotIn("unless the narration", out["anchor"])
+        self.assertNotIn("no snow", out["anchor"])
+
+
+class PromptSimilarityTests(unittest.TestCase):
+    """برومبتين متشابهين جدًا = صورة مكررة، والسطر بيقول كده."""
+
+    def setUp(self):
+        I._PROMPTS.clear()
+
+    def test_near_identical_prompts_are_flagged(self):
+        logs = []
+        a = "desert dunes at sunset, documentary photograph, no snow"
+        b = "desert dunes at sunset, documentary photograph, no snow, no faces"
+        I.log_prompt(0, a, work="/tmp/w", log=logs.append)
+        I.log_prompt(1, b, work="/tmp/w", log=logs.append)
+        self.assertTrue(any("similar to scene 1" in m for m in logs), logs)
+        self.assertTrue(any(m.startswith("IMAGE prompt scene 2:") for m in logs))
+
+    def test_different_prompts_are_not_flagged(self):
+        logs = []
+        I.log_prompt(0, "a desert at noon", work="/tmp/w2", log=logs.append)
+        I.log_prompt(1, "an old city gate at night", work="/tmp/w2", log=logs.append)
+        self.assertFalse(any("similar" in m for m in logs), logs)
