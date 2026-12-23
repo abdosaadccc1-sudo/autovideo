@@ -163,9 +163,10 @@ def script_prompt(head, topic_line, scenes_count, words, fmt, extra=""):
               'Avoid broad categories such as nature, history, science, or landscape. '
               'Do not add subjects, locations, or details absent from the narration. '
               'Keep the query focused on one main visual subject", '
-              '"image_prompt": "English, 15-25 words, literally depicts the exact visual content '
-              'of THIS scene narration, with the same specific place, objects, and animals. '
-              'Do not invent or substitute subjects. Photorealistic, no text"}]}')
+              '"image_prompt": "English, 6-14 words: one concrete subject in one setting, '
+              'literally depicting the exact visual content of THIS scene narration with the same '
+              'specific place, objects, and animals. One short phrase, no sentences, no lists. '
+              'Do not invent or substitute subjects"}]}')
     return (head + "\n" + topic_line + "\n"
             "اكتب السيناريو بالعربية الفصحى المعاصرة في " + str(scenes_count) +
             " مشهدا، كل مشهد حوالي " + str(words) + " كلمة للتعليق الصوتي.\n"
