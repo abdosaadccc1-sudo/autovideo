@@ -1,16 +1,3 @@
 {
- "job": null,
- "run": {
-  "id": "51425419271",
-  "started": "2026-12-23T20:03:37",
-  "finished": false
- },
- "last_fmt": "ماذا لو: سيناريو افتراضي مبني على حقائق علمية",
- "recent_areas": [
-  "فقه العبادات مبسط"
- ],
- "attempted_topics": [
-  "فقه سجود السهو في الصلاة (Fiqh of Sujud al-Sahw in Prayer)",
-  "فقه الاستنجاء بالماء (Fiqh of Istinjama with Water)"
- ]
+ "job": null
 }
