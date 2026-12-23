@@ -9,6 +9,10 @@ import unittest
 
 import helpers  # noqa: F401
 
+# معاملات مثبتة: الاختبارات دي عن حساب الطول مش عن التعلّم من التاريخ
+FIXED = {"length_model_coef": {"chars": 0.059, "words": 0.0, "stops": 0.87,
+                               "commas": 0.07}}
+
 from autovideo import history
 from autovideo.errors import GeminiTransientError
 from autovideo.pipeline import job as J
@@ -66,7 +70,7 @@ class EnforceLengthTests(unittest.TestCase):
         calls = []
         d = script(words_each=70, n=2)          # 140 كلمة >= هدف 133 بالهامش
         writer.enforce_length(d, 1, 2, 70, gemini_fn=lambda p: calls.append(p),
-                              cfg={}, log=lambda m: None)
+                              cfg=dict(FIXED), log=lambda m: None)
         self.assertEqual(calls, [])
 
     def test_short_script_is_expanded_and_the_last_attempt_wins(self):
@@ -116,21 +120,25 @@ class HeadroomTests(unittest.TestCase):
     def test_headroom_raises_the_target(self):
         logs = []
         writer.enforce_length(script(words_each=50, n=2), 1, 2, 50,
-                              gemini_fn=lambda p: {}, cfg={}, log=logs.append)
-        self.assertTrue(any("target 104 (99 for the duration + 5% fact-check headroom)" in m
+                              gemini_fn=lambda p: {}, cfg=dict(FIXED), log=logs.append)
+        self.assertTrue(any("target 96 (91 for the duration + 5% fact-check headroom)" in m
                             for m in logs), logs)
 
     def test_headroom_is_configurable(self):
         logs = []
         writer.enforce_length(script(words_each=50, n=2), 1, 2, 50, gemini_fn=lambda p: {},
-                              cfg={"fact_check_expected_shrink": 0.5}, log=logs.append)
-        self.assertTrue(any("target 198" in m for m in logs), logs)
+                              cfg=dict(FIXED, fact_check_expected_shrink=0.5),
+                              log=logs.append)
+        self.assertTrue(any("target 182" in m for m in logs), logs)
 
     def test_a_25_percent_shrink_still_fills_the_length(self):
         from autovideo.pipeline import length as L
         # 6 دقايق: 600 كلمة للهدف، الكاتب بيكتب 800 (هامش 25%)، التدقيق بيشيل 25%
         scenes = [{"narration": " ".join(["كلمة"] * 24)} for _ in range(33)]
-        got = L.fit_target(scenes, 360, {}, shrink=0.25)
+        got = L.fit_target(scenes, 360,
+                           {"length_model_coef": {"chars": 0.104, "words": 0.0,
+                                                  "stops": 1.53, "commas": 0.13}},
+                           shrink=0.25)
         self.assertGreaterEqual(got, 360 * 0.8)
 
 
