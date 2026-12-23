@@ -453,6 +453,7 @@ class RunResult:
     decisions: list[Decision] = field(default_factory=list)
     sent: list[Decision] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    failures: list[str] = field(default_factory=list)
     skipped_platforms: list[str] = field(default_factory=list)
 
     @property
@@ -1324,6 +1325,7 @@ def post_from_file(
                 send_facebook_reply(facebook, session, decision)
         except CommentsError as error:
             result.errors.append("%s: %s" % (comment.platform, error))
+            result.failures.append("%s: %s" % (comment.platform, error))
             result.decisions.append(decision)
             records.append(_log_record(decision, "failed", now))
             continue
@@ -1432,6 +1434,7 @@ def run(
                     send_facebook_reply(facebook or facebook_auth_from_config(cfg), session, decision)
             except CommentsError as error:
                 result.errors.append(f"{decision.comment.platform}: {error}")
+                result.failures.append(f"{decision.comment.platform}: {error}")
                 records.append(_log_record(decision, "failed", now))
                 continue
             store.mark_replied(
@@ -1576,9 +1579,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         with open(summary, "a", encoding="utf-8") as handle:
             handle.write(render_markdown(result))
     if result.errors:
+        # منصة اتخطيت مش فشل: التشغيل يفضل أخضر
         print("\n".join(result.errors), file=sys.stderr)
-        return 1
-    return 0
+    return 1 if result.failures else 0
 
 
 if __name__ == "__main__":
