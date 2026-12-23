@@ -8,9 +8,10 @@ import time
 
 import requests
 
-from autovideo import config
+from autovideo import config, errors
 from autovideo.errors import GeminiTransientError, PermanentError, QuotaStop
 from autovideo.media.text import word_recall
+from autovideo.pipeline import pace
 from autovideo.script import religious
 
 PLACEHOLDER_KEY = "ضع_مفتاح_جيميني_الجديد_هنا"
@@ -183,6 +184,7 @@ def gemini(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
 
     names = ", ".join(models)
     if quota and len(quota) + len(missing) == len(models):
+        errors.note_quota()
         raise QuotaStop("Gemini quota exhausted (429) on %s" % ", ".join(quota))
     if missing and len(missing) == len(models):
         raise PermanentError("كل موديلات Gemini غير موجودة (%s): %s"
@@ -192,19 +194,23 @@ def gemini(prompt, cfg=None, http=requests, sleep_fn=time.sleep):
 
 
 def words_for(minutes, scenes_count, default, cfg=None):
-    """كلمات المشهد الواحد من المدة المطلوبة وسرعة الصوت (voice_wpm)."""
+    """كلمات المشهد الواحد من المدة المطلوبة.
+
+    المدة بتتحوّل لكلمات بموديل النص (حروف ونقط وفواصل)، أو بـvoice_wpm لو
+    حد ثبّتها في الإعدادات. الرقم ده مجرد بداية: مرحلة الطول بعد الصوت هي
+    اللي بتحكم في الآخر.
+    """
     cfg = config.CFG if cfg is None else cfg
-    try:
-        wpm = float(cfg.get("voice_wpm", 100) or 100)
-    except (TypeError, ValueError):
-        wpm = 100.0
     try:
         m = float(minutes)
     except (TypeError, ValueError):
         return default
-    if m <= 0 or scenes_count <= 0 or wpm <= 0:
+    if m <= 0 or scenes_count <= 0:
         return default
-    return max(12, min(160, int(m * wpm / scenes_count)))
+    total = pace.secs_to_words(m * 60.0, cfg)
+    if total <= 0:
+        return default
+    return max(12, min(160, int(round(float(total) / int(scenes_count)))))
 
 
 def script_prompt(head, topic_line, scenes_count, words, fmt, extra=""):
@@ -402,13 +408,10 @@ def enforce_length(data, minutes, scenes_count, words, gemini_fn=None, cfg=None,
     cfg = config.CFG if cfg is None else cfg
     reset_stats()
     try:
-        wpm = float(cfg.get("voice_wpm", 100) or 100)
+        want_secs = float(minutes or 0) * 60.0
     except (TypeError, ValueError):
-        wpm = 100.0
-    try:
-        for_duration = int(round(float(minutes or 0) * wpm))
-    except (TypeError, ValueError):
-        for_duration = 0
+        want_secs = 0.0
+    for_duration = pace.secs_to_words(want_secs, cfg) if want_secs > 0 else 0
     if for_duration <= 0:
         return data
     # هامش للتدقيق: الكاتب لو وصل الهدف بالظبط، التدقيق بيشيل حتة منه والفيديو
