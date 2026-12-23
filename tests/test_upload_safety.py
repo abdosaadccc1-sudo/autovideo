@@ -32,8 +32,13 @@ class UploadSafetyTests(unittest.TestCase):
         yt.notify_upload_failure = lambda *a, **k: self.notified.append(a)
         fb.notify_upload_failure = lambda *a, **k: self.notified.append(a)
         upload_log.UPLOAD_LOG = os.path.join(self.tmp.name, "upload_errors.jsonl")
+        # مسار النشر مقفول على فيسبوك (مفيش إعداد خصوصية)، لكن الميكانيكا هنا
+        # لسه بتتختبر: المعرّف، علامة «مش عارفين»، وتسجيل الفشل.
+        self._blocked_orig = fb._blocked
+        fb._blocked = lambda log=print: False
 
     def tearDown(self):
+        fb._blocked = self._blocked_orig
         (yt.requests, fb.requests, yt.notify_upload_failure,
          fb.notify_upload_failure, upload_log.UPLOAD_LOG) = self._orig
         self.tmp.cleanup()
