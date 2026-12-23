@@ -1,0 +1,90 @@
+{
+  "generated_at": "2026-12-23T14:47:10.338042+00:00",
+  "dry_run": true,
+  "decisions": [
+    {
+      "platform": "youtube",
+      "comment_id": "UgzuUxO-pveLscmhXBJ4AaABAg",
+      "parent_id": "Hr7PF8j9Eu4",
+      "author": "@غادهراشد-ف9ط2ت",
+      "comment": "❤❤❤",
+      "action": "reply",
+      "category": "thanks",
+      "reason": "",
+      "reply": "شكرًا لك على كلامك الطيب 🤍",
+      "published_at": "2026-12-14T20:08:43+00:00",
+      "permalink": "",
+      "reply_count": 0
+    },
+    {
+      "platform": "youtube",
+      "comment_id": "Ugx_gmL9971xnol6-Sx4AaABAg",
+      "parent_id": "_SO2h2FpyY4",
+      "author": "@AdamYousef-w8p",
+      "comment": "❤❤😊🤲",
+      "action": "reply",
+      "category": "thanks",
+      "reason": "",
+      "reply": "شكرًا لك على كلامك الطيب 🤍",
+      "published_at": "2026-12-14T19:24:08+00:00",
+      "permalink": "",
+      "reply_count": 0
+    },
+    {
+      "platform": "youtube",
+      "comment_id": "UgwaQSh9LGG6RAanFnN4AaABAg",
+      "parent_id": "_SO2h2FpyY4",
+      "author": "@لستللوؤتريو",
+      "comment": "الله الله الله الله الله الله الله الله ❤",
+      "action": "escalate",
+      "category": "",
+      "reason": "سؤال ديني",
+      "reply": "",
+      "published_at": "2026-12-14T19:19:26+00:00",
+      "permalink": "",
+      "reply_count": 0
+    },
+    {
+      "platform": "youtube",
+      "comment_id": "UgyYGl-UqSZ0VRpzXc14AaABAg",
+      "parent_id": "w6DJVBIq9Ts",
+      "author": "@امحسينامخلود",
+      "comment": "لا إله إلا الله ❤",
+      "action": "escalate",
+      "category": "",
+      "reason": "سؤال ديني",
+      "reply": "",
+      "published_at": "2026-12-08T00:25:38+00:00",
+      "permalink": "",
+      "reply_count": 0
+    },
+    {
+      "platform": "youtube",
+      "comment_id": "Ugz9BKKvYocaIZHk1OF4AaABAg",
+      "parent_id": "ECU8b_xFLYE",
+      "author": "@امحسينامخلود",
+      "comment": "لا إله إلا الله ❤",
+      "action": "escalate",
+      "category": "",
+      "reason": "سؤال ديني",
+      "reply": "",
+      "published_at": "2026-12-08T00:24:24+00:00",
+      "permalink": "",
+      "reply_count": 0
+    },
+    {
+      "platform": "youtube",
+      "comment_id": "UgzdvnT6X7vdCJlLNb54AaABAg",
+      "parent_id": "dvHRzFxmlUE",
+      "author": "@MOUAAD134",
+      "comment": "نفتت❤ع",
+      "action": "escalate",
+      "category": "",
+      "reason": "مش واضح",
+      "reply": "",
+      "published_at": "2026-12-07T19:06:02+00:00",
+      "permalink": "",
+      "reply_count": 0
+    }
+  ]
+}
