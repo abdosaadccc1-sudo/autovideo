@@ -391,3 +391,4 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
                   % (i + 1, repr(e)[:60]))
     return _still(why)
 
+
