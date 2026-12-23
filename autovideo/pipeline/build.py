@@ -17,7 +17,7 @@ from autovideo.media import text as media_text
 from autovideo.media import video as media_video
 from autovideo.notify import notify
 from autovideo.pipeline import job as job_mod
-from autovideo.pipeline import length, local, maintenance, review, verify
+from autovideo.pipeline import length, local, maintenance, pace, review, verify
 from autovideo.pipeline import scenes
 from autovideo.pipeline.deliver import ig_deliver
 from autovideo.publish import facebook as facebook_publish
@@ -136,6 +136,8 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     """تشغيل واحد كامل. بيرجع "SUCCESS" أو "INCOMPLETE"، وبيرمي لو المهمة اتوقفت."""
     hooks = hooks or Hooks()
     cfg = config.CFG if cfg is None else cfg
+    # سرعة القراءة: من الإعدادات لو مثبتة، وإلا وسيط آخر 5 تشغيلات مقاسة
+    pace.apply(cfg)
     config.ensure_work()
     work = config.WORK
 
@@ -267,6 +269,8 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     try:
         requested = float(job.get("requested_secs") or target or 0)
         measured = length.measured_target(job, work, requested, cfg)
+        if job.get("measured_wpm"):
+            pace.record(job["measured_wpm"])
         if measured and measured > 0 and abs(measured - float(job.get("target_secs") or 0)) > 0.5:
             job["target_secs"] = measured
             _save(st)
