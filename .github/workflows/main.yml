@@ -61,14 +61,48 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Runner image
+        id: img
+        run: echo "id=$(grep '^VERSION_ID=' /etc/os-release | cut -d= -f2 | tr -d '\"')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache ffmpeg packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.ffmpeg-debs
+          key: ffmpeg-debs-${{ runner.os }}-${{ steps.img.outputs.id }}-${{ hashFiles('.github/ffmpeg-packages.txt') }}
+          restore-keys: |
+            ffmpeg-debs-${{ runner.os }}-${{ steps.img.outputs.id }}-
+
+      # ffmpeg مش موجود على كل صور الـrunner، وتنزيله من apt بياخد دقايق.
+      # بننزّله مرة وبنحفظ الـdeb في الكاش، ولو الكاش باظ بنرجع لـapt عادي.
       - name: install ffmpeg
         run: |
           if command -v ffmpeg >/dev/null 2>&1; then
             echo "ffmpeg already on the runner: $(ffmpeg -version | head -1)"
+            exit 0
+          fi
+          CACHE="$HOME/.ffmpeg-debs"
+          mkdir -p "$CACHE"
+          if ls "$CACHE"/*.deb >/dev/null 2>&1; then
+            echo "ffmpeg: cache hit ($(ls "$CACHE"/*.deb | wc -l) packages)"
+            sudo dpkg -i "$CACHE"/*.deb || true
+            if ! command -v ffmpeg >/dev/null 2>&1; then
+              echo "ffmpeg: the cached packages did not install cleanly - fixing from the network"
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends -f ffmpeg || true
+            fi
           else
-            echo "ffmpeg not found - installing"
+            echo "ffmpeg: cache miss, downloading once"
             sudo apt-get update
+            sudo apt-get install -y --no-install-recommends --download-only ffmpeg
+            sudo cp -n /var/cache/apt/archives/*.deb "$CACHE"/ 2>/dev/null || true
+            sudo chown -R "$(id -u):$(id -g)" "$CACHE" 2>/dev/null || true
             sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            echo "ffmpeg: still missing - plain install as a last resort"
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
           fi
           ffmpeg -version | head -1
 
