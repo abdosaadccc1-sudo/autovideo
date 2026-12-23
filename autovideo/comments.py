@@ -46,7 +46,7 @@ DEFAULTS: dict[str, Any] = {
     "comments_dry_run": True,
     "comments_max_per_run": 5,
     "comments_max_per_author_per_run": 1,
-    "comments_max_age_days": 7,
+    "comments_max_age_days": 30,
     "comments_delay_seconds": 2,
     "comments_state_path": "comments_state.json",
     "comments_log_path": "comments_log.jsonl",
@@ -1229,10 +1229,13 @@ def render_markdown(result: RunResult) -> str:
             )
         )
     if result.skipped:
-        lines += ["", "متخطي: " + ", ".join(
-            f"{d.comment.platform}:{d.comment.comment_id} ({REASONS.get(d.reason, d.reason)})"
-            for d in result.skipped[:20]
-        )]
+        lines += ["", "متخطي:"]
+        for decision in result.skipped[:20]:
+            reason = REASONS.get(decision.reason, decision.reason)
+            lines.append(
+                f"- {decision.comment.platform}:{decision.comment.comment_id} "
+                f"({reason}) «{_short(decision.comment.text, 60)}»"
+            )
     if result.errors:
         lines += ["", "أخطاء:"] + [f"- {error}" for error in result.errors]
     return "\n".join(lines) + "\n"

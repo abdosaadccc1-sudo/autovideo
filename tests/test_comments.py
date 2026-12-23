@@ -242,11 +242,33 @@ class PlanningTests(unittest.TestCase):
         self.assertEqual(len(result.replies), 1)
 
     def test_old_comment_is_skipped(self):
-        old = datetime.now(timezone.utc) - timedelta(days=30)
+        old = datetime.now(timezone.utc) - timedelta(days=40)
         session = youtube_session(thread("C4", "شكرًا جزيلًا", when=old))
         result = run(session)
         self.assertEqual(result.replies, [])
         self.assertEqual(result.skipped[0].reason, "too_old")
+
+    def test_a_three_week_old_comment_is_still_answered(self):
+        recent = datetime.now(timezone.utc) - timedelta(days=20)
+        session = youtube_session(thread("C41", "شكرًا جزيلًا", when=recent))
+        result = run(session)
+        self.assertEqual(len(result.replies), 1)
+        self.assertEqual(result.skipped, [])
+
+    def test_the_age_limit_is_configurable(self):
+        recent = datetime.now(timezone.utc) - timedelta(days=20)
+        session = youtube_session(thread("C42", "شكرًا جزيلًا", when=recent))
+        result = run(session, cfg(comments_max_age_days=10))
+        self.assertEqual(result.replies, [])
+        self.assertEqual(result.skipped[0].reason, "too_old")
+
+    def test_skipped_comments_show_a_short_excerpt(self):
+        old = datetime.now(timezone.utc) - timedelta(days=40)
+        session = youtube_session(thread("C43", "شكرًا جزيلًا على الفيديو", when=old))
+        result = run(session)
+        markdown = C.render_markdown(result)
+        self.assertIn("C43", markdown)
+        self.assertIn("شكرًا جزيلًا على الفيديو", markdown)
 
     def test_rate_limit_caps_replies_per_run(self):
         items = [
