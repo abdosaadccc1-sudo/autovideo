@@ -1,10 +1,13 @@
-"""فرض الطول: قياس الصوت الفعلي بعد مرحلة الصوت، وتوسيع واحد لو الفيديو قصير.
+"""فرض الطول: قياس الصوت الفعلي بعد مرحلة الصوت، وتوسيع لحد عدد محاولات.
 
 المشكلة اللي بيمنعها: السكربت بيتكتب بعدد كلمات مقدّر، ولو الصوت طلع أسرع من
 التقدير الفيديو بيطلع أقصر من الدقايق المطلوبة من غير ما حد ياخد باله. هنا
-بنقيس مدد mp3 الحقيقية، ولو المجموع أقل من 92% من الهدف بنطلب من Gemini تطويل
-المشاهد القصيرة بنفس المعلومات، وبنعيد الصوت للمشاهد دي بس. محاولة واحدة
-بس، مش حلقة، ولو التوسيع ما نفعش البناء بيكمل بالفيديو اللي عنده.
+بنقيس مدد mp3 الحقيقية، وبنطلب من Gemini تطويل المشاهد القصيرة بنفس المعلومات،
+وبنعيد الصوت للمشاهد دي بس، وبنكرر لحد ما التعليق يبقى جوّه length_tolerance من
+الهدف أو لحد length_expand_passes محاولات - والحلقة بتوقف فورًا لو محاولة
+ما غيّرتش حاجة. وفي الآخر الهدف اللي التحقق بيقيس عليه بيتبني من الصوت اللي
+اتقاس فعلًا + هوامش المقدمة والخاتمة، مش من كلمات ÷ ثابت، عشان الفيديو مايفشلش
+عشان هدف مش ممكن الوصول له أصلًا.
 """
 import os
 
@@ -13,8 +16,26 @@ from autovideo.errors import PermanentError, QuotaStop
 from autovideo.media.audio import duration as mp3_duration
 from autovideo.script import religious, writer
 
-MIN_RATIO = 0.92     # أقل من كده يعتبر قصير ويستاهل محاولة توسيع
+DEFAULT_TOLERANCE = 0.03   # فرق مقبول بين التعليق والهدف قبل ما نعتبره خلص
 SHORT_RATIO = 0.92   # المشهد القصير عن نصيبه بالنسبة دي هو اللي يتطوّل
+
+
+def _tolerance(cfg):
+    """الفرق المقبول بين التعليق والهدف (length_tolerance، افتراضي 3%)."""
+    try:
+        tol = float(cfg.get("length_tolerance", DEFAULT_TOLERANCE))
+    except (TypeError, ValueError):
+        tol = DEFAULT_TOLERANCE
+    return min(max(tol, 0.0), 0.2)
+
+
+def _passes(cfg):
+    """أقصى عدد محاولات توسيع بعد الصوت (length_expand_passes، افتراضي 2)."""
+    try:
+        n = int(cfg.get("length_expand_passes", 2))
+    except (TypeError, ValueError):
+        n = 2
+    return max(0, min(5, n))
 
 
 def audio_total(job, work=None):
@@ -109,6 +130,94 @@ def short_scenes(job, work=None, target=0.0, cfg=None):
     return out
 
 
+def overhead(job, cfg=None):
+    """الفارق بين مدة الفيديو النهائي ومجموع التعليق.
+
+    كل مقطع مشهد = الصوت + 0.4 ثانية ذيل، والمقدمة والخاتمة بيدخلوا بمدتهم،
+    وكل انتقال بياكل 0.5 ثانية (xfade/acrossfade). دي نفس أرقام concat_parts،
+    فمجموع التعليق + الهوامش دي = مدة الفيديو المتوقعة.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    n = len(job.get("scenes") or [])
+    if not n:
+        return 0.0, {}
+    try:
+        if cfg.get("gen_intro", True):
+            intro = float(cfg.get("intro_sec", 2.0) or 0)
+            outro = float(cfg.get("outro_sec", 2.5) or 0)
+        else:
+            intro = outro = 0.0
+    except (TypeError, ValueError):
+        intro, outro = 2.0, 2.5
+    parts = n + (1 if intro else 0) + (1 if outro else 0)
+    tails = 0.4 * n
+    fades = 0.5 * max(0, parts - 1)
+    bits = {"tails": tails, "intro": intro, "outro": outro, "fades": fades}
+    return tails + intro + outro - fades, bits
+
+
+def measured_target(job, work=None, requested=0.0, cfg=None):
+    """هدف الطول من الصوت اللي اتقاس فعلًا، وبيطبع كمان سرعة الصوت الحقيقية.
+
+    مابيرفعش الهدف فوق الطول اللي المستخدم طلبه: لو التعليق أطول من المطلوب،
+    الهدف بيفضل المطلوب عشان الفيديو الطويل يفضل بيقع في التحقق.
+    """
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    total = audio_total(job, work)
+    if total <= 0:
+        return requested
+    over, bits = overhead(job, cfg)
+    meas = total + over
+    print("LENGTH target from measured audio: %.0fs (narration %.1fs + %.1fs overhead: "
+          "%.1fs clip tails + %.1fs intro/outro - %.1fs crossfades)"
+          % (meas, total, over, bits["tails"], bits["intro"] + bits["outro"],
+             bits["fades"]), flush=True)
+    words = _words(job.get("scenes") or [])
+    wpm = words / total * 60.0
+    print("LENGTH calibration: %d words / %.1fs = %.0f wpm (config voice_wpm=%.0f)"
+          % (words, total, wpm, _wpm(cfg)), flush=True)
+    if requested and requested > 0 and meas > requested:
+        print("LENGTH: measured %.0fs is above the requested %.0fs - keeping the "
+              "requested so an over-long video still fails" % (meas, requested),
+              flush=True)
+        return float(requested)
+    return round(meas, 1)
+
+
+def enforce(job, work=None, target=0.0, cfg=None, gemini_fn=None, audio_fn=None):
+    """يوسّع لحد length_expand_passes محاولات، وبيرجع True لو الكلام اتغيّر.
+
+    audio_fn(betweeen passes) بتعيد صوت المشاهد اللي اتغيّرت بس، عشان القياس
+    الجاي يبقى على الصوت الجديد مش القديم.
+    """
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    if target <= 0:
+        print("LENGTH: no target set, skipped", flush=True)
+        return False
+    tol = _tolerance(cfg)
+    changed = False
+    for p in range(1, _passes(cfg) + 1):
+        total = audio_total(job, work)
+        share = total / target if target else 0.0
+        if share >= 1.0 - tol:
+            print("LENGTH ok: narration %.1fs vs target %.0fs (%.0f%%) within %.0f%%"
+                  % (total, target, share * 100, tol * 100), flush=True)
+            return changed
+        if not expand(job, work, target, cfg, gemini_fn=gemini_fn):
+            print("LENGTH: pass %d expanded nothing, stopping at %.1fs of %.0fs"
+                  % (p, total, target), flush=True)
+            return changed
+        changed = True
+        if audio_fn is not None:
+            audio_fn()
+        total = audio_total(job, work)
+        print("LENGTH pass %d: narration %.1fs vs target %.0fs (%.0f%%)"
+              % (p, total, target, (total / target) * 100 if target else 0.0), flush=True)
+    return changed
+
+
 def expand(job, work=None, target=0.0, cfg=None, gemini_fn=None):
     """محاولة توسيع واحدة. بيرجع True لو اتغيّر كلام وناقص نعيد الصوت."""
     work = work or config.WORK
@@ -118,13 +227,13 @@ def expand(job, work=None, target=0.0, cfg=None, gemini_fn=None):
         print("LENGTH: no target set, skipped", flush=True)
         return False
     share = total / target
-    if share >= MIN_RATIO:
+    if share >= 1.0 - _tolerance(cfg):
         print("LENGTH ok: narration %.1fs vs target %.0fs (%.0f%%)"
               % (total, target, share * 100), flush=True)
         return False
     todo = short_scenes(job, work, target, cfg)
     print("LENGTH short: narration %.1fs vs target %.0fs (%.0f%%) - "
-          "one expansion pass on %d scenes"
+          "expansion pass on %d scenes"
           % (total, target, share * 100, len(todo)), flush=True)
     if not todo:
         print("LENGTH: no scene is short on its own, leaving as is", flush=True)
@@ -191,6 +300,5 @@ def expand(job, work=None, target=0.0, cfg=None, gemini_fn=None):
         sc["audio"] = False
         sc["clip"] = False
         changed += 1
-    print("LENGTH expanded %d/%d scenes (one pass, no retry)" % (changed, len(todo)),
-          flush=True)
+    print("LENGTH expanded %d/%d scenes" % (changed, len(todo)), flush=True)
     return changed > 0
