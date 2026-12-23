@@ -141,14 +141,36 @@ def stage(cfg=None):
     return "script" if v == "script" else "full"
 
 
+# علامات معناها "مش عارفين نتيجة الرفع": المهمة اللي فيها واحدة منهم هي السجل
+# الوحيد إن حاجة ممكن تكون اتنشرت خلاص، فممنوع تتمسح.
+UNCONFIRMED_FLAGS = ("yt_upload_uncertain", "fb_upload_uncertain",
+                     "tiktok_upload_uncertain", "ig_upload_uncertain",
+                     "ig_publish_uncertain")
+
+
+def unconfirmed_flags(job):
+    """أسماء العلامات المفتوحة اللي معناها نتيجة رفع مش معروفة."""
+    return [f for f in UNCONFIRMED_FLAGS if (job or {}).get(f)]
+
+
 def _discard_stale_job(st, work):
     """يمسح مهمة غير مكتملة قديمة عشان ما تتعادش كل تشغيل بنفس الموضوع.
 
     من غير كده أي تشغيل فاشل بيسيب المهمة في state.json، والتشغيل اللي بعده
     بيكمّل نفس المهمة: نفس الموضوع ونفس السكربت ونفس الصور.
+
+    استثناء واحد: مهمة فيها رفع نتيجته مش معروفة (unconfirmed) مابتتمسحش أبدًا،
+    مهما قدمت أو كترت محاولاتها - هي السجل الوحيد إن حاجة ممكن تكون على القناة.
     """
     job = st.get("job")
     if not job or job.get("uploaded"):
+        return False
+    open_flags = unconfirmed_flags(job)
+    if open_flags:
+        print("Keeping unfinished job (not discarding): upload outcome unconfirmed "
+              "(%s) - it is the only record that something may already be on the "
+              "channel: %s" % (", ".join(open_flags), str(job.get("topic") or "")[:60]),
+              flush=True)
         return False
     try:
         hours = float(config.CFG.get("job_max_hours", STALE_JOB_HOURS))
@@ -759,7 +781,10 @@ def _upload_all(job, required, final, st, cfg, hooks):
             print("Instagram delivery remains uncertain; automatic retry blocked")
         else:
             t0 = scenes.stage("instagram reels upload")
-            job["ig_upload_uncertain"] = False
+            # مابنصفّرش ig_upload_uncertain هنا: العلامة دي سجل محاولة رفع
+            # سابقة، ومسحها قبل أي دليل جديد بيضيّع السجل لو العملية ماتت.
+            # deliver() بيتعامل معاها بنفسه: True قبل الرفع، وFalse بعد نتيجة
+            # مؤكدة بس.
             ig_deliver(job, required, final, st, cfg=cfg, save=_save)
             scenes.stage_end("instagram reels upload", t0)
     elif not required.get("ig"):

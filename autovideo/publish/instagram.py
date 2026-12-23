@@ -239,7 +239,10 @@ def deliver(job, final_path, state, cfg, save_callback=None, http=requests,
         return job["ig_media_id"]
     if job.get("ig_publish_uncertain"):
         raise InstagramUncertainError("Instagram delivery is marked uncertain; manual reconciliation required")
-    job["ig_upload_uncertain"] = False  # قبل النشر مفيش خطر تكرار، فنصفّي العلامة القديمة
+    # العلامة القديمة (محاولة رفع سابقة نتيجتها مش معروفة) مابتتمسحش هنا:
+    # مسحها قبل أي دليل جديد بيضيّع السجل لو العملية ماتت في النص. بتتحول
+    # لـTrue قبل الرفع الجديد (تحت)، وبتتصفّر بس بعد نتيجة مؤكدة: رفض واضح
+    # (4xx) أو رفع كامل نجح.
     if job.get("drive_cleanup_pending"):
         if not cleanup_pending(job, state, cfg, save_callback, http):
             raise InstagramUploadError("Previous Drive cleanup is still pending")
