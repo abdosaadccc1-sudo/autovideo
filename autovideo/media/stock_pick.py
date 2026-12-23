@@ -3,7 +3,7 @@
 منقول حرفياً من stock_pick.py القديم. بيتنادى بس لما ai_first مقفول في
 config.json؛ غير كده صور AI هي المسار الأساسي.
 """
-import base64, json, os, re, requests
+import base64, json, os, re, threading, requests
 
 STOP = {"the", "and", "with", "from", "that", "this", "ancient", "old", "view", "scene",
         "shot", "video", "footage", "aerial", "close", "background"}
@@ -79,6 +79,35 @@ def _save_used(used, ids):
         json.dump(sorted(ids), open(_used_path(used), "w"))
     except Exception:
         pass
+
+
+# المشاهد بتتنفذ على عاملين متوازيين، وقايمة الاستخدام بتتقرا في أول النداء،
+# فاتنين كانوا بيختاروا نفس المقطع ثم يسجلوه بعد ما اتنزّل (اتكرر في تشغيل #30
+# عند 20 و100 ثانية). الحجز بيحصل قبل التنزيل، فمقطع واحد مايتاخدش مرتين.
+_CLAIM_LOCK = threading.Lock()
+_CLAIMED = set()
+
+
+def _claim(used, vid):
+    """يحجز معرف مقطع قبل تنزيله. False لو مستخدم في المهمة أو محجوز دلوقتي."""
+    vid = str(vid)
+    with _CLAIM_LOCK:
+        if vid in _load_used(used) or vid in _CLAIMED:
+            return False
+        _CLAIMED.add(vid)
+        return True
+
+
+def _unclaim(vid):
+    """يسيب الحجز لما المقطع يترفض، عشان مشهد تاني يقدر يستخدمه."""
+    with _CLAIM_LOCK:
+        _CLAIMED.discard(str(vid))
+
+
+def _release_claims():
+    """تفريغ الحجوزات (بين التشغيلات في نفس العملية، وفي الاختبارات)."""
+    with _CLAIM_LOCK:
+        _CLAIMED.clear()
 
 
 def _add_video_credit(work, hit, url):
@@ -173,7 +202,8 @@ def _record_asset(callback, asset):
 
 
 def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print,
-                  asset_callback=None, used=None, min_secs=0.0, max_checks=3):
+                  asset_callback=None, used=None, min_secs=0.0, max_checks=3,
+                  index=None):
     """يرجع out_path لو لقى فيديو مطابق، وإلا None (والمشهد يكمل بصور AI)."""
     key = cfg.get("pixabay_key")
     if not key or not query:
@@ -189,12 +219,17 @@ def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print,
         queries.append((topic_en + " background")[:100])
         queries.append("documentary b-roll " + topic_en)
     queries = queries[:4]
-    seen, cands = set(), []
+    seen, cands, seen_used = set(), [], 0
     for q in queries:
         for h in _search(key, q):
-            if h["id"] in seen or h["id"] in used_ids:
+            if h["id"] in seen:
                 continue
             seen.add(h["id"])
+            # المعرف في القايمة مخزّن كنص، ومعرف Pixabay رقم: المقارنة لازم
+            # تبقى نصية، وإلا الفلتر مايمسكش حاجة أصلًا (سبب تكرار مقطع #30).
+            if str(h["id"]) in used_ids:
+                seen_used += 1
+                continue
             tags = _words(h.get("tags", ""))
             score = 3 * len(tags & scene_words) + len(tags & subject)
             # لازم المقطع يغطي المشهد، عشان ما نلفّش مقطع 4 ثواني على 11 ثانية
@@ -203,12 +238,21 @@ def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print,
                 cands.append((score, h))
     cands.sort(key=lambda x: -x[0])
     if not cands:
-        log("no stock clip >= %.1fs for %r" % (max(3.0, float(min_secs or 0)), query))
+        if seen_used:
+            log("stock: no unused clip for scene %s, using an image instead"
+                % (index + 1 if isinstance(index, int) else "?"))
+        else:
+            log("no stock clip >= %.1fs for %r"
+                % (max(3.0, float(min_secs or 0)), query))
         return None
     for score, h in cands[:max_checks]:
+        if not _claim(used, h["id"]):
+            log("stock %s already used in this job, skipping" % h["id"])
+            continue
         img = _thumb_bytes(h)
         ok = _vision_match(cfg, model, img, topic_en, query) if img else None
         if ok is False:
+            _unclaim(h["id"])
             log("stock %s rejected: visual match not confirmed (tags: %s)" % (h["id"], h.get("tags", "")[:50]))
             continue
         v = h["videos"]
@@ -223,6 +267,7 @@ def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print,
             if url:
                 break
         if not url:
+            _unclaim(h["id"])
             continue
         try:
             r = requests.get(url, timeout=120)
@@ -251,13 +296,15 @@ def _pick_pixabay(cfg, model, work, topic_en, query, out_path, log=print,
                 log("stock video %s accepted (score %d, %ss, vision=%s)"
                     % (h["id"], score, h.get("duration"), ok))
                 return out_path
+            _unclaim(h["id"])
         except Exception:
+            _unclaim(h["id"])
             continue
     return None
 
 
 def _pick_nasa(cfg, model, work, topic_en, query, out_path, log=print,
-               asset_callback=None, used=None, min_secs=0.0, max_checks=3):
+               asset_callback=None, used=None, min_secs=0.0, max_checks=3, index=None):
     if not cfg.get("nasa_fallback", True) or not query:
         return None
     ua = {"User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"}
@@ -273,6 +320,8 @@ def _pick_nasa(cfg, model, work, topic_en, query, out_path, log=print,
         nid = "nasa_" + str(d.get("nasa_id", ""))
         if nid in used_ids:
             continue
+        if not _claim(used, nid):
+            continue
         thumb = ((it.get("links") or [{}])[0]).get("href")
         img = None
         try:
@@ -283,8 +332,10 @@ def _pick_nasa(cfg, model, work, topic_en, query, out_path, log=print,
         except Exception:
             pass
         if img is None:
+            _unclaim(nid)
             continue
         if _vision_match(cfg, model, img, topic_en, query) is False:
+            _unclaim(nid)
             continue
         try:
             files = requests.get(it["href"], headers=ua, timeout=30).json()
@@ -299,6 +350,7 @@ def _pick_nasa(cfg, model, work, topic_en, query, out_path, log=print,
             if url:
                 break
         if not url:
+            _unclaim(nid)
             continue
         url = url.replace("http://", "https://").replace(" ", "%20")
         try:
@@ -332,22 +384,25 @@ def _pick_nasa(cfg, model, work, topic_en, query, out_path, log=print,
                 _save_used(used, used_ids)
                 log("nasa video %s accepted" % nid)
                 return out_path
+            _unclaim(nid)
         except Exception:
+            _unclaim(nid)
             continue
     return None
 
 
 def pick_video(cfg, model, work, topic_en, query, out_path, log=print,
-               asset_callback=None, used=None, min_secs=0.0, max_checks=3, scene=None):
+               asset_callback=None, used=None, min_secs=0.0, max_checks=3, scene=None,
+               index=None):
     res = _pick_pixabay(cfg, model, work, topic_en, query, out_path, log,
                         asset_callback, used=used, min_secs=min_secs,
-                        max_checks=max_checks)
+                        max_checks=max_checks, index=index)
     if res:
         return res
     try:
         return _pick_nasa(cfg, model, work, topic_en, query, out_path, log,
                           asset_callback, used=used, min_secs=min_secs,
-                          max_checks=max_checks)
+                          max_checks=max_checks, index=index)
     except Exception as e:
         log("nasa fallback failed: %r" % (e,))
         return None
