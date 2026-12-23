@@ -157,7 +157,7 @@ class ScriptRetryTests(unittest.TestCase):
 
     def _gem(self, scripts):
         """كل نداء كتابة بياخد السكربت اللي بعده، وباقي النداءات سكربت طويل."""
-        long_script = self._script(40)
+        long_script = self._script(80)
 
         def gem(prompt):
             if "مشهدا، كل مشهد حوالي" in prompt:
@@ -181,13 +181,13 @@ class ScriptRetryTests(unittest.TestCase):
     def test_short_script_triggers_a_retry_and_the_better_one_wins(self):
         cfg = dict(self.cfg, script_retries=1)
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            job = self._new(cfg, self._gem([self._script(3), self._script(40)]), shrink=0.25)
+            job = self._new(cfg, self._gem([self._script(3), self._script(80)]), shrink=0.25)
         text = out.getvalue()
         self.assertEqual(self.script_calls, 2)
         self.assertIn("SCRIPT RETRY 1:", text)
         self.assertIn("writing again", text)
         self.assertIn("keeping the retry", text)
-        self.assertEqual(len(job["scenes"][0]["narration"].split()), 40)
+        self.assertEqual(len(job["scenes"][0]["narration"].split()), 80)
 
     def test_two_short_attempts_still_stop_the_build(self):
         cfg = dict(self.cfg, script_retries=1)
@@ -200,9 +200,9 @@ class ScriptRetryTests(unittest.TestCase):
         cfg = dict(self.cfg, script_retries=2)
         with contextlib.redirect_stdout(io.StringIO()):
             job = self._new(cfg, self._gem([self._script(3), self._script(4),
-                                            self._script(40)]), shrink=0.25)
+                                            self._script(80)]), shrink=0.25)
         self.assertEqual(self.script_calls, 3)
-        self.assertEqual(len(job["scenes"][0]["narration"].split()), 40)
+        self.assertEqual(len(job["scenes"][0]["narration"].split()), 80)
 
     def test_zero_retries_means_one_write(self):
         cfg = dict(self.cfg, script_retries=0)
