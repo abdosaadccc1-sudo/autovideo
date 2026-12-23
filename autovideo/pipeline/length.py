@@ -13,6 +13,7 @@ import os
 
 from autovideo import config
 from autovideo.errors import PermanentError, QuotaStop
+from autovideo.pipeline import pace
 from autovideo.media.audio import duration as mp3_duration
 from autovideo.script import religious, writer
 
@@ -96,19 +97,24 @@ def _spoken_words(scenes):
                for sc in scenes or [])
 
 
+def _texts(scenes):
+    """نص كل مشهد زي ما بيتنطق: المشكّل لو موجود."""
+    return [str(sc.get("tts") or sc.get("narration") or "") for sc in scenes or []]
+
+
 def achievable_secs(scenes, cfg=None):
     """أطول فيديو الكلام الحالي يقدر يملاه بنفس السرعة والمشاهد."""
     cfg = config.CFG if cfg is None else cfg
     n = len(scenes or [])
     if not n:
         return 0.0
-    wpm = _wpm(cfg)
     try:
         intro = float(cfg.get("intro_sec", 2.0) or 0)
         outro = float(cfg.get("outro_sec", 2.5) or 0)
     except (TypeError, ValueError):
         intro, outro = 2.0, 2.5
-    return _words(scenes) / wpm * 60.0 + 0.4 * n + intro + outro - 0.5 * n
+    speech = pace.text_secs(_texts(scenes), cfg)
+    return speech + 0.4 * n + intro + outro - 0.5 * n
 
 
 def fit_target(scenes, requested, cfg=None, shrink=0.0):
@@ -156,7 +162,6 @@ def short_scenes(job, work=None, target=0.0, cfg=None):
     if not n or target <= 0:
         return {}
     per = target / float(n)
-    wpm = _wpm(cfg)
     out = {}
     for i in range(n):
         try:
@@ -164,7 +169,7 @@ def short_scenes(job, work=None, target=0.0, cfg=None):
         except Exception:
             continue
         if d < per * SHORT_RATIO:
-            out[i] = max(12, int(round(per / 60.0 * wpm)))
+            out[i] = max(12, pace.secs_to_words(per, cfg))
     return out
 
 
@@ -211,6 +216,13 @@ def measured_target(job, work=None, requested=0.0, cfg=None):
           "%.1fs clip tails + %.1fs intro/outro - %.1fs crossfades)"
           % (meas, total, over, bits["tails"], bits["intro"] + bits["outro"],
              bits["fades"]), flush=True)
+    texts = _texts(job.get("scenes") or [])
+    stats = pace.text_stats(texts, cfg)
+    predicted = pace.text_secs(texts, cfg)
+    print("LENGTH model: %d chars, %d words, %d stops = %.1fs predicted; "
+          "measured %.1fs (%+.0f%%)"
+          % (stats["chars"], stats["words"], stats["stops"], predicted, total,
+             (total / predicted - 1) * 100 if predicted else 0), flush=True)
     counted = _words(job.get("scenes") or [])
     spoken = _spoken_words(job.get("scenes") or [])
     wpm = spoken / total * 60.0
