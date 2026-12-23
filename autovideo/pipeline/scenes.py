@@ -45,14 +45,30 @@ def parallel_phase(job, phase_name, func, max_workers, st, save_fn):
     return done_count
 
 
-def missing_scenes(job, work):
-    """المشاهد الناقصة على القرص (صورة/صوت/مقطع). قايمة زي "3:clip"."""
+def _file(work, i, ext, min_size=1):
     import os
+    p = os.path.join(work, "%d.%s" % (i, ext))
+    return os.path.isfile(p) and os.path.getsize(p) >= min_size
+
+
+def missing_scenes(job, work):
+    """المشاهد الناقصة: صوت + ميديا (صورة أو مقطع).
+
+    المشهد اللي جاله فيديو ستوك مالوش صورة، وكان بيتحسب ناقص "image" رغم إنه
+    جاهز - وده كان بيوقف البناء على مشاهد سليمة. الميديا بتتحسب موجودة لو فيه
+    صورة صالحة أو مقطع صالح، والقايمة بتقول "N:image" للوسيط الناقص.
+    """
     missing = []
     for i, sc in enumerate(job.get("scenes", [])):
-        for ext, key in (("jpg", "image"), ("mp3", "audio"), ("mp4", "clip")):
-            if not sc.get(key) or not os.path.isfile(os.path.join(work, "%d.%s" % (i, ext))):
-                missing.append("%d:%s" % (i + 1, key))
+        if not (sc.get("audio") and _file(work, i, "mp3")):
+            missing.append("%d:audio" % (i + 1))
+        has_image = bool(sc.get("image")) and _file(work, i, "jpg")
+        has_clip = bool(sc.get("clip")) and _file(work, i, "mp4", 10000)
+        if not (has_image or has_clip):
+            missing.append("%d:image" % (i + 1))
+        elif not has_clip:
+            # صورة من غير مقطع: الميديا موجودة بس الدمج محتاج المقطع
+            missing.append("%d:clip" % (i + 1))
     return missing
 
 
