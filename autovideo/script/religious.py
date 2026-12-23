@@ -22,6 +22,8 @@
 الكلمة لوحدها مش مصدر: «المسلم أخو المسلم» مش استشهاد، و«صحيح أن الماء يغلي»
 مش مصدر.
 """
+import json
+import os
 import re
 
 from autovideo import config, errors
@@ -38,6 +40,140 @@ RULES = (
     "5) لو مش متأكد من صحة حديث فاتركه ولا تذكره بصيغة متشككة.\n"
     "6) لا تنسب قولا لصحابي أو عالم بدون مصدر."
 )
+
+# ---------- المرجع: فهرس القرآن ----------
+# عدد آيات كل سورة بالترتيب المصحفي (رواية حفص: 6236 آية). المرجع ده هو اللي
+# بيخلّي «البقرة 999» تتنرفض قبل أي حكم على النص: الرقم لازم يقع جوه السورة.
+SURAH_AYAT = (
+    7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99, 128,
+    111, 110, 98, 135, 112, 78, 118, 64, 77, 227, 93, 88, 69, 60, 34, 30, 73,
+    54, 45, 83, 182, 88, 75, 85, 54, 53, 89, 59, 37, 35, 38, 29, 18, 45, 60,
+    49, 62, 55, 78, 96, 29, 22, 24, 13, 14, 11, 11, 18, 12, 12, 30, 52, 52, 44,
+    28, 28, 20, 56, 40, 31, 50, 40, 46, 42, 29, 19, 36, 25, 22, 17, 19, 26, 30,
+    20, 15, 21, 11, 8, 8, 19, 5, 8, 8, 11, 11, 8, 3, 9, 5, 4, 7, 3, 6, 3, 5, 4,
+    5, 6)
+
+# أسماء السور اللي بتتذكر فعلاً في النصوص، بالشكل اللي بيتكتب في الجملة.
+# الاسم اللي مش هنا = مرجع مش متحقق، والمشهد بيتشال (مش بيتعدى).
+SURAH_NAMES = {
+    "الفاتحة": 1, "البقرة": 2, "آل عمران": 3, "ال عمران": 3, "النساء": 4,
+    "المائدة": 5, "الأنعام": 6, "الانعام": 6, "الأعراف": 7, "الاعراف": 7,
+    "الأنفال": 8, "التوبة": 9, "يونس": 10, "هود": 11, "يوسف": 12, "الرعد": 13,
+    "إبراهيم": 14, "ابراهيم": 14, "الحجر": 15, "النحل": 16, "الإسراء": 17,
+    "الاسراء": 17, "الكهف": 18, "مريم": 19, "طه": 20, "الأنبياء": 21,
+    "الانبياء": 21, "الحج": 22, "المؤمنون": 23, "النور": 24, "الفرقان": 25,
+    "الشعراء": 26, "النمل": 27, "القصص": 28, "العنكبوت": 29, "الروم": 30,
+    "لقمان": 31, "السجدة": 32, "الأحزاب": 33, "الاحزاب": 33, "سبأ": 34,
+    "فاطر": 35, "يس": 36, "الصافات": 37, "ص": 38, "الزمر": 39, "غافر": 40,
+    "فصلت": 41, "الشورى": 42, "الزخرف": 43, "الدخان": 44, "الجاثية": 45,
+    "الأحقاف": 46, "الاحقاف": 46, "محمد": 47, "الفتح": 48, "الحجرات": 49,
+    "ق": 50, "الذاريات": 51, "الطور": 52, "النجم": 53, "القمر": 54,
+    "الرحمن": 55, "الواقعة": 56, "الحديد": 57, "المجادلة": 58, "الحشر": 59,
+    "الممتحنة": 60, "الصف": 61, "الجمعة": 62, "المنافقون": 63, "التغابن": 64,
+    "الطلاق": 65, "التحريم": 66, "الملك": 67, "القلم": 68, "الحاقة": 69,
+    "المعارج": 70, "نوح": 71, "الجن": 72, "المزمل": 73, "المدثر": 74,
+    "القيامة": 75, "الإنسان": 76, "الانسان": 76, "المرسلات": 77, "النبأ": 78,
+    "النازعات": 79, "عبس": 80, "التكوير": 81, "الانفطار": 82, "المطففين": 83,
+    "الانشقاق": 84, "البروج": 85, "الطارق": 86, "الأعلى": 87, "الاعلى": 87,
+    "الغاشية": 88, "الفجر": 89, "البلد": 90, "الشمس": 91, "الليل": 92,
+    "الضحى": 93, "الشرح": 94, "التين": 95, "العلق": 96, "القدر": 97,
+    "البينة": 98, "الزلزلة": 99, "العاديات": 100, "القارعة": 101,
+    "التكاثر": 102, "العصر": 103, "الهمزة": 104, "الفيل": 105, "قريش": 106,
+    "الماعون": 107, "الكوثر": 108, "الكافرون": 109, "النصر": 110,
+    "المسد": 111, "الإخلاص": 112, "الاخلاص": 112, "الفلق": 113, "الناس": 114,
+}
+
+# ملف نص القرآن اللي بيتحقق منه لفظ الآية. مش موجود = اللفظ مش متحقق،
+# والمشهد بيتشال (قاعدة الحارس: الشك معناه إسقاط، مش تعدية).
+# الملفات دي بتتقري من مكان الموديول نفسه، مش من config.BASE: التشغيل
+# والاختبارات بيغيّروا BASE، والنصوص المرجعية جزء من الكود مش من الحالة.
+_DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "data")
+QURAN_TEXT_FILE = os.path.join(_DATA_DIR, "quran_text.json")
+# الأحاديث المقبولة: نص الحديث + مصدره. اللي مش هنا بيتشال، حتى لو مكتوب
+# معاه «رواه البخاري» - الصيغة لوحدها مش دليل إن الحديث موجود.
+HADITH_FILE = os.path.join(_DATA_DIR, "hadith_ok.json")
+
+
+def _load_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _norm(text):
+    """تطبيع بسيط للمقارنة: شيل التشكيل والعلامات وبسّط المسافات."""
+    t = str(text or "")
+    t = re.sub(r"[\u064B-\u0652\u0670\u06D6-\u06ED]", "", t)
+    t = re.sub(r"[إأآا]", "ا", t)
+    t = t.replace("ى", "ي").replace("ة", "ه")
+    t = re.sub(r"[^\w\s]", " ", t)
+    return " ".join(t.split()).lower()
+
+
+def verse_ref(sentence):
+    """(رقم السورة، رقم الآية) من الجملة، أو None لو مفيش مرجع مفهوم."""
+    text = str(sentence or "")
+    for name, idx in sorted(SURAH_NAMES.items(), key=lambda kv: -len(kv[0])):
+        # الاسم القصير (حرف أو حرفين، زي «ص» و«ق») بيتلاقى جوه أي كلمة فيها
+        # الحرف ده، فلازم يتسبق بكلمة «سورة» عشان يبقى مرجع.
+        needle = ("سورة " + name) if len(name) <= 3 else name
+        if needle in text:
+            tail = text.split(needle, 1)[1]
+            m = re.search(r"[^\d٠-٩]{0,12}([\d٠-٩]{1,3})", tail)
+            if m:
+                num = int(m.group(1).translate(_AR_DIGITS))
+                return idx, num
+    return None
+
+
+_AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+
+
+def verse_ref_ok(sentence):
+    """(سليم؟، السبب). المرجع لازم يكون سورة معروفة ورقم جوه حدودها."""
+    ref = verse_ref(sentence)
+    if not ref:
+        return False, "no readable surah/ayah reference"
+    sura, aya = ref
+    if not (1 <= aya <= SURAH_AYAT[sura - 1]):
+        return False, "ayah %d is outside surah %d (it has %d)" % (
+            aya, sura, SURAH_AYAT[sura - 1])
+    return True, "surah %d ayah %d" % (sura, aya)
+
+
+def verse_wording_ok(sentence):
+    """اللفظ مطابق لنص الآية اللي عندنا؟ (ملف النص، ولو مش موجود = لأ)."""
+    corpus = _load_json(QURAN_TEXT_FILE)
+    if not corpus:
+        return False, "no Quran text bundled to check the wording against"
+    ref = verse_ref(sentence)
+    if not ref:
+        return False, "no readable surah/ayah reference"
+    text = corpus.get("%d:%d" % ref)
+    if not text:
+        return False, "ayah %d:%d is not in the bundled text" % ref
+    return _norm(text) in _norm(sentence), "wording does not match the bundled ayah"
+
+
+def hadith_ok(sentence):
+    """الحديث ده من النصوص اللي قبلناها، ومعاه مصدره؟"""
+    accepted = _load_json(HADITH_FILE)
+    if not accepted:
+        return False, "no accepted-hadith list bundled"
+    norm = _norm(sentence)
+    for key, entry in accepted.items():
+        if not isinstance(entry, dict):
+            continue
+        # "match" هي العبارة المميزة اللي بنتعرف بيها على الحديث في الجملة،
+        # و"text" هو نص الحديث الكامل اللي بنقبله، و"source" مصدره.
+        phrase = entry.get("match") or ""
+        if phrase and _norm(phrase) and _norm(phrase) in norm:
+            return True, key
+    return False, "not in the accepted-hadith list"
+
 
 # ---------- بنية النقل ----------
 # ذكر النبي ﷺ بأي صيغة شائعة.
@@ -121,14 +257,29 @@ def has_verse_ref(sentence):
 
 
 def _issue_kind(sentence):
-    """نوع المخالفة في الجملة، أو None."""
-    if is_hadith_quote(sentence) and not has_citation(sentence):
-        return "hadith"
-    if is_verse_quote(sentence) and not has_verse_ref(sentence):
-        return "verse"
+    """(نوع المخالفة، السبب) في الجملة، أو (None، "") لو مفيش مخالفة.
+
+    الحارس بيقفل على الشك: الحديث لازم يكون في قايمة النصوص المقبولة، والآية
+    لازم مرجعها يتحقق ولفظها يطابق نص عندنا. الصيغة لوحدها («رواه البخاري»،
+    «سورة البقرة 999») مش دليل، وكانت هي اللي بتعدّي الحديث المختلق والآية
+    المفبركة.
+    """
+    if is_hadith_quote(sentence):
+        if not has_citation(sentence):
+            return "hadith", "quoted without any source"
+        ok, why = hadith_ok(sentence)
+        if not ok:
+            return "hadith_unverified", why
+    if is_verse_quote(sentence):
+        ok, why = verse_ref_ok(sentence)
+        if not ok:
+            return "verse", why
+        ok, why = verse_wording_ok(sentence)
+        if not ok:
+            return "verse_unverified", why
     if any(rx.search(sentence) for rx in _RULING_RX):
-        return "ruling"
-    return None
+        return "ruling", "gives a ruling in a disputed matter"
+    return None, ""
 
 
 def violations(data):
@@ -136,14 +287,15 @@ def violations(data):
     out = []
     for i, scene in enumerate((data or {}).get("scenes") or []):
         for s in sentences(scene.get("narration", "")):
-            kind = _issue_kind(s)
+            kind, why = _issue_kind(s)
             if kind:
-                out.append({"scene": i, "kind": kind, "sentence": s})
+                out.append({"scene": i, "kind": kind, "why": why, "sentence": s})
     for field in ("title", "description"):
         for s in sentences((data or {}).get(field, "")):
-            kind = _issue_kind(s)
+            kind, why = _issue_kind(s)
             if kind:
-                out.append({"scene": None, "kind": kind, "field": field, "sentence": s})
+                out.append({"scene": None, "kind": kind, "why": why,
+                            "field": field, "sentence": s})
     return out
 
 
@@ -152,9 +304,9 @@ def issues_in_texts(texts):
     out = []
     for i, t in enumerate(texts or []):
         for s in sentences(t):
-            kind = _issue_kind(s)
+            kind, why = _issue_kind(s)
             if kind:
-                out.append({"scene": i, "kind": kind, "sentence": s})
+                out.append({"scene": i, "kind": kind, "why": why, "sentence": s})
     return out
 
 
@@ -196,7 +348,8 @@ def _shape_problem(res, want):
 
 
 def _report(issues):
-    return " | ".join("%s: %s" % (i["kind"], i["sentence"][:90]) for i in issues[:3])
+    return " | ".join("%s (%s): %s" % (i["kind"], i.get("why") or "-", i["sentence"][:90])
+                      for i in issues[:3])
 
 
 def check_and_fix(data, gemini_fn, cfg=None, log=print):
@@ -315,7 +468,7 @@ def guard_edit(before, after, cfg=None, where="", log=print):
     for i, sc in enumerate(scenes):
         for field in ("narration", "tts"):
             for sentence in sentences(sc.get(field) or ""):
-                kind = _issue_kind(sentence)
+                kind, _why = _issue_kind(sentence)
                 if kind:
                     bad.append((i, field, kind, sentence))
                     break
@@ -361,7 +514,7 @@ def verify_or_raise(data, cfg=None, where="", log=print):
     for i, sc in enumerate((data or {}).get("scenes") or []):
         for field in ("narration", "tts"):
             for s in sentences(sc.get(field) or ""):
-                kind = _issue_kind(s)
+                kind, _why = _issue_kind(s)
                 if kind:
                     issues.append({"scene": i, "field": field, "kind": kind,
                                    "sentence": s})

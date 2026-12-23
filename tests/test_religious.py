@@ -317,6 +317,39 @@ class FixTests(unittest.TestCase):
             religious.check_and_fix(d, lambda p: same, {}, log=lambda m: None)
 
 
+class FailClosedTests(unittest.TestCase):
+    """الحارس بيقفل على الشك: المرجع بيتحقق، والحديث لازم يكون نص بنقبله."""
+
+    def test_the_ayah_index_is_the_real_one(self):
+        self.assertEqual(len(religious.SURAH_AYAT), 114)
+        self.assertEqual(sum(religious.SURAH_AYAT), 6236)
+        self.assertEqual(religious.SURAH_AYAT[1], 286)     # البقرة
+
+    def test_a_fake_ayah_number_is_caught(self):
+        issues = religious.issues_in_texts(["قال تعالى: ﴿إنا أعطيناك الكوثر﴾ البقرة 999."])
+        self.assertEqual(issues[0]["kind"], "verse")
+        self.assertIn("outside surah", issues[0]["why"])
+
+    def test_a_real_reference_without_a_bundled_text_is_not_trusted(self):
+        issues = religious.issues_in_texts(["قال تعالى: ﴿إنا أعطيناك الكوثر﴾ سورة الكوثر 1."])
+        self.assertEqual(issues[0]["kind"], "verse_unverified")
+        self.assertIn("no Quran text bundled", issues[0]["why"])
+
+    def test_an_invented_hadith_with_a_source_shaped_string_is_dropped(self):
+        issues = religious.issues_in_texts(
+            ["قال رسول الله ﷺ: من قرأ سورة الواقعة كل ليلة رزقه الله كنزا، رواه البخاري."])
+        self.assertEqual(issues[0]["kind"], "hadith_unverified")
+
+    def test_an_accepted_hadith_passes(self):
+        self.assertEqual(religious.issues_in_texts(
+            ["قال رسول الله ﷺ: إنما الأعمال بالنيات، رواه البخاري."]), [])
+
+    def test_an_unknown_surah_name_is_not_trusted(self):
+        ok, why = religious.verse_ref_ok("قال تعالى: ﴿كذا﴾ سورة المجهولة 3.")
+        self.assertFalse(ok)
+        self.assertIn("no readable surah", why)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
