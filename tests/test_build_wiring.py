@@ -214,5 +214,29 @@ class BuildWiringTests(unittest.TestCase):
         self.assertTrue(any("غير مكتملة" in str(a) for a in self.notified))
 
 
+class CutLengthTests(unittest.TestCase):
+    """القص لعدد مشاهد أقل لازم يقول كام ثانية اترمت."""
+
+    def test_a_scene_cap_below_the_target_is_called_out(self):
+        job = {"requested_secs": 210.0,
+               "scenes": [{"narration": "كلمة " * 10} for _ in range(2)]}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            build.note_cut_length(job, {}, {}, 2, 21)
+        out = buf.getvalue()
+        self.assertIn("QUICK MODE: the 2 scenes left carry about", out)
+        self.assertIn("SHORT VIDEO", out)
+        self.assertEqual(job["short_video"]["cause"], "scene cap 2 of 21")
+
+    def test_a_cut_that_still_fills_the_target_is_only_reported(self):
+        job = {"requested_secs": 10.0,
+               "scenes": [{"narration": "كلمة " * 10} for _ in range(2)]}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            build.note_cut_length(job, {}, {}, 2, 3)
+        self.assertIn("QUICK MODE: the 2 scenes left carry about", buf.getvalue())
+        self.assertNotIn("short_video", job)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -215,6 +215,36 @@ class ExpandScenesTests(unittest.TestCase):
         self.assertEqual(out, {})
 
 
+class ShortVideoTests(unittest.TestCase):
+    """الفيديو القصير لازم يتقال، مش يعدّي على إنه نجاح ساكت."""
+
+    def test_a_short_video_is_named_in_the_log_and_on_the_job(self):
+        job = {}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            length.note_short(job, 120.5, 210.0, {})
+        out = buf.getvalue()
+        self.assertIn("LENGTH: SHORT VIDEO - 120.5s of the 210s target (57%)", out)
+        self.assertAlmostEqual(job["short_video"]["share"], 0.574, places=3)
+        self.assertEqual(job["short_video"]["cause"], "expansion gave up")
+
+    def test_a_video_near_its_target_says_nothing(self):
+        job = {}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            length.note_short(job, 200.0, 210.0, {})
+        self.assertEqual(buf.getvalue(), "")
+        self.assertNotIn("short_video", job)
+
+    def test_the_floor_is_configurable(self):
+        job = {}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            length.note_short(job, 120.0, 210.0, {"length_accept_share": 0.5})
+        self.assertEqual(buf.getvalue(), "")
+        self.assertNotIn("short_video", job)
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -265,6 +265,41 @@ def mixed_voice_scenes(job):
             if sc.get("voice_fallback")]
 
 
+def note_cut_length(job, custom=None, cfg=None, kept=0, had=0):
+    """كام ثانية الكلام اللي القص رماه، وهل الفيديو بقى أقصر من المطلوب.
+
+    تشغيل 69: السكربت اتكتب لهدف 210 ثانية على 21 مشهد، وبعدين القص ساب 10
+    مشاهد، والفيديو طلع 120 ثانية. اللوج ماكانش بيقول غير "keeping the first
+    10" - وده بالظبط اللي خلّى تشغيل قصير يعدّي على إنه SUCCESS.
+    """
+    try:
+        texts = [str(sc.get("narration") or sc.get("tts") or "")
+                 for sc in job.get("scenes") or []]
+        speech = pace.text_secs(texts, cfg)
+    except Exception:
+        return
+    try:
+        requested = float(job.get("requested_secs")
+                          or float(job_mod.minutes(custom, cfg) or 0) * 60.0)
+    except (TypeError, ValueError):
+        requested = 0.0
+    if requested <= 0:
+        print("QUICK MODE: %d scenes left, about %.0fs of narration" % (kept, speech),
+              flush=True)
+        return
+    share = speech / requested
+    print("QUICK MODE: the %d scenes left carry about %.0fs of narration against the "
+          "%.0fs target (%.0f%%)" % (kept, speech, requested, share * 100), flush=True)
+    if share < 0.8:
+        print("LENGTH: SHORT VIDEO - the scene cap keeps %.0fs of a %.0fs target "
+              "(%.0f%%): the rest of the script is thrown away before any media is "
+              "made, so this run cannot fill the length it was configured for"
+              % (speech, requested, share * 100), flush=True)
+        job["short_video"] = {"secs": round(speech, 1), "target": round(requested, 1),
+                              "share": round(share, 3),
+                              "cause": "scene cap %d of %d" % (kept, had)}
+
+
 def should_record_pace(job):
     """هل نتعلم سرعة الصوت من التشغيل ده؟ لأ لو الفيديو بصوتين: السرعة خليط."""
     return bool(job.get("measured_wpm")) and not mixed_voice_scenes(job)
@@ -376,6 +411,7 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
                 if isinstance(job.get(key), list) and len(job[key]) > want:
                     job[key] = job[key][:want]
             print("QUICK MODE: keeping the first %d of %d scenes" % (want, had), flush=True)
+            note_cut_length(job, custom, cfg, want, had)
             _save(st)
         else:
             print("QUICK MODE: job already has media, keeping its %d scenes"
@@ -606,11 +642,14 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     except Exception as e:
         print("Work cleanup deferred:", repr(e)[:120])
 
+    short = job.get("short_video") or {}
     print("RESULT: SUCCESS",
           "yt=" + str(job.get("video_id") or "skip"),
           "fb=" + str(job.get("fb_video_id") or "skip"),
           "tt=" + str(bool(job.get("tiktok_done"))),
-          "ig=" + str(job.get("ig_media_id") or "skip"))
+          "ig=" + str(job.get("ig_media_id") or "skip"),
+          *(["short=%.0fs/%.0fs" % (float(short["secs"]), float(short["target"]))]
+            if short else []))
     if job.get("video_id"):
         notify("تم النشر",
                "✅ اكتملت المنصات المطلوبة\n" + str(job.get("title", ""))

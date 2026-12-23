@@ -93,6 +93,8 @@ def audio_total(job, work=None):
 
 
 DEFAULT_MIN_FILL = 0.80
+# أقل نسبة من الهدف بنعتبرها «فيديو قصير» ونقولها في اللوج صريحة.
+DEFAULT_ACCEPT_SHARE = 0.8
 
 
 def _words(scenes):
@@ -301,6 +303,7 @@ def enforce(job, work=None, target=0.0, cfg=None, gemini_fn=None, audio_fn=None)
         if not expand(job, work, target, cfg, gemini_fn=gemini_fn, max_total=ceil):
             print("LENGTH: pass %d expanded nothing, stopping at %.1fs of %.0fs"
                   % (p, total, target), flush=True)
+            note_short(job, total, target, cfg)
             return changed
         changed = True
         if audio_fn is not None:
@@ -309,6 +312,35 @@ def enforce(job, work=None, target=0.0, cfg=None, gemini_fn=None, audio_fn=None)
         print("LENGTH pass %d: narration %.1fs vs target %.0fs (%.0f%%)"
               % (p, total, target, (total / target) * 100 if target else 0.0), flush=True)
     return changed
+
+
+def note_short(job, total, target, cfg=None):
+    """يقول بالواضح إن الفيديو أقصر من اللي الإعدادات طلبته.
+
+    اللي كان بيحصل (تشغيل 69): الهدف 210 ثانية، والتوسيع رجع "nothing usable"
+    مرتين، والفيديو طلع 120 ثانية، واللوج عدّاها على إنها SUCCESS من غير أي
+    سطر يقول إن ده مش الطول المطلوب. السطر ده مرة واحدة، وبيتخزن في المهمة
+    عشان سطر RESULT في الآخر يقوله كمان.
+    """
+    try:
+        total = float(total)
+        target = float(target)
+    except (TypeError, ValueError):
+        return
+    if target <= 0:
+        return
+    share = total / target
+    try:
+        floor = float((cfg or {}).get("length_accept_share", DEFAULT_ACCEPT_SHARE))
+    except (TypeError, ValueError):
+        floor = DEFAULT_ACCEPT_SHARE
+    if share >= floor:
+        return
+    print("LENGTH: SHORT VIDEO - %.1fs of the %.0fs target (%.0f%%): the expansion "
+          "passes had nothing usable left, so the video is shorter than the "
+          "configuration asked for" % (total, target, share * 100), flush=True)
+    job["short_video"] = {"secs": round(total, 1), "target": round(target, 1),
+                          "share": round(share, 3), "cause": "expansion gave up"}
 
 
 def expand(job, work=None, target=0.0, cfg=None, gemini_fn=None, max_total=0.0):
