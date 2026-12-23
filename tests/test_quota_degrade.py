@@ -20,6 +20,13 @@ from autovideo.script import factcheck, writer
 
 HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 
+# سرعة صوت مثبتة: الاختبارات دي بتقيس سياسة الكوتة والحد الأدنى، مش موديل
+# المدة. الموديل الحقيقي بيتعلم من pace_history.json وبيتغيّر مع كل تركيب
+# (آخر تركيب: 0.01328 ثانية للحرف و0.451 للكلمة)، فمن غير تثبيت السرعة
+# الأرقام المتوقعة هنا بتتحرك مع كل تشغيل حقيقي. 100 كلمة/دقيقة = 300 كلمة
+# لثلاث دقايق، والهدف 316 بعد هامش التدقيق.
+FIXED = {"voice_wpm": 100}
+
 
 def script(words_each=5, n=2):
     return {"topic": "موضوع (Topic)", "title": "عنوان", "description": "وصف",
@@ -49,11 +56,11 @@ class ExpansionQuotaTests(unittest.TestCase):
             raise QuotaStop("Gemini quota exhausted (429)")
 
         d = script(words_each=130, n=2)          # 260 كلمة: فوق الحد، تحت الهدف
-        out = writer.enforce_length(d, 3, 2, 130, gemini_fn=gem, cfg={}, log=logs.append)
+        out = writer.enforce_length(d, 3, 2, 130, gemini_fn=gem, cfg=dict(FIXED), log=logs.append)
         self.assertIs(out, d)
         self.assertEqual(len(calls), 1)          # محاولة واحدة على الكوتة، مفيش إعادة
         self.assertEqual(writer.count_words(d), 260)
-        self.assertIn("QUOTA: expansion skipped, continuing with 260 words (target 291)",
+        self.assertIn("QUOTA: expansion skipped, continuing with 260 words (target 316)",
                       logs)
         self.assertTrue(any(m.startswith("QUOTA: continuing with the short script")
                             for m in logs), logs)
@@ -61,7 +68,7 @@ class ExpansionQuotaTests(unittest.TestCase):
     def test_quota_below_the_floor_fails_loudly(self):
         d = script(words_each=80, n=2)           # 160 كلمة من 300 = 53%
         with self.assertRaises(PermanentError) as ctx:
-            writer.enforce_length(d, 3, 2, 80, gemini_fn=quota_boom, cfg={},
+            writer.enforce_length(d, 3, 2, 80, gemini_fn=quota_boom, cfg=dict(FIXED),
                                   log=lambda m: None)
         self.assertIn("الكوتة خلصت", str(ctx.exception))
         self.assertIn("160", str(ctx.exception))
@@ -69,7 +76,7 @@ class ExpansionQuotaTests(unittest.TestCase):
     def test_floor_is_the_existing_min_fill_knob(self):
         d = script(words_each=80, n=2)           # 160 من 300، والحد هنا 50%
         out = writer.enforce_length(d, 3, 2, 80, gemini_fn=quota_boom,
-                                    cfg={"fact_check_min_fill": 0.5},
+                                    cfg=dict(FIXED, fact_check_min_fill=0.5),
                                     log=lambda m: None)
         self.assertIs(out, d)
 
@@ -78,7 +85,7 @@ class ExpansionQuotaTests(unittest.TestCase):
             raise PermanentError("مفتاح Gemini غلط")
         with self.assertRaises(PermanentError):
             writer.enforce_length(script(words_each=130, n=2), 3, 2, 130,
-                                  gemini_fn=boom, cfg={}, log=lambda m: None)
+                                  gemini_fn=boom, cfg=dict(FIXED), log=lambda m: None)
 
     def test_generic_error_keeps_its_retry(self):
         calls = []
@@ -87,7 +94,7 @@ class ExpansionQuotaTests(unittest.TestCase):
             calls.append(p)
             raise RuntimeError("network")
         out = writer.enforce_length(script(words_each=130, n=2), 3, 2, 130,
-                                    gemini_fn=flaky, cfg={}, log=lambda m: None)
+                                    gemini_fn=flaky, cfg=dict(FIXED), log=lambda m: None)
         self.assertIsNotNone(out)
         self.assertEqual(len(calls), 4)          # محاولة + إعادة في كل محاولة فرض طول، زي ما كان
 
@@ -112,7 +119,7 @@ class FactCheckQuotaTests(unittest.TestCase):
 
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            out = factcheck.fact_check_v1(data(), boom, cfg={})
+            out = factcheck.fact_check_v1(data(), boom, cfg=dict(FIXED))
         log = buf.getvalue()
         self.assertEqual(len(calls), 1)          # مفيش إعادة على الكوتة
         self.assertIn("QUOTA: fact_check skipped", log)
@@ -133,7 +140,7 @@ class FactCheckQuotaTests(unittest.TestCase):
         def boom(p):
             raise PermanentError("مفتاح Gemini غلط")
         with self.assertRaises(PermanentError):
-            factcheck.fact_check_v1(data(), boom, cfg={})
+            factcheck.fact_check_v1(data(), boom, cfg=dict(FIXED))
 
 
 class _Resp(object):
@@ -172,7 +179,8 @@ def _model(url):
     return url.split("/models/")[1].split(":")[0]
 
 
-CFG2 = {"gemini_key": "k", "gemini_model": "m1", "gemini_fallbacks": ["m2"]}
+CFG2 = {"gemini_key": "k", "gemini_model": "m1", "gemini_fallbacks": ["m2"],
+        "voice_wpm": 100}
 
 
 class RotationTests(unittest.TestCase):
@@ -205,7 +213,7 @@ class RotationTests(unittest.TestCase):
         self.assertEqual(len(http.calls), 2)     # محاولة واحدة لكل موديل
         self.assertIs(out, d)
         self.assertEqual(writer.count_words(out), 260)
-        self.assertIn("QUOTA: expansion skipped, continuing with 260 words (target 291)",
+        self.assertIn("QUOTA: expansion skipped, continuing with 260 words (target 316)",
                       logs)
 
     def test_a_non_quota_error_still_fails_the_build(self):
