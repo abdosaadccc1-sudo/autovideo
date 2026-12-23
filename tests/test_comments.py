@@ -510,68 +510,60 @@ class FacebookTests(unittest.TestCase):
 class ScopeCheckTests(unittest.TestCase):
     def _cfg(self):
         return {
-            "youtube_access_token": "yt",
+            "yt_client_id": "cid",
+            "yt_client_secret": "csecret",
+            "yt_refresh_token": "rt",
             "comments_youtube_channel_id": "UC1",
-            "facebook_page_token": "ft",
-            "comments_facebook_page_id": "PG1",
+            "fb_page_token": "ft",
+            "fb_page_id": "PG1",
+            "fb_app_id": "appid",
+            "fb_app_secret": "appsecret",
         }
 
-    def test_full_scope_reports_read_and_reply_ok(self):
+    def _session(self, scopes, permissions):
         session = FakeSession()
         session.add(
-            "GET",
-            "tokeninfo",
-            FakeResponse(
-                200,
-                {
-                    "scope": (
-                        "https://www.googleapis.com/auth/youtube.force-ssl "
-                        "https://www.googleapis.com/auth/youtube.upload"
-                    )
-                },
-            ),
+            "POST",
+            "oauth2.googleapis.com/token",
+            FakeResponse(200, {"access_token": "yt-access"}),
         )
+        session.add("GET", "tokeninfo", FakeResponse(200, {"scope": " ".join(scopes)}))
         session.add(
             "GET", "commentThreads", FakeResponse(200, {"pageInfo": {"totalResults": 7}})
         )
         session.add(
             "GET",
-            "me/permissions",
-            FakeResponse(
-                200,
-                {
-                    "data": [
-                        {"permission": "pages_read_engagement", "status": "granted"},
-                        {"permission": "pages_manage_engagement", "status": "granted"},
-                    ]
-                },
-            ),
+            "debug_token",
+            FakeResponse(200, {"data": {"is_valid": True, "scopes": permissions}}),
+        )
+        session.add(
+            "GET", "PG1", FakeResponse(200, {"id": "PG1", "name": "صفحة"})
+        )
+        return session
+
+    def test_full_scope_reports_read_and_reply_ok(self):
+        session = self._session(
+            [
+                "https://www.googleapis.com/auth/youtube.force-ssl",
+                "https://www.googleapis.com/auth/youtube.upload",
+            ],
+            ["pages_read_engagement", "pages_manage_engagement"],
         )
         lines = C.check_scopes(self._cfg(), session=session, out=lambda _: None)
-        self.assertEqual([(l.provider, l.status) for l in lines], [
-            ("youtube", "ok"),
-            ("youtube", "ok"),
-            ("facebook", "ok"),
-            ("facebook", "ok"),
-        ])
+        self.assertEqual(
+            [(line.provider, line.status) for line in lines],
+            [("youtube", "ok"), ("youtube", "ok"), ("facebook", "ok"), ("facebook", "ok")],
+        )
         self.assertIn("7 threads", lines[0].detail)
+        self.assertIn("صفحة", lines[2].detail)
 
     def test_readonly_token_reports_reply_scope_missing(self):
-        session = FakeSession()
-        session.add(
-            "GET",
-            "tokeninfo",
-            FakeResponse(200, {"scope": "https://www.googleapis.com/auth/youtube.readonly"}),
-        )
-        session.add(
-            "GET", "commentThreads", FakeResponse(200, {"pageInfo": {"totalResults": 2}})
-        )
-        session.add(
-            "GET",
-            "me/permissions",
-            FakeResponse(
-                200, {"data": [{"permission": "pages_read_engagement", "status": "granted"}]}
-            ),
+        session = self._session(
+            [
+                "https://www.googleapis.com/auth/youtube.readonly",
+                "https://www.googleapis.com/auth/youtube.upload",
+            ],
+            ["pages_read_engagement"],
         )
         lines = C.check_scopes(self._cfg(), session=session, out=lambda _: None)
         youtube_read, youtube_reply, fb_read, fb_reply = lines
@@ -580,6 +572,28 @@ class ScopeCheckTests(unittest.TestCase):
         self.assertEqual(fb_read.status, "ok")
         self.assertEqual(fb_reply.status, "missing")
         self.assertIn("pages_manage_engagement", fb_reply.detail)
+
+    def test_missing_app_credentials_reports_an_error_not_a_false_pass(self):
+        session = self._session([], [])
+        cfg = self._cfg()
+        cfg.pop("fb_app_id")
+        cfg.pop("fb_app_secret")
+        lines = C.check_scopes(cfg, session=session, out=lambda _: None)
+        facebook_lines = [line for line in lines if line.provider == "facebook"]
+        self.assertEqual(len(facebook_lines), 1)
+        self.assertEqual(facebook_lines[0].status, "error")
+        self.assertIn("fb_app_id", facebook_lines[0].detail)
+
+    def test_channel_id_is_resolved_from_the_token(self):
+        session = self._session(
+            ["https://www.googleapis.com/auth/youtube.readonly"], []
+        )
+        session.add("GET", "youtube/v3/channels", FakeResponse(200, {"items": [{"id": "UC9"}]}))
+        cfg = self._cfg()
+        cfg.pop("comments_youtube_channel_id")
+        C.check_scopes(cfg, session=session, out=lambda _: None)
+        probe = [call for call in session.calls if "commentThreads" in call["url"]]
+        self.assertEqual(probe[0]["kwargs"]["params"]["allThreadsRelatedToChannelId"], "UC9")
 
     def test_markdown_has_one_row_per_line(self):
         lines = [
