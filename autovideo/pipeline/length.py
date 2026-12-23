@@ -17,6 +17,7 @@ from autovideo.media.audio import duration as mp3_duration
 from autovideo.script import religious, writer
 
 DEFAULT_TOLERANCE = 0.03   # فرق مقبول بين التعليق والهدف قبل ما نعتبره خلص
+DEFAULT_OVERSHOOT = 1.05   # أقصى مدة مسموحة فوق الطول المطلوب
 SHORT_RATIO = 0.92   # المشهد القصير عن نصيبه بالنسبة دي هو اللي يتطوّل
 
 
@@ -27,6 +28,33 @@ def _tolerance(cfg):
     except (TypeError, ValueError):
         tol = DEFAULT_TOLERANCE
     return min(max(tol, 0.0), 0.2)
+
+
+def within_tolerance(share, tol):
+    """هل التعليق جوّه التفاوت المقبول من الهدف؟ في الاتجاهين.
+
+    الاتجاه الواحد كان بيقبل تعليق 169% من الهدف ويقول «within 3%»، والتوسيع
+    كان بيكمل لحد ما الفيديو يطلع أطول من المطلوب بالضعف.
+    """
+    return (1.0 - tol) <= share <= (1.0 + tol)
+
+
+def _overshoot(cfg):
+    """أقصى نسبة مسموحة فوق الطول المطلوب (length_overshoot_max، افتراضي 1.05)."""
+    try:
+        v = float(cfg.get("length_overshoot_max", DEFAULT_OVERSHOOT))
+    except (TypeError, ValueError):
+        v = DEFAULT_OVERSHOOT
+    return min(max(v, 1.0), 2.0)
+
+
+def _requested_secs(job, target=0.0):
+    """الطول اللي المستخدم طلبه بالثواني (مش هدف الهامش)."""
+    try:
+        req = float((job or {}).get("requested_secs") or 0)
+    except (TypeError, ValueError):
+        req = 0.0
+    return req if req > 0 else float(target or 0)
 
 
 def _passes(cfg):
@@ -197,15 +225,32 @@ def enforce(job, work=None, target=0.0, cfg=None, gemini_fn=None, audio_fn=None)
         print("LENGTH: no target set, skipped", flush=True)
         return False
     tol = _tolerance(cfg)
+    overshoot = _overshoot(cfg)
+    req = _requested_secs(job, target)
+    ceil = req * overshoot if req > 0 else 0.0
     changed = False
     for p in range(1, _passes(cfg) + 1):
         total = audio_total(job, work)
         share = total / target if target else 0.0
-        if share >= 1.0 - tol:
-            print("LENGTH ok: narration %.1fs vs target %.0fs (%.0f%%) within %.0f%%"
+        if within_tolerance(share, tol):
+            print("LENGTH ok: narration %.1fs vs target %.0fs (%.0f%%) within %.0f%% both ways"
                   % (total, target, share * 100, tol * 100), flush=True)
             return changed
-        if not expand(job, work, target, cfg, gemini_fn=gemini_fn):
+        if share > 1.0 + tol:
+            print("LENGTH over: narration %.1fs is %.0f%% of the %.0fs target - over the "
+                  "%.0f%% tolerance, not expanding"
+                  % (total, share * 100, target, tol * 100), flush=True)
+            if ceil and total > ceil:
+                raise PermanentError(
+                    "التعليق أطول من الطول المطلوب: %.0fs مقابل %.0fs (%.0f%% من الهدف)، "
+                    "والحد الأقصى %.0f%% - البناء وقف بدل ما ينشر فيديو أطول من المطلوب"
+                    % (total, req, share * 100, (overshoot - 1.0) * 100))
+            return changed
+        if ceil and total >= ceil:
+            print("LENGTH: pass skipped, narration already above the requested duration "
+                  "(%.1fs of %.0fs)" % (total, req), flush=True)
+            return changed
+        if not expand(job, work, target, cfg, gemini_fn=gemini_fn, max_total=ceil):
             print("LENGTH: pass %d expanded nothing, stopping at %.1fs of %.0fs"
                   % (p, total, target), flush=True)
             return changed
@@ -218,7 +263,7 @@ def enforce(job, work=None, target=0.0, cfg=None, gemini_fn=None, audio_fn=None)
     return changed
 
 
-def expand(job, work=None, target=0.0, cfg=None, gemini_fn=None):
+def expand(job, work=None, target=0.0, cfg=None, gemini_fn=None, max_total=0.0):
     """محاولة توسيع واحدة. بيرجع True لو اتغيّر كلام وناقص نعيد الصوت."""
     work = work or config.WORK
     cfg = config.CFG if cfg is None else cfg
@@ -285,6 +330,27 @@ def expand(job, work=None, target=0.0, cfg=None, gemini_fn=None):
     new = accepted
     if not new:
         return False
+    # سقف المدة: التوسيع غرضه يوصل للهدف، مش يعدّيه. بنطبّق المشاهد اللي
+    # بتفضل تحت السقف بس، والباقي بيترجع زي ما هو.
+    if max_total and max_total > 0:
+        total = audio_total(job, work)
+        wpm = _wpm(cfg)
+        kept, projected = {}, total
+        for i in sorted(new):
+            old_words = len(str(scenes[i].get("narration") or scenes[i].get("tts") or "").split())
+            add = (len(new[i].split()) - old_words) / wpm * 60.0
+            if projected + add > max_total:
+                print("LENGTH: scene %d not expanded, it would push narration to %.0fs "
+                      "(ceiling %.0fs)" % (i + 1, projected + add, max_total), flush=True)
+                continue
+            kept[i] = new[i]
+            projected += add
+        if len(kept) != len(new):
+            print("LENGTH: %d scene(s) trimmed to stay under the requested duration"
+                  % (len(new) - len(kept)), flush=True)
+        new = kept
+        if not new:
+            return False
     changed = 0
     for i, text in new.items():
         sc = scenes[i]
