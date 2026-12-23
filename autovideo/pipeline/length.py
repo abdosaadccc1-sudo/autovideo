@@ -203,7 +203,9 @@ def measured_target(job, work=None, requested=0.0, cfg=None):
              bits["fades"]), flush=True)
     words = _words(job.get("scenes") or [])
     wpm = words / total * 60.0
-    print("LENGTH calibration: %d words / %.1fs = %.0f wpm (config voice_wpm=%.0f)"
+    # الرقم ده هو اللي بيتخزن ويتستخدم كسرعة في التشغيل اللي بعده
+    job["measured_wpm"] = round(wpm, 1)
+    print("LENGTH calibration: %d words / %.1fs = %.0f wpm (voice_wpm used: %.0f)"
           % (words, total, wpm, _wpm(cfg)), flush=True)
     if requested and requested > 0 and meas > requested:
         print("LENGTH: measured %.0fs is above the requested %.0fs - keeping the "
