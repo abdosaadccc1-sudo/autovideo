@@ -231,7 +231,9 @@ def verify_final(path, job=None, work=None, cfg=None):
     """كل الفحوص على الفيديو النهائي. بيرمي PermanentError لو أي واحد فشل."""
     work = work or config.WORK
     cfg = config.CFG if cfg is None else cfg
-    if not os.path.isfile(path) or os.path.getsize(path) < 100000:
+    # بوابة حجم بسيطة بس: الفحص الحقيقي هو المدة والمسارات والصوت بعدها،
+    # والحد الكبير كان بيرفض فيديوهات سليمة قصيرة (اختبارات أو مشاهد قليلة).
+    if not os.path.isfile(path) or os.path.getsize(path) < 20000:
         raise PermanentError("الفيديو النهائي مش موجود أو صغير: " + str(path))
     # أبعاد الفيديو الحقيقية، مش افتراض
     try:
