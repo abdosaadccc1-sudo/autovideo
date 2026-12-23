@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 
-from autovideo import config, history, state
+from autovideo import config, errors, history, state
 from autovideo.errors import PermanentError, QuotaStop
 from autovideo.media import audio as media_audio
 from autovideo.media import images as media_images
@@ -193,7 +193,9 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     """تشغيل واحد كامل. بيرجع "SUCCESS" أو "INCOMPLETE"، وبيرمي لو المهمة اتوقفت."""
     hooks = hooks or Hooks()
     cfg = config.CFG if cfg is None else cfg
-    # سرعة القراءة: من الإعدادات لو مثبتة، وإلا وسيط آخر 5 تشغيلات مقاسة
+    # تشغيل جديد: الكوتة مش معروفة إنها خلصت لحد ما نداء يقول كده
+    errors.reset_quota()
+    # تقدير الطول: موديل النص، والسرعة المقاسة بتتطبع للمقارنة
     pace.apply(cfg)
     config.ensure_work()
     work = config.WORK
