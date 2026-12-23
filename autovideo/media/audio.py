@@ -148,6 +148,7 @@ def make_audio_edge(i, scene, work=None, voice=None, rate=None, cfg=None):
         subprocess.run(cmd, check=True, capture_output=True, text=True,
                        timeout=TTS_TIMEOUT)
 
+    used = voice
     try:
         _synth(voice)
     except FileNotFoundError:
@@ -158,4 +159,13 @@ def make_audio_edge(i, scene, work=None, voice=None, rate=None, cfg=None):
         raise PermanentError("edge-tts فشل بالصوت %s: %s" % (voice, err or e))
     if not os.path.exists(mp3) or os.path.getsize(mp3) < 1000:
         raise PermanentError("edge-tts ما أنتجش صوت للمشهد %d" % (i + 1))
+    # نفس سطر Azure بالظبط: الصوت اللي اتنطق فعلاً، الحروف، والثواني. من غير
+    # السطر ده مفيش طريقة تعرف بيها هل فرق السرعة بين تشغيلين جه من الصوت ولا من
+    # النص: حروف/ثانية بتتقارن بين التشغيلات.
+    try:
+        secs = duration(mp3)
+    except Exception:
+        secs = 0.0
+    print("TTS %s scene %d: %d chars, %.1fs"
+          % (used, i + 1, len(text), secs), flush=True)
     return mp3
