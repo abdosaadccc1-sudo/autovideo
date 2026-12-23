@@ -137,6 +137,10 @@ def script_prompt(head, topic_line, scenes_count, words, fmt, extra=""):
             "شكل الفيديو: " + fmt + "\n"
             "اكتب جملا واضحة وقصيرة (حتى ١٥ كلمة) بعلامات ترقيم سليمة، بدون أقواس أو رموز، "
             "ليسهل نطقها بصوت آلي.\n"
+            "التعليق سرد فقط: ممنوع أي كلام عن المصادر أو عن صحة المعلومة أو أي جدال "
+            "مع النفس زي «فهل نعتبر هذه القصة مما يروى أم نتحفظ على تفاصيلها»، وممنوع "
+            "مخاطبة المشاهد بما يجب أن يعتقده. لو تفصيلة مشكوك فيها اسكت عنها ولا تناقشها. "
+            "سؤال البداية وسؤال النهاية مطلوبين زي ما هما، واحد فقط في كل واحد منهم.\n"
             "ابدأ أول مشهد بسؤال صادم أو معلومة غريبة، وانهِ بسؤال للمشاهد، واختم آخر مشهد بجملة: "
             "لو عجبك المحتوى، لا تنسى الاشتراك وتفعيل زر الجرس.\n"
             "العنوان: احترافي وجذاب بحد أقصى 70 حرفا، فيه كلمة مفتاحية قوية أو سؤال يثير الفضول، "
@@ -202,7 +206,8 @@ def expand_script(data, target, scenes_count, gemini_fn=None, cfg=None, log=prin
         "اللي فيها بالفعل: تفاصيل وصفية من نفس المحتوى، جملة أوضح، صورة بلاغية من "
         "نفس النص. ممنوع تماما إضافة أي معلومة جديدة: ممنوع أسماء جديدة، أو أرقام "
         "جديدة، أو تواريخ، أو أحاديث، أو آيات، أو ادعاءات، أو فتوى. نفس الترتيب "
-        "ونفس المعنى، وبنفس الأسلوب الفصيح. "
+        "ونفس المعنى، وبنفس الأسلوب الفصيح. ممنوع إضافة أسئلة للمشاهد أو كلام عن "
+        "المصادر أو التحقق أو جدال مع النفس. "
         'أعد JSON فقط بهذا الشكل: {"scenes": [{"i": 0, "narration": "..."}]}\n\n'
         + json.dumps({"scenes": items}, ensure_ascii=False))
     try:
@@ -255,11 +260,19 @@ def enforce_length(data, minutes, scenes_count, words, gemini_fn=None, cfg=None,
     except (TypeError, ValueError):
         wpm = 100.0
     try:
-        target = int(round(float(minutes or 0) * wpm))
+        for_duration = int(round(float(minutes or 0) * wpm))
     except (TypeError, ValueError):
-        target = 0
-    if target <= 0:
+        for_duration = 0
+    if for_duration <= 0:
         return data
+    # هامش للتدقيق: الكاتب لو وصل الهدف بالظبط، التدقيق بيشيل حتة منه والفيديو
+    # بيطلع قصير. فبنكتب زيادة بنسبة الشrink المتوقعة.
+    try:
+        head = float(cfg.get("fact_check_expected_shrink", 0.25))
+    except (TypeError, ValueError):
+        head = 0.25
+    head = min(max(head, 0.0), 0.8)
+    target = int(round(for_duration / (1.0 - head))) if head else for_duration
     try:
         share = float(cfg.get("script_min_fill", 0.90))
     except (TypeError, ValueError):
@@ -272,6 +285,9 @@ def enforce_length(data, minutes, scenes_count, words, gemini_fn=None, cfg=None,
     if plan and abs(plan - target) > target * 0.15:
         log("SCRIPT LENGTH: plan %d words (%d scenes x %d) vs %d from the duration - "
             "the duration wins" % (plan, int(scenes_count or 0), int(words or 0), target))
+    if target != for_duration:
+        log("SCRIPT LENGTH: target %d (%d for the duration + %.0f%% fact-check headroom)"
+            % (target, for_duration, head * 100))
     got = count_words(data)
     log("SCRIPT LENGTH: %d words, target %d (attempt 0)" % (got, target))
     for attempt in range(1, max(0, attempts) + 1):
