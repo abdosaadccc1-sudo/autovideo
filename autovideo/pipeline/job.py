@@ -12,6 +12,7 @@ from autovideo import config
 from autovideo import history
 from autovideo.errors import PermanentError
 from autovideo.media.images import IMAGE_STYLES
+from autovideo.pipeline import length
 from autovideo.script import factcheck, religious, topics, writer
 
 
@@ -222,6 +223,13 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
         # النسخة المشكّلة هي اللي بتتقرا بصوت، فبتتفحص كمان
         religious.verify_or_raise(data, cfg=cfg, where="التشكيل")
 
+    # هدف الطول: لو التدقيق قلّل النص، بنحسب هدف من الكلام اللي فضل بدل ما
+    # نمدّه بتفاصيل جديدة، وبنقف لو اللي فضل مش قادر يملأ الطول المطلوب.
+    requested = float(minutes(custom, cfg) or 0) * 60.0
+    target = length.fit_target(
+        [{"narration": s["narration"], "tts": s.get("tts", "")} for s in data["scenes"]],
+        requested, cfg, shrink=float(data.get("fact_check_shrink") or 0.0))
+
     scenes = [{"narration": s["narration"], "tts": s.get("tts", ""),
                "image_prompt": s["image_prompt"], "search_query": s.get("search_query", ""),
                "image": False, "audio": False, "clip": False} for s in data["scenes"]]
@@ -236,7 +244,9 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
         "chapters": [x.get("chapter", "") for x in data["scenes"]],
         "scenes": scenes, "final": False, "uploaded": False,
         # الهدف بالثواني: بيستخدمه فرض الطول والتحقق من المدة النهائية
-        "target_secs": float(minutes(custom, cfg) or 0) * 60.0,
+        "target_secs": target,
+        "requested_secs": requested,
+        "fact_check_shrink": float(data.get("fact_check_shrink") or 0.0),
         "required_uploads": {
             "yt": bool(custom.get("upload_yt", True)),
             "fb": bool(custom.get("upload_facebook", False)),
