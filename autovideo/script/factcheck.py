@@ -56,7 +56,7 @@ def wiki_context(topic, http=requests):
     return out[:3]
 
 
-def fact_check_v1(data, gemini_fn, cfg=None):
+def fact_check_v1(data, gemini_fn, cfg=None, stats=None, orig=None):
     """تدقيق مباشر: يصحح الغلط ويحذف أو يعمّم غير المؤكد."""
     cfg = config.CFG if cfg is None else cfg
     if not cfg.get("fact_check", True):
@@ -71,11 +71,18 @@ def fact_check_v1(data, gemini_fn, cfg=None):
             "أنت مدقق حقائق صارم لفيديوهات معلومات وثائقية. راجع النص التالي: "
             "صحّح أي معلومة خاطئة، وأي رقم أو تاريخ أو اسم غير مؤكد احذفه أو صغه بشكل عام "
             "(مثل: قبل آلاف السنين، نحو، يقدّر العلماء)، ولا تخترع معلومات جديدة. "
-            "حافظ على نفس الأسلوب وعدد المشاهد وطول كل مشهد تقريبا، وعلى السؤال في أول مشهد "
+            "حافظ على نفس الأسلوب وعدد المشاهد، وعلى السؤال في أول مشهد "
             "والسؤال والجملة الختامية في آخر مشهد. "
+            "الطول مهم: كل مشهد يفضل بنفس عدد كلماته تقريبا، وماينفعش تقصّره بأكثر "
+            "من 10%. المشهد اللي مافيهوش معلومة غلط سيبه زي ما هو بالحرف. "
             "أعد JSON فقط بهذا الشكل: "
             '{"title": "...", "description": "...", "scenes": [{"narration": "..."}], '
-            '"changes": ["وصف مختصر لكل تعديل"]}\n\n' + inp)
+            '"changes": [{"scene": 0, "note": "وصف مختصر", '
+            '"kind": "removed|corrected|softened|reworded"}]}\n'
+            "في changes حط لكل تعديل رقم المشهد (scene، يبدأ من 0)، ووصف مختصر (note)، "
+            "ونوعه (kind): removed لو شلت معلومة، corrected لو صحّحت معلومة، softened "
+            "لو عمّمتها، reworded لو الفرق صياغة بس من غير أي تغيير في المعلومات.\n\n"
+            + inp)
         sc = res.get("scenes", [])
         if len(sc) != len(data["scenes"]) or not all(x.get("narration") for x in sc):
             _fail(cfg, "bad response shape", "عدد المشاهد أو النصوص ناقصة")
@@ -86,10 +93,14 @@ def fact_check_v1(data, gemini_fn, cfg=None):
             data["title"] = res["title"]
         if res.get("description"):
             data["description"] = res["description"]
-        ch = res.get("changes", [])
+        ch = res.get("changes", []) or []
         print("Fact-check: %d change(s)" % len(ch))
         for c in ch[:8]:
-            print(" -", str(c)[:120])
+            if isinstance(c, dict):
+                print(" - scene %s: %s" % (c.get("scene", "?"), str(c.get("note", ""))[:110]))
+            else:
+                print(" -", str(c)[:120])
+        _collect_edits(stats, ch, orig or [])
     except (QuotaStop, PermanentError):
         raise
     except Exception as e:
@@ -97,7 +108,7 @@ def fact_check_v1(data, gemini_fn, cfg=None):
     return data
 
 
-def fact_check2(data, gemini_fn, cfg=None, http=requests):
+def fact_check2(data, gemini_fn, cfg=None, http=requests, stats=None, orig=None):
     """مراجعة متشككة مقابل ويكيبيديا، مع تسجيل المراجع في data["sources"]."""
     cfg = config.CFG if cfg is None else cfg
     if not cfg.get("fact_check2", True):
@@ -124,11 +135,16 @@ def fact_check2(data, gemini_fn, cfg=None, http=requests):
             "3) أعد كتابة كل مشهد بحيث تبقى معلومات high كما هي، وتُصاغ medium "
             "بصيغة تقريبية أو تحفظية (يُعتقد، نحو، حسب روايات)، وتُحذف معلومات low "
             "أو تُعمّم، دون اختراع أي معلومة جديدة. "
-            "حافظ على نفس عدد المشاهد وطول كل مشهد تقريبا والأسلوب "
+            "حافظ على نفس عدد المشاهد والأسلوب "
             "والسؤال في أول مشهد والجملة الختامية في آخر مشهد. "
+            "الطول مهم: كل مشهد يفضل بنفس عدد كلماته تقريبا، وماينفعش تقصّره بأكثر "
+            "من 10% إلا لو شلت منه معلومة low فعلًا. المشهد اللي مافيهوش معلومة "
+            "low سيبه زي ما هو بالحرف. "
             'أعد JSON فقط بهذا الشكل: {"scenes": [{"narration": "..."}], '
             '"claims": [{"claim": "...", "confidence": "high|medium|low", '
-            '"action": "kept|softened|removed"}]}\n\n' + inp)
+            '"action": "kept|softened|removed", "scene": 0}]}\n'
+            "وفي كل claim حط رقم المشهد (scene، يبدأ من 0) اللي الادعاء ده فيه.\n\n"
+            + inp)
         sc = res.get("scenes", [])
         if len(sc) != len(orig) or not all(x.get("narration") for x in sc):
             _fail(cfg, "fact_check2 bad response shape", "عدد المشاهد أو النصوص ناقصة")
@@ -138,7 +154,8 @@ def fact_check2(data, gemini_fn, cfg=None, http=requests):
         if refs:
             data["sources"] = [{"title": r["title"], "url": r["url"]}
                                for r in refs if r["url"]]
-        cl = res.get("claims", [])
+        cl = res.get("claims", []) or []
+        _collect_edits(stats, cl, orig or [])
         low = [c for c in cl if str(c.get("confidence", "")).lower() == "low"]
         print("Fact-check2: %d claims, %d low" % (len(cl), len(low)))
         for c in cl[:10]:
@@ -166,6 +183,119 @@ def _share(cfg, key, default):
     except (TypeError, ValueError):
         return default
     return v if 0 < v <= 1 else default
+
+
+# كلمات بتقول إن التدقيق عدّل معلومة فعلًا (شالها أو صحّحها)، مش إنه أعاد صياغتها
+EDIT_WORDS = ("حذف", "شال", "أزال", "إزالة", "ألغى", "استبعد", "صحّح", "تصحيح",
+              "غلط", "خطأ", "removed", "deleted", "dropped", "corrected", "fixed")
+
+# أنواع التعديل اللي بتحفظ النص الجديد: تغيير في المعلومة نفسها
+EDIT_KINDS = ("removed", "corrected", "softened")
+
+
+def _scene_of(item, orig):
+    """رقم المشهد اللي التعديل بتاعه: من الرد نفسه، وإلا من نص الادعاء."""
+    try:
+        i = int(item.get("scene"))
+    except (TypeError, ValueError):
+        i = None
+    if i is not None and 0 <= i < len(orig):
+        return i
+    claim = str(item.get("claim") or item.get("note") or "").strip()
+    if len(claim) >= 8:
+        for j, text in enumerate(orig):
+            if claim in text or claim[:40] in text:
+                return j
+    return None
+
+
+def _edit_kind(it):
+    """نوع التعديل، أو None لو المدقق ما غيّرش معلومة (إعادة صياغة أو kept)."""
+    if isinstance(it, str):
+        note = it.lower()
+        return "removed" if any(w in note for w in EDIT_WORDS) else None
+    if not isinstance(it, dict):
+        return None
+    kind = str(it.get("kind") or it.get("action") or "").strip().lower()
+    if kind in EDIT_KINDS:
+        return kind
+    if it.get("removed") is True:
+        return "removed"
+    note = str(it.get("note") or "").lower()
+    if any(w in note for w in EDIT_WORDS):
+        return "removed"
+    return None
+
+
+def _edits_by_scene(items, orig):
+    """({رقم المشهد: {نوع: عدد}}, عدد الملاحظات اللي من غير رقم مشهد)."""
+    by_scene, unattributed = {}, 0
+    for it in items or []:
+        kind = _edit_kind(it)
+        if kind is None:
+            continue
+        i = _scene_of(it if isinstance(it, dict) else {"note": it}, orig)
+        if i is None:
+            unattributed += 1
+            continue
+        counts = by_scene.setdefault(i, {})
+        counts[kind] = counts.get(kind, 0) + 1
+    return by_scene, unattributed
+
+
+def _collect_edits(stats, items, orig):
+    """يجمّع تعديلات كل مرحلة في stats مشترك."""
+    if stats is None:
+        return
+    by_scene, unattributed = _edits_by_scene(items, orig)
+    for i, counts in by_scene.items():
+        mine = stats["by_scene"].setdefault(i, {})
+        for kind, n in counts.items():
+            mine[kind] = mine.get(kind, 0) + n
+    stats["unattributed"] += unattributed
+
+
+def keep_edited_only(data, orig, stats, cfg=None, log=print):
+    """التدقيق بيغيّر مشهد بس لما يكون عدّل فيه معلومة فعلًا.
+
+    المشهد اللي رجع أقصر (أو أطول) من غير ما التدقيق يشيل أو يصحّح فيه حاجة،
+    ده ضغط أسلوبي مش تصحيح، فبنرجّع نصه الأصلي. القياس على النص الأصلي قبل
+    المرحلتين، عشان ضغط v1 ما يفضلش مستخبي تحت v2.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    if not cfg.get("fact_check_keep_length", True):
+        return data
+    scenes = data.get("scenes") or []
+    if not scenes or not orig or len(scenes) != len(orig):
+        return data
+    if (stats or {}).get("unattributed"):
+        log("FACTCHECK: %d edit note(s) without a scene number - keeping the "
+            "rewritten text as is" % stats["unattributed"])
+        return data
+    by_scene = (stats or {}).get("by_scene") or {}
+    for i, sc in enumerate(scenes):
+        old = str(orig[i] or "")
+        new = str(sc.get("narration") or "")
+        if not old or not new:
+            continue
+        counts = by_scene.get(i) or {}
+        total = sum(counts.values())
+        if total and new != old:
+            diff = len(new.split()) - len(old.split())
+            removed = counts.get("removed", 0)
+            if removed == total:
+                what = "%d claim%s removed" % (removed, "" if removed == 1 else "s")
+            elif removed:
+                what = "%d claims changed (%d removed)" % (total, removed)
+            else:
+                what = "%d claim%s changed" % (total, "" if total == 1 else "s")
+            log("FACTCHECK scene %d: rewritten, %s by %d words, %s"
+                % (i + 1, "shorter" if diff < 0 else ("longer" if diff > 0 else "same"),
+                   abs(diff), what))
+        else:
+            sc["narration"] = old
+            log("FACTCHECK scene %d: kept as written" % (i + 1))
+    return data
 
 
 def shrink_guard(data, before, cfg=None):
@@ -202,8 +332,12 @@ def shrink_guard(data, before, cfg=None):
 
 def fact_check(data, gemini_fn, cfg=None, http=requests):
     before = _words(data)
-    data = fact_check_v1(data, gemini_fn, cfg)
-    data = fact_check2(data, gemini_fn, cfg, http)
+    orig = [str(x.get("narration") or "") for x in data.get("scenes") or []]
+    stats = {"by_scene": {}, "unattributed": 0}
+    data = fact_check_v1(data, gemini_fn, cfg, stats=stats, orig=orig)
+    data = fact_check2(data, gemini_fn, cfg, http, stats=stats, orig=orig)
+    # قبل الحارس الشرعي، عشان ترقيم المشاهد لسه زي الأصل
+    data = keep_edited_only(data, orig, stats, cfg)
     # الحارس قبل فحص النقص: المشاهد اللي بتتشال لازم تتحسب في النقص
     data = religious.check_and_fix(data, gemini_fn, cfg)
     return shrink_guard(data, before, cfg)
