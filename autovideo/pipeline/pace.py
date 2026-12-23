@@ -14,6 +14,7 @@
 """
 import json
 import os
+import re
 import statistics
 import time
 
@@ -24,9 +25,100 @@ WINDOW = 5          # آخر 5 تشغيلات
 KEEP = 20           # بنحفظ 20 ونستخدم 5
 DEFAULT_WPM = 100.0
 
+# موديل مدة التعليق من النص نفسه، بدل «كلمة في الدقيقة» واحدة لكل تشغيل.
+# اتقاس على ٦ مقاطع نثر عربي واقعية (٩٢٠ حرف، ١٩٢ كلمة، ١٢ نقطة، ١٦ فاصلة)
+# بصوت ar-SA-HamedNeural على -8%: المدة ≈ 0.104 ثانية للحرف + 1.53 لكل نقطة
+# نهاية + 0.13 لكل فاصلة. أسوأ فرق بين الموديل والمقاس على المقاطع دي 3.1%.
+# الكلمة مش عامل مستقل: طولها ظاهر في الحروف، ولما دخلت في المعادلة طلع
+# معاملها قريب من الصفر (وسالب شوية)، فسبناه صفر وواضح هنا عشان يتظبط لو لزم.
+COEF = {"chars": 0.104, "words": 0.0, "stops": 1.53, "commas": 0.13}
+
+# متوسطات النص العربي، للتحويل في الاتجاه التاني (مدة -> كلمات مطلوبة)
+AVG_CHARS_PER_WORD = 4.8
+AVG_STOPS_PER_WORD = 0.0625
+AVG_COMMAS_PER_WORD = 0.0833
+
+STOP_RX = re.compile(r"[.!?؟؛:]")
+COMMA_RX = re.compile(r"[،,]")
+
 
 def history_path(base=None):
     return os.path.join(base or config.BASE, HISTORY_FILE)
+
+
+def _coef(cfg, name):
+    """معامل من الإعدادات (length_model_coef) أو الافتراضي المقاس."""
+    try:
+        c = (cfg or {}).get("length_model_coef") or {}
+        return float(c.get(name, COEF[name]))
+    except (TypeError, ValueError, AttributeError):
+        return COEF[name]
+
+
+def pinned_wpm(cfg=None):
+    """السرعة لو حد ثبّتها في الإعدادات. صفر معناها: مفيش تثبيت."""
+    cfg = config.CFG if cfg is None else cfg
+    try:
+        v = float(cfg.get("voice_wpm") or 0)
+    except (TypeError, ValueError):
+        v = 0.0
+    # القيمة اللي apply كتبها مش تثبيت من المستخدم
+    if v > 0 and not cfg.get("_pace_wpm_applied"):
+        return v
+    return 0.0
+
+
+def text_stats(texts, cfg=None):
+    """{chars, words, stops, commas} لمجموعة نصوص (كل مشهد نص)."""
+    cfg = config.CFG if cfg is None else cfg
+    out = {"chars": 0, "words": 0, "stops": 0, "commas": 0}
+    for t in texts or []:
+        s = str(t or "")
+        out["chars"] += len(re.sub(r"\s+", "", s))
+        out["words"] += len(s.split())
+        out["stops"] += len(STOP_RX.findall(s))
+        out["commas"] += len(COMMA_RX.findall(s))
+    return out
+
+
+def text_secs(texts, cfg=None):
+    """مدة التعليق المتوقعة للنص ده: بالموديل، أو بالـwpm لو مثبتة."""
+    cfg = config.CFG if cfg is None else cfg
+    st = text_stats(texts, cfg)
+    pin = pinned_wpm(cfg)
+    if pin:
+        return st["words"] * 60.0 / pin
+    return sum(_coef(cfg, k) * st[k] for k in ("chars", "words", "stops", "commas"))
+
+
+def secs_per_word(cfg=None):
+    """ثواني الكلمة المتوسطة حسب الموديل (أو التثبيت)."""
+    cfg = config.CFG if cfg is None else cfg
+    pin = pinned_wpm(cfg)
+    if pin:
+        return 60.0 / pin
+    return (_coef(cfg, "chars") * AVG_CHARS_PER_WORD + _coef(cfg, "words")
+            + _coef(cfg, "stops") * AVG_STOPS_PER_WORD
+            + _coef(cfg, "commas") * AVG_COMMAS_PER_WORD)
+
+
+def secs_to_words(secs, cfg=None):
+    """كام كلمة تكفي لمدة معينة، على نص متوسط."""
+    cfg = config.CFG if cfg is None else cfg
+    try:
+        d = float(secs)
+    except (TypeError, ValueError):
+        return 0
+    if d <= 0:
+        return 0
+    per = secs_per_word(cfg)
+    return int(round(d / per)) if per > 0 else 0
+
+
+def model_wpm(cfg=None):
+    """السرعة المكافئة للموديل على نص متوسط. رقم للعرض بس."""
+    per = secs_per_word(cfg)
+    return round(60.0 / per, 1) if per > 0 else DEFAULT_WPM
 
 
 def _norm_rate(rate):
@@ -170,11 +262,22 @@ def log_line(wpm, source, rows, cfg=None):
 
 
 def apply(cfg=None, base=None, log=print):
-    """يحل السرعة ويكتبها في cfg، عشان كل المراحل تستخدم نفس الرقم."""
+    """يحسب السرعة المتوقعة ويكتبها في cfg، ويطبع الموديل والتاريخ المقاس.
+
+    التقدير بقى من موديل النص (حروف ونقط وفواصل)، والـwpm بقى رقم عرض: بيتطبع
+    مع التاريخ المقاس للمقارنة، ومابيحددش طول السكربت. لو حد ثبّت voice_wpm
+    في الإعدادات، التثبيت هو اللي يكسب والموديل بيتوقف.
+    """
     cfg = config.CFG if cfg is None else cfg
-    wpm, source, rows = resolve(cfg, base)
-    if source != "config":
-        cfg["voice_wpm"] = wpm
-        cfg["_pace_wpm_applied"] = True
-    log(log_line(wpm, source, rows, cfg))
+    pin = pinned_wpm(cfg)
+    if pin:
+        log("PACE: %g wpm (config voice_wpm pins it - the text model is off)" % pin)
+        return pin
+    wpm = model_wpm(cfg)
+    cfg["voice_wpm"] = wpm
+    cfg["_pace_wpm_applied"] = True
+    log("PACE: text model %g wpm for average text (%.3f s/char, %.2f s/stop, %.2f s/comma)"
+        % (wpm, _coef(cfg, "chars"), _coef(cfg, "stops"), _coef(cfg, "commas")))
+    hist, source, rows = resolve(cfg, base)
+    log(log_line(hist, source, rows, cfg))
     return wpm
