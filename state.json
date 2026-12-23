@@ -1,80 +1,136 @@
 {
  "job": {
-  "topic": "فقه ستر العورة في الصلاة (Jurisprudence of Covering Awrah in Prayer)",
-  "topic_en": "Jurisprudence of Covering Awrah in Prayer",
-  "title": "كيف فكّر الفقهاء الأقدمون في تفصيل حدود عورة المصلي بدقة؟",
-  "thumb_text": "حدود عورة المصلي",
+  "topic": "وادي البقيعة في أشراط الساعة (Wadi al-Buqai'a in Portents of the Hour)",
+  "topic_en": "Wadi al-Buqai'a in Portents of the Hour",
+  "title": "أين تقع الأرض التي تنبت الذهب آخر الزمان؟",
+  "thumb_text": "جبل الذهب المنهدم",
   "sources": [
    {
-    "title": "الصلاة في الإسلام",
-    "url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%B5%D9%84%D8%A7%D8%A9_%D9%81%D9%8A_%D8%A7%D9%84%D8%A5%D8%B3%D9%84%D8%A7%D9%85"
+    "title": "نبوءات الرسول محمد",
+    "url": "https://ar.wikipedia.org/wiki/%D9%86%D8%A8%D9%88%D8%A1%D8%A7%D8%AA_%D8%A7%D9%84%D8%B1%D8%B3%D9%88%D9%84_%D9%85%D8%AD%D9%85%D8%AF"
    },
    {
-    "title": "Intimate parts in Islam",
-    "url": "https://en.wikipedia.org/wiki/Intimate_parts_in_Islam"
-   },
-   {
-    "title": "Islamic funeral",
-    "url": "https://en.wikipedia.org/wiki/Islamic_funeral"
+    "title": "شيخية",
+    "url": "https://ar.wikipedia.org/wiki/%D8%B4%D9%8A%D8%AE%D9%8A%D8%A9"
    }
   ],
   "style": "documentary photograph, cinematic natural light, muted warm palette, consistent color grade, 35mm lens",
-  "description": "فقه ستر العورة في الصلاة هو باب دقيق يوضح الأحكام الشرعية لتغطية أجزاء الجسم الأساسية أثناء الوقوف بين يدي الله تعالى. كيف حدد الفقهاء هذه الحدود مستندين إلى النصوص الشرعية المتواترة بدقة بالغة؟ شاركنا برأيك في التعليقات حول تفاصيل هذا الباب الفقهي.",
+  "description": "اكتشف سر جبل الذهب في وادي البقيعة وكيف يظهر في أشراط الساعة الكبرى بحسب الأحاديث النبوية الصحيحة. تفاصيل مثيرة تخفيها رمال الصحراء القاحلة عن كنز تحت الأرض. هل تظهر هذه الكنوز قريبا؟",
   "tags": [
-   "فقه الصلاة",
-   "ستر العورة",
-   "أحكام العبادات",
-   "فقه العبادات مبسط",
-   "شروط الصلاة"
+   "أشراط الساعة",
+   "وادي البقيعة",
+   "جبل الذهب",
+   "علامات الساعة الكبرى",
+   "الغيبيات الإسلامية"
   ],
   "hashtags": [
-   "#فقه_العبادات",
-   "#الصلاة",
-   "#أحكام_شرعية",
-   "#ستر_العورة",
-   "#الفقه_الميسر"
+   "#أشراط_الساعة",
+   "#علامات_الساعة",
+   "#الغيبيات",
+   "#وادي_البقيعة",
+   "#جبل_الذهب"
   ],
   "chapters": [
    "المشهد الأول",
    "المشهد الثاني",
    "المشهد الثالث",
-   "المشهد الخامس"
+   "المشهد الرابع",
+   "المشهد الخامس",
+   "المشهد السادس",
+   "المشهد السابع",
+   "المشهد الثامن",
+   "المشهد التاسع",
+   "المشهد العاشر"
   ],
   "scenes": [
    {
-    "narration": "هل تعلم كيف حدد الفقهاء مساحة الثوب اللازم لتغطية جسد المصلي في المحراب بدقة تامة وبحث علمي عميق ودقيق في تفاصيل الأحكام؟",
-    "tts": "هل تعلم كيف حدد الفقهاء مساحة الثوب اللازم لتغطية جسد المصلي في المحراب بدقة تامة وبحث علمي عميق ودقيق في تفاصيل الأحكام؟",
-    "image_prompt": "An empty woven prayer rug inside a quiet stone mosque interior",
-    "search_query": "Islamic prayer rug minbar",
+    "narration": "هل تعلم بتاتاً أن جبلا عظيما من الذهب الخالص سيتكشف عنه قريباً جداً نهر الفرات القاحل ذو الرمال الجافة الممتدة في تلك الأرض الواسعة؟",
+    "tts": "هل تعلم بتاتاً أن جبلا عظيما من الذهب الخالص سيتكشف عنه قريباً جداً نهر الفرات القاحل ذو الرمال الجافة الممتدة في تلك الأرض الواسعة؟",
+    "image_prompt": "A dry cracked mud riverbed under a harsh desert sun",
+    "search_query": "Euphrates River dry bed",
     "image": true,
     "audio": true,
     "clip": true
    },
    {
-    "narration": "خلف كواليس تدوين الفقه التاريخية الطويلة، عكف العلماء الأجلاء بجهد مضنٍ على دراسة النصوص الشرعية لتحديد ما يجب ستره شرعاً من جسد الإنسان تماماً.",
-    "tts": "خلف كواليس تدوين الفقه التاريخية الطويلة، عكف العلماء الأجلاء بجهد مضنٍ على دراسة النصوص الشرعية لتحديد ما يجب ستره شرعاً من جسد الإنسان تماماً.",
-    "image_prompt": "An ancient wooden writing desk with an old manuscript and inkwell",
-    "search_query": "ancient wooden writing desk",
+    "narration": "في خبايا وجوانب الصحراء العربية الواسعة تكمن أسرار عظيمة وخفية أخبرنا بها النبي محمد صلى الله عليه وسلم الصادق الأمين في سنته العطرة.",
+    "tts": "في خبايا وجوانب الصحراء العربية الواسعة تكمن أسرار عظيمة وخفية أخبرنا بها النبي محمد صلى الله عليه وسلم الصادق الأمين في سنته العطرة.",
+    "image_prompt": "Vast golden sand dunes stretching towards a hazy horizon",
+    "search_query": "Arabian desert sand dunes",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "روى الإمام مسلم في كتابه الصحيح الثابت أن الساعة لا تقوم ولا تقع حتى يحسر نهر الفرات عن جبل عظيم من الذهب البراق.",
+    "tts": "روى الإمام مسلم في كتابه الصحيح الثابت أن الساعة لا تقوم ولا تقع حتى يحسر نهر الفرات عن جبل عظيم من الذهب البراق.",
+    "image_prompt": "An ancient open leather book with Arabic calligraphy script",
+    "search_query": "ancient parchment book page",
     "image": true,
     "audio": true,
     "clip": true,
     "fallback_image": "crop"
    },
    {
-    "narration": "استند الفقهاء الكرام في تحديد عورة الرجل بدقة تامة من السرة إلى الركبة إلى ما ورد وثبت بوضوح في السنة النبوية المطهرة عبر العصور.",
-    "tts": "استند الفقهاء الكرام في تحديد عورة الرجل بدقة تامة من السرة إلى الركبة إلى ما ورد وثبت بوضوح في السنة النبوية المطهرة عبر العصور.",
-    "image_prompt": "Folded traditional white linen garment fabric resting on a wooden shelf",
-    "search_query": "traditional linen garment fabric",
+    "narration": "هذا التغير العجيب والمذهل المتمثل بوضوح في انحسار مجرى النهر الجاري يمثل علامة واضحة جلية وكبرى من أشراط الساعة الكبرى الثابتة.",
+    "tts": "هذا التغير العجيب والمذهل المتمثل بوضوح في انحسار مجرى النهر الجاري يمثل علامة واضحة جلية وكبرى من أشراط الساعة الكبرى الثابتة.",
+    "image_prompt": "A winding rocky river gorge with low water levels",
+    "search_query": "rocky river canyon",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "يتدفق الناس بكثرة بالغة نحو هذا الكنز الضخم والثمين وتتطاير قطع الذهب اللامعة براقة على ضفاف الماء الجاري الصافي في ذلك المكان.",
+    "tts": "يتدفق الناس بكثرة بالغة نحو هذا الكنز الضخم والثمين وتتطاير قطع الذهب اللامعة براقة على ضفاف الماء الجاري الصافي في ذلك المكان.",
+    "image_prompt": "Shiny gold nuggets scattered over dark river stones",
+    "search_query": "gold nuggets on rocks",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "يحذر النبي الأمين صلى الله عليه وسلم الأئمة والناس جميعاً من الاقتراب من هذا الجبل المذهل أخذا وتركا بلا رجعة أو تراجع.",
+    "tts": "يحذر النبي الأمين صلى الله عليه وسلم الأئمة والناس جميعاً من الاقتراب من هذا الجبل المذهل أخذا وتركا بلا رجعة أو تراجع.",
+    "image_prompt": "An old weathered stone boundary marker in the wilderness",
+    "search_query": "stone marker in desert",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "جاء في الحديث الشريف المتفق عليه في صحيح البخاري وصحيح مسلم وقوع معركة وقتال شديد وقاسٍ حول هذا الكنز العظيم.",
+    "tts": "جاء في الحديث الشريف المتفق عليه في صحيح البخاري وصحيح مسلم وقوع معركة وقتال شديد وقاسٍ حول هذا الكنز العظيم.",
+    "image_prompt": "An ancient rusted iron sword half buried in sand",
+    "search_query": "ancient rusted iron sword",
     "image": true,
     "audio": true,
     "clip": true,
     "fallback_image": "crop"
    },
    {
-    "narration": "أما عورة المرأة المسلمة في الصلاة المباركة فحددت غالباً وثابتاً في الفقه الإسلامي ببدنها كله عدا الوجه والكفين وذلك بالتحديد عند جمهور الفقهاء الكرام.",
-    "tts": "أما عورة المرأة المسلمة في الصلاة المباركة فحددت غالباً وثابتاً في الفقه الإسلامي ببدنها كله عدا الوجه والكفين وذلك بالتحديد عند جمهور الفقهاء الكرام.",
-    "image_prompt": "An ornate brass oil lamp casting a warm glow on a stone wall",
-    "search_query": "ornate brass oil lamp",
+    "narration": "يقتتل الناس بغزارة وطمع على هذا الذهب طمعا فيه فيُقتل ويُهلك من كل مائة مقاتل تسعة وتسعون مقاتلاً منهم بلا تردد.",
+    "tts": "يقتتل الناس بغزارة وطمع على هذا الذهب طمعا فيه فيُقتل ويُهلك من كل مائة مقاتل تسعة وتسعون مقاتلاً منهم بلا تردد.",
+    "image_prompt": "Ruins of an ancient stone wall under a gloomy sky",
+    "search_query": "abandoned stone ruins",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "يقول كل رجل مشارك وحاضر في تلك المعركة الطاحنة متمحكاً ومتمنيا في نفسه لعلني أكون أنا النجي الوحيد منها وحدي تماماً.",
+    "tts": "يقول كل رجل مشارك وحاضر في تلك المعركة الطاحنة متمحكاً ومتمنيا في نفسه لعلني أكون أنا النجي الوحيد منها وحدي تماماً.",
+    "image_prompt": "A solitary flickering oil lantern on a wooden stool",
+    "search_query": "single lantern in darkness",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "تتحول الرمال الصفراء المحيطة بالمكان بسرعة فائقة إلى ساحة صراع دموية قاسية ومؤلمة لا رحمة فيها ولا شفقة لأحد أبدا.",
+    "tts": "تتحول الرمال الصفراء المحيطة بالمكان بسرعة فائقة إلى ساحة صراع دموية قاسية ومؤلمة لا رحمة فيها ولا شفقة لأحد أبدا.",
+    "image_prompt": "Desert sand dunes under a dramatic crimson sunset sky",
+    "search_query": "blood red desert sand",
     "image": true,
     "audio": true,
     "clip": true
@@ -82,9 +138,9 @@
   ],
   "final": true,
   "uploaded": true,
-  "target_secs": 55.3,
-  "requested_secs": 84.0,
-  "fact_check_shrink": 0.1702,
+  "target_secs": 120.5,
+  "requested_secs": 210.0,
+  "fact_check_shrink": 0.0,
   "fact_check_skipped": false,
   "required_uploads": {
    "yt": false,
@@ -97,31 +153,41 @@
   "thumb_done": false,
   "quote_done": false,
   "attempts": 1,
-  "started_at": 1798065068.5071158,
+  "started_at": 1798065821.411196,
   "notified_start": true,
-  "used_stock": [],
-  "measured_wpm": 109.2,
+  "used_stock": [
+   "390228",
+   "210283",
+   "57155"
+  ],
+  "measured_wpm": 110.8,
   "intro_d": 2.0,
   "scene_starts": [
    1.5,
-   13.68,
-   27.42,
-   39.6
+   13.0,
+   26.060000000000002,
+   36.68,
+   48.22,
+   60.4,
+   71.3,
+   82.28,
+   93.98,
+   105.76
   ],
   "uncertain_since": {},
-  "hist_id": 1798065230025
+  "hist_id": 1798066120644
  },
  "run": {
-  "id": "51453050585",
-  "started": "2026-12-23T22:29:55",
+  "id": "51455285025",
+  "started": "2026-12-23T22:42:11",
   "finished": true,
-  "ended": "2026-12-23T22:33:50"
+  "ended": "2026-12-23T22:48:41"
  },
  "last_fmt": "خلف الكواليس: ما لا يعرفه الناس عن كيف حدث الشيء ولماذا",
  "recent_areas": [
-  "فقه العبادات مبسط"
+  "أشراط الساعة والغيبيات"
  ],
  "attempted_topics": [
-  "فقه ستر العورة في الصلاة (Jurisprudence of Covering Awrah in Prayer)"
+  "وادي البقيعة في أشراط الساعة (Wadi al-Buqai'a in Portents of the Hour)"
  ]
 }
