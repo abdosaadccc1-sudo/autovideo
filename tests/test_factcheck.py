@@ -4,10 +4,11 @@ import contextlib
 import io
 import json
 import unittest
+from unittest import mock
 
 import helpers  # noqa: F401
 
-from autovideo.errors import PermanentError
+from autovideo.errors import PermanentError, QuotaStop
 from autovideo.script import factcheck
 
 
@@ -28,24 +29,61 @@ class FactCheckV1Tests(unittest.TestCase):
         self.assertEqual(out["title"], "عنوان مصحح")
         self.assertEqual([s["narration"] for s in out["scenes"]], ["أ", "ب"])
 
-    def test_wrong_length_stops_the_build(self):
-        # التدقيق اللي بيرجع شكل غلط = مفيش تدقيق، والبناء يقف
+    def test_malformed_reply_is_retried_then_skipped(self):
+        # رد ناقص المشاهد = نداء فاشل: بيتعاد، وبعدها بنكمل بالنص زي ما هو
+        calls = []
         def gem(p):
+            calls.append(1)
             return {"scenes": [{"narration": "أ"}], "title": "س"}
-        with self.assertRaises(PermanentError):
-            factcheck.fact_check_v1(data(), gem, cfg={})
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            out = factcheck.fact_check_v1(data(), gem, cfg={})
+        self.assertEqual(len(calls), 3, "محاولة + إعادتين افتراضيًا")
+        self.assertIn("1 of 2 scenes returned - retrying", buf.getvalue())
+        self.assertIn("FACTCHECK SKIPPED", buf.getvalue())
+        self.assertEqual(out["scenes"][0]["narration"], "مشهد أول عن الأهرامات")
+        self.assertEqual(out["title"], "عنوان")
+        self.assertIn("fact_check_skipped", out)
+
+    def test_malformed_reply_then_a_good_one_is_applied(self):
+        answers = [{"scenes": []},
+                   {"scenes": [{"narration": "أ"}, {"narration": "ب"}], "title": "س"}]
+        out = factcheck.fact_check_v1(data(), lambda p: answers.pop(0), cfg={})
+        self.assertEqual([x["narration"] for x in out["scenes"]], ["أ", "ب"])
+
+    def test_retry_count_is_configurable(self):
+        calls = []
+        def gem(p):
+            calls.append(1)
+            return {"scenes": []}
+        with contextlib.redirect_stdout(io.StringIO()):
+            factcheck.fact_check_v1(data(), gem, cfg={"fact_check_retries": 0})
+        self.assertEqual(len(calls), 1)
 
     def test_wrong_length_is_tolerated_when_not_strict(self):
         def gem(p):
             return {"scenes": [{"narration": "أ"}], "title": "س"}
-        out = factcheck.fact_check_v1(data(), gem, cfg={"fact_check_strict": False})
+        with contextlib.redirect_stdout(io.StringIO()):
+            out = factcheck.fact_check_v1(data(), gem, cfg={"fact_check_strict": False})
         self.assertEqual(out["scenes"][0]["narration"], "مشهد أول عن الأهرامات")
         self.assertEqual(out["title"], "عنوان")
 
-    def test_gemini_error_stops_the_build(self):
+    def test_gemini_error_is_skipped_after_retries(self):
+        calls = []
         def boom(p):
+            calls.append(1)
             raise RuntimeError("gemini down")
-        with self.assertRaises(PermanentError):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            out = factcheck.fact_check_v1(data(), boom, cfg={})
+        self.assertEqual(len(calls), 3)
+        self.assertIn("FACTCHECK SKIPPED", buf.getvalue())
+        self.assertEqual(out["scenes"][0]["narration"], "مشهد أول عن الأهرامات")
+
+    def test_quota_stop_still_stops_the_build(self):
+        def boom(p):
+            raise QuotaStop("quota")
+        with self.assertRaises(QuotaStop):
             factcheck.fact_check_v1(data(), boom, cfg={})
 
     def test_disabled_in_config(self):
@@ -256,3 +294,57 @@ class KeepRemovedOnlyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class SkipTests(unittest.TestCase):
+    """المدقق اللي بيرجع شكل غلط مايوقفش النشر، بس لازم يبان إن الفيديو ماتدققش."""
+
+    def test_the_religious_guard_still_runs_after_a_skip(self):
+        called = []
+
+        def gem(p):
+            return {"scenes": []}          # شكل غلط في كل المحاولات
+
+        def fake_guard(data, gemini_fn, cfg=None, log=print):
+            called.append(1)
+            return data
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            with mock.patch.object(factcheck.religious, "check_and_fix", fake_guard):
+                factcheck.fact_check(data(), gem, cfg={"wiki_check": False})
+        self.assertEqual(called, [1], "الحارس الشرعي بيفضل شغال بعد التخطي")
+
+    def test_both_passes_skipping_keeps_the_text(self):
+        def gem(p):
+            return {"nope": 1}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            out = factcheck.fact_check(data(), gem, cfg={"wiki_check": False})
+        text = buf.getvalue()
+        self.assertIn("FACTCHECK SKIPPED", text)
+        self.assertIn("Fact-check: UNCHECKED", text)
+        self.assertEqual([x["narration"] for x in out["scenes"]],
+                         ["مشهد أول عن الأهرامات", "مشهد تاني عن الأهرامات"])
+        self.assertIn("fact_check_skipped", out)
+
+    def test_wrong_claims_shape_is_retried_then_treated_as_empty(self):
+        v2_calls = []
+
+        def gem(p):
+            if "مدقق حقائق صارم" in p:
+                return {"scenes": [{"narration": "مشهد أول عن الأهرامات"},
+                                   {"narration": "مشهد تاني عن الأهرامات"}]}
+            v2_calls.append(1)
+            return {"scenes": [{"narration": "مشهد أول عن الأهرامات"},
+                               {"narration": "مشهد تاني عن الأهرامات"}],
+                    "claims": "مش قايمة"}
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            out = factcheck.fact_check2(data(), gem, cfg={"wiki_check": False})
+        text = buf.getvalue()
+        self.assertEqual(len(v2_calls), 3, "محاولة + إعادتين")
+        self.assertIn("claims is str, not a list - retrying", text)
+        self.assertIn("treating as no claims", text)
+        self.assertEqual([x["narration"] for x in out["scenes"]],
+                         ["مشهد أول عن الأهرامات", "مشهد تاني عن الأهرامات"])
+        self.assertNotIn("fact_check_skipped", out)
