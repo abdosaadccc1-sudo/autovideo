@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """pipeline/job.py: إنشاء المهمة، منع التكرار، وإعادة الإنتاج من السجل."""
+import contextlib
+import io
 import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import helpers  # noqa: F401
 
@@ -123,3 +126,87 @@ class JobTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class ScriptRetryTests(unittest.TestCase):
+    """سكربت قصير بعد التدقيق بيعيد الكتابة كاملة، والأحسن بنسبة الملء بيكمل."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.saved = []
+        self._orig_hist = history.HIST_FILE
+        self._orig_custom = J.config.CUSTOM_FILE
+        history.HIST_FILE = os.path.join(self.tmp.name, "history.json")
+        J.config.CUSTOM_FILE = os.path.join(self.tmp.name, "custom_settings.json")
+        self.state = {}
+        self.cfg = {"scenes": 2, "words": 60, "proofread": False}
+        self.script_calls = 0
+
+    def tearDown(self):
+        history.HIST_FILE = self._orig_hist
+        J.config.CUSTOM_FILE = self._orig_custom
+        self.tmp.cleanup()
+
+    def save(self, st):
+        self.saved.append(json.loads(json.dumps(st)))
+
+    @staticmethod
+    def _script(words):
+        return {"topic": "موضوع (Topic)", "title": "عنوان", "description": "وصف",
+                "scenes": [{"chapter": "أ", "narration": " ".join(["كلمة"] * words),
+                            "image_prompt": "a", "search_query": "a"} for _ in range(2)]}
+
+    def _gem(self, scripts):
+        """كل نداء كتابة بياخد السكربت اللي بعده، وباقي النداءات سكربت طويل."""
+        long_script = self._script(40)
+
+        def gem(prompt):
+            if "مشهدا، كل مشهد حوالي" in prompt:
+                self.script_calls += 1
+                if scripts:
+                    return json.loads(json.dumps(scripts.pop(0)))
+            return json.loads(json.dumps(long_script))
+        return gem
+
+    def _new(self, cfg, gem, shrink=0.0):
+        """بيدخل shrink ثابت بدل نداء التدقيق الحقيقي، عشان الاختبار يبقى عن
+        إعادة الكتابة مش عن شكل رد التدقيق."""
+        def fake_fact(data, *a, **k):
+            data["fact_check_shrink"] = shrink
+            return data
+        with mock.patch.object(J.factcheck, "fact_check", fake_fact):
+            return J.new_job(self.state, self.save,
+                             custom={"topic": "ألغاز البحر", "scenes": 2, "minutes": 1},
+                             cfg=cfg, gemini_fn=gem)
+
+    def test_short_script_triggers_a_retry_and_the_better_one_wins(self):
+        cfg = dict(self.cfg, script_retries=1)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            job = self._new(cfg, self._gem([self._script(3), self._script(40)]), shrink=0.25)
+        text = out.getvalue()
+        self.assertEqual(self.script_calls, 2)
+        self.assertIn("SCRIPT RETRY 1:", text)
+        self.assertIn("writing again", text)
+        self.assertIn("keeping the retry", text)
+        self.assertEqual(len(job["scenes"][0]["narration"].split()), 40)
+
+    def test_two_short_attempts_still_stop_the_build(self):
+        cfg = dict(self.cfg, script_retries=1)
+        with contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(PermanentError):
+                self._new(cfg, self._gem([self._script(3), self._script(4)]), shrink=0.25)
+        self.assertEqual(self.script_calls, 2, "محاولة إعادة واحدة بس")
+
+    def test_retry_count_is_configurable(self):
+        cfg = dict(self.cfg, script_retries=2)
+        with contextlib.redirect_stdout(io.StringIO()):
+            job = self._new(cfg, self._gem([self._script(3), self._script(4),
+                                            self._script(40)]), shrink=0.25)
+        self.assertEqual(self.script_calls, 3)
+        self.assertEqual(len(job["scenes"][0]["narration"].split()), 40)
+
+    def test_zero_retries_means_one_write(self):
+        cfg = dict(self.cfg, script_retries=0)
+        with contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(PermanentError):
+                self._new(cfg, self._gem([self._script(3)]), shrink=0.25)
+        self.assertEqual(self.script_calls, 1)
