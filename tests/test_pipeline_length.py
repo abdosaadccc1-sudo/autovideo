@@ -234,6 +234,17 @@ class MeasuredTargetTests(unittest.TestCase):
             self.assertEqual(got, 60.0)
 
     @unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
+    def test_measured_wpm_is_stored_on_the_job(self):
+        # الرقم ده اللي بيتخزن ويتستخدم كسرعة في التشغيل اللي بعده
+        with tempfile.TemporaryDirectory() as d:
+            for i in range(2):
+                _mp3(os.path.join(d, "%d.mp3" % i), 7.5)
+            job = {"scenes": [{"narration": " ".join(["كلمة"] * 15)} for _ in range(2)]}
+            with contextlib.redirect_stdout(io.StringIO()):
+                length.measured_target(job, d, 60.0, {"voice_wpm": 100})
+            self.assertAlmostEqual(job["measured_wpm"], 120.0, delta=0.5)
+
+    @unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
     def test_calibration_line_reports_the_measured_wpm(self):
         with tempfile.TemporaryDirectory() as d:
             for i in range(2):
@@ -246,7 +257,7 @@ class MeasuredTargetTests(unittest.TestCase):
             self.assertIn("narration 15.0s", text)
             # 30 كلمة في 15 ثانية = 120 كلمة/دقيقة، والكونفيج لسه بيقول 100
             self.assertIn("120 wpm", text)
-            self.assertIn("voice_wpm=100", text)
+            self.assertIn("voice_wpm used: 100", text)
 
 
 @unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
