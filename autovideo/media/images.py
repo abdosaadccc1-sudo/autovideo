@@ -317,21 +317,30 @@ def _search_query(scene, cfg=None):
 
 # ---------- مزودون خارجيون ----------
 
-def try_unsplash(query, out_path, cfg=None):
+def try_unsplash(query, out_path, cfg=None, scene=None, log=print, index=None):
     cfg = config.CFG if cfg is None else cfg
     key = cfg.get("unsplash_key")
     if not key:
         return False
     try:
         r = requests.get("https://api.unsplash.com/search/photos",
-                         params={"query": query, "per_page": 3, "client_id": key},
+                         params={"query": query, "per_page": 20, "client_id": key},
                          timeout=30)
         if not r.ok:
             return False
         data = r.json()
         if not data.get("results"):
             return False
-        img_url = data["results"][0]["urls"]["regular"]
+        hits = [dict(h, tags=" ".join(str((t or {}).get("title") or "")
+                                     for t in (h.get("tags") or [])),
+                     title=(h.get("alt_description") or h.get("description") or ""))
+                for h in data["results"] if isinstance(h, dict)]
+        best = best_stock_photo(hits, scene, query, log=log, index=index)
+        if not best:
+            log("stock photo scene %s: no Unsplash candidate matched %r - using a neutral image"
+                % (index + 1 if isinstance(index, int) else "?", query))
+            return False
+        img_url = best[1].get("urls", {}).get("regular")
         r2 = requests.get(img_url, timeout=60)
         if r2.ok and len(r2.content) > 5000:
             with open(out_path, "wb") as f:
@@ -342,25 +351,63 @@ def try_unsplash(query, out_path, cfg=None):
     return False
 
 
-def try_pixabay(query, out_path, cfg=None):
+def _stock_scene(scene, query):
+    """المشهد اللي بنطابق عليه: المشهد نفسه، أو الاستعلام لو مفيش مشهد."""
+    if isinstance(scene, dict) and (scene.get("search_query") or scene.get("image_prompt")):
+        return scene
+    return {"search_query": str(query or "")}
+
+
+def best_stock_photo(hits, scene, query, log=print, index=None):
+    """أحسن صورة من نتايج البحث، أو None. كل مرشح بيتسجل بسبب قبوله/رفضه."""
+    from autovideo.media import relevance
+    scene = _stock_scene(scene, query)
+    tag = "scene %s" % (index + 1 if isinstance(index, int) else "?")
+    scored = []
+    for hit in hits or []:
+        if not isinstance(hit, dict):
+            continue
+        tags = hit.get("tags") or ""
+        title = " ".join(str(hit.get(k) or "") for k in ("title", "alt", "alt_description"))
+        rel = relevance.score(scene, tags, title)
+        log("stock photo %s: query=%r tags=%r score=%d%s"
+            % (tag, query, str(tags)[:60], rel["score"],
+               (" - rejected: " + rel["reject"]) if rel["reject"] else ""))
+        if rel["reject"]:
+            continue
+        url = hit.get("largeImageURL") or hit.get("webformatURL") or hit.get("url")
+        if not url:
+            continue
+        scored.append((rel["score"], hit, url))
+    scored.sort(key=lambda x: -x[0])
+    return scored[0] if scored else None
+
+
+def try_pixabay(query, out_path, cfg=None, scene=None, log=print, index=None):
     cfg = config.CFG if cfg is None else cfg
     key = cfg.get("pixabay_key")
     if not key:
         return False
     try:
         r = requests.get("https://pixabay.com/api/",
-                         params={"key": key, "q": query, "image_type": "photo", "per_page": 3},
+                         params={"key": key, "q": query, "image_type": "photo", "per_page": 20},
                          timeout=30)
         if not r.ok:
             return False
         data = r.json()
-        if not data.get("hits"):
+        best = best_stock_photo(data.get("hits") or [], scene, query, log=log, index=index)
+        if not best:
+            if data.get("hits"):
+                log("stock photo scene %s: no candidate matched %r - using a neutral image"
+                    % (index + 1 if isinstance(index, int) else "?", query))
             return False
-        img_url = data["hits"][0]["largeImageURL"]
+        score, hit, img_url = best
         r2 = requests.get(img_url, timeout=60)
         if r2.ok and len(r2.content) > 5000:
             with open(out_path, "wb") as f:
                 f.write(r2.content)
+            log("stock photo accepted: query=%r tags=%r score=%d"
+                % (query, str(hit.get("tags") or "")[:60], score))
             return True
     except Exception:
         pass
@@ -519,6 +566,49 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
     raise RuntimeError("فشل توليد الصور")
 
 
+# ---------- صورة محايدة: لما مفيش مرشح مطابق ----------
+
+def plain_backdrop(path, cfg=None):
+    """آخر حل: تدرّج هادي بلون القناة. مافيهوش موضوع، فمافيهوش غلط."""
+    from PIL import Image
+    cfg = config.CFG if cfg is None else cfg
+    vw, vh = video_size(cfg)
+    strip = Image.new("RGB", (1, 2))
+    strip.putpixel((0, 0), (26, 34, 52))        # ليل
+    strip.putpixel((0, 1), (198, 152, 98))      # رمل
+    im = strip.resize((vw, vh))
+    im.save(path, format="JPEG", quality=92)
+    return path
+
+
+def neutral_image(i, scene=None, work=None, cfg=None, style=None, cf_image_fn=None,
+                  log=print):
+    """صورة محايدة للمكان بدل نتيجة مش مطابقة للمشهد.
+
+    الأول برومبت «مكان فقط» من غير أي موضوع، ولو المزودين واقعين: تدرّج.
+    بيرجع المسار أو None.
+    """
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    from autovideo.media import relevance
+    prompt = relevance.neutral_prompt(cfg)
+    path = os.path.join(work, "%d.jpg" % i)
+    log("scene %d: neutral image (%s)" % (i + 1, prompt))
+    neutral_scene = {"image_prompt": prompt, "search_query": ""}
+    try:
+        ai_image(i, neutral_scene, work, cfg, style, cf_image_fn)
+        return path
+    except Exception as e:
+        log("scene %d: neutral generation failed (%s) - drawing a plain backdrop"
+            % (i + 1, repr(e)[:80]))
+    try:
+        plain_backdrop(path, cfg)
+        return path
+    except Exception as e:
+        log("scene %d: plain backdrop failed: %s" % (i + 1, repr(e)[:80]))
+        return None
+
+
 # ---------- اختيار مصدر المشهد ----------
 
 def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
@@ -590,10 +680,14 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
     photo = None
     if providers.get("commons_photo"):
         photo = providers["commons_photo"](query, os.path.join(work, "%d.jpg" % i))
-    if not photo and try_pixabay(query, os.path.join(work, "%d.jpg" % i), cfg):
+    if not photo and try_pixabay(query, os.path.join(work, "%d.jpg" % i), cfg,
+                                 scene=scene, index=i,
+                                 log=lambda m: print(m, flush=True)):
         print("✅ Scene %d: using Pixabay image" % (i + 1))
         return _still(why)
-    if not photo and try_unsplash(query, os.path.join(work, "%d.jpg" % i), cfg):
+    if not photo and try_unsplash(query, os.path.join(work, "%d.jpg" % i), cfg,
+                                  scene=scene, index=i,
+                                  log=lambda m: print(m, flush=True)):
         print("✅ Scene %d: using Unsplash image" % (i + 1))
         return _still(why)
     if not photo:
@@ -605,8 +699,13 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
             if not vid and reuse_neighbour(i, work, cfg):
                 return _still("reused a neighbour's media")
             if not vid:
+                # ستوك مرفوض + AI واقع: صورة محايدة للمكان بدل نتيجة عشوائية
+                print("Scene %d: no matching stock and no AI image (%s)"
+                      % (i + 1, repr(e)[:60]), flush=True)
+                if neutral_image(i, scene, work, cfg, style, cf,
+                                 log=lambda m: print(m, flush=True)):
+                    return _still("neutral image")
                 raise
             print("AI image failed, scene %d continues with stock video only: %s"
                   % (i + 1, repr(e)[:60]))
     return _still(why)
-
