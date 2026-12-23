@@ -289,7 +289,13 @@ def expand(job, work=None, target=0.0, cfg=None, gemini_fn=None, max_total=0.0):
     texts = [str(sc.get("narration") or sc.get("tts") or "") for sc in scenes]
     try:
         new = writer.expand_scenes(texts, todo, gemini_fn=gemini_fn, cfg=cfg)
-    except (QuotaStop, PermanentError):
+    except QuotaStop:
+        # الكوتة خلصت بعد ما الصوت اتعمل خلاص: بنسيب الفيديو باللي معاه بدل ما
+        # نضيع الشغل كله. النقص بيبان في اللوج وسطر الطول.
+        print("QUOTA: length expansion skipped, keeping the narration at %.1fs of %.0fs"
+              % (total, target), flush=True)
+        return False
+    except PermanentError:
         raise
     except Exception as e:
         print("LENGTH expansion failed, keeping the video as is:", repr(e)[:150],
