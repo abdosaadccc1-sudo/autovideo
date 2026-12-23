@@ -134,6 +134,12 @@ jobs:
           fi
           jq --arg p "$PRIVACY" '.privacy=$p' config.json > c.json && mv c.json config.json
           jq --arg d "${DRIVE:-false}" '.upload_drive=($d=="true")' config.json > c.json && mv c.json config.json
+          # فيسبوك مقفول على كل المسارات، مجدولة كانت أو يدوية: مسار الرفع
+          # مالوش إعداد خصوصية، فأي رفع معناه بوست عام على الصفحة حتى لو
+          # يوتيوب بيطلع unlisted. لحد ما يبقى فيه إعداد خصوصية مختبر،
+          # بنقفله هنا كمان مش في الكود بس.
+          jq '.upload_facebook=false' config.json > c.json && mv c.json config.json
+          echo "FACEBOOK: forced off for every run - the Facebook path has no privacy setting"
           jq '.image_fallback="crop"' config.json > c.json && mv c.json config.json
           jq '.voice="ar-SA-HamedNeural" | .voice_rate="-8%" | .words_per_scene=16' config.json > c.json && mv c.json config.json
           cat pace_history.json 2>/dev/null || echo "pace_history: none"
