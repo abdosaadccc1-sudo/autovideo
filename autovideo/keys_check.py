@@ -1,6 +1,7 @@
 """فحص صلاحية مفاتيح وتوكنات المنصات (شبكة فقط، بدون أي نشر)."""
 import json
 import os
+import sys
 import requests
 from datetime import datetime, timezone
 
@@ -29,6 +30,7 @@ def _meta_check(cfg):
 
     item = {
         "id": "instagram",
+        "platform": "page_token",
         "name": "Instagram (Page Token)",
         "state": "missing",
         "msg": "بيانات الفحص غير مكتملة",
@@ -349,27 +351,280 @@ def _cloudflare_check(cfg):
         return item
 
 
-def get_keys():
+# مفاتيح كل منصة: أسماء بس، والقيم مابتتطبعش ولا بتترجع من هنا.
+# الأسماء البديلة (page_id / page_token) بتتقبل زي ما config.py بيقبلها.
+CRED_KEYS = {
+    "youtube": ("yt_client_id", "yt_client_secret", "yt_refresh_token"),
+    "facebook": ("fb_page_id", "fb_page_token"),
+    # إنستجرام بيستخدم توكن الصفحة نفسه، ورفع الريل بيعدي على Drive
+    "instagram": ("ig_user_id", "fb_page_token", "drive_refresh_token"),
+    "gemini": ("gemini_key",),
+    "pixabay": ("pixabay_key",),
+    "cloudflare": ("cf_token", "cf_account"),
+}
+
+ALIASES = {
+    "fb_page_id": ("fb_page_id", "page_id"),
+    "fb_page_token": ("fb_page_token", "page_token"),
+}
+
+PLATFORMS = ("youtube", "facebook", "instagram", "gemini", "pixabay", "cloudflare")
+
+
+def _present(cfg, name):
+    for key in ALIASES.get(name, (name,)):
+        if str(cfg.get(key) or "").strip():
+            return True
+    return False
+
+
+def creds_report(cfg):
+    """مين من مفاتيح كل منصة موجود: أسماء المفاتيح بس، مش قيمها."""
+    out = {}
+    for platform, names in CRED_KEYS.items():
+        present = [n for n in names if _present(cfg, n)]
+        out[platform] = {"present": present,
+                         "missing": [n for n in names if n not in present]}
+    return out
+
+
+def _facebook_check(cfg):
+    item = {
+        "id": "facebook",
+        "platform": "facebook",
+        "name": "Facebook",
+        "state": "missing",
+        "msg": "مفاتيح فيسبوك غير موجودة",
+    }
+    page_id = str(cfg.get("fb_page_id") or cfg.get("page_id") or "").strip()
+    token = str(cfg.get("fb_page_token") or cfg.get("page_token") or "").strip()
+
+    if not page_id:
+        item["msg"] = "معرّف الصفحة (fb_page_id) غير موجود"
+        return item
+    if not token:
+        item["msg"] = "رمز الصفحة (fb_page_token) غير موجود"
+        return item
+
     try:
-        with open(CONFIG, "r", encoding="utf-8") as f:
-            cfg = json.load(f)
-    except Exception:
-        return {
-            "items": [],
-            "checking": False,
-            "error": "تعذر قراءة config.json",
-        }
+        response = requests.get(
+            "https://graph.facebook.com/%s/%s" % (GRAPH_VERSION, page_id),
+            params={"fields": "id,name", "access_token": token},
+            timeout=20,
+        )
+        data = response.json()
+        if response.status_code == 200 and data.get("id"):
+            item.update({
+                "state": "ok",
+                "msg": "الاتصال ناجح — الصفحة: " + str(data.get("name") or data["id"]),
+                "page": str(data.get("name") or ""),
+            })
+            return item
+        item["state"] = ("bad" if response.status_code in (400, 401, 403, 404)
+                         else "offline")
+        item["msg"] = ("معرّف الصفحة أو رمزها غير صالح"
+                       if item["state"] == "bad" else "تعذر الاتصال بخوادم Meta")
+        return item
+    except requests.RequestException:
+        item["state"] = "offline"
+        item["msg"] = "تعذر الاتصال بخوادم Meta"
+        return item
+    except (ValueError, TypeError):
+        item["state"] = "bad"
+        item["msg"] = "استجابة Meta غير مفهومة"
+        return item
 
-    items = [
-        _meta_check(cfg),
-        _youtube_check(cfg),
-        _gemini_check(cfg),
-        _pixabay_check(cfg),
-        _cloudflare_check(cfg),
-    ]
 
-    return {"items": items, "checking": False}
+def _instagram_check(cfg):
+    item = {
+        "id": "instagram_account",
+        "platform": "instagram",
+        "name": "Instagram",
+        "state": "missing",
+        "msg": "بيانات حساب إنستجرام غير موجودة",
+    }
+    user_id = str(cfg.get("ig_user_id") or "").strip()
+    token = str(cfg.get("fb_page_token") or cfg.get("page_token") or "").strip()
+
+    if not user_id:
+        item["msg"] = "معرّف حساب إنستجرام (ig_user_id) غير موجود"
+        return item
+    if not token:
+        item["msg"] = "رمز الصفحة (fb_page_token) غير موجود"
+        return item
+
+    try:
+        response = requests.get(
+            "https://graph.facebook.com/%s/%s" % (GRAPH_VERSION, user_id),
+            params={"fields": "id,username", "access_token": token},
+            timeout=20,
+        )
+        data = response.json()
+        if response.status_code == 200 and data.get("id"):
+            item.update({
+                "state": "ok",
+                "msg": "الاتصال ناجح — الحساب: " + str(data.get("username") or data["id"]),
+                "username": str(data.get("username") or ""),
+            })
+            return item
+        item["state"] = ("bad" if response.status_code in (400, 401, 403, 404)
+                         else "offline")
+        item["msg"] = ("معرّف الحساب أو الرمز غير صالح"
+                       if item["state"] == "bad" else "تعذر الاتصال بخوادم Meta")
+        return item
+    except requests.RequestException:
+        item["state"] = "offline"
+        item["msg"] = "تعذر الاتصال بخوادم Meta"
+        return item
+    except (ValueError, TypeError):
+        item["state"] = "bad"
+        item["msg"] = "استجابة Meta غير مفهومة"
+        return item
+
+
+CHECK_FUNCS = {
+    "youtube": _youtube_check,
+    "facebook": _facebook_check,
+    "instagram": _instagram_check,
+    "gemini": _gemini_check,
+    "pixabay": _pixabay_check,
+    "cloudflare": _cloudflare_check,
+}
+
+
+def _read_config():
+    with open(CONFIG, "r", encoding="utf-8") as f:
+        cfg = json.load(f)
+    return cfg if isinstance(cfg, dict) else {}
+
+
+def get_keys(cfg=None, checks=None):
+    """{"items": [...], "creds": {...}}: حالة كل منصة زي ما اللوحة بتعرضها."""
+    if cfg is None:
+        try:
+            cfg = _read_config()
+        except Exception:
+            return {
+                "items": [],
+                "creds": {},
+                "checking": False,
+                "error": "تعذر قراءة config.json",
+            }
+    cfg = cfg if isinstance(cfg, dict) else {}
+    funcs = dict(CHECK_FUNCS)
+    funcs.update(checks or {})
+
+    items = [_meta_check(cfg)]
+    for platform in PLATFORMS:
+        fn = funcs.get(platform)
+        if fn is not None:
+            item = fn(cfg)
+            # الفحوصات القديمة معرّفة بالـid بس؛ السطر الموحّد محتاج اسم المنصة
+            if isinstance(item, dict):
+                item.setdefault("platform", platform)
+            items.append(item)
+    return {"items": items, "creds": creds_report(cfg), "checking": False}
 
 
 def refresh_now():
     return get_keys()
+
+
+def _platform_state(result, platform):
+    for item in result.get("items") or []:
+        if str(item.get("platform") or item.get("id") or "") == platform:
+            return str(item.get("state") or "?")
+    return "unchecked"
+
+
+def _platform_item(result, platform):
+    for item in result.get("items") or []:
+        if str(item.get("platform") or "") == platform:
+            return item
+    return None
+
+
+def render(result):
+    """سطر لكل منصة: المفاتيح اللي موجودة والناقصة، ونتيجة النداء الحقيقي.
+
+    مابيعرضش أي قيمة سرية: أسماء المفاتيح بس.
+    """
+    creds = result.get("creds") or {}
+    lines = []
+    for platform in PLATFORMS:
+        item = _platform_item(result, platform) or {}
+        c = creds.get(platform) or {}
+        present = c.get("present") or []
+        missing = c.get("missing") or []
+        bits = ["creds %d/%d present" % (len(present), len(present) + len(missing))]
+        if missing:
+            bits.append("missing " + ", ".join(missing))
+        bits.append("live " + str(item.get("state") or "unchecked"))
+        lines.append("KEY CHECK %s: %s - %s"
+                     % (platform, ", ".join(bits), str(item.get("msg") or "")))
+    token = _platform_item(result, "page_token")
+    if token:
+        lines.append("KEY CHECK page_token: live %s - %s"
+                     % (token.get("state") or "?", token.get("msg") or ""))
+    lines.append("KEY CHECK SUMMARY: " + ", ".join(
+        "%s=%s" % (p, _platform_state(result, p)) for p in PLATFORMS))
+    return lines
+
+
+def summary_markdown(result):
+    """ملخص Markdown لصفحة التشغيل (GITHUB_STEP_SUMMARY)."""
+    creds = result.get("creds") or {}
+    rows = ["| platform | credentials | live | detail |", "|---|---|---|---|"]
+    for platform in PLATFORMS:
+        c = creds.get(platform) or {}
+        present = c.get("present") or []
+        missing = c.get("missing") or []
+        creds_cell = "%d/%d" % (len(present), len(present) + len(missing))
+        if missing:
+            creds_cell += " (missing " + ", ".join(missing) + ")"
+        detail = ""
+        for item in result.get("items") or []:
+            if str(item.get("platform") or item.get("id") or "") == platform:
+                detail = str(item.get("msg") or "")
+                break
+        rows.append("| %s | %s | %s | %s |"
+                    % (platform, creds_cell, _platform_state(result, platform), detail))
+    verdict = ", ".join(
+        "%s: %s" % (p, "yes" if _platform_state(result, p) == "ok" else "no")
+        for p in PLATFORMS)
+    return "\n".join(["### Can this repo publish?", "", verdict, ""] + rows) + "\n"
+
+
+def main(argv=None):
+    """الفحص من الطرفية أو من CI: `python -m autovideo.keys_check`.
+
+    بيطبع سطر لكل منصة، ومابيطبعش أي قيمة سرية، ومابينشرش أي حاجة.
+    """
+    argv = list(sys.argv[1:] if argv is None else argv)
+    summary_path = ""
+    if "--summary" in argv:
+        i = argv.index("--summary")
+        if i + 1 < len(argv):
+            summary_path = argv[i + 1]
+        argv = argv[:i] + argv[i + 2:]
+    if argv and argv[0] in ("-h", "--help"):
+        print("usage: python -m autovideo.keys_check [--summary PATH]")
+        return 0
+
+    result = get_keys()
+    if result.get("error"):
+        print("KEY CHECK: " + str(result["error"]), flush=True)
+        return 2
+    for line in render(result):
+        print(line, flush=True)
+    if summary_path:
+        try:
+            with open(summary_path, "a", encoding="utf-8") as f:
+                f.write(summary_markdown(result))
+        except OSError as e:
+            print("KEY CHECK: could not write summary: %s" % (e,), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
