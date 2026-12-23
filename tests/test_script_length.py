@@ -147,6 +147,46 @@ class NarrationRuleTests(unittest.TestCase):
         self.assertIn("لا تختلق حديثا", prompts[0])
         self.assertIn("اذكر مصدره", prompts[0])
 
+    def test_empty_expansion_logs_the_reason_and_retries_once(self):
+        logs = []
+        calls = []
+        writer.expand_script(script(), 100, 2,
+                             gemini_fn=lambda p: calls.append(p) or {"scenes": []},
+                             cfg={}, log=logs.append)
+        self.assertEqual(len(calls), 2, "محاولة + إعادة واحدة")
+        self.assertTrue(any("model returned 0 scene(s)" in m for m in logs), logs)
+        self.assertTrue(any("retrying once" in m for m in logs), logs)
+        self.assertTrue(any("gave up after 2 tries" in m for m in logs), logs)
+
+    def test_model_error_is_logged_and_retried(self):
+        logs = []
+        calls = []
+
+        def boom(p):
+            calls.append(p)
+            raise RuntimeError("gemini down")
+
+        writer.expand_script(script(), 100, 2, gemini_fn=boom, cfg={}, log=logs.append)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(any("model call failed" in m for m in logs), logs)
+
+    def test_rejection_reasons_are_logged(self):
+        logs = []
+        bad = {"scenes": [{"i": 0, "narration": "كلام مختلف تماما عن حاجة تانية خالص"},
+                          {"i": 1, "narration": "كلمة كلمة كلمة كلمة كلمة عام 1990"}]}
+        writer.expand_script(script(), 100, 2, gemini_fn=lambda p: bad, cfg={},
+                             log=logs.append)
+        joined = " ".join(logs)
+        self.assertIn("word_recall", joined)
+        self.assertIn("new numbers 1990", joined)
+
+    def test_an_attempt_that_applies_nothing_still_logs(self):
+        logs = []
+        writer.expand_script(script(), 100, 2,
+                             gemini_fn=lambda p: {"scenes": [{"i": 0, "narration": "كلمة"}]},
+                             cfg={}, log=logs.append)
+        self.assertTrue(any("applied 0, rejected 1" in m for m in logs), logs)
+
     def test_expansion_prompt_forbids_new_questions(self):
         prompts = []
         writer.expand_script(script(), 100, 2,
