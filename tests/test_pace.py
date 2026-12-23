@@ -12,6 +12,9 @@ import helpers  # noqa: F401
 
 from autovideo.pipeline import pace
 
+# معاملات مثبتة في الاختبار عشان الحساب يبقى مستقل عن التعلّم من التاريخ
+FIXED = {"length_model_coef": {"chars": 0.059, "words": 0.0, "stops": 0.87,
+                               "commas": 0.07}}
 VOICE = "ar-SA-HamedNeural"
 CFG = {"tts_provider": "azure", "azure_voice": VOICE, "voice_rate": "-8%"}
 OTHER = "en-US-AvaMultilingualNeural"
@@ -41,8 +44,8 @@ class PaceTests(unittest.TestCase):
         wpm = pace.apply(cfg, base=self.base, log=lines.append)
         self.assertEqual(wpm, pace.model_wpm())
         self.assertEqual(cfg["voice_wpm"], wpm, "بتتكتب في الإعدادات لكل المراحل")
-        self.assertIn("text model", lines[0])
-        self.assertIn("93 wpm from 1 sample", lines[1], "التاريخ المقاس بيتطبع للمقارنة")
+        self.assertIn("text model", lines[1])
+        self.assertIn("93 wpm from 1 sample", lines[2], "التاريخ المقاس بيتطبع للمقارنة")
 
     def test_the_median_of_five_runs_is_used(self):
         self._seed([92.6, 93.0, 96.0, 98.6, 109.0])
@@ -90,12 +93,12 @@ class PaceTests(unittest.TestCase):
     def test_the_log_line_names_the_source(self):
         lines = []
         pace.apply({}, base=self.base, log=lines.append)
-        self.assertIn("text model", lines[0])
-        self.assertIn("no measured pace yet", lines[1])
+        self.assertIn("text model", lines[1])
+        self.assertIn("no measured pace yet", lines[2])
         self._seed([93.0, 96.0, 99.0])
         lines.clear()
         pace.apply(dict(CFG), base=self.base, log=lines.append)
-        self.assertEqual(lines[1], "PACE: 96 wpm from 3 samples (%s, -8%%)" % VOICE)
+        self.assertEqual(lines[2], "PACE: 96 wpm from 3 samples (%s, -8%%)" % VOICE)
         lines.clear()
         pace.apply({"voice_wpm": 99}, base=self.base, log=lines.append)
         self.assertEqual(lines[0],
@@ -109,9 +112,9 @@ class TextModelTests(unittest.TestCase):
         texts = ["ا" * 100 + ". " + "ب" * 50 + "،"]
         st = pace.text_stats(texts)
         self.assertEqual((st["chars"], st["words"], st["stops"], st["commas"]),
-                         (152, 2, 1, 1))
-        self.assertAlmostEqual(pace.text_secs(texts, {}),
-                               0.104 * 152 + 1.53 + 0.13, places=3)
+                         (153, 2, 1, 1), "الحروف بتتحسب زي ما الـTTS بيسجلها، بالمسافات")
+        self.assertAlmostEqual(pace.text_secs(texts, dict(FIXED)),
+                               0.059 * 153 + 0.87 + 0.07, places=3)
 
     def test_long_words_take_longer_than_short_ones(self):
         short = [" ".join(["من"] * 20)]
@@ -123,8 +126,8 @@ class TextModelTests(unittest.TestCase):
     def test_punctuation_costs_time(self):
         plain = [" ".join(["كلمة"] * 20)]
         stopped = [" ".join(["كلمة"] * 10) + ". " + " ".join(["كلمة"] * 10) + "."]
-        self.assertGreater(pace.text_secs(stopped, {}),
-                           pace.text_secs(plain, {}) + 2.5)
+        self.assertGreater(pace.text_secs(stopped, dict(FIXED)),
+                           pace.text_secs(plain, dict(FIXED)) + 1.5)
 
     def test_a_pinned_voice_wpm_wins(self):
         texts = [" ".join(["كلمة"] * 100)]
@@ -132,10 +135,30 @@ class TextModelTests(unittest.TestCase):
         self.assertEqual(pace.secs_to_words(60, {"voice_wpm": 120}), 120)
 
     def test_the_word_target_comes_from_the_model(self):
-        # 0.104×4.8 + 1.53×0.0625 + 0.13×0.0833 = 0.6057 ثانية للكلمة
-        self.assertEqual(pace.secs_to_words(60, {}), 99)
-        self.assertEqual(pace.secs_to_words(180, {}), 297)
-        self.assertEqual(pace.secs_to_words(0, {}), 0)
+        # 0.059×10.1 + 0.87×0.0625 + 0.07×0.0833 = 0.6561 ثانية للكلمة
+        self.assertEqual(pace.secs_to_words(60, dict(FIXED)), 91)
+        self.assertEqual(pace.secs_to_words(180, dict(FIXED)), 274)
+        self.assertEqual(pace.secs_to_words(0, dict(FIXED)), 0)
+
+    def test_the_coefficients_are_learned_from_a_measured_run(self):
+        # البذرة = التشغيل #42: 3374 حرف، 22 نقطة، 216.8 ثانية مقاسة
+        with tempfile.TemporaryDirectory() as base:
+            coef, source = pace.fit({}, base=base)
+            self.assertEqual(source, "seed")
+            pred = coef["chars"] * 3374 + coef["stops"] * 22
+            self.assertAlmostEqual(pred, 216.8, delta=1.0)
+            self.assertLess(coef["chars"], 0.104, "الافتراضي عالي، والتعلّم صحّحه")
+
+    def test_a_real_run_in_the_history_beats_the_seed(self):
+        with tempfile.TemporaryDirectory() as base:
+            texts = [" ".join(["كلمة"] * 200)]
+            pace.record(120.0, base=base, voice=VOICE, rate="-8%",
+                        texts=texts, secs=100.0)
+            coef, source = pace.fit(dict(CFG), base=base)
+            self.assertEqual(source, "history")
+            st = pace.text_stats(texts)
+            self.assertAlmostEqual(coef["chars"] * st["chars"] + coef["stops"] * st["stops"],
+                                   100.0, delta=1.0)
 
 
 class VoicePaceTests(unittest.TestCase):
@@ -162,7 +185,7 @@ class VoicePaceTests(unittest.TestCase):
         cfg = dict(CFG)
         wpm = pace.apply(cfg, base=self.base, log=lines.append)
         self.assertEqual(wpm, pace.model_wpm(), "التقدير من الموديل مش من تاريخ صوت تاني")
-        self.assertEqual(lines[1],
+        self.assertEqual(lines[2],
                          "PACE: no history for %s at -8%%, using 101 wpm from the "
                          "latest sample" % VOICE)
 
