@@ -1,3 +1,327 @@
 {
- "job": null
+ "job": {
+  "topic": "جيش أندلسي بلا جبال (Andalusian Army Without Mountains)",
+  "topic_en": "Andalusian Army Without Mountains",
+  "title": "ماذا لو سقطت الأندلس قبل أن تبدأ؟",
+  "thumb_text": "جيش بلا جبال",
+  "sources": [
+   {
+    "title": "بلاي",
+    "url": "https://ar.wikipedia.org/wiki/%D8%A8%D9%84%D8%A7%D9%8A"
+   },
+   {
+    "title": "تاريخ الأندلس",
+    "url": "https://ar.wikipedia.org/wiki/%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE_%D8%A7%D9%84%D8%A3%D9%86%D8%AF%D9%84%D8%B3"
+   },
+   {
+    "title": "Andalusian horse",
+    "url": "https://en.wikipedia.org/wiki/Andalusian_horse"
+   }
+  ],
+  "style": "documentary photograph, cinematic natural light, muted warm palette, consistent color grade, 35mm lens",
+  "description": "معركة بلا جبال في التاريخ الإسلامي كادت تغيّر مصير الأندلس بالكامل وتمنع قيام الحضارة الإسلامية في أوروبا للأبد. اكتشف تفاصيل هذه اللحظة التاريخية الفاصلة وكيف تلاعبت الظروف بمصير الجيوش المفتوحة. هل تتوقع أن تنجح الحملة لو تغير مسارها الجغرافي؟",
+  "tags": [
+   "تاريخ الأندلس",
+   "الفتوحات الإسلامية",
+   "معركة بلا جبال",
+   "تاريخ المسلمين في إسبانيا",
+   "سيناريو تاريخي افتراضي"
+  ],
+  "hashtags": [
+   "#تاريخ_إسلامي",
+   "#الأندلس",
+   "#الفتوحات",
+   "#جيش_بلا_جبال",
+   "#معارك_تاريخية"
+  ],
+  "chapters": [
+   "المقدمة",
+   "الاستعداد",
+   "العبور",
+   "الافتراض",
+   "المسير",
+   "العقبة",
+   "المواجهة",
+   "التكتيك",
+   "الإمداد",
+   "الليلة",
+   "الفجر",
+   "التحرك",
+   "الكمين",
+   "الدفاع",
+   "الانسحاب",
+   "المعسكر",
+   "القرار",
+   "الليل الثاني",
+   "الصباح البديل",
+   "النتيجة",
+   "الخاتمة"
+  ],
+  "scenes": [
+   {
+    "narration": "ماذا لو عبر الجيش الإسلامي جبال الأناضول الشامخة بدلاً من مضيق جبل طارق في الأندلس الواسعة؟",
+    "tts": "مَاذَا لَوْ عَبَرَ الْجَيْشُ الْإِسْلَامِيُّ جِبَالَ الْأَنَاضُولِ الشَّامِخَةَ، بَدَلًا مِنْ مَضِيقِ جَبَلِ طَارِقٍ فِي الْأَنْدَلُسِ الْوَاسِعَةِ؟",
+    "image_prompt": "Rugged mountain pass with snowy peaks under dramatic cloudy sky",
+    "search_query": "Taurus Mountains pass",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "وقف القائد طارق بن زياد أمين الصدق أمام سفينة خشبية متهالكة في ميناء طنجة المضطرب الأمواج.",
+    "tts": "وَقَفَ الْقَائِدُ طَارِقُ بْنُ زِيَادٍ أَمِينَ الصِّدْقِ، أَمَامَ سَفِينَةٍ خَشَبِيَّةٍ مُتهَالِكَةٍ، فِي مِينَاءِ طَنْجَةَ الْمُضْطَرِبِ الْأَمْوَاجِ.",
+    "image_prompt": "Old wooden fishing boat docked at stone harbor wall at sunset",
+    "search_query": "Tangier wooden harbor",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "شق القارب الأمواج المتلاطمة نحو صخرة جبل طارق العظيمة تحت ضوء القمر الخافت تماماً في السماء.",
+    "tts": "شَقَّ الْقَارِبُ الْأَمْوَاجَ الْمُتَلَاطِمَةَ، نَحْوَ صَخْرَةِ جَبَلِ طَارِقٍ الْعَظِيمَةِ، تَحْتَ ضَوْءِ الْقَمَرِ الْخَافِتِ تَمَامًا فِي السَّمَاءِ.",
+    "image_prompt": "Massive limestone rock rising sharply from dark ocean waves at night",
+    "search_query": "Rock of Gibraltar",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "لكن خريطة سرية وضعت خطاً وهمياً باتجاه السهول الشمالية الباردة وترك الساحل الصخري الطويل الممتد.",
+    "tts": "لَكِنَّ خَرِيطَةً سِرِّيَّةً وَضَعَتْ خَطًّا وَهْمِيًّا، بِاتِّجَاهِ السُّهُولِ الشَّمَالِيَّةِ الْبَارِدَةِ، وَتَرَكَ السَّاحِلَ الصَّخْرِيَّ الطَّوِيلَ الْمُمْتَدَّ.",
+    "image_prompt": "Old weathered paper map spread on wooden table with ink lines",
+    "search_query": "Ancient parchment map",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "سارت الخيول الأصيلة عبر وادي بكة الضيق متبعة نهراً جافاً يملؤه الحصى الصغير والتراب الأحمر المترسب.",
+    "tts": "سَارَتِ الْخُيُولُ الْأَصِيلَةُ عَبْرَ وَادِي بَكَّةَ الضَّيِّقِ، مُتَّبِعَةً نَهْرًا جَافًّا، يَمْلَؤُهُ الْحَصَى الصَّغِيرُ وَالتُّرَابُ الْأَحْمَرُ الْمُتَرَسِّبُ.",
+    "image_prompt": "Arid riverbed filled with smooth stones and dry yellow grass",
+    "search_query": "Dry river valley",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "اعتراض مفاجئ من سور طيني قديم لقلعة رومانية مهجورة تسد طريق الإمداد تماماً أمام المسير البطيء.",
+    "tts": "اعْتِرَاضٌ مُفَاجِئٌ مِنْ سُورٍ طِينِيٍّ قَدِيمٍ، لِقَلْعَةٍ رُومَانِيَّةٍ مَهْجُورَةٍ، تَسُدُّ طَرِيقَ الْإِمْدَادِ تَمَامًا أَمَامَ الْمَسِيرِ الْبَطِيءِ.",
+    "image_prompt": "Ruined ancient stone wall covered in green ivy and moss",
+    "search_query": "Roman stone fortress",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "أشهر الفرسان رمحاً حديدياً طويلاً نحو الغابة الكثيفة المجاورة المليئة بأشجار البلوط العالية والمتشابكة الأغصان الداكنة.",
+    "tts": "أَشْهَرَ الْفُرْسَانُ رُمْحًا حَدِيدِيًّا طَوِيلًا، نَحْوَ الْغَابَةِ الْكَثِيفَةِ الْمُجَاوِرَةِ، الْمَلِيئَةِ بِأَشْجَارِ الْبَلُوطِ الْعَالِيَةِ وَالْمُتَشَابِكَةِ الْأَغْصَانِ الدَّاكِنَةِ.",
+    "image_prompt": "Dense forest of tall oak trees with dappled sunlight on ground",
+    "search_query": "Oak forest thicket",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "تراجع الجيش نحو تل ترابي مرتفع يحميه خندق عميق حفره الفرسان بلجج الحجارة الصلبة المتراصة والثقيلة.",
+    "tts": "تَرَاجَعَ الْجَيْشُ نَحْوَ تُلٍّ تُرَابِيٍّ مُرْتَفِعٍ، يَحْمِيهِ خَنْدَقٌ عَمِيقٌ حَفَرَهُ الْفُرْسَانُ، بِلِجَجِ الْحِجَارَةِ الصَّلْبَةِ الْمُتَرَاصَّةِ وَالثَّقِيلَةِ.",
+    "image_prompt": "Barren dirt hill with a deep trench dug across its slope",
+    "search_query": "Earthen hill trench",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "وصلت عربة خشبية تجرها ثيران ضخمة تحمل أكياس القمح الثقيلة نحو المعسكر الخلفي المترامي الأطراف والواسع.",
+    "tts": "وَصَلَتْ عَرَبَةٌ خَشَبِيَّةٌ تَجُرُّهَا ثِيرَانٌ ضَخْمَةٌ، تَحْمِلُ أَكْيَاسَ الْقَمْحِ الثَّقِيلَةِ، نَحْوَ الْمُعَسْكَرِ الْخَلْفِيِّ الْمُتَرَامِي الْأَطْرَافِ وَالْوَاسِعِ.",
+    "image_prompt": "Old wooden cart loaded with burlap grain sacks on dirt road",
+    "search_query": "Wooden ox cart",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "أوقدت نار صغيرة داخل خيمة جلدية سوداء لتدفئة الأيدي المتجمدة من برد الليل القارس العاصف والشديد.",
+    "tts": "أُوقِدَتْ نَارٌ صَغِيرَةٌ دَاخِلَ خَيْمَةٍ جِلْدِيَّةٍ سَوْدَاءَ، لِتَدْفِئَةِ الْأَيْدِي الْمُتَجَمِّدَةِ، مِنْ بَرْدِ اللَّيْلِ الْقَارِسِ الْعَاصِفِ وَالشَّدِيدِ.",
+    "image_prompt": "Dark nomad tent interior with small glowing campfire and smoke",
+    "search_query": "Black leather tent",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "سطع ضوء الشمس الأول على درع حديدية ملقاة بجانب بئر ماء قديمة مهجورة منذ زمن طويل.",
+    "tts": "سَطَعَ ضَوْءُ الشَّمْسِ الْأَوَّلِ عَلَى دِرْعٍ حَدِيدِيَّةٍ مُلْقَاةٍ، بِجَانِبِ بِئْرِ مَاءٍ قَدِيمَةٍ، مَهْجُورَةٍ مُنْذُ زَمَنٍ طَوِيلٍ.",
+    "image_prompt": "Ancient stone water well with rusty iron bucket on rope",
+    "search_query": "Old stone water well",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "تقدمت الكتيبة الأولى نحو جسر حجري مقنطر يعبر نهراً هادراً سريع المياه الجارية بقوة وعنفوان.",
+    "tts": "تَقَدَّمَتِ الْكَتِيبَةُ الْأُولَى نَحْوَ جِسْرٍ حَجَرِيٍّ مُقَنْطَرٍ، يَعْبُرُ نَهْرًا هَادِرًا سَرِيعَ الْمِيَاهِ، الْجَارِيَةِ بِقُوَّةٍ وَعُنْفُوانٍ.",
+    "image_prompt": "Old arched stone bridge crossing a fast flowing river stream",
+    "search_query": "Stone arch bridge",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "ظهرت سهام خشبية طائرة من خلف تل رملي تحيط به شجيرات الشوك الصفراء اليابسة تماماً والقاحلة.",
+    "tts": "ظَهَرَتْ سِهَامٌ خَشَبِيَّةٌ طَائِرَةٌ مِنْ خَلْفِ تُلٍّ رَمْلِيٍّ، تُحِيطُ بِهِ شُجَيْرَاتُ الشَّوْكِ الصَّفْرَاءِ الْيَابِسَةِ تَمَامًا وَالْقَاحِلَةِ.",
+    "image_prompt": "Low sandy hill covered in dry yellow desert bushes and thorns",
+    "search_query": "Sandy hill shrubs",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "رفعت التروس الجلدية الدائرية لتشكل جداراً منيعاً يصد النبال الساقطة من الأعلى بغزارة شديدة ومتواصلة.",
+    "tts": "رَفَعَتِ التُّرُوسَ الْجِلْدِيَّةِ الدَّائِرِيَّةِ لِتُشَكِّلَ جِدَارًا مَنِيعًا، يَصُدُّ النِّبَالَ السَّاقِطَةَ مِنَ الْأَعْلَى، بِغَزَارَةٍ شَدِيدَةٍ وَمُتَوَاصِلَةٍ.",
+    "image_prompt": "Stack of traditional round leather shields leaning against mud wall",
+    "search_query": "Round leather shields",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "تراجع الفرسان بحذر نحو سهل واسع تغطيه أعشاب البردي الخضراء الطويلة المتراقبة مع نسيم الريح العليل.",
+    "tts": "تَرَاجَعَ الْفُرْسَانُ بِحَذَرٍ نَحْوَ سَهْلٍ وَاسِعٍ، تُغَطِّيهِ أَعْشَابُ الْبَرْدِيِّ الْخَضْرَاءِ الطَّوِيلَةِ، الْمُتَرَاقِبَةِ مَعَ نَسِيمِ الرِّيحِ الْعَلِيلِ.",
+    "image_prompt": "Vast open green plain covered in tall wild grass and reeds",
+    "search_query": "Wide green plain",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "نصبت خيام جديدة مصنوعة من الصوف الأبيض المنسوج بعناية على سفح الجبل الصخري الشاهق القاسي والبارد.",
+    "tts": "نُصِبَتْ خِيَامٌ جَدِيدَةٌ مَصْنُوعَةٌ مِنَ الصُّوفِ الْأَبْيَضِ الْمَنْسُوجِ بِعِنَايَةٍ، عَلَى سَفْحِ الْجَبَلِ الصَّخْرِيِّ الشَّاهِقِ الْقَاسِي وَالْبَارِدِ.",
+    "image_prompt": "Row of clean white wool tents pitched on rocky mountain slope",
+    "search_query": "White wool tents",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "رسمت خريطة جديدة على لوح خشبي صغير بقلم حبر أسود مستخلص من الفحم الأسود الخالص والدقيق.",
+    "tts": "رُسِمَتْ خَرِيطَةٌ جَدِيدَةٌ عَلَى لَوْحٍ خَشَبِيٍّ صَغِيرٍ، بِقَلَمِ حِبْرٍ أَسْوَدَ مُسْتَخْلَصٍ، مِنَ الْفَحْمِ الْأَسْوَدِ الْخَالِصِ وَالدَّقِيقِ.",
+    "image_prompt": "Small wooden board with charcoal sketched tactical lines and maps",
+    "search_query": "Wooden drawing board",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "اشتعلت فوانيس زيت زجاجية معلقة على أعمدة خشبية تحيط بخيمة القيادة المركزية المحاطة بالحراسة المشددة.",
+    "tts": "اشْتَعَلَتْ فَوَانِيسُ زَيْتٍ زُجَاجِيَّةٌ مُعَلَّقَةٌ عَلَى أَعْمِدَةٍ خَشَبِيَّةٍ، تُحِيطُ بِخَيْمَةِ الْقِيَادَةِ الْمَرْكَزِيَّةِ الْمُحَاطَةِ بِالْحِرَاسَةِ الْمُشَدَّدَةِ.",
+    "image_prompt": "Traditional glass oil lanterns hanging from wooden poles in dark",
+    "search_query": "Glass oil lanterns",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "بدأت الخيول تشرب من جدول ماء عذب ينحدر من قمة جليدية بعيدة تلامس الغيوم البيضاء العالية.",
+    "tts": "بَدَأَتِ الْخُيُولُ تَشْرَبُ مِنْ جَدْوَلِ مَاءٍ عَذْبٍ، يَنْحَدِرُ مِنْ قِمَّةٍ جَلِيدِيَّةٍ بَعِيدَةٍ، تُلَامِسُ الْغُيُومَ الْبَيْضَاءَ الْعَالِيَةَ.",
+    "image_prompt": "Clear running stream over smooth pebbles with distant snowy peaks",
+    "search_query": "Fresh water stream",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "تغير وجه التاريخ وضاعت معالم تلك الإمبراطورية الافتراضية وسط رمال السهول الغامضة الصامتة والموحشة.",
+    "tts": "تَغَيَّرَ وَجْهُ التَّارِيخِ وَضَاعَتْ مَعَالِمُ تِلْكَ الْإِمْبِرَاطُورِيَّةِ الِافْتِرَاضِيَّةِ، وَسْطَ رِمَالِ السُّهُولِ الْغَامِضَةِ الصَّامِتَةِ وَالْمُوحِشَةِ.",
+    "image_prompt": "Endless barren desert landscape under wide hazy afternoon sky",
+    "search_query": "Vast empty desert",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "لو عجبك المحتوى، لا تنسَ الاشتراك وتفعيل زر الجرس.",
+    "tts": "لَوْ أَعْجَبَكَ الْمُحْتوَى، لَا تَنْسَ الِاشْتِرَاكَ وَتَفْعِيلَ زِرِّ الْجَرَسِ.",
+    "image_prompt": "Red subscribe button graphic with bell icon on clean background",
+    "search_query": "YouTube subscribe bell",
+    "image": true,
+    "audio": true,
+    "clip": true
+   }
+  ],
+  "final": true,
+  "uploaded": true,
+  "target_secs": 210.0,
+  "requested_secs": 210.0,
+  "fact_check_shrink": 0.0,
+  "fact_check_skipped": false,
+  "required_uploads": {
+   "yt": false,
+   "fb": false,
+   "tt": false,
+   "ig": false
+  },
+  "save_local_required": false,
+  "history_pending": false,
+  "thumb_done": false,
+  "quote_done": false,
+  "attempts": 1,
+  "started_at": 1798074354.1098795,
+  "notified_start": true,
+  "used_stock": [
+   "198528",
+   "89835",
+   "93279",
+   "9989",
+   "110726",
+   "31569",
+   "162570",
+   "189692",
+   "378158"
+  ],
+  "phase_errors": {},
+  "model_residual": 5.7,
+  "measured_wpm": 90.5,
+  "intro_d": 2.0,
+  "scene_starts": [
+   1.5,
+   10.12,
+   20.259999999999998,
+   29.68,
+   40.1,
+   50.72,
+   61.22,
+   72.8,
+   83.94,
+   94.92,
+   105.7,
+   115.16,
+   125.22,
+   135.16,
+   145.94,
+   156.44,
+   166.57999999999998,
+   177.07999999999998,
+   188.17999999999998,
+   197.76,
+   207.54
+  ],
+  "clips": [],
+  "clips_done": true,
+  "uncertain_since": {},
+  "hist_id": 1798074633338,
+  "last_result": "SUCCESS"
+ },
+ "run": {
+  "id": "51478288938",
+  "started": "2026-12-24T01:03:12",
+  "finished": true,
+  "ended": "2026-12-24T01:10:34"
+ },
+ "last_fmt": "ماذا لو: سيناريو افتراضي مبني على حقائق علمية",
+ "recent_areas": [
+  "التاريخ الإسلامي والفتوحات"
+ ],
+ "attempted_topics": [
+  "جيش أندلسي بلا جبال (Andalusian Army Without Mountains)"
+ ]
 }
