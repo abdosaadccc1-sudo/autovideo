@@ -17,6 +17,11 @@ on:
         description: "الكود من رابط الصفحة اللي فشلت (mode=code)"
         type: string
         default: ""
+      drive:
+        description: "true = الموافقة تاخد صلاحية درايف كمان (drive.file)"
+        type: choice
+        default: "true"
+        options: ["true", "false"]
 
 permissions:
   contents: read
@@ -56,6 +61,7 @@ jobs:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           YT_REDIRECT_URI: ${{ secrets.YT_REDIRECT_URI }}
+          DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
         run: python -m autovideo.ci_config
 
       - name: Probe the OAuth client type
@@ -64,8 +70,14 @@ jobs:
 
       - name: Consent URL
         if: inputs.mode == 'url'
+        env:
+          DRIVE: ${{ inputs.drive }}
         run: |
-          python -m autovideo.publish.yt_consent --url | tee /tmp/url.txt
+          if [ "$DRIVE" = "true" ]; then
+            python -m autovideo.publish.yt_consent --url --drive | tee /tmp/url.txt
+          else
+            python -m autovideo.publish.yt_consent --url | tee /tmp/url.txt
+          fi
           {
             echo "### Consent URL"
             echo ""
@@ -81,14 +93,21 @@ jobs:
         if: inputs.mode == 'code'
         env:
           CODE: ${{ inputs.code }}
+          DRIVE: ${{ inputs.drive }}
         run: |
           if [ -z "${CODE}" ]; then
             echo "::error::mode=code needs the code input"
             exit 1
           fi
-          python -m autovideo.publish.yt_consent --code "${CODE}" | tee /tmp/token.txt
+          if [ "$DRIVE" = "true" ]; then
+            python -m autovideo.publish.yt_consent --code "${CODE}" --drive | tee /tmp/token.txt
+            SECRET="DRIVE_REFRESH_TOKEN"
+          else
+            python -m autovideo.publish.yt_consent --code "${CODE}" | tee /tmp/token.txt
+            SECRET="YT_REFRESH_TOKEN"
+          fi
           {
             echo "### Refresh token"
             echo ""
-            echo "Copy this one value into the YT_REFRESH_TOKEN secret."
+            echo "Copy this one value into the ${SECRET} secret."
           } >> "$GITHUB_STEP_SUMMARY"
