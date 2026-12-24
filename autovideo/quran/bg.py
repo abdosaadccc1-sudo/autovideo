@@ -87,6 +87,10 @@ def pick(cfg, count, work, log=print, asset_callback=None, http=requests, used_p
 
     queries = random.sample(QUERIES, len(QUERIES))
     out = []
+    # المقارنة بالـuid بالظبط، مش بـ"in" على المسار: مسار العمل
+    # نفسه بيدخل في المقارنة، ​فأي اسم مجلد فيه "p2" كان بيخلي الصورة
+    # تتحسب مستخدمة قبل كده. ده كان بيخلي الاختبار يفشل مرة ويمرّ مرة.
+    taken = set()
     tried = seen = rejected = 0
     for i in range(count * 3):
         if len(out) >= count:
@@ -98,7 +102,7 @@ def pick(cfg, count, work, log=print, asset_callback=None, http=requests, used_p
         random.shuffle(found)
         found.sort(key=lambda c: c[1] in used)   # الجديد الأول
         for hit, uid, url, thumb in found[:8]:
-            if not _clean(hit) or any(uid in p for p, _ in out) or vision_fn(cfg, thumb) is False:
+            if not _clean(hit) or uid in taken or vision_fn(cfg, thumb) is False:
                 rejected += 1
                 continue
             path = os.path.join(work, "bg_%s.%s" % (uid, "mp4" if kind == "video" else "jpg"))
@@ -136,6 +140,7 @@ def pick(cfg, count, work, log=print, asset_callback=None, http=requests, used_p
                 except Exception as e:
                     log("Quran media ledger record failed: %s" % repr(e)[:100])
             out.append((path, kind))
+            taken.add(uid)
             used = [u for u in used if u != uid] + [uid]
             log("خلفية %d/%d (%s)" % (len(out), count, "فيديو" if kind == "video" else "صورة"))
             break

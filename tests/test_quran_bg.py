@@ -70,6 +70,17 @@ class BgTests(unittest.TestCase):
         for p, _ in out:
             self.assertTrue(os.path.getsize(p) > 10000)
 
+    def test_a_work_path_that_contains_a_candidate_id_is_not_used(self):
+        # مسار العمل كان بيتقارن بـ"in" مع الـuid، ​فمجلد مؤقت اسمه
+        # فيه "p2" كان بيخلي الصورة تتحسب مستخدمة. الاختبار ده بيثبّت الحالة.
+        work = os.path.join(self.tmp.name, "p2work")
+        os.makedirs(work, exist_ok=True)
+        with mock.patch.object(bg.random, "sample", lambda xs, n: list(xs)[:n]), \
+             mock.patch.object(bg.random, "shuffle", lambda xs: None):
+            out = bg.pick({"pixabay_key": "k"}, 2, work, used_path=self.used,
+                          http=FakeHttp(), vision_fn=lambda c, t: True, log=lambda m: None)
+        self.assertEqual([k for _, k in out], ["video", "photo"])
+
     def test_banned_tags_are_skipped(self):
         hits = {"video": [dict(HITS["video"][0], tags="people dancing")],
                 "photo": [dict(HITS["photo"][0], tags="city street")]}
