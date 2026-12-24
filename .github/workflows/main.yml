@@ -152,7 +152,9 @@ jobs:
         env:
           CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
           PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.publish }}
-          PRIVACY: ${{ inputs.privacy }}
+          # المجدول مابياخدش inputs، فبنكتب unlisted صريحة بدل قيمة فاضية
+          # بترجع لافتراضي جوه الناشر.
+          PRIVACY: ${{ github.event_name == 'schedule' && 'unlisted' || inputs.privacy }}
           DRIVE: ${{ inputs.drive }}
           SCENES: ${{ inputs.scenes }}
         run: |
