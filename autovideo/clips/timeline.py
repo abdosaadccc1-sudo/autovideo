@@ -146,7 +146,7 @@ def _read(path):
         return ""
 
 
-def timeline_from_job(job, work, duration_fn=None):
+def timeline_from_job(job, work, duration_fn=None, stats=None):
     """الجمل بأوقاتها المطلقة في الفيديو النهائي.
 
     duration_fn(path) بترجع مدة الملف (افتراضيًا media.video.duration_or_zero).
@@ -157,6 +157,9 @@ def timeline_from_job(job, work, duration_fn=None):
     job = job or {}
     scenes = job.get("scenes") or []
     starts = job.get("scene_starts") or []
+    if stats is not None:
+        stats.update({"scenes": len(scenes), "starts": len(starts),
+                      "vtt_files": 0, "cues": 0, "source": ""})
     if not scenes or len(starts) < len(scenes):
         return []
     durations = []
@@ -166,11 +169,29 @@ def timeline_from_job(job, work, duration_fn=None):
         durations.append(d)
         base = float(starts[i])
         end = base + max(0.0, d - (FADE_SECONDS if i < len(scenes) - 1 else 0.0))
-        for s, e, text in parse_vtt(_read(os.path.join(work, "%d.vtt" % i))):
+        raw = _read(os.path.join(work, "%d.vtt" % i))
+        if raw:
+            if stats is not None:
+                stats["vtt_files"] = stats.get("vtt_files", 0) + 1
+        for s, e, text in parse_vtt(raw):
             a, b = base + s, base + e
             if b > end + 0.05 or a < base - 0.05:
                 continue          # سطر في الجزء اللي بياكله الانتقال
             cues.append(Cue(start=a, end=b, text=text, scene=i))
+    if stats is not None:
+        stats["cues"] = len(cues)
     if cues:
-        return sentences_from_cues(cues)
+        got = sentences_from_cues(cues)
+        # خط زمني من الترجمة بسطرين لـ21 مشهد مش خط زمني: يبقى الـvtt ناقص أو
+        # مش مقروء، ونص المشاهد أدق منه. بنقولها في اللوج بدل ما نسيب
+        # المختار فاضي من غير سبب.
+        if len(got) >= max(1, len(scenes) // 2):
+            if stats is not None:
+                stats["source"] = "vtt"
+            return got
+        if stats is not None:
+            stats["source"] = "scenes (vtt too sparse: %d sentence(s))" % len(got)
+        return sentences_from_scenes(scenes, starts, durations)
+    if stats is not None:
+        stats["source"] = "scenes (no vtt)"
     return sentences_from_scenes(scenes, starts, durations)

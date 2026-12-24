@@ -223,7 +223,13 @@ def build(job, work, final_path, cfg=None, run=None, duration_fn=None, log=print
     total = duration_fn(final_path)
     if not total:
         raise RuntimeError("duration unknown for %s" % final_path)
-    sentences = timeline_from_job(job, work, duration_fn)
+    stats = {}
+    sentences = timeline_from_job(job, work, duration_fn, stats=stats)
+    log("CLIPS: timeline from %s - %d scene(s), %d start(s), %d vtt file(s), "
+        "%d cue(s), %d sentence(s)"
+        % (stats.get("source") or "?", stats.get("scenes", 0),
+           stats.get("starts", 0), stats.get("vtt_files", 0),
+           stats.get("cues", 0), len(sentences)))
     sel = choose_clips(sentences, cc, total_seconds=total)
     log("CLIPS: %d sentences, %d candidates, %d chosen (%s)"
         % (len(sentences), sel.considered, len(sel.clips), sel.why_not()))
