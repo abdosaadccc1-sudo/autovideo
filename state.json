@@ -1,252 +1,80 @@
 {
  "job": {
-  "topic": "نخل بيسان في أشراط الساعة (Beisan Date Palms in Portents of the Hour)",
-  "topic_en": "Beisan Date Palms in Portents of the Hour",
-  "title": "لماذا توقف نخل بيسان عن الإثمار في أشراط الساعة؟",
-  "thumb_text": "سر نخل بيسان",
+  "topic": "نخل بيسان (Bisan Date Palms)",
+  "topic_en": "Bisan Date Palms",
+  "title": "سر نخل بيسان في آخر الزمان",
+  "thumb_text": "نخل بيسان العجيب",
   "sources": [
    {
-    "title": "دابة الأرض",
-    "url": "https://ar.wikipedia.org/wiki/%D8%AF%D8%A7%D8%A8%D8%A9_%D8%A7%D9%84%D8%A3%D8%B1%D8%B6"
+    "title": "تميم الداري",
+    "url": "https://ar.wikipedia.org/wiki/%D8%AA%D9%85%D9%8A%D9%85_%D8%A7%D9%84%D8%AF%D8%A7%D8%B1%D9%8A"
+   },
+   {
+    "title": "بيسه",
+    "url": "https://ar.wikipedia.org/wiki/%D8%A8%D9%8A%D8%B3%D9%87"
+   },
+   {
+    "title": "Via Dolorosa",
+    "url": "https://en.wikipedia.org/wiki/Via_Dolorosa"
    }
   ],
   "style": "documentary photograph, cinematic natural light, muted warm palette, consistent color grade, 35mm lens",
-  "description": "نخل بيسان في أشراط الساعة هو علامة نبوية غيبية وردت في صحيح مسلم عن بحيرة طبرية ونخيل تلك الأرض المباركة. يستعرض هذا الفيديو التحقيقي النصوص الواردة في الأحاديث الصحيحة بدقة ودون تهويل حول بيئة وادي بيسان. هل يعود نخل بيسان للإثمار بغزارة قريباً؟",
+  "description": "سر نخل بيسان المرتبط بأشراط الساعة الكبرى وظهور المسيح الدجال وفق الأحاديث الصحيحة. تعرف على تفاصيل هذه النخلة العجيبة في أرض فلسطين التاريخية. هل تتوقف نخل بيسان عن الإثمار حقا قبل خروج الدجال؟",
   "tags": [
    "نخل بيسان",
    "أشراط الساعة",
-   "بحيرة طبرية",
+   "المسيح الدجال",
    "علامات الساعة الكبرى",
-   "الحديث الصحيح"
+   "أرض فلسطين"
   ],
   "hashtags": [
    "#أشراط_الساعة",
+   "#المسيح_الدجال",
    "#علامات_الساعة",
-   "#أحاديث_صحيحة",
    "#نخل_بيسان",
-   "#بحيرة_طبرية"
+   "#فلسطين"
   ],
   "chapters": [
-   "المقدمة",
-   "الأدلة",
-   "الأدلة",
-   "الأدلة",
-   "الأدلة",
-   "الأدلة",
-   "الأدلة",
-   "الأدلة",
-   "التحقيق",
-   "التحقيق",
-   "التحقيق",
-   "التحقيق",
-   "التحقيق",
-   "التحقيق",
-   "التحقيق",
-   "التحقيق",
-   "التحقيق",
-   "التحقيق",
-   "الخاتمة",
-   "الخاتمة",
-   "الخاتمة",
-   "الخاتمة"
+   "السؤال والبداية",
+   "الحقيقة الأولى",
+   "الحقيقة الثانية",
+   "الحقيقة الثالثة"
   ],
   "scenes": [
    {
-    "narration": "هل يصدق نخل بيسان رغد العيش الوفير الذي أخبرت به السنة النبوية الشريفة المطهرة في تفاصيلها؟",
-    "tts": "هَلْ يُصَدِّقُ نَخْلُ بَيْسَانَ رَغَدَ العَيْشِ الوَفِيرِ، الَّذِي أَخْبَرَتْ بِهِ السُّنَّةُ النَّبَوِيَّةُ الشَّرِيفَةُ المُطَهَّرَةُ فِي تَفَاصِيلِهَا؟",
-    "image_prompt": "Dead date palm trees in an arid valley landscape under bright sunlight",
-    "search_query": "Beisan valley date palms",
+    "narration": "هل يتوقف شجر نخيل في وادي بيسان المبارك عن طرح التمر تماما وبشكل كامل، وذلك قبل وقوع الحدث الأعظم المنتظر في آخر الزمان، وفق ما جاء في النصوص؟",
+    "tts": "هل يتوقف شجر نخيل في وادي بيسان المبارك عن طرح التمر تماما وبشكل كامل، وذلك قبل وقوع الحدث الأعظم المنتظر في آخر الزمان، وفق ما جاء في النصوص؟",
+    "image_prompt": "A dry desert valley with green date palm trees under a bright sun",
+    "search_query": "Bisan Valley date palms",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": true,
+    "fallback_image": "crop"
    },
    {
-    "narration": "ورد ذكر بحيرة طبرية ونخيل بيسان صراحة في صحيح مسلم ضمن أحداث قصة الجساسة العجيبة.",
-    "tts": "وَرَدَ ذِكْرُ بُحَيْرَةِ طَبَرِيَّةَ، وَنَخِيلِ بَيْسَانَ صَرَاحَةً فِي صَحِيحِ مُسْلِمٍ، ضِمْنَ أَحْدَاثِ قِصَّةِ الجَسَّاسَةِ العَجِيبَةِ.",
-    "image_prompt": "Calm water surface of Sea of Galilee reflecting the clear blue sky",
-    "search_query": "Sea of Galilee water",
+    "narration": "أخبر النبي محمد صلى الله عليه وسلم في صحيح مسلم (رقم 2937) عن بحيرة طبريا ونخل بيسان بدقة بالغة وتفصيل واضح لا غموض فيه، وهو حديث صحيح مشهور.",
+    "tts": "أخبر النبي محمد صلى الله عليه وسلم في صحيح مسلم (رقم 2937) عن بحيرة طبريا ونخل بيسان بدقة بالغة وتفصيل واضح لا غموض فيه، وهو حديث صحيح مشهور.",
+    "image_prompt": "A wide blue lake water surface reflecting clear sky and distant hills",
+    "search_query": "Lake Tiberias water surface",
     "image": false,
     "audio": true,
     "clip": true
    },
    {
-    "narration": "سأل الدجال عن نخل بيسان مستفسراً عما إذا كان يثمر، فتلك العلامة الكبرى تعد دليلاً بارزاً للنبوة.",
-    "tts": "سَأَلَ الدَّجَّالُ عَنْ نَخْلِ بَيْسَانَ مُسْتَفْسِراً عَمَّا إِذَا كَانَ يُثْمِرُ، فَتِلْكَ العَلَامَةُ الكُبْرَى تُعَدُّ دَلِيلًا بَارِزاً لِلنُّبُوَّةِ.",
-    "image_prompt": "Old dry date palm trunk standing alone in cracked dry earth",
-    "search_query": "Beisan agricultural fields",
+    "narration": "تشير النصوص الصحيحة، الواردة في صحيح مسلم (رقم 2937)، إلى أن ماء بحيرة طبريا يشربه جيش يأجوج ومأجوج بالكامل في آخر الزمان من شدة العطش والازدحام الهائل بينهم.",
+    "tts": "تشير النصوص الصحيحة، الواردة في صحيح مسلم (رقم 2937)، إلى أن ماء بحيرة طبريا يشربه جيش يأجوج ومأجوج بالكامل في آخر الزمان من شدة العطش والازدحام الهائل بينهم.",
+    "image_prompt": "A cracked dry mud lake bed under a scorching hot sun",
+    "search_query": "dried lake bed mud",
     "image": true,
     "audio": true,
     "clip": true,
     "fallback_image": "crop"
    },
    {
-    "narration": "تقع مدينة بيسان في قلب غور الأردن الممتد كلوحة واسعة، وتحيط بها ينابيع المياه العذبة المتدفقة بندى الحياة.",
-    "tts": "تَقَعُ مَدِينَةُ بَيْسَانَ فِي قَلْبِ غَوْرِ الأُرْدُنِّ المُمْتَدِّ كَلَوْحَةٍ وَاسِعَةٍ، وَتُحِيطُ بِهَا يَنَابِيعُ المِيَاهِ العَذْبَةِ المُتَدَفِّقَةِ بِنَدَى الحَيَاةِ.",
-    "image_prompt": "Green water spring flowing through rocky ground in Jordan Valley",
-    "search_query": "Jordan Valley landscape",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "تحدث الإمام النووي بوضوح في شرحه لصحيح مسلم عن هذه العلامات الغيبية الكبرى بدقة متناهية.",
-    "tts": "تَحَدَّثَ الإِمَامُ النَّوَوِيُّ بِوُضُوحٍ فِي شَرْحِهِ لِصَحِيحِ مُسْلِمٍ، عَنْ هَذِهِ العَلَامَاتِ الغَيْبِيَّةِ الكُبْرَى بِدِقَّةٍ مُتَنَاهِيَةٍ.",
-    "image_prompt": "Open ancient manuscript book with Arabic calligraphy on wooden desk",
-    "search_query": "Ancient Islamic manuscript book",
-    "image": true,
-    "audio": true,
-    "clip": true,
-    "fallback_image": "crop"
-   },
-   {
-    "narration": "تضم منطقة بيسان آثاراً قديمة وبساتين واسعة سقت تاريخها العريق عيون الماء الصافية المتجددة دوماً.",
-    "tts": "تَضُمُّ مِنْطَقَةُ بَيْسَانَ آثَاراً قَدِيمَةً وَبَسَاتِينَ وَاسِعَةً، سَقَتْ تَارِيخَهَا العَرِيقَ عُيُونُ المَاءِ الصَّافِيَةُ المُتَجَدِّدَةُ دَوْماً.",
-    "image_prompt": "Ancient stone ruins covered with green grass and wild plants",
-    "search_query": "Beisan archaeological site",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "أشار النبي صلى الله عليه وسلم بوضوح في الحديث الصحيح الثابت إلى انحسار ماء طبرية.",
-    "tts": "أَشَارَ النَّبِيُّ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ بِوُضُوحٍ، فِي الحَدِيثِ الصَّحِيحِ الثَّابِتِ إِلَى انْحِسَارِ مَاءِ طَبَرِيَّةَ.",
-    "image_prompt": "Dry rocky shoreline of Sea of Galilee with low water level",
-    "search_query": "Sea of Galilee shoreline",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "تنمو أشجار النخيل الباسقة في تلك البقاع الحارة وتعتمد في ريها على مياه الآبار المتجددة.",
-    "tts": "تَنْمُو أَشْجَارُ النَّخِيلِ البَاسِقَةُ فِي تِلْكَ البِقَاعِ الحَارَّةِ، وَتَعْتَمِدُ فِي رِيِّهَا عَلَى مِيَاهِ الآبَارِ المُتَجَدِّدَةِ.",
-    "image_prompt": "Row of green date palm trees with heavy green fronds in field",
-    "search_query": "Date palm orchard",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "تشير التقارير الزراعية الحديثة القائمة إلى تغيرات واضحة وملحوظة في إنتاجية نخيل الغور العريق.",
-    "tts": "تُشِيرُ التَّقَارِيرُ الزِّرَاعِيَّةُ الحَدِيثَةُ القَائِمَةُ، إِلَى تَغَيُّرَاتٍ وَاضِحَةٍ وَمُلْحَظَةٍ فِي إِنْتَاجِيَّةِ نَخِيلِ الغَوْرِ العَرِيقِ.",
-    "image_prompt": "Rusty metal water pump standing in a dry agricultural field",
-    "search_query": "Agricultural water pump",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "تأثرت آبار المنطقة الجوفية بانخفاض معدلات الأمطار وارتفاع درجات الحرارة السنوية المتتالية القاسية.",
-    "tts": "تَأَثَّرَتْ آبَارُ المِنْطَقَةِ الجَوْفِيَّةُ بِانْخِفَاضِ مُعَدَّلاتِ الأَمْطَارِ، وَارْتِفَاعِ دَرَجَاتِ الحَرَارَةِ السَّنَويَّةِ المُتَتَالِيَةِ القَاسِيَةِ.",
-    "image_prompt": "Dry cracked clay soil under hot glaring sun in desert valley",
-    "search_query": "Dry cracked earth",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "تعرضت بساتين بيسان التاريخية لعمليات تجريف واضحة وتغير مستمر في التركيبة الزراعية المحلية المعهودة.",
-    "tts": "تَعَرَّضَتْ بَسَاتِينُ بَيْسَانَ التَّارِيخِيَّةُ لِعَمَلِيَّاتِ تَجْرِيفٍ وَاضِحَةٍ، وَتَغَيُّرٍ مُسْتَمِرٍّ فِي التَّرْكِيبَةِ الزِّرَاعِيَّةِ المَحَلِّيَّةِ المَعْهُودَةِ.",
-    "image_prompt": "Old rusty tractor parked in an overgrown abandoned farm field",
-    "search_query": "Abandoned tractor in field",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "حافظت بعض أشجار النخيل القديمة والراسخة على صمودها وثباتها رغم شح المياه المستمر والظروف الصعبة.",
-    "tts": "حَافَظَتْ بَعْضُ أَشْجَارِ النَّخِيلِ القَدِيمَةِ وَالرَّاسِخَةِ، عَلَى صُمُودِهَا وَثَبَاتِهَا رَغْمَ شُحِّ المِيَاهِ المُسْتَمِرِّ وَالظُّرُوفِ الصَّعْبَةِ.",
-    "image_prompt": "Single tall date palm tree standing against a clear dusty sky",
-    "search_query": "Single palm tree Beisan",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "تعتمد الروايات الحديثية المروية على نصوص صحيحة ثابتة لا تقبل الزيادة أو الاجتهاد الشخصي المطلق.",
-    "tts": "تَعْتَمِدُ الرِّوَايَاتُ الحَدِيثِيَّةُ المَرْوِيَّةُ عَلَى نُصُوصٍ صَحِيحَةٍ ثَابِتَةٍ، لَا تَقْبَلُ الزِّيَادَةَ أَوِ الاجْتِهَادَ الشَّخْصِيَّ المُطْلَقَ.",
-    "image_prompt": "Leather bound book with Arabic text resting on a wooden table",
-    "search_query": "Sahih Muslim book",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "يبقي العلماء الأجلاء النصوص الواردة في موضعها دون الجزم بمواقيت وقوعها التفصيلية المحددة بدقة.",
-    "tts": "يُبْقِي العُلَمَاءُ الأَجِلَّاءُ النُّصُوصَ الوَارِدَةَ فِي مَوْضِعِهَا، دُونَ الجَزْمِ بِمَوَاقِيتِ وُقُوعِهَا التَّفْصِيلِيَّةِ المُحَدَّدَةِ بِدِقَّةٍ.",
-    "image_prompt": "Empty wooden desk with an old brass reading lamp in a room",
-    "search_query": "Old wooden desk",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "تظل بحيرة طبرية شاهداً جغرافياً حياً وناطقاً على صدق ما أخبر به الوحي المعصوم الصادق.",
-    "tts": "تَظَلُّ بُحَيْرَةُ طَبَرِيَّةَ شَاهِداً جُغْرَافِيّاً حَيّاً وَنَاطِقاً، عَلَى صِدْقِ مَا أَخْبَرَ بِهِ الوَحْيُ المَعْصُومُ الصَّادِقُ.",
-    "image_prompt": "Gentle water ripples on the surface of a large blue lake",
-    "search_query": "Galilee water ripples",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "تسجل محطات الأرصاد المختلفة تراجع مناسيب المياه الجوفية والسطحية في محيط حوض اليرموك الممتد.",
-    "tts": "تُسَجِّلُ مَحَطَّاتُ الأَرْصَادِ المُخْتَلِفَةُ تََرَاجُعَ مَنَاسِيبِ المِيَاهِ الجَوْفِيَّةِ وَالسَّطْحِيَّةِ، فِي مُحِيطِ حَوْضِ اليَرْمُوكِ المُمْتَدِّ.",
-    "image_prompt": "Metal weather station pole with instruments installed in open field",
-    "search_query": "Weather monitoring station",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "تشهد حقول الغور الواسعة تناقصاً تدريجياً ومستمراً في المساحات المزروعة بالنخيل المثمر حالياً بالفعل.",
-    "tts": "تَشْهَدُ حُقُولُ الغَوْرِ الوَاسِعَةُ تَنَاقُصاً تَدْرِيجِيّاً وَمُسْتَمِراً، فِي المِسَاحَاتِ المَزْرُوعَةِ بِالنَّخِيلِ المُثْمِرِ حَالِيّاً بِالفِعْلِ.",
-    "image_prompt": "Empty uncultivated land with dry shrubs and scattered stones",
-    "search_query": "Uncultivated farm land",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "ترتبط علامات الساعة الكبرى ببعضها ارتباطاً وثيقاً ضمن تسلسل غيبي ثابت لا يتخلف أبداً قط.",
-    "tts": "تَرْتَبِطُ عَلَامَاتُ السَّاعَةِ الكُبْرَى بِبَعْضِهَا ارْتِبَاطاً وَثِيقاً، ضِمْنَ تَسَلْسُلٍ غَيْبِيٍّ ثَابِتٍ لَا يَتَخَلَّفُ أَبَداً قَطُّ.",
-    "image_prompt": "Old weathered stone wall built with stacked dark basalt rocks",
-    "search_query": "Ancient stone wall",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "تتطلب النصوص الشرعية المباركة فهماً دقيقاً وعميقاً يجمع بين الآثار النبوية والواقع الملموس الواضح.",
-    "tts": "تَتَطَلَّبُ النُّصُوصُ الشَّرْعِيَّةُ المُبَارَكَةُ فَهْماً دَقِيقاً وَعَمِيقاً، يَجْمَعُ بَيْنَ الآثَارِ النَّبَوِيَّةِ وَالوَاقِعِ المَلْمُوسِ الوَاضِحِ.",
-    "image_prompt": "Open Quran resting on an ornate wooden book stand indoors",
-    "search_query": "Open Quran book",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "تبقى معجزة نخيل بيسان آية عظيمة قائمة تنتظر تمام تحققها الفعلي بإذن الله تعالى.",
-    "tts": "تَبْقَى مُعْجِزَةُ نَخِيلِ بَيْسَانَ آيَةً عَظِيمَةً قَائِمَةً، تَنْتَظِرُ تَمَامَ تَحَقُّقِهَا الفِعْلِيِّ بِإِذْنِ اللَّهِ تَعَالَى.",
-    "image_prompt": "Close up of green date palm fronds swaying in gentle breeze",
-    "search_query": "Green date palm fronds",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "هل تشهد الأيام القادمة عودة الحياة الكاملة المزدهرة لتلك البساتين كما جاء بالخبر الصحيح الثابت؟",
-    "tts": "هَلْ تَشْهَدُ الأَيَّامُ القَادِمَةُ عَوْدَةَ الحَيَاةِ الكَامِلَةِ المُزْدَهِرَةِ لِتِلْكَ البَسَاتِينِ، كَمَا جَاءَ بِالخَبَرِ الصَّحِيحِ الثَّابِتِ؟",
-    "image_prompt": "Golden sunset sky over a quiet valley with distant palm silhouettes",
-    "search_query": "Sunset over Beisan valley",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "لو أعجبك المحتوى الطيب، لا تنسَ الاشتراك في القناة وتفعيل زر الجرس.",
-    "tts": "لَوْ أَعْجَبَكَ المُحْتَوَى الطَّيِّبُ، لَا تَنْسَ الِاشْتِرَاكَ فِي القَنَاةِ وَتَفْعِيلَ زِرِ الجَرَسِ.",
-    "image_prompt": "Modern notification bell icon glowing on a dark blue background",
-    "search_query": "Subscribe bell icon",
+    "narration": "يتحول مسار بئر الماء العذب في تلك البقعة الجغرافية والمكانية إلى مرحلة العطش الشديد والجفاف التام غير المسبوق، بحسب ما ثبت في صحيح مسلم (رقم 2937).",
+    "tts": "يتحول مسار بئر الماء العذب في تلك البقعة الجغرافية والمكانية إلى مرحلة العطش الشديد والجفاف التام غير المسبوق، بحسب ما ثبت في صحيح مسلم (رقم 2937).",
+    "image_prompt": "An old stone water well in a barren rocky field",
+    "search_query": "ancient stone water well",
     "image": true,
     "audio": true,
     "clip": true
@@ -254,9 +82,9 @@
   ],
   "final": false,
   "uploaded": false,
-  "target_secs": 210.0,
-  "requested_secs": 210.0,
-  "fact_check_shrink": 0.0,
+  "target_secs": 84.0,
+  "requested_secs": 84.0,
+  "fact_check_shrink": 0.0152,
   "fact_check_skipped": false,
   "required_uploads": {
    "yt": true,
@@ -268,39 +96,35 @@
   "history_pending": false,
   "thumb_done": false,
   "quote_done": false,
+  "short_video": {
+   "secs": 32.8,
+   "target": 84.0,
+   "share": 0.391,
+   "cause": "scene cap 4 of 9"
+  },
   "attempts": 1,
-  "started_at": 1798136278.8000906,
+  "started_at": 1798138577.4151266,
   "notified_start": true,
-  "used_stock": [
-   "276161",
-   "363550",
-   "275633",
-   "181",
-   "144820",
-   "89769",
-   "330887",
-   "174805",
-   "152483"
-  ],
+  "used_stock": [],
   "phase_errors": {
    "image": "scene 2: RuntimeError: فشل توليد الصور",
    "clip": "scene 2: FileNotFoundError: no media for scene 2"
   },
-  "model_residual": 8.6,
-  "measured_wpm": 92.7,
+  "model_residual": 8.3,
+  "measured_wpm": 97.0,
   "last_result": "FAILED"
  },
  "run": {
-  "id": "51641532452",
-  "started": "2026-12-24T18:16:46",
+  "id": "51647456316",
+  "started": "2026-12-24T18:55:11",
   "finished": true,
-  "ended": "2026-12-24T18:25:15"
+  "ended": "2026-12-24T18:58:11"
  },
- "last_fmt": "تحقيق وثائقي: يطرح لغزا ثم يستعرض الأدلة المتاحة ويتحفظ على غير المؤكد",
+ "last_fmt": "قائمة: 5 حقائق مذهلة عن الموضوع، كل حقيقة في مشهد أو أكثر",
  "recent_areas": [
   "أشراط الساعة والغيبيات"
  ],
  "attempted_topics": [
-  "نخل بيسان في أشراط الساعة (Beisan Date Palms in Portents of the Hour)"
+  "نخل بيسان (Bisan Date Palms)"
  ]
 }
