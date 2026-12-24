@@ -50,16 +50,29 @@ class PublishTests(unittest.TestCase):
     def test_facebook_no_thumbnail(self):
         seen = {}
         def fake(job, path, st=None, save_callback=None, build_desc_fn=None,
-                 attach_thumb=True, thumb_fn=None, cfg=None):
+                 attach_thumb=True, thumb_fn=None, cfg=None, route="video"):
             seen["attach_thumb"] = attach_thumb
             return "fb-1"
         with mock.patch.object(publish.facebook, "upload_facebook", fake):
             self.assertEqual(publish.publish_facebook("/v.mp4", "t", "d", log=lambda m: None), "fb-1")
         self.assertFalse(seen["attach_thumb"])
 
+    def test_the_story_is_skipped_by_configuration(self):
+        # المسارات الجانبية مقفولة بالإعداد لحد ما الفيديو الرئيسي ينشر: الستوري
+        # مابيتحاولش أصلاً، وبيقول السبب في سطر واحد.
+        msgs = []
+        self.assertFalse(publish.upload_facebook_story(
+            "/v.mp4", {"fb_page_id": "1", "fb_page_token": "t"}, log=msgs.append))
+        self.assertIn("SKIPPED by configuration", msgs[0])
+
     def test_story_without_credentials_is_skipped(self):
         msgs = []
-        self.assertFalse(publish.upload_facebook_story("/v.mp4", {}, log=msgs.append))
+        orig = publish.facebook.FACEBOOK_ENABLED_ROUTES
+        publish.facebook.FACEBOOK_ENABLED_ROUTES = ("video", "adhkar")
+        try:
+            self.assertFalse(publish.upload_facebook_story("/v.mp4", {}, log=msgs.append))
+        finally:
+            publish.facebook.FACEBOOK_ENABLED_ROUTES = orig
         self.assertIn("fb_page_id", msgs[0])
 
     def test_story_three_phases(self):
@@ -82,11 +95,17 @@ class PublishTests(unittest.TestCase):
                     return R(200, {"video_id": "v1", "upload_url": "https://up"})
                 return R(200)
 
-        with tempfile.TemporaryDirectory() as d:
-            p = os.path.join(d, "v.mp4")
-            open(p, "wb").write(b"x")
-            ok = publish.upload_facebook_story(
-                p, {"fb_page_id": "1", "fb_page_token": "tok"}, http=H(), log=lambda m: None)
+        orig = publish.facebook.FACEBOOK_ENABLED_ROUTES
+        publish.facebook.FACEBOOK_ENABLED_ROUTES = ("video", "adhkar")
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                p = os.path.join(d, "v.mp4")
+                open(p, "wb").write(b"x")
+                ok = publish.upload_facebook_story(
+                    p, {"fb_page_id": "1", "fb_page_token": "tok"}, http=H(),
+                    log=lambda m: None)
+        finally:
+            publish.facebook.FACEBOOK_ENABLED_ROUTES = orig
         self.assertTrue(ok)
         self.assertEqual(len(calls), 3)
         self.assertIn(publish.FB_STORY_VERSION, calls[0][0])
