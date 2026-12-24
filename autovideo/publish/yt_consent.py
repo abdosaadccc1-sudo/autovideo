@@ -26,6 +26,8 @@ SCOPES = ("https://www.googleapis.com/auth/youtube.upload",
           "https://www.googleapis.com/auth/youtube.force-ssl")
 # صلاحية درايف: بس الملفات اللي التطبيق بيعملها، مش كل الدرايف.
 DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file"
+# صلاحية قراءة تحليلات يوتيوب: نفس الموافقة بتغطي درايف والرفع والتحليلات.
+ANALYTICS_SCOPE = "https://www.googleapis.com/auth/yt-analytics.readonly"
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 DEFAULT_PORT = 8080
@@ -191,7 +193,9 @@ def main(argv=None):
 
     # --drive بيضيف صلاحية درايف لنفس الموافقة: توكن واحد ليوتيوب ودرايف،
     # وبيتحفظ في DRIVE_REFRESH_TOKEN عشان توكن يوتيوب يفضل زي ما هو.
-    scopes = SCOPES + (DRIVE_SCOPE,) if "--drive" in argv else SCOPES
+    # --drive بيجيب معاه صلاحية التحليلات كمان عشان موافقة واحدة تكفي التلاتة.
+    scopes = (SCOPES + (DRIVE_SCOPE, ANALYTICS_SCOPE)
+              if "--drive" in argv else SCOPES)
 
     if "--url" in argv:
         print(consent_url(client_id, redirect, port, scopes=scopes), flush=True)
@@ -212,7 +216,9 @@ def main(argv=None):
         print("فشل تبديل الكود: " + error, flush=True)
         return 1
     if "--drive" in argv:
-        print("\nحط القيمة اللي تحت دي في السرّ DRIVE_REFRESH_TOKEN:\n", flush=True)
+        print("\nحط القيمة اللي تحت دي في السرّ DRIVE_REFRESH_TOKEN "
+              "وكذلك في السرّ YT_ANALYTICS_REFRESH_TOKEN (نفس التوكن بيخدم الاتنين):\n",
+              flush=True)
     else:
         print("\nحط القيمة اللي تحت دي في السرّ YT_REFRESH_TOKEN:\n", flush=True)
     print(token, flush=True)
