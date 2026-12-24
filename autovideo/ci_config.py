@@ -21,6 +21,9 @@ OVERRIDES = (
     # توكن درايف: بيتولد من نفس عميل يوتيوب بصلاحية drive.file، ومابيلمسش
     # توكن يوتيوب عشان الرفع ما يقعش لو التوكن الجديد بايظ.
     ("DRIVE_REFRESH_TOKEN", "drive_refresh_token"),
+    # توكن التحليلات: من نفس الموافقة، وباسمه اللي الموديول بيقراه
+    # (yt_analytics_refresh_token) - مش نفس اسم توكن الرفع.
+    ("YT_ANALYTICS_REFRESH_TOKEN", "yt_analytics_refresh_token"),
     # مزوّد النص البديل: من غيره Gemini لوحده زي الأول
     ("OPENROUTER_API_KEY", "openrouter_key"),
 )
