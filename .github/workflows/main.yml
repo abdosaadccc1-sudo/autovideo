@@ -229,13 +229,24 @@ jobs:
           path: work/final.mp4
           if-no-files-found: warn
 
+      # الكاش بيتحفظ من نفس المسار اللي بيتستعيد فيه (.state-cache): مسار
+      # الأرشفة جزء من بصمة الكاش في actions/cache، فاختلاف المسار بين الحفظ
+      # والاستعادة معناه «Cache not found» في كل تشغيل - وده اللي كان بيخلي
+      # الاستعادة ترجع صفر بايت كل مرة.
+      - name: stage state for the cache
+        if: always()
+        run: |
+          mkdir -p .state-cache
+          for f in state.json history.json; do
+            if [ -s "$f" ]; then cp -f "$f" ".state-cache/$f"; fi
+          done
+          ls -l .state-cache || true
+
       - name: save state
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: |
-            state.json
-            history.json
+          path: .state-cache
           key: autovideo-state-${{ github.run_id }}
 
       # الحفظ بعد التشغيل في كل الأحوال: التشغيل اللي بيفشل برضه بيسيب حالة
