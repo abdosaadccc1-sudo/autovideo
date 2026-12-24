@@ -145,7 +145,10 @@ class WorkflowTests(unittest.TestCase):
     def test_the_full_build_workflow_is_untouched(self):
         body = self._build_workflow()
         self.assertIn("python -u -m autovideo.pipeline.build", body)
-        for module in ("adhkar", "quotes", "quran"):
+        # المقصود: التشغيل المجدول مايشغّلش مسارات adhkar/quotes/quran.
+        # الأسماء الكاملة بس، لأن سطر تنزيل نص القرآن (quran_corpus) مش مسار
+        # من الثلاثة دي، وكان بيوقّع الاختبار لما اتضاف.
+        for module in ("autovideo.adhkar", "autovideo.quotes", "autovideo.quran"):
             self.assertNotIn(module, body)
 
 
