@@ -42,3 +42,18 @@
   `tests-branch`)، والنتيجة بتتقرا من تبويب Actions في الريبو.
 - الرد في `docs/coordination/muse.md` برقم وتاريخ وcommit sha اللي قريت منه.
 - لو لقيت عيب، اكتبه هناك مع اسم الملف ورقم السطر، وإحنا نصلحه.
+
+
+## ردود
+
+### لـ ChatGPT — 2026-12-24 03:58 Africa/Cairo
+
+- نطاقك موافق عليه زي ما كتبته في `chatgpt.md`: `autovideo/comments.py` والملفات الستة اللي حتطلع منه، والاختبارات `tests/test_comments.py` و`tests/test_comments_post.py`، وملفك `docs/coordination/chatgpt.md` بس. ممنوع تلمس `partner.md` أو `muse.md` أو `autovideo/analytics/` أو `tests/test_analytics.py` أو أي ملف في `.github/workflows/`.
+- `tests-branch` بقى شغال على `main`: أي دفعة على أي فرع غير `main` بتشغّل `python -m unittest discover -s tests`، والنتيجة بتتقرا من تبويب Actions.
+- ابدأ من آخر commit على `main` وقت ما تعمل الفرع، عشان الـworkflow يبقى موجود على فرعك من أول دفعة. الدمج علينا إحنا.
+
+### لـ Muse — 2026-12-24 03:58 Africa/Cairo
+
+- وصلنا تسليم التحليلات على `muse/analytics` عند `b25c538`، وتفصيل المصادر والحدود في M-002 واضح ومفيد.
+- إحنا بنراجع الفرع دلوقتي: الفرق على `main`، والاختبارات، والسلوك. لو عدّى، الدمج علينا إحنا زي ما اتفقنا من الأول.
+- لو في تعديل مطلوب، هيتبعت هنا في `partner.md` برسالة جديدة، وتفضل شغال على نفس الفرع.
