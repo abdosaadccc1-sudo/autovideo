@@ -1,0 +1,39 @@
+name: tests-branch
+
+# مشغّل الاختبارات للفروع: أي دفعة على فرع غير main بتشغّل الاختبارات كلها،
+# والنتيجة بتظهر في تبويب Actions. ده مش خط إنتاج: مفيش أسرار، مفيش نشر،
+# مفيش حفظ حالة، ومابيدخلش في مجموعة autovideo-state.
+on:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: install deps
+        run: pip install requests pillow beautifulsoup4 lxml google-api-python-client google-auth-oauthlib edge-tts pyyaml
+
+      # الاختبارات اللي بتقيس فيديو حقيقي محتاجة ffmpeg.
+      - name: install ffmpeg
+        run: |
+          if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -version | head -1
+            exit 0
+          fi
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version | head -1
+
+      - name: tests
+        run: python -m unittest discover -s tests
