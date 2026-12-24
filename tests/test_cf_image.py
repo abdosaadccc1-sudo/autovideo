@@ -4,8 +4,11 @@
 الخلاصة اللي الكود بيدافع عنها: 429 معناه حصة الحساب خلصت، فالاستنى 900 ثانية
 مش هيفيد، ولازم المشهد يروح لمزود تاني في نفس اللحظة.
 """
+import os
+import tempfile
 import time
 import unittest
+from unittest import mock
 
 import helpers  # noqa: F401
 
@@ -105,3 +108,45 @@ class CooldownTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RefImageContentTypeTests(unittest.TestCase):
+    """الموديل اللي JSON بس: المرجع بيتشال والطلب يفضل JSON.
+
+    Cloudflare بترفض multipart على flux-1-schnell بـ 400/6003 «Request body is
+    not valid json»، فوجود المرجع مايصحّش يغيّر نوع الطلب.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.ref = os.path.join(self.tmp.name, "owl_reference.jpg")
+        from PIL import Image
+        Image.new("RGB", (64, 64), (120, 90, 60)).save(self.ref, "JPEG")
+        self.calls = []
+        self.logs = []
+        cf_image._said_ref_dropped = False
+
+    class _Resp(object):
+        status_code = 400
+        ok = False
+        text = '{"errors":[{"message":"Request body is not valid json","code":6003}]}'
+
+    def _post(self, url, headers=None, json=None, files=None, timeout=None, **kw):
+        self.calls.append({"url": url, "headers": headers, "json": json, "files": files})
+        return self._Resp()
+
+    def test_a_reference_image_does_not_make_the_body_multipart(self):
+        cfg = {"cf_token": "t", "cf_account": "a"}
+        path = os.path.join(self.tmp.name, "5.jpg")
+        with mock.patch.object(cf_image.requests, "post", self._post):
+            with mock.patch.object(cf_image, "_save", lambda *a, **k: True):
+                cf_image.generate("برومبت", path, 1080, 1920, cfg,
+                                  ref_path=self.ref, log=self.logs.append)
+        self.assertTrue(self.calls, "مفيش طلب اتبعت")
+        first = self.calls[0]
+        self.assertIsNone(first["files"], "الطلب اتبعت multipart لموديل JSON بس")
+        self.assertIsInstance(first["json"], dict)
+        self.assertEqual(first["headers"]["Content-Type"], "application/json")
+        self.assertTrue(any("reference image dropped" in l for l in self.logs),
+                        self.logs)

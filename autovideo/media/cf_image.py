@@ -17,6 +17,16 @@ import requests
 # neuron للصورة 512×512 بأربع خطوات، يعني ~230 صورة في اليوم للحساب.
 MODEL = "@cf/black-forest-labs/flux-1-schnell"
 
+# موديلات JSON بس: مابتفهمش input_image، وأي multipart ليها = 400/6003.
+JSON_ONLY_MODELS = {"@cf/black-forest-labs/flux-1-schnell"}
+
+_said_ref_dropped = False
+
+
+def _takes_image_input(model):
+    """الموديل ده بياخد صورة مرجعية؟ (غير كده المرجع بيتشال وبيتسجل سطر)."""
+    return str(model or "").strip() not in JSON_ONLY_MODELS
+
 # تكلفة الـneuron: (لكل مربع 512×512، لكل خطوة). الأرقام من تسعير Cloudflare.
 NEURON_COSTS = {
     "@cf/black-forest-labs/flux-1-schnell": (4.8, 9.6),
@@ -231,6 +241,7 @@ def _save(img_bytes, path, vw, vh, log=print):
 
 
 def generate(prompt, path, vw, vh, cfg, ref_path=None, log=print):
+    global _said_ref_dropped
     creds = pool(cfg)
     if not creds:
         return False
@@ -263,11 +274,20 @@ def generate(prompt, path, vw, vh, cfg, ref_path=None, log=print):
         # multipart لأنها bytes.
         body = {"prompt": str(prompt)[:2000], "steps": steps}
         multipart = None
-        if ref:
+        ref_here = ref if _takes_image_input(model) else None
+        if ref and ref_here is None and not _said_ref_dropped:
+            # الموديل ده JSON بس: الصورة المرجعية بتخلي الطلب multipart و
+            # Cloudflare بيرفضه 400/6003 «Request body is not valid json»،
+            # فبنبعت JSON وبنسيب المرجع. السطر ده عشان اللي بعده يعرف إن
+            # مرجع الستايل مش بيتطبق على الموديل ده.
+            _said_ref_dropped = True
+            log("CF image: reference image dropped - %s takes JSON only, so the "
+                "style reference is not applied" % model)
+        if ref_here:
             multipart = {"prompt": (None, body["prompt"]),
                          "width": (None, str(size)), "height": (None, str(size)),
                          "steps": (None, str(steps)),
-                         "input_image_0": ("owl_reference.jpg", ref, "image/jpeg")}
+                         "input_image_0": ("owl_reference.jpg", ref_here, "image/jpeg")}
         try:
             if multipart is None:
                 r = requests.post(
