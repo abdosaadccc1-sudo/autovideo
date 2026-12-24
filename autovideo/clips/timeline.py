@@ -159,7 +159,7 @@ def _note_unparsed(path, raw, log=print):
     log("CLIPS: vtt not understood (%s) - first lines: %s" % (path, head))
 
 
-def timeline_from_job(job, work, duration_fn=None, stats=None):
+def timeline_from_job(job, work, duration_fn=None, stats=None, log=print):
     """الجمل بأوقاتها المطلقة في الفيديو النهائي.
 
     duration_fn(path) بترجع مدة الملف (افتراضيًا media.video.duration_or_zero).
@@ -184,6 +184,13 @@ def timeline_from_job(job, work, duration_fn=None, stats=None):
         end = base + max(0.0, d - (FADE_SECONDS if i < len(scenes) - 1 else 0.0))
         raw = _read(os.path.join(work, "%d.vtt" % i))
         parsed = parse_vtt(raw)
+        if i == 0:
+            # سطر واحد بيقول شكل أول مشهد: عدد الأسطر المقروءة، مداها، ومدة
+            # المقطع نفسه - عشان اللي مش مفهوم يبان بالرقم مش بالتخمين.
+            log("CLIPS: scene 0 vtt %d cue(s) %s, mp4 %.2fs, start %.2fs"
+                % (len(parsed),
+                   ("%.2f-%.2fs" % (parsed[0][0], parsed[-1][1])) if parsed else "none",
+                   d, base))
         if raw and not parsed:
             _note_unparsed(os.path.join(work, "%d.vtt" % i), raw)
         if raw:
@@ -191,8 +198,11 @@ def timeline_from_job(job, work, duration_fn=None, stats=None):
                 stats["vtt_files"] = stats.get("vtt_files", 0) + 1
         for s, e, text in parsed:
             a, b = base + s, base + e
-            if b > end + 0.05 or a < base - 0.05:
-                continue          # سطر في الجزء اللي بياكله الانتقال
+            if a >= end:
+                continue          # سطر بيبدأ بعد نهاية المشهد: مش بتاعه
+            b = min(b, end)       # اللي بيدخل في الانتقال بيتقص بدل ما يتشال
+            if b <= a:
+                continue
             cues.append(Cue(start=a, end=b, text=text, scene=i))
     if stats is not None:
         stats["cues"] = len(cues)
