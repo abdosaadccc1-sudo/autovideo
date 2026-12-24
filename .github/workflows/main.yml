@@ -217,6 +217,12 @@ jobs:
           PYTHONUNBUFFERED: "1"
         run: python -u -m autovideo.pipeline.build
 
+      # إثبات نطاق التحليلات على التشغيل اليدوي بس، مش على مسار النشر المجدول:
+      # الخروج 2 معناه النطاق ناقص، و0 معناه موجود. بنعرف في تشغيل اخترناه إحنا.
+      - name: Analytics scope check
+        if: always() && github.event_name != 'schedule'
+        run: python -m autovideo.analytics --require-analytics
+
       - name: Upload script for review
         if: always()
         uses: actions/upload-artifact@v4
