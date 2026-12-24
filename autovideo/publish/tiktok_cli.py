@@ -4,6 +4,8 @@
   python -m autovideo.publish.tiktok_cli auth          ربط الحساب (مرة واحدة)
   python autovideo/publish/tiktok_cli.py video.mp4     رفع فيديو
 
+المسار الافتراضي: مسودة في الإنبوكس. النشر المباشر على البروفايل متقفل
+افتراضيًا وبيتفتح بمتغير TIKTOK_DIRECT_POST=1.
 منقول حرفياً من tiktok_upload.py القديم. ملفات tiktok.json و
 tiktok_token.json بتتقري من جذر المشروع زي الأول.
 """
@@ -22,6 +24,10 @@ AUTH_URL = "https://www.tiktok.com/v2/auth/authorize/"
 TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/"
 INIT_URL = "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/"
 SCOPES = "user.info.basic,user.info.stats,video.list,video.upload"
+# النشر المباشر (Content Posting API): مسار تاني جنب الإنبوكس، متقفل افتراضيًا
+DIRECT_URL = "https://open.tiktokapis.com/v2/post/publish/video/init/"
+CREATOR_URL = "https://open.tiktokapis.com/v2/post/publish/creator_info/query/"
+DIRECT_SCOPES = SCOPES + ",video.publish"
 MB = 1024 * 1024
 
 
@@ -63,7 +69,8 @@ def auth():
     keys = load(KEYS) or die("ملف tiktok.json مش موجود")
     state = secrets.token_hex(16)
     url = AUTH_URL + "?" + urlencode({
-        "client_key": keys["client_key"], "scope": SCOPES, "response_type": "code",
+        "client_key": keys["client_key"],
+        "scope": DIRECT_SCOPES if direct_post() else SCOPES, "response_type": "code",
         "redirect_uri": REDIRECT, "state": state})
     print("\nافتح الرابط ده ووافق:\n\n" + url + "\n")
     try:
@@ -82,6 +89,8 @@ def auth():
                        "redirect_uri": REDIRECT})
     if "video.upload" not in j.get("scope", ""):
         die("صلاحية video.upload متوافقش عليها")
+    if direct_post() and "video.publish" not in j.get("scope", ""):
+        die("صلاحية video.publish متوافقش عليها")
     print("✅ الحساب اتربط")
 
 
@@ -93,6 +102,45 @@ def access_token():
     return t["access_token"]
 
 
+def direct_post():
+    """النشر المباشر متقفل افتراضيًا: TIKTOK_DIRECT_POST=1 هو اللي بيفتحه."""
+    return os.environ.get("TIKTOK_DIRECT_POST", "").strip().lower() in ("1", "true", "yes")
+
+
+def caption(desc_file):
+    """الوصف اللي بيروح مع البوست المباشر (TikTok بيقبل لحد 2200 حرف)."""
+    if not desc_file or not os.path.isfile(desc_file):
+        return ""
+    try:
+        with open(desc_file, encoding="utf-8") as f:
+            return f.read().strip()[:2200]
+    except OSError:
+        return ""
+
+
+def privacy_level(token):
+    """مستوى الخصوصية لازم ييجي من creator_info. قبل مراجعة Content Posting API
+    TikTok بيرجع SELF_ONLY بس، فأي بوست مباشر بيطلع خاص."""
+    want = os.environ.get("TIKTOK_PRIVACY_LEVEL", "").strip()
+    r = requests.post(CREATOR_URL, timeout=30, headers={
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json; charset=UTF-8"})
+    try:
+        j = r.json()
+    except ValueError:
+        die("رد غير مفهوم من TikTok: HTTP %s" % r.status_code)
+    err = j.get("error", {})
+    if err.get("code") != "ok":
+        die("TikTok رفض طلب بيانات الحساب: %s - %s" %
+            (err.get("code"), err.get("message")))
+    allowed = ((j.get("data") or {}).get("privacy_level_options") or [])
+    if want and want in allowed:
+        return want
+    if not allowed or "SELF_ONLY" in allowed:
+        return "SELF_ONLY"
+    return allowed[0]
+
+
 def upload(path, desc_file=None):
     if not os.path.isfile(path):
         die("الملف مش موجود: " + path)
@@ -102,11 +150,18 @@ def upload(path, desc_file=None):
     # لحد 64MB حتة واحدة، وأكبر من كده حتت 10MB والأخيرة بتاخد الباقي
     chunk = size if size <= 64 * MB else 10 * MB
     count = (size + chunk - 1) // chunk
-    r = requests.post(INIT_URL, timeout=30, headers={
-        "Authorization": "Bearer " + access_token(),
-        "Content-Type": "application/json; charset=UTF-8"},
-        json={"source_info": {"source": "FILE_UPLOAD", "video_size": size,
-                              "chunk_size": chunk, "total_chunk_count": count}})
+    token = access_token()
+    direct = direct_post()
+    body = {"source_info": {"source": "FILE_UPLOAD", "video_size": size,
+                            "chunk_size": chunk, "total_chunk_count": count}}
+    if direct:
+        body["post_info"] = {"title": caption(desc_file),
+                             "privacy_level": privacy_level(token),
+                             "disable_comment": False, "disable_duet": False,
+                             "disable_stitch": False}
+    r = requests.post(DIRECT_URL if direct else INIT_URL, timeout=30, headers={
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json; charset=UTF-8"}, json=body)
     try:
         j = r.json()
     except ValueError:
@@ -139,7 +194,11 @@ def upload(path, desc_file=None):
     publish_id = (j.get("data") or {}).get("publish_id")
     if not publish_id:
         uncertain("الأجزاء اتبعت، لكن TikTok لم يرجع publish_id؛ لا تعاود الرفع تلقائيًا")
-    print("✅ الفيديو اتبعت. افتح إشعارات TikTok وكمّل النشر.")
+    if direct:
+        print("✅ الفيديو اتنشر على البروفايل (privacy=%s)" %
+              body["post_info"]["privacy_level"])
+    else:
+        print("✅ الفيديو اتبعت. افتح إشعارات TikTok وكمّل النشر.")
     print("publish_id:", publish_id)
     if desc_file and os.path.isfile(desc_file):
         try:
