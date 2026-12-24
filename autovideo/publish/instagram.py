@@ -6,7 +6,9 @@ av/uploaders/instagram.py (غلاف رفيع). اتجمعوا هنا.
 قواعد ثابتة:
 - أي فيديو أطول من IG_MAX_SECONDS بيتخطى قبل أي طلب، والاستثناء
   InstagramSkipped بيرث من PermanentError، فمفيش إعادة محاولة ومفيش
-  إشعار فشل. سطر واحد في اللوج.
+  إشعار فشل. سطر واحد في اللوج. الاستثناء الوحيد: لو مرحلة المقاطع عملت
+  مقاطع قصيرة من نفس الفيديو (job["clips"]) وكان ig_clips_enabled مفعّل،
+  بنبعت أقوى مقطع بدل التخطي. المفتاح مقفول افتراضيًا.
 - أي عملية ممكن تكون نجحت فعلاً بترمي InstagramUncertainError، وعمرها
   ما بتتعاد تلقائياً.
 - نداء من غير state مابيكتبش على state.json (مسار فيديو القرآن).
@@ -55,6 +57,37 @@ class InstagramSkipped(PermanentError):
 
     مش خطأ: مفيش إعادة محاولة، ومفيش عدّاد فشل، ومفيش إشعار فشل.
     """
+
+
+def _ig_limit(cfg):
+    """حد طول فيديو إنستجرام: من الإعدادات (ig_max_seconds)، وإلا الرقم الثابت."""
+    try:
+        from autovideo.clips import ig_max_seconds
+        return ig_max_seconds(cfg)
+    except Exception as e:
+        print("Instagram limit from config skipped:", repr(e)[:120], flush=True)
+        return IG_MAX_SECONDS
+
+
+def _reel_clip(job, limit, cfg):
+    """مقطع قصير جاهز من نفس الفيديو، طوله في حدود الحد.
+
+    ده اللي بيحوّل حد الـ60 ثانية من حيطة لقناة: بدل ما نتخطى إنستجرام،
+    بنبعت أقوى مقطع من الفيديو الطويل. لو مفيش مقاطع، أو المفتاح
+    ig_clips_enabled مقفول، السلوك القديم (تخطي) زي ما هو.
+    """
+    try:
+        from autovideo.clips import ig_clips_enabled, reel_clip
+    except Exception as e:
+        print("Instagram clip lookup failed:", repr(e)[:120], flush=True)
+        return None
+    if not ig_clips_enabled(cfg):
+        # المقاطع بتتعمل وتتسجل، بس أول واحد لازم حد يشوفه قبل النشر
+        if (job or {}).get("clips"):
+            print("Instagram: %d clip(s) ready but ig_clips_enabled is off - "
+                  "skipping the long video as before" % len(job["clips"]), flush=True)
+        return None
+    return reel_clip(job, limit)
 
 
 def _persist(job, state, save_callback):
@@ -257,12 +290,20 @@ def deliver(job, final_path, state, cfg, save_callback=None, http=requests,
     if not ig_token:
         raise InstagramUploadError("Instagram account settings are incomplete")
 
-    # فيديو أطول من الحد: بنتخطاه قبل أي طلب. لو مقدرناش نقيس الطول بنكمّل عادي.
+    # فيديو أطول من الحد: بنبعت مقطع قصير منه لو عندنا واحد جاهز، وإلا بنتخطاه
+    # قبل أي طلب (زي الأول). لو مقدرناش نقيس الطول بنكمّل عادي.
     _dur = _duration(final_path)
-    if _dur is not None and _dur > IG_MAX_SECONDS:
-        raise InstagramSkipped(
-            "Instagram skipped: %s is %.1fs, over the %ds limit"
-            % (os.path.basename(final_path), _dur, IG_MAX_SECONDS))
+    _limit = _ig_limit(cfg)
+    if _dur is not None and _dur > _limit:
+        _clip = _reel_clip(job, _limit, cfg)
+        if not _clip:
+            raise InstagramSkipped(
+                "Instagram skipped: %s is %.1fs, over the %ds limit"
+                % (os.path.basename(final_path), _dur, _limit))
+        print("INSTAGRAM: %s is %.1fs, over the %ds limit - publishing the %.1fs clip %s"
+              % (os.path.basename(final_path), _dur, _limit, _clip["seconds"],
+                 os.path.basename(_clip["path"])), flush=True)
+        final_path = _clip["path"]
 
     caption = build_caption(job)
     _persist(job, state, save_callback)

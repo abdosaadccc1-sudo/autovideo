@@ -663,6 +663,19 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         _save(st)
         scenes.stage_end("concat", t0)
 
+    # مقاطع قصيرة (ريلز/شورتس/تيك توك) من الفيديو النهائي: بتتعمل بعد الفحص
+    # وقبل أي رفع، وبتنسجّل في job["clips"]. المرحلة دي مابتعرفش المنصات -
+    # النشر هو اللي بيقرر؛ وفشلها مايوقفش البناء لأن الفيديو نفسه سليم.
+    if cfg.get("clips_enabled", True) and not job.get("clips_done"):
+        t0 = scenes.stage("clips")
+        try:
+            from autovideo.clips import build as clips_build
+            clips_build(job, work, final, cfg)
+        except Exception as e:
+            print("CLIPS: stage skipped - %r" % (e,), flush=True)
+        _save(st)
+        scenes.stage_end("clips", t0)
+
     # نسخة على Google Drive تتفرج عليها من الموبايل: بس لو الطلب قال
     # upload_drive، وبتتسجل في الحالة عشان ما تترفعش مرتين.
     if cfg.get("upload_drive") and not job.get("drive_file"):
