@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""TikTok من GitHub Actions: توكن بيدور في درايف، ورفع مسودة للإنبوكس.
+"""TikTok من GitHub Actions: توكن في سرّ الريبو، ورفع مسودة للإنبوكس.
 
-التوكن مش في الأسرار عن قصد: كل refresh بيرجّع refresh token جديد ويلغي القديم،
-والسرّ مايتحدّثش لوحده. فالتوكن بيتخزن كملف tiktok_token.json في درايف صاحبه
-(نفس توكن الدرايف اللي في config.json)، وبيتقرا في أول التشغيل، وبيتعمل له
-refresh فورًا، وبيترجع درايف بعد كده. تشغيل واحد بس في نفس الوقت
-(concurrency في main.yml) عشان اتنين ما يعملوش refresh مع بعض.
+التوكن بيتقرا من ملف tiktok_token.json في الريبو لو موجود، وإلا من السرّ
+TIKTOK_TOKEN. وبعد أي refresh التوكن الجديد بيترجع للريبو في commit، لأن كل
+refresh بيلغي الـrefresh token القديم - من غير الرجوع ده التوكن بيموت بعد أول
+تشغيل. الـconcurrency في main.yml هو اللي بيمنع تشغيلين يعملوا refresh مع بعض.
 
   python -m autovideo.publish.tiktok_ci refresh
   python -m autovideo.publish.tiktok_ci post work/final.mp4
@@ -16,16 +15,15 @@ import os
 import re
 import subprocess
 import sys
-import time
-
-from autovideo.publish import drive
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 TOKEN = os.path.join(ROOT, "tiktok_token.json")
 RESULT = os.path.join(ROOT, ".tiktok_result.json")
-NAME = "tiktok_token.json"
 CLI = os.path.join(HERE, "tiktok_cli.py")
+IDENT = ["-c", "user.name=autovideo-bot",
+         "-c", "user.email=autovideo@users.noreply.github.com"]
+MSG = "tiktok: rotate token"
 
 
 def say(msg):
@@ -40,16 +38,118 @@ def result(**kw):
         pass
 
 
-def cfg():
+def _write_private(path, data):
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+
+
+def seed():
+    """يتأكد إن فيه tiktok_token.json: من الريبو، أو بيكتبه من السرّ."""
+    if os.path.isfile(TOKEN):
+        return "repo"
+    raw = (os.environ.get("TIKTOK_TOKEN") or "").strip()
+    if not raw:
+        return ""
     try:
-        with open(os.path.join(ROOT, "config.json"), encoding="utf-8") as f:
-            return json.load(f) or {}
-    except (OSError, ValueError):
-        return {}
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            raise ValueError
+        if not (data.get("refresh_token") or data.get("access_token")):
+            raise ValueError
+    except ValueError:
+        data = {"refresh_token": raw}
+    _write_private(TOKEN, data)
+    return "secret"
+
+
+def keys():
+    """client_key/client_secret: من tiktok.json، أو من السرّ TIKTOK_KEYS."""
+    sys.path.insert(0, HERE)
+    import tiktok_cli
+    k = tiktok_cli.load(tiktok_cli.KEYS)
+    if isinstance(k, dict) and k.get("client_key") and k.get("client_secret"):
+        return True
+    raw = (os.environ.get("TIKTOK_KEYS") or "").strip()
+    if not raw:
+        return False
+    try:
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            raise ValueError
+    except ValueError:
+        parts = raw.split(":")
+        if len(parts) != 2:
+            return False
+        data = {"client_key": parts[0].strip(), "client_secret": parts[1].strip()}
+    if not (data.get("client_key") and data.get("client_secret")):
+        return False
+    _write_private(tiktok_cli.KEYS, data)
+    return True
+
+
+def commit_token():
+    """يرجّع التوكن الجديد للريبو بنفس طريقة state.json (add -f + push)."""
+    from autovideo import state_commit as sc
+    ok, out = sc._git(["add", "-f", "tiktok_token.json"], ROOT)
+    if not ok:
+        say("git add للتوكن فشل: %s" % out)
+        return False
+    ok, out = sc._git(["diff", "--cached", "--quiet"], ROOT)
+    if ok:
+        return True
+    ok, out = sc._git(IDENT + ["commit", "-m", MSG], ROOT)
+    if not ok:
+        say("git commit للتوكن فشل: %s" % out)
+        return False
+    ok, out = sc._git(["push", "origin", "HEAD:main"], ROOT)
+    if ok:
+        return True
+    say("push فشل، بحاول تاني بعد ما آخد الريموت")
+    return sc._push_after_fetch(ROOT, ["tiktok_token.json"], IDENT, MSG, "main", say)
+
+
+def refresh():
+    src = seed()
+    if not src:
+        say("مفيش توكن: لا ملف في الريبو ولا سرّ TIKTOK_TOKEN")
+        result(stage="refresh", ok=False, reason="no token (repo file and secret both empty)")
+        return 1
+    if src == "secret":
+        say("التوكن اتكتب من السرّ TIKTOK_TOKEN")
+    if not keys():
+        say("مفيش client_key/client_secret (tiktok.json أو سرّ TIKTOK_KEYS) - "
+            "مش قادرين نجدد التوكن، والنشر هيقف بعد ساعتين")
+        result(stage="refresh", ok=False, reason="no client credentials for refresh")
+        return 1
+    sys.path.insert(0, HERE)
+    import tiktok_cli
+    try:
+        t = tiktok_cli.load(TOKEN) or {}
+        if not t.get("refresh_token"):
+            say("التوكن مفيهوش refresh_token - اعمله auth على الموبايل تاني")
+            result(stage="refresh", ok=False, reason="no refresh token")
+            return 1
+        tiktok_cli.token_request({"grant_type": "refresh_token",
+                                  "refresh_token": t["refresh_token"]})
+    except SystemExit as e:
+        say("TikTok رفض الـrefresh: %s" % (e.code or ""))
+        result(stage="refresh", ok=False, reason="refresh rejected")
+        return 1
+    except Exception as e:
+        say("refresh وقع: %r" % (e,))
+        result(stage="refresh", ok=False, reason="refresh error")
+        return 1
+    if not commit_token():
+        say("التوكن اتجدد بس ترجيعه للريبو فشل - التشغيل الجاي هيلاقي توكن ميت")
+        result(stage="refresh", ok=False, reason="commit back failed")
+        return 1
+    say("التوكن اتجدد واتحفظ في الريبو")
+    result(stage="refresh", ok=True)
+    return 0
 
 
 def caption():
-    """عنوان آخر فيديو من history.json، وإلا اسم ثابت."""
     try:
         with open(os.path.join(ROOT, "history.json"), encoding="utf-8") as f:
             h = json.load(f)
@@ -63,62 +163,9 @@ def caption():
     return "تعلّم واكتشف"
 
 
-def refresh():
-    c = cfg()
-    if not (c.get("drive_refresh_token") and c.get("yt_client_id")
-            and c.get("yt_client_secret")):
-        say("بيانات درايف ناقصة في config.json - مش قادرين نجيب التوكن")
-        result(stage="refresh", ok=False, reason="drive credentials missing")
-        return 1
-    try:
-        fid = drive.find_id(c, NAME)
-    except drive.DriveError as e:
-        say("درايف مش رادّ: %s" % e)
-        result(stage="refresh", ok=False, reason="drive unreachable")
-        return 1
-    if not fid:
-        say("مفيش %s في درايف - اعمله auth على الموبايل وارفعه مرة واحدة" % NAME)
-        result(stage="refresh", ok=False, reason="token file missing in drive")
-        return 1
-    try:
-        drive.download_to(c, fid, TOKEN)
-    except drive.DriveError as e:
-        say("تنزيل التوكن فشل: %s" % e)
-        result(stage="refresh", ok=False, reason="token download failed")
-        return 1
-    # refresh فورًا قبل أي شغل طويل، وبعدين نرجّع التوكن الجديد درايف
-    sys.path.insert(0, HERE)
-    import tiktok_cli
-    try:
-        t = tiktok_cli.load(TOKEN) or {}
-        if not t.get("refresh_token"):
-            say("ملف التوكن في درايف مفيهوش refresh_token")
-            result(stage="refresh", ok=False, reason="no refresh token")
-            return 1
-        tiktok_cli.token_request({"grant_type": "refresh_token",
-                                  "refresh_token": t["refresh_token"]})
-    except SystemExit as e:
-        say("TikTok رفض الـrefresh: %s" % (e.code or ""))
-        result(stage="refresh", ok=False, reason="refresh rejected")
-        return 1
-    except Exception as e:
-        say("refresh وقع: %r" % (e,))
-        result(stage="refresh", ok=False, reason="refresh error")
-        return 1
-    try:
-        drive.store_file(c, NAME, TOKEN)
-    except drive.DriveError as e:
-        say("⚠️ التوكن اتجدد بس ترجّيعه درايف فشل: %s - التشغيل الجاي هيلاقي توكن ميت" % e)
-        result(stage="refresh", ok=False, reason="store back failed")
-        return 1
-    say("التوكن اتجدد واتحفظ في درايف")
-    result(stage="refresh", ok=True)
-    return 0
-
-
 def post(video):
     if not os.path.isfile(video):
-        say("مفيش فيديو في التشغيل ده (%s) - مفيش حاجة تتنشر" % video)
+        say("مفيش فيديو في التشغيل ده - مفيش حاجة تتنشر")
         result(stage="post", ok=True, skipped=True)
         return 0
     if not os.path.isfile(TOKEN):
@@ -132,7 +179,7 @@ def post(video):
     except OSError:
         dpath = None
     env = dict(os.environ)
-    env.pop("TIKTOK_DIRECT_POST", None)   # المسودة في الإنبوكس، مش نشر مباشر
+    env.pop("TIKTOK_DIRECT_POST", None)   # مسودة في الإنبوكس، مش نشر مباشر
     args = [sys.executable, "-u", CLI, video]
     if dpath:
         args.append(dpath)
