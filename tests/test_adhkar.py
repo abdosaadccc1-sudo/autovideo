@@ -69,6 +69,11 @@ class CategoryNameTests(unittest.TestCase):
 
 class FacebookStoryKeyTests(unittest.TestCase):
     def setUp(self):
+        # المسارات الجانبية مقفولة بالإعداد دلوقتي، ​والاختبارات دي بتختبر
+        # ميكانيكا الستوري، ​فبتفتح المسار بنفسها وبترجعه بعدين.
+        from autovideo.publish import facebook as fb_mod
+        self._orig_routes = fb_mod.FACEBOOK_ENABLED_ROUTES
+        fb_mod.FACEBOOK_ENABLED_ROUTES = ("video", "adhkar")
         self.tmp = tempfile.TemporaryDirectory()
         self._base = adhkar_auto.BASE
         self._log = adhkar_auto.LOG
@@ -94,7 +99,9 @@ class FacebookStoryKeyTests(unittest.TestCase):
 
     def tearDown(self):
         import requests
+        from autovideo.publish import facebook as fb_mod
         requests.post = self._orig_post
+        fb_mod.FACEBOOK_ENABLED_ROUTES = self._orig_routes
         adhkar_auto.BASE = self._base
         adhkar_auto.LOG = self._log
         self.tmp.cleanup()
