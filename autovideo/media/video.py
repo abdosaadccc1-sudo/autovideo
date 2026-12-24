@@ -722,7 +722,11 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
     durs = [duration(p) for p in parts]
     for i in range(len(parts)):
         filter_parts.append("[%d:v]setpts=PTS-STARTPTS[v%d];" % (i, i))
-        filter_parts.append("[%d:a]asetpts=PTS-STARTPTS[a%d];" % (i, i))
+        # apad بيطوّل صوت الجزء لمدة الفيديو بتاعه: من غير كده سلسلة الصوت
+        # بتقصر 0.4 ثانية لكل جزء (طول الصمت اللي make_clip بيضيفه للفيديو)،
+        # والتعليق بيخلص قبل الفيديو والذيل بيتقاس ساكت.
+        filter_parts.append("[%d:a]asetpts=PTS-STARTPTS,apad=whole_dur=%.3f[a%d];"
+                            % (i, durs[i], i))
 
     curr_v, curr_a, curr_dur = "v0", "a0", durs[0]
     fade_dur = 0.5
