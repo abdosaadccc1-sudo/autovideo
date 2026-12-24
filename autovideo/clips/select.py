@@ -84,7 +84,9 @@ class Selection:
         """سطر واحد يتحط في اللوج: ليه العدد اللي طلع هو ده."""
         if not self.rejected:
             return "-"
-        return ", ".join("%s=%d" % (k, v) for k, v in sorted(self.rejected.items()))
+        return ", ".join(
+            "%s=%s" % (k, ("%d" % v) if isinstance(v, int) else ("%.1f" % v))
+            for k, v in sorted(self.rejected.items()))
 
 
 def _tail(text):
@@ -114,6 +116,31 @@ def refers_backwards(text):
     return w in BACKWARD_OPENERS
 
 
+# فواصل الشطر: أول وقفة طبيعية في الجملة هي آخر الخطّاف.
+_CLAUSE_BREAKS = "\u060c,\u061b;:!?\u061f\u2026"
+
+
+def hook_clause(text, seconds):
+    """أول شطر من الجملة ومدته التقريبية.
+
+    المشاهد بيسمع أول شطر بيخلص عند أول وقفة طبيعية، مش الجملة كلها: جملة
+    11 ثانية أولها شطر 4 ثواني خطّاف شغّال. المدة بتتقسم على نسبة الحروف
+    لأن مفيش توقيت لكل كلمة.
+    """
+    text = (text or "").strip()
+    if not text or seconds <= 0:
+        return text, seconds
+    cut = len(text)
+    for i, ch in enumerate(text):
+        if ch in _CLAUSE_BREAKS and i + 1 < len(text):
+            cut = i + 1
+            break
+    clause = text[:cut].strip()
+    if not clause or clause == text:
+        return text, seconds
+    return clause, seconds * (len(clause) / float(max(1, len(text))))
+
+
 def _start_score(sentence, cc):
     """درجة البداية: مشهد جديد، خطّاف قصير، سؤال، رقم."""
     score = 0.0
@@ -121,7 +148,7 @@ def _start_score(sentence, cc):
     if sentence.starts_scene:
         score += 3.0
         why.append("starts at a scene change")
-    hook = sentence.seconds
+    hook = hook_clause(sentence.text, sentence.seconds)[1]
     if hook <= cc.hook_max_seconds * 0.67:
         score += 1.0
         why.append("snappy hook (%.1fs)" % hook)
@@ -174,10 +201,15 @@ def choose_clips(sentences, cc, total_seconds=None):
         return Selection([], len(sentences), {"video_too_short": 1}, total)
 
     candidates = []
+    shortest = float("inf")
     for i, start in enumerate(sentences):
         if start.seconds <= 0:
             continue
-        if start.seconds > cc.hook_max_seconds:
+        # الخطّاف هو أول شطر بيخلص عند أول وقفة طبيعية، مش الجملة كلها:
+        # جملة 11 ثانية بشطر 4 ثواني أولها خطّاف مقبول.
+        hook_text, hook_seconds = hook_clause(start.text, start.seconds)
+        shortest = min(shortest, hook_seconds)
+        if hook_seconds > cc.hook_max_seconds:
             rejected["no_short_hook"] = rejected.get("no_short_hook", 0) + 1
             continue
         # الجملة اللي بتبدأ بكلمة بتشاور على اللي قبلها مش خطّاف مثالي، لكن
@@ -211,7 +243,7 @@ def choose_clips(sentences, cc, total_seconds=None):
         candidates.append(ClipPlan(
             start=start.start,
             end=end.end,
-            hook=start.text,
+            hook=hook_text,
             text=" ".join(s.text for s in span),
             scene_span=(start.scene, end.scene),
             score=sscore + escore,
@@ -247,6 +279,8 @@ def choose_clips(sentences, cc, total_seconds=None):
         if len(chosen) >= cc.count:
             break
     chosen.sort(key=lambda p: p.start)
+    if shortest != float("inf"):
+        rejected["shortest_hook_s"] = shortest
     return Selection(chosen, len(candidates), rejected, total)
 
 
