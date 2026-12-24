@@ -42,6 +42,62 @@ def duration_or_zero(path):
         return 0.0
 
 
+def _stream_durations(path):
+    """(مدة الفيديو, مدة الصوت) من ffprobe بالثواني. None لو مش معروف."""
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                            "stream=codec_type,duration", "-of",
+                            "default=nw=1", path],
+                           capture_output=True, text=True, timeout=60)
+    except Exception:
+        return None, None
+    v = a = None
+    kind = None
+    for line in (r.stdout or "").splitlines():
+        line = line.strip()
+        if line.startswith("codec_type="):
+            kind = line.split("=", 1)[1]
+        elif line.startswith("duration=") and kind:
+            try:
+                d = float(line.split("=", 1)[1])
+            except ValueError:
+                continue
+            if kind == "video":
+                v = d if v is None else max(v, d)
+            elif kind == "audio":
+                a = d if a is None else max(a, d)
+    return v, a
+
+
+def _diag_audio_lengths(parts, out, narr):
+    """تشخيص: فين بتضيع ثواني التعليق بين القياس والملف المكتوب."""
+    tv = ta = 0.0
+    for i, p in enumerate(parts):
+        v, a = _stream_durations(p)
+        if v is None:
+            print("NARR DIAG part %d: ffprobe failed" % i, flush=True)
+            continue
+        tv += v or 0.0
+        ta += a or 0.0
+        if a is None or (v - a) > 0.15:
+            print("NARR DIAG part %d: video %.2fs audio %s diff %s"
+                  % (i, v, "none" if a is None else "%.2fs" % a,
+                     "?" if a is None else "%.2fs" % (v - a)), flush=True)
+    print("NARR DIAG parts=%d sum video %.2fs sum audio %.2fs"
+          % (len(parts), tv, ta), flush=True)
+    nv, na = _stream_durations(out)
+    print("NARR DIAG final video %s audio %s"
+          % ("?" if nv is None else "%.2fs" % nv,
+             "?" if na is None else "%.2fs" % na), flush=True)
+    if os.path.exists(narr):
+        mv, ma = _stream_durations(narr)
+        print("NARR DIAG narration.m4a %s (sum of part audio %.2fs, diff %s)"
+              % ("?" if ma is None else "%.2fs" % ma, ta,
+                 "?" if ma is None else "%.2fs" % (ta - ma)), flush=True)
+    else:
+        print("NARR DIAG narration.m4a missing", flush=True)
+
+
 def video_size(cfg=None):
     cfg = config.CFG if cfg is None else cfg
     res = str(cfg.get("video_res", "1280x720")).lower().split("x")
@@ -756,6 +812,10 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
             "-map", "[narr]", "-c:a", "aac", "-b:a", "128k",
             "-ar", "44100", "-ac", "2", narr]
     _run_ffmpeg(cmd, "concat (%d parts)" % len(parts))
+    try:
+        _diag_audio_lengths(parts, out, narr)
+    except Exception as e:
+        print("NARR DIAG failed:", repr(e)[:120], flush=True)
     if wm:
         print("Watermark drawn in the same pass", flush=True)
     if boom_idx is not None:
