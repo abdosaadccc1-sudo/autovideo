@@ -1,9 +1,16 @@
 {
  "job": null,
  "run": {
-  "id": "51502378463",
-  "started": "2026-12-24T03:43:38",
+  "id": "51505047313",
+  "started": "2026-12-24T04:02:34",
   "finished": true,
-  "ended": "2026-12-24T03:44:39"
- }
+  "ended": "2026-12-24T04:05:00"
+ },
+ "last_fmt": "ماذا لو: سيناريو افتراضي مبني على حقائق علمية",
+ "recent_areas": [
+  "السيرة النبوية"
+ ],
+ "attempted_topics": [
+  "خيام بني كنانة في الحديبية (Bani Kinanah tents at Al-Hudaybiyyah)"
+ ]
 }
