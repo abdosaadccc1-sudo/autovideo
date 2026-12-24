@@ -140,10 +140,23 @@ def sentences_from_scenes(scenes, scene_starts, durations):
 
 def _read(path):
     try:
-        with open(path, encoding="utf-8") as f:
-            return f.read()
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read().lstrip("\ufeff")
     except OSError:
         return ""
+
+
+# شكل أول بلوك مش مفهوم: بيتطبع مرة واحدة عشان اللي بعده يعرف الملف شكله
+# إيه بدل ما يخمّن (الـvtt اللي مش بيتقرأ = مقاطع فاضية في كل تشغيل).
+_UNPARSED_LOGGED = set()
+
+
+def _note_unparsed(path, raw, log=print):
+    if not raw or path in _UNPARSED_LOGGED:
+        return
+    _UNPARSED_LOGGED.add(path)
+    head = " | ".join(x.strip() for x in raw.splitlines()[:3] if x.strip())[:160]
+    log("CLIPS: vtt not understood (%s) - first lines: %s" % (path, head))
 
 
 def timeline_from_job(job, work, duration_fn=None, stats=None):
@@ -170,10 +183,13 @@ def timeline_from_job(job, work, duration_fn=None, stats=None):
         base = float(starts[i])
         end = base + max(0.0, d - (FADE_SECONDS if i < len(scenes) - 1 else 0.0))
         raw = _read(os.path.join(work, "%d.vtt" % i))
+        parsed = parse_vtt(raw)
+        if raw and not parsed:
+            _note_unparsed(os.path.join(work, "%d.vtt" % i), raw)
         if raw:
             if stats is not None:
                 stats["vtt_files"] = stats.get("vtt_files", 0) + 1
-        for s, e, text in parse_vtt(raw):
+        for s, e, text in parsed:
             a, b = base + s, base + e
             if b > end + 0.05 or a < base - 0.05:
                 continue          # سطر في الجزء اللي بياكله الانتقال

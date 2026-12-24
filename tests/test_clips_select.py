@@ -92,17 +92,18 @@ class BoundaryTests(unittest.TestCase):
 
 class HookTests(unittest.TestCase):
     def test_a_long_first_sentence_is_not_used_as_a_hook(self):
-        scenes = [[(6.0, "في قديم الزمان وكان هناك ملك عظيم يحكم مدينة كبيرة."),
+        # 7.5 ثانية: أطول من نافذة الخطّاف (6 ثواني)، فمايتاخدش كخطّاف.
+        scenes = [[(7.5, "في قديم الزمان وكان هناك ملك عظيم يحكم مدينة كبيرة."),
                    (5.0, "خرج الملك يومًا إلى الصحراء وحده."),
                    (5.0, "وهناك وجد شيئًا لم يره من قبل."),
                    (5.0, "عاد إلى قصره وهو يفكر فيما رأى."),
                    (5.0, "وجمع العلماء والحكماء حوله."),
                    (4.0, "وسألهم عن معنى ما رآه.")]]
         sentences = timeline(scenes)
-        sel = choose_clips(sentences, CC, total_seconds=30.0)
+        sel = choose_clips(sentences, CC, total_seconds=31.5)
         for clip in sel.clips:
             self.assertNotEqual(clip.start, 0.0,
-                                "جملة 6 ثواني اتاخدت كخطّاف")
+                                "جملة 7.5 ثانية اتاخدت كخطّاف")
 
     def test_a_sentence_that_refers_backwards_is_not_a_hook(self):
         self.assertTrue(refers_backwards("ثم ذهب إلى المدينة."))

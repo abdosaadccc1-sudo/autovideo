@@ -12,7 +12,9 @@ DEFAULTS = {
     "clip_min_seconds": 15.0,
     "clip_max_seconds": 45.0,
     "clip_target_seconds": 30.0,
-    "clip_hook_max_seconds": 3.0,   # الخطّاف لازم يخلص في أول كام ثانية
+    # الخطّاف لازم يخلص في أول كام ثانية. 3 ثواني كانت مستحيلة على الراوي ده:
+    # جملة 15 كلمة على ~100 كلمة/دقيقة بتاخد 9 ثواني، فماكانش فيه خطّاف أبدًا.
+    "clip_hook_max_seconds": 6.0,
     "clip_min_gap_seconds": 8.0,    # أقل مسافة بين مقطعين عشان مايبقوش نفس الحتة
     "clip_width": 1080,
     "clip_height": 1920,

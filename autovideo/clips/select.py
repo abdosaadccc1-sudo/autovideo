@@ -20,6 +20,9 @@ QUESTION_END = "?؟"
 DIGITS = set("0123456789٠١٢٣٤٥٦٧٨٩")
 
 # كلمات أولها بيبص لورا: الجملة اللي بتبدأ بيها مابتفهمش لوحدها، فمش خطّاف.
+# خصم بسيط على الخطّاف اللي بيشاور لورا: بيفضّل غيره، ومابيرميهوش.
+HOOK_BACKWARD_PENALTY = 0.15
+
 BACKWARD_OPENERS = {
     "ثم", "لكن", "ولكن", "لذلك", "ولذلك", "كذلك", "أيضا", "أيضًا", "بل",
     "كما", "هذا", "هذه", "ذلك", "تلك", "هؤلاء", "وهذا", "وهذه",
@@ -177,10 +180,13 @@ def choose_clips(sentences, cc, total_seconds=None):
         if start.seconds > cc.hook_max_seconds:
             rejected["no_short_hook"] = rejected.get("no_short_hook", 0) + 1
             continue
-        if refers_backwards(start.text):
+        # الجملة اللي بتبدأ بكلمة بتشاور على اللي قبلها مش خطّاف مثالي، لكن
+        # مش مرفوضة: بنفضّلها (نقص في التقييم) وبنختارها لو مفيش غيرها،
+        # وإلا قاعدة الخطّاف بترمي كل جمل عربي سليم.
+        backwards = refers_backwards(start.text)
+        if backwards:
             rejected["hook_refers_backwards"] = rejected.get(
                 "hook_refers_backwards", 0) + 1
-            continue
         best = None
         for j in range(i, len(sentences)):
             end = sentences[j]
@@ -190,6 +196,8 @@ def choose_clips(sentences, cc, total_seconds=None):
             if dur > cc.max_seconds:
                 break
             escore, ewhy = _end_score(end, dur, cc)
+            if backwards:
+                escore -= HOOK_BACKWARD_PENALTY
             # تعادل: الأقصر أحسن (مقطع مشدود أحسن من مقطع مرتخي)
             if best is None or escore > best[0] + 1e-9 or (
                     abs(escore - best[0]) <= 1e-9 and end.end < best[1].end):
