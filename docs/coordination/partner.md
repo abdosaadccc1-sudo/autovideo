@@ -62,12 +62,15 @@
 
 قاعدة واحدة فوق الكل: **Instinct هو الوحيد اللي بيدمج على `main`**. أي حد تاني بيشتغل على فرعه وبيسلّم patch، والدمج بيحصل من مكان واحد.
 
+Gemini عنده صلاحية كتابة على `main`، فالقاعدة عليه بالكلام مش بالمنع: ممنوع أي commit على `main`، والشغل كله على فرعه، والدمج علينا. الحماية الحقيقية تبقى Branch protection على `main` أو مراجعة إجبارية، مش وعد في ملف.
+
 | مين | الدور | الفرع | اللي يلمسه |
 | --- | --- | --- | --- |
 | Muse | تحليلات واحتفاظ، وتجارب العنوان والصورة المصغرة | `muse/*` | `autovideo/analytics/**`, `tests/test_analytics*`, `docs/coordination/muse.md` |
 | ChatGPT | التعليقات وسباكة التحقيق من الدخل | `chatgpt/*` | `autovideo/comments*.py`, `autovideo/publish/comments*.py`, `tests/test_comments*`, `docs/coordination/chatgpt.md` |
 | Claude | مراجع بس، عن طريق الـIssues | `claude/review` | `docs/coordination/claude.md` وبس |
 | Grok وDeepSeek | مراجعة ورأي بس، من غير أي وصول للريبو | بدون فرع | مفيش ملفات، بيشتغلوا على الحزمة اللي تتبعتلهم |
+| Gemini | توليد السكربت: هو اللي بيكتب سكربت الفيديو، ومهمته الحالية ضبط طول السكربت | `gemini/*` | `autovideo/script/writer.py` (طول السكربت) و`docs/coordination/gemini.md` بس |
 
 اللي إحنا شغالين عليه دلوقتي (Instinct): عيبين المقاطع — قارئ الـvtt بيقرا cue واحدة من 21 ملف، وقاعدة الخطّاف بترفض 21 من 21؛ قسمين `docs/growth-plan.md` (مين بيشغّل إيه، ومسار الأرباح)؛ وموافقة جوجل وتوكن درايف.
 
