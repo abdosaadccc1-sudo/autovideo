@@ -10,6 +10,7 @@ import urllib.request
 
 from autovideo import config
 from autovideo.adhkar import library, reel
+from autovideo.media import brand
 
 AUDIO_DEFAULT = os.path.join(config.BASE, "custom_audio.mp3")
 OUT_DIR = config.adhkar_dir()
@@ -119,9 +120,26 @@ def fetch_audio(src, dest, opener=None, log=print, probe=None, attempts=2):
                        % (url, attempts, "; ".join(evidence) or "بدون تفاصيل"))
 
 
+def verse_audio(dest, runner=subprocess.run, cfg=None):
+    """آية الأعراف 205 بصوت المشروع نفسه (edge-tts) فقط.
+
+    ممنوع صوت قارئ أو تسجيل خارجي من غير ترخيص موثق (M-036/M-037)،
+    فالمصدر الوحيد هنا هو صوت المشروع الافتراضي.
+    """
+    from autovideo.media.audio import DEFAULT_VOICE
+    cfg = cfg or {}
+    voice = str(cfg.get("voice") or DEFAULT_VOICE).strip()
+    os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+    runner(["edge-tts", "--voice", voice, "--text", reel.VERSE,
+            "--write-media", dest], check=True, capture_output=True, text=True)
+    if not os.path.isfile(dest) or os.path.getsize(dest) < 1000:
+        raise RuntimeError("فشل توليد صوت الآية بصوت المشروع")
+    return dest
+
+
 def build_reel(cat_index, dhikr_id=None, raw_path=None, outdir=None, work_dir=None,
                audio_default=None, runner=subprocess.run, opener=None,
-               stamp_time=None, choose=random.choice, image_fn=None):
+               stamp_time=None, choose=random.choice, image_fn=None, verse_fn=None):
     """يبني ريل لذكر واحد من تصنيف. بيرجع dict فيه المسارات والأرقام."""
     data = library.raw(raw_path)
     if not 0 <= cat_index < len(data):
@@ -177,21 +195,34 @@ def build_reel(cat_index, dhikr_id=None, raw_path=None, outdir=None, work_dir=No
     image = os.path.join(work, "still_" + stamp + ".png")
     output = os.path.join(out, "adhkar_" + stamp + ".mp4")
 
+    brand.assert_no_old_name(cat["category"], item["text"])
     image_fn = image_fn or reel.make_image
     # الصوت طويل وبيضم مجموعة أذكار؛ مش بننسبه لذكر واحد بعينه
     lines, font_size = image_fn(cat["category"],
                                 reel.wrap_text_for_image(item["text"]),
                                 item.get("count", 1), image)
 
+    verse = os.path.join(work, "verse_205.mp3")
+    (verse_fn or (lambda d: verse_audio(d, runner=runner)))(verse)
+    verse_secs = probe_duration(verse, runner=runner)
+    total = verse_secs + duration
+    # حركة هادية: زوم بطيء على الصورة طول الفيديو، والآية في البداية
+    # بصوت المشروع ثم صوت الذكر.
+    zoom = ("scale=2160:3840,zoompan=z='min(zoom+0.0003,1.08)'"
+            ":d=%d:s=1080x1920:fps=25" % max(1, int(total * 25)))
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
            "-loop", "1", "-framerate", "25", "-i", image,
-           "-i", audio,
-           "-map", "0:v:0", "-map", "1:a:0",
-           "-t", str(duration),
+           "-i", verse, "-i", audio,
+           "-filter_complex",
+           "[0:v]%s[v];[1:a]aresample=44100[va];"
+           "[2:a]%s,aresample=44100[da];[va][da]concat=n=2:v=0:a=1[a]"
+           % (zoom, speed),
+           "-map", "[v]", "-map", "[a]",
+           "-t", str(total),
            "-c:v", "libx264", "-preset", "veryfast",
            "-pix_fmt", "yuv420p", "-r", "25",
-           "-filter:a", speed, "-c:a", "aac", "-b:a", "128k",
-           "-shortest", "-movflags", "+faststart",
+           "-c:a", "aac", "-b:a", "128k",
+           "-movflags", "+faststart",
            output]
     runner(cmd, check=True)
 
@@ -203,7 +234,8 @@ def build_reel(cat_index, dhikr_id=None, raw_path=None, outdir=None, work_dir=No
     return {"video": output, "image": img_out, "category": cat["category"],
             "dhikr_id": item["id"], "text_chars": len(reel.wrap_text_for_image(item["text"])),
             "lines": lines, "font_size": font_size,
-            "audio_duration": round(duration, 3), "audio_source": audio_source,
+            "audio_duration": round(duration, 3), "verse": reel.VERSE_REF,
+            "verse_duration": round(verse_secs, 3), "audio_source": audio_source,
             "video_size": os.path.getsize(output)}
 
 

@@ -7,17 +7,29 @@ from PIL import Image, ImageDraw, ImageFont
 from autovideo import config
 
 FONT = os.path.join(config.BASE, "fonts", "Amiri-Bold.ttf")
-DEFAULT_NAME = "تعلم واكتشف"
+DEFAULT_NAME = "حكايات النور"
+OLD_NAME = "تعلم واكتشف"
+
+
+def assert_no_old_name(*texts):
+    """فحص مانع للنشر: الاسم القديم ممنوع في أي نص هيظهر للمشاهد."""
+    for t in texts:
+        if t and OLD_NAME in str(t):
+            raise ValueError("الاسم القديم %r ظهر في مخرجات النشر - النشر موقوف" % OLD_NAME)
+    return True
 
 
 def brand_name(cfg=None):
     cfg = config.CFG if cfg is None else cfg
-    return cfg.get("brand_name") or DEFAULT_NAME
+    name = cfg.get("brand_name") or DEFAULT_NAME
+    # إعداد قديم لسه شايل الاسم القديم ما يعديش: الاسم المعتمد بس
+    return DEFAULT_NAME if OLD_NAME in str(name) else name
 
 
 def stamp(path, name=None, cfg=None, font_path=None):
     """يكتب اسم القناة أسفل الصورة ويحفظها في نفس المكان."""
     name = name or brand_name(cfg)
+    assert_no_old_name(name)
     font_path = font_path or FONT
     im = Image.open(path).convert("RGBA")
     W, H = im.size

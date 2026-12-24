@@ -6,12 +6,15 @@ FONT = os.path.join(BASE, "fonts", "Amiri-Bold.ttf")
 def _name():
     try:
         c = json.load(open(os.path.join(BASE, "config.json"), encoding="utf-8"))
-        return c.get("brand_name") or "تعلم واكتشف"
+        n = c.get("brand_name") or "حكايات النور"
+        return "حكايات النور" if "تعلم واكتشف" in str(n) else n
     except Exception:
-        return "تعلم واكتشف"
+        return "حكايات النور"
 
 def stamp(path, name=None):
     name = name or _name()
+    if "تعلم واكتشف" in str(name):
+        raise ValueError("الاسم القديم ظهر - النشر موقوف")
     im = Image.open(path).convert("RGBA")
     W, H = im.size
     size = max(30, int(W * 0.04))
