@@ -212,6 +212,8 @@ jobs:
       # فالتوكن بيتخزن في درايف صاحبه، وبيتجدد في أول التشغيل قبل أي شغل طويل.
       - name: "TikTok token: fetch and refresh"
         id: tiktok_token
+        # التوكن بيدور مع كل refresh: مانلمسوش في تشغيل مش هينشر.
+        if: github.event_name == 'schedule' || inputs.publish == 'true'
         continue-on-error: true
         run: python -m autovideo.publish.tiktok_ci refresh
 
