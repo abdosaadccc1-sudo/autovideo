@@ -208,6 +208,13 @@ jobs:
       - name: tests
         run: python -m unittest discover -s tests
 
+      # توكن TikTok بيدور: كل refresh بيرجّع refresh token جديد ويلغي القديم،
+      # فالتوكن بيتخزن في درايف صاحبه، وبيتجدد في أول التشغيل قبل أي شغل طويل.
+      - name: "TikTok token: fetch and refresh"
+        id: tiktok_token
+        continue-on-error: true
+        run: python -m autovideo.publish.tiktok_ci refresh
+
       - name: build video
         env:
           PYTHONUNBUFFERED: "1"
@@ -239,6 +246,21 @@ jobs:
           path: work/final.mp4
           if-no-files-found: warn
 
+      # TikTok آخر حاجة: مسودة في الإنبوكس، لأن التطبيق لسه ماتراجعش فأي نشر
+      # مباشر بيطلع خاص ومحدش بيشوفه. الفشل هنا مابيوقفش باقي المنصات.
+      - name: TikTok draft upload
+        id: tiktok_post
+        if: always()
+        continue-on-error: true
+        env:
+          PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.publish }}
+        run: |
+          if [ "$PUBLISH" != "true" ]; then
+            echo "TIKTOK: publish=false - مفيش رفع"
+            exit 0
+          fi
+          python -m autovideo.publish.tiktok_ci post work/final.mp4
+
       # الكاش بيتحفظ من نفس المسار اللي بيتستعيد فيه (.state-cache): مسار
       # الأرشفة جزء من بصمة الكاش في actions/cache، فاختلاف المسار بين الحفظ
       # والاستعادة معناه «Cache not found» في كل تشغيل - وده اللي كان بيخلي
@@ -264,3 +286,15 @@ jobs:
       - name: Save state
         if: always()
         run: python -m autovideo.state_commit
+
+      # النتيجة تبان في آخر التشغيل: أحمر لو TikTok فشل، بعد ما الباقي خلص.
+      - name: TikTok result
+        if: always()
+        env:
+          PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.publish }}
+        run: |
+          if [ "$PUBLISH" != "true" ]; then
+            echo "TIKTOK: اتخطى (publish=false)"
+            exit 0
+          fi
+          python -m autovideo.publish.tiktok_ci verdict
