@@ -1,258 +1,260 @@
 {
  "job": {
-  "topic": "طعام النبي في الصحيحين (Prophet Food in Al-Sahihayn)",
-  "topic_en": "Prophet Food in Al-Sahihayn",
-  "title": "ماذا كان يطعم النبي محمد صلى الله عليه وسلم في بيته؟",
-  "thumb_text": "طعام النبي",
+  "topic": "الصيغ الصرفية المعجزة في القرآن (Miraculous Morphological Forms in the Quran)",
+  "topic_en": "Miraculous Morphological Forms in the Quran",
+  "title": "كيف أخفت لغة القرآن أسرار الزمن في صيغة صرفية واحدة؟",
+  "thumb_text": "سر صرفي في القرآن",
   "sources": [
    {
-    "title": "محمد في القرآن",
-    "url": "https://ar.wikipedia.org/wiki/%D9%85%D8%AD%D9%85%D8%AF_%D9%81%D9%8A_%D8%A7%D9%84%D9%82%D8%B1%D8%A2%D9%86"
+    "title": "إعجاز بياني في القرآن",
+    "url": "https://ar.wikipedia.org/wiki/%D8%A5%D8%B9%D8%AC%D8%A7%D8%B2_%D8%A8%D9%8A%D8%A7%D9%86%D9%8A_%D9%81%D9%8A_%D8%A7%D9%84%D9%82%D8%B1%D8%A2%D9%86"
    },
    {
-    "title": "Muhammad",
-    "url": "https://en.wikipedia.org/wiki/Muhammad"
+    "title": "القرآن",
+    "url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D9%82%D8%B1%D8%A2%D9%86"
    },
    {
-    "title": "Gabriel",
-    "url": "https://en.wikipedia.org/wiki/Gabriel"
+    "title": "Criticism of the Quran",
+    "url": "https://en.wikipedia.org/wiki/Criticism_of_the_Quran"
    }
   ],
   "style": "documentary photograph, cinematic natural light, muted warm palette, consistent color grade, 35mm lens",
-  "description": "طعام النبي محمد صلى الله عليه وسلم في بيته يعكس حياة الزهد والبساطة التي عاشها مع أهله في المدينة المنورة. تعرف على خمسة أصناف ثابتة في الصحاح كانت على مائدة رسول الله. هل تتوقع أن هذا كان طعامه الدائم؟",
+  "description": "إعجاز القرآن الكريم اللغوي يظهر في دقة اختيار الصيغ الصرفية والكلمات التي تحمل معاني دقيقة ومذهلة. كيف استطاعت لغة القرآن الكريم أن توثق الزمن والأحداث عبر بنية الكلمة المفردة وبدقة متناهية؟ شاركنا برأيك حول جمال وبلاغة لغة القرآن.",
   "tags": [
-   "طعام النبي",
-   "السيرة النبوية",
-   "أحاديث الصحيحين",
-   "زهد النبي",
-   "الطب النبوي"
+   "إعجاز القرآن",
+   "اللغة العربية",
+   "الإعجاز اللغوي",
+   "الصرف القرآني",
+   "بلاغة القرآن"
   ],
   "hashtags": [
-   "#السيرة_النبوية",
-   "#أحاديث_صحيحة",
-   "#الزهد",
-   "#طعام_النبي",
-   "#السنة_المطهرة"
+   "#إعجاز_القرآن",
+   "#اللغة_العربية",
+   "#الإعجاز_اللغوي",
+   "#الصرف_القرآني",
+   "#بلاغة_القرآن"
   ],
   "chapters": [
-   "المقدمة",
-   "الحقيقة الأولى",
-   "الحقيقة الأولى",
-   "الحقيقة الأولى",
-   "الحقيقة الأولى",
-   "الحقيقة الثانية",
-   "الحقيقة الثانية",
-   "الحقيقة الثانية",
-   "الحقيقة الثالثة",
-   "الحقيقة الثالثة",
-   "الحقيقة الثالثة",
-   "الحقيقة الرابعة",
-   "الحقيقة الرابعة",
-   "الحقيقة الرابعة",
-   "الحقيقة الخامسة",
-   "الحقيقة الخامسة",
-   "الحقيقة الخامسة",
-   "الخاتمة",
-   "الخاتمة",
-   "الخاتمة",
-   "النهاية"
+   "المشهد الأول",
+   "المشهد الثاني",
+   "المشهد الثالث",
+   "المشهد الرابع",
+   "المشهد الخامس",
+   "المشهد السادس",
+   "المشهد السابع",
+   "المشهد الثامن",
+   "المشهد التاسع",
+   "المشهد العاشر",
+   "المشهد الحادي عشر",
+   "المشهد الثاني عشر",
+   "المشهد الثالث عشر",
+   "المشهد الرابع عشر",
+   "المشهد الخامس عشر",
+   "المشهد السادس عشر",
+   "المشهد السابع عشر",
+   "المشهد الثامن عشر",
+   "المشهد التاسع عشر",
+   "المشهد العشرون",
+   "المشهد الحادي والعشرون"
   ],
   "scenes": [
    {
-    "narration": "هل تعلم بحق أن نبي الإسلام عاش دهراً طويلاً من عمره الكريم ولم يشبع قط من خبز البر الفاخر المخبوز بالطحين المنخول؟",
-    "tts": "هل تعلم بحق أن نبي الإسلام عاش دهراً طويلاً من عمره الكريم ولم يشبع قط من خبز البر الفاخر المخبوز بالطحين المنخول؟",
-    "image_prompt": "An old clay oven with brown barley bread inside a mud house kitchen",
-    "search_query": "clay oven bread",
+    "narration": "تلك الكلمة الواحدة في القرآن التي تحمل سراً لغوياً يغيّر مفهوم الزمن تماماً كطيف يمر في الوجدان.",
+    "tts": "تِلْكَ الْكَلِمَةُ الْوَاحِدَةُ فِي الْقُرْآنِ، الَّتِي تَحْمِلُ سِرّاً لُغَوِيّاً، يُغَيِّرُ مَفْهُومَ الزَّمَنِ تَمَاماً، كَطَيْفٍ يَمُرُّ فِي الْوِجْدَانِ.",
+    "image_prompt": "An open ancient Quran book on a wooden desk with warm light",
+    "search_query": "Open Quran book page",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true,
+    "fallback_image": "crop"
    },
    {
-    "narration": "الحقيقة الأولى، شعير بيت النبوة، فقد روى البخاري أن أهله ما شبعوا من خبز الشعير ثلاثة أيام متوالية.",
-    "tts": "الْحَقِيقَةُ الْأُولَى، شَعِيرُ بَيْتِ النُّبُوَّةِ، فَقَدْ رَوَى الْبُخَارِيُّ أَنَّ أَهْلَهُ مَا شَبَعُوا مِنْ خُبْزِ الشَّعِيرِ ثَلَاثَةَ أَيَّامٍ مُتَوَالِيَةٍ.",
-    "image_prompt": "A coarse jute sack filled with raw brown barley grains on a wooden table",
-    "search_query": "dried barley grain sack",
+    "narration": "ذلك السر الخفي خلف اختيار صيغة الفعل المضارع بدل الماضي في مواضع محددة كمرآة تعكس تجدد الأحداث.",
+    "tts": "ذَلِكَ السِّرُّ الْخَفِيُّ خَلْفَ اخْتِيَارِ صِيغَةِ الْفِعْلِ الْمُضَارِعِ، بَدَلَ الْمَاضِي فِي مَوَاضِعَ مُحَدَّدَةٍ، كَمِرْآةٍ تَعْكِسُ تَجَدُّدَ الْأَحْدَاثِ.",
+    "image_prompt": "An old Arabic manuscript page with ink and reed pen",
+    "search_query": "Arabic manuscript page",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "في بيت عائشة رضي الله عنها، كانت حزمة الحطب وجرار الماء تحيط بوعاء الطهي المصنوع من الحجر الأسود.",
-    "tts": "فِي بَيْتِ عَائِشَةَ رَضِيَ اللَّهُ عَنْهَا، كَانَتْ حُزْمَةُ الْحَطَبِ، وَجِرَارُ الْمَاءِ تُحِيطُ بِوِعَاءِ الطَّهْيِ الْمَصْنُوعِ مِنَ الْحَجَرِ الْأَسْوَدِ.",
-    "image_prompt": "A heavy black stone cooking pot resting on cold ashes inside a small room",
-    "search_query": "stone cooking pot",
+    "narration": "تلك الكلمة الاستثنائية في سورة الكهف التي استخدمت صيغة تدل على الاستمرارية الطويلة بلا انقطاع كظل ممدود.",
+    "tts": "تِلْكَ الْكَلِمَةُ الِاسْتِثْنَائِيَّةُ فِي سُورَةِ الْكَهْفِ، الَّتِي اسْتَخْدَمَتْ صِيغَةً تَدُلُّ عَلَى الِاسْتِمْرَارِيَّةِ الطَّوِيلَةِ بِلَا انْقِطَاعٍ، كَظِلٍّ مَمْدُودٍ.",
+    "image_prompt": "A dark rocky cave entrance with a single beam of light",
+    "search_query": "Cave entrance sunlight",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "كان الخبز المتواضع يصنع من شعير مطحون بخشونة واضحة، ويترك فوق لوح خشبي بسيط تظهر عليه آثار الطحين المتطاير هنا وهناك.",
-    "tts": "كان الخبز المتواضع يصنع من شعير مطحون بخشونة واضحة، ويترك فوق لوح خشبي بسيط تظهر عليه آثار الطحين المتطاير هنا وهناك.",
-    "image_prompt": "A rough wooden board covered with scattered white barley flour dust",
-    "search_query": "wooden flour board",
+    "narration": "ذلك الاسم الملموس الذي ورد في قصة أصحاب الكهف ورافقه تصريف دقيق كأثر يخطه الزمن على الصخر.",
+    "tts": "ذَلِكَ الِاسْمُ الْمَلْمُوسُ الَّذِي وَرَدَ فِي قِصَّةِ أَصْحَابِ الْكَهْفِ، وَرَافَقَهُ تَصْرِيفٌ دَقِيقٌ، كَأَثَرٍ يَخُطُّهُ الزَّمَنُ عَلَى الصَّخْرِ.",
+    "image_prompt": "A rugged stone cave interior with dry ground and dust",
+    "search_query": "Stone cave interior",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "لم تكن ترفع يوماً على مائدته خوان مدورة ومزخرفة، بل كان يوضع الطعام المتواضع فوق قطعة من الجلد المدبغ البسيط والقديم.",
-    "tts": "لم تكن ترفع يوماً على مائدته خوان مدورة ومزخرفة، بل كان يوضع الطعام المتواضع فوق قطعة من الجلد المدبغ البسيط والقديم.",
-    "image_prompt": "A round brown leather dining mat spread on a dried mud floor",
-    "search_query": "leather dining mat",
+    "narration": "كيف أظهرت آيات سورة يوسف دقة متناهية في استخدام صيغة الجمع والمفرد كلوحة تتناسق فيها الأجزاء والكل.",
+    "tts": "كَيْفَ أَظْهَرَتْ آيَاتُ سُورَةِ يُوسُفَ، دِقَّةً مُتَنَاهِيَةً فِي اسْتِخْدَامِ صِيغَةِ الْجَمْعِ وَالْمُفْرَدِ، كَلَوْحَةٍ تَتَنَاسَقُ فِيهَا الْأَجْزَاءُ وَالْكُلُّ.",
+    "image_prompt": "An old clay water jar resting on a mud brick wall",
+    "search_query": "Clay water jar",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "الحقيقة الثانية، الأسودان التمر والماء، كما ورد في صحيح مسلم من حديث عائشة رضي الله عنها في صفة طعامهم.",
-    "tts": "الْحَقِيقَةُ الثَّانِيَةُ، الْأَسْوَدَانِ التَّمْرُ وَالْمَاءُ، كَمَا وَرَدَ فِي صَحِيحِ مُسْلِمٍ مِنْ حَدِيثِ عَائِشَةَ رَضِيَ اللَّهُ عَنْهَا فِي صِفَةِ طَعَامِهِمْ.",
-    "image_prompt": "A deep wooden bowl filled with dried dark brown dates and a clay water jug",
-    "search_query": "wooden bowl dates",
-    "image": true,
+    "narration": "تلك الأداة اللغوية التي استخدمها القرآن لتعبر عن تقارب الزمان والمكان بدقة كخيط يربط بين نسيجين.",
+    "tts": "تِلْكَ الْأَدَاةُ اللُّغَوِيَّةُ الَّتِي اسْتَخْدَمَهَا الْقُرْآنُ، لِتُعَبِّرَ عَنْ تَقَارُبِ الزَّمَانِ وَالْمَكَانِ بِدِقَّةٍ، كَخَيْطٍ يَرْبِطُ بَيْنَ نَسِيجَيْنِ.",
+    "image_prompt": "A dark wooden writing desk with an inkwell and paper",
+    "search_query": "Wنooden writing desk",
+    "image": false,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "كان التمر المبارك يجلب خصيصاً من نخل المدينة المنورة، ويوضع بعناية في سلال مصنوعة يدوياً من سعف النجم المجفف والمنسوج بدقة بالغة.",
-    "tts": "كان التمر المبارك يجلب خصيصاً من نخل المدينة المنورة، ويوضع بعناية في سلال مصنوعة يدوياً من سعف النجم المجفف والمنسوج بدقة بالغة.",
-    "image_prompt": "A woven palm leaf basket containing sticky brown dates on a stone ledge",
-    "search_query": "palm leaf basket",
+    "narration": "أين نجد الفعل الماضي وقد صيغ بصورة تفيد الاستقبال وكأن الحدث يقع الآن أمام عين الناظر.",
+    "tts": "أَيْنَ نَجِدُ الْفِعْلَ الْمَاضِيَ وَقَدْ صِيغَ بِصُورَةٍ تُفِيدُ الِاسْتِقْبَالَ، وَكَأَنَّ الْحَدَثَ يَقَعُ الْآنَ أَمَامَ عَيْنِ النَّاظِرِ.",
+    "image_prompt": "A vast desert landscape with golden sand dunes under the sun",
+    "search_query": "Desert sand dunes",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "وإلى جانب حبات التمر الرطبة، كانت إناء الفخار المصنوع بعناية والمملوء بماء البئر العذب البارد حاضرة دائماً لتروي ظمأ أهل البيت الشريف.",
-    "tts": "وإلى جانب حبات التمر الرطبة، كانت إناء الفخار المصنوع بعناية والمملوء بماء البئر العذب البارد حاضرة دائماً لتروي ظمأ أهل البيت الشريف.",
-    "image_prompt": "A porous red clay water pitcher sweating cool drops on a wooden stool",
-    "search_query": "clay water pitcher",
+    "narration": "ذلك الطائر المذكور في سورة النمل والذي جاء فعله بصيغة دقيقة الحركة كخفق أجنحة في أفق بعيد.",
+    "tts": "ذَلِكَ الطَّائِرُ الْمَذْكُورُ فِي سُورَةِ النَّمْلِ، وَالَّذِي جَاءَ فِعْلُهُ بِصِيغَةِ دِقَّةِ الْحَرَكَةِ، كَخَفْقِ أَجْنِحَةٍ فِي أُفُقٍ بَعِيدٍ.",
+    "image_prompt": "An old stone garden wall covered with green climbing ivy",
+    "search_query": "Stone garden wall",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "الحقيقة الثالثة التي نتحدث عنها هي اللبن والثريد، وقد أخرج الإمام البخاري والإمام مسلم قصة قصعة اللبن الشهيرة في كتبهم المعتمدة.",
-    "tts": "الحقيقة الثالثة التي نتحدث عنها هي اللبن والثريد، وقد أخرج الإمام البخاري والإمام مسلم قصة قصعة اللبن الشهيرة في كتبهم المعتمدة.",
-    "image_prompt": "A wide wooden bowl filled with white fresh milk on a woven rug",
-    "search_query": "large wooden bowl",
+    "narration": "كيف عكست صيغة المصدر في سورة النور حركة النور الكوني داخل الزجاجة كشعاع يتدفق في مشكاة صافية.",
+    "tts": "كَيْفَ عَكَسَتْ صِيغَةُ الْمَصْدَرِ فِي سُورَةِ النُّورِ، حَرَكَةَ النُّورِ الْكَوْنِيِّ دَاخِلَ الزُّجَاجَةِ، كَشُعَاعٍ يَتَدَفَّقُ فِي مِشْكَاةٍ صَافِيَةٍ.",
+    "image_prompt": "A clear glass oil lamp hanging on a brass chain",
+    "search_query": "Glass oil lamp",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "كان طبق الثريد الشهي يصنع بعناية عبر تقطيع خبز الشعير الخشن فوق إناء عميق وسقيه تماماً بمرق اللحم الساخن لتليينه.",
-    "tts": "كان طبق الثريد الشهي يصنع بعناية عبر تقطيع خبز الشعير الخشن فوق إناء عميق وسقيه تماماً بمرق اللحم الساخن لتليينه.",
-    "image_prompt": "A deep clay bowl with broken barley bread soaked in yellow meat broth",
-    "search_query": "clay bowl broth",
+    "narration": "تلك الشجرة المباركة التي ورد ذكرها بصيغة اسم الفاعل لتفيد الثبات كجذر راسخ في أعماق الأرض.",
+    "tts": "تِلْكَ الشَّجَرَةُ الْمُبَارَكَةُ الَّتِي وَرَدَ ذِكْرُهَا بِصِيغَةِ اسْمِ الْفَاعِلِ، لِتُفِيدَ الثَّبَاتَ، كَجِذْرٍ رَاسِخٍ فِي أَعْمَاقِ الْأَرْضِ.",
+    "image_prompt": "A green olive tree branch with small silver leaves",
+    "search_query": "Olive tree branch",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true,
+    "fallback_image": "crop"
    },
    {
-    "narration": "استخدمت قديماً ملاعق مصنوعة من خشب الطلح المباركة لغرف اللبن الصافي والبارد من ذلك الإناء الكبير المصنوع بعناية فائقة ومهارة تامة.",
-    "tts": "استخدمت قديماً ملاعق مصنوعة من خشب الطلح المباركة لغرف اللبن الصافي والبارد من ذلك الإناء الكبير المصنوع بعناية فائقة ومهارة تامة.",
-    "image_prompt": "A carved wooden serving spoon resting beside a large white ceramic milk bowl",
-    "search_query": "wooden serving spoon",
+    "narration": "ذلك الجبل الذي تم وصفه بصيغة تدل على الحركة والاهتزاز رغم سكونه الظاهر كطيف يضطرب في السراب.",
+    "tts": "ذَلِكَ الْجَبَلُ الَّذِي تَمَّ وَصْفُهُ بِصِيغَةٍ تَدُلُّ عَلَى الْحَرَكَةِ وَالِاهْتِزَازِ، رَغْمَ سُكُونِهِ الظَّاهِرِ، كَطَيْفٍ يَضْطَرِبُ فِي السرَابِ.",
+    "image_prompt": "A massive rocky mountain peak towering against a clear blue sky",
+    "search_query": "Rocky mountain peak",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "الحقيقة الرابعة تتعلق بالخل والزيت، وقد ثبت بوضوح في صحيح مسلم أنه قال في وصفهما بعبارة واضحة نعم الأدام الخل.",
-    "tts": "الحقيقة الرابعة تتعلق بالخل والزيت، وقد ثبت بوضوح في صحيح مسلم أنه قال في وصفهما بعبارة واضحة نعم الأدام الخل.",
-    "image_prompt": "A small green glass bottle of olive oil and a clay cruet of dark vinegar",
-    "search_query": "glass oil bottle",
+    "narration": "كيف استعمل القرآن صيغة التضعيف للدلالة على الكثرة والمبالغة في سورة البقرة كأمواج تتتابع بلا انقطاع.",
+    "tts": "كَيْفَ اسْتَعْمَلَ الْقُرْآنُ صِيغَةَ التَّضْعِيفِ، لِلدَّلَالَةِ عَلَى الْكَثْرَةِ وَالْمُبَالَغَةِ فِي سُورَةِ الْبَقَرَةِ، كَأَمْوَاجٍ تَتَتَابَعُ بِلَا انْقِطَاعٍ.",
+    "image_prompt": "A burlap sack filled with golden wheat grains on the floor",
+    "search_query": "Wheat grain sack",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "كان الخل يحفظ في جرار صغيرة مغلقة بقطعة قماش مربوطة بخيط كتان متين داخل غرفة المخزن.",
-    "tts": "كَانَ الْخَلُّ يُحْفَظُ فِي جِرَارٍ صَغِيرَةٍ مُغْلَقَةٍ بِقِطْعَةِ قُمَاشٍ مَرْبُوطَةٍ بِخَيْطِ كَتَانٍ مَتِينٍ دَاخِلَ غُرْفَةِ الْمَخْزَنِ.",
-    "image_prompt": "A sealed small clay jar tied with linen string on a high stone shelf",
-    "search_query": "small clay jar",
+    "narration": "تلك البئر الشهيرة التي ارتبطت بصيغة فعل تدل على المباغتة والسرعة كوميض يبرق في ليل داج.",
+    "tts": "تِلْكَ الْبِئْرُ الشَّهِيرَةُ الَّتِي ارْتَبَطَتْ بِصِيغَةِ فِعْلٍ تَدُلُّ عَلَى الْمُبَاغَتَةِ وَالسُّرْعَةِ، كَوْمِيضٍ يَبْرُقُ فِي لَيْلٍ دَاجٍ.",
+    "image_prompt": "A deep stone well with a wooden pulley and rope",
+    "search_query": "Deep stone well",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "أما زيت الزيتون المبارك فكان يستورد من الأماكن القريبة، ويغمض به خبز الشعير الجاف بيسر وسهولة تامة لتسهيل تناوله.",
-    "tts": "أما زيت الزيتون المبارك فكان يستورد من الأماكن القريبة، ويغمض به خبز الشعير الجاف بيسر وسهولة تامة لتسهيل تناوله.",
-    "image_prompt": "A small stone olive oil jug casting a sharp shadow on a sandy floor",
-    "search_query": "olive oil jug",
+    "narration": "أين وردت كلمة سفينة بصيغتين مختلفتين لتعبرا عن حجم الحمولة والنجاة معاً كمركب يعانق لجب البحار.",
+    "tts": "أَيْنَ وَرَدَتْ كَلِمَةُ سَفِينَةٍ بِصِيغَتَيْنِ مُخْتَلِفَتَيْنِ، لِتُعَبِّرَا عَنْ حَجْمِ الْحَمُولَةِ وَالنَّجَاةِ مَعاً، كَمَرْكَبٍ يُعَانِقُ لُجَجَ الْبِحَارِ.",
+    "image_prompt": "An old wooden boat hull resting on a sandy shore",
+    "search_query": "Wooden boat hull",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "الحقيقة الخامسة، الدباء اليقطين، وقد أخرج مسلم عن أنس بن مالك رضي الله عنه أنه رأى النبي صلى الله عليه وسلم يتتبع الدباء.",
-    "tts": "الْحَقِيقَةُ الْخَامِسَةُ، الدُّبَّاءُ الْيَقْطِينُ، وَقَدْ أَخْرَجَ مُسْلِمٌ عَنْ أَنَسِ بْنِ مَالِكٍ رَضِيَ اللَّهُ عَنْهُ أَنَّهُ رَأَى النَّبِيَّ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ يَتَتَبَّعُ الدُّبَّاءَ.",
-    "image_prompt": "A small orange pumpkin resting on a straw mat in a sunlit corner",
-    "search_query": "orange pumpkin squash",
+    "narration": "تلك الصيغة الصرفية التي ميزت وصف الرياح البشارة عن الرياح المدمرة كنسيم يحمل الغيث أو عصف يقلع الأشجار.",
+    "tts": "تِلْكَ الصِّيغَةُ الصَّرْفِيَّةُ الَّتِي مَيَّزَتْ وَصْفَ الرِّيَاحِ الْبَشَارَةِ عَنِ الرِّيَاحِ الْمُدَمِّرَةِ، كَنَسِيمٍ يَحْمِلُ الْغَيْثَ أَوْ عَصْفٍ يَقْلَعُ الْأَشْجَارَ.",
+    "image_prompt": "A rough brown palm tree trunk with dry fallen fronds",
+    "search_query": "Palm tree trunk",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "كانت قرع الدباء تقطع بمدية حديدية صغيرة وتلقى في مرق اللحم لتغلي على النار المشتعلة بالحطب.",
-    "tts": "كَانَتْ قِرَعُ الدُّبَّاءِ تُقَطَّعُ بِمُدْيَةٍ حَدِيدِيَّةٍ صَغِيرَةٍ، وَتُلْقَى فِي مَرَقِ اللَّحْمِ لِتَغْلِيَ عَلَى النَّارِ الْمُشْتَعِلَةِ بِالْحَطَبِ.",
-    "image_prompt": "A short iron cooking knife beside sliced yellow pumpkin pieces on a wooden block",
-    "search_query": "iron cooking knife",
+    "narration": "كيف جاءت ألفاظ العذاب والرحمة بميزان صرفي دقيق ومتقارب ككفتي ميزان تستويان في العدل.",
+    "tts": "كَيْفَ جَاءَتْ أَلْفَاظُ الْعَذَابِ وَالرَّحْمَةِ، بِمِيزَانٍ صَرْفِيٍّ دَقِيقٍ وَمُتَقَارِبٍ، كَكَفَّتَيْ مِيزَانٍ تَسْتَوِيَانِ فِي الْعَدْلِ.",
+    "image_prompt": "A brass metal weighing scale with two balanced hanging pans",
+    "search_query": "Metal weighing scale",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "كان يحب تلك الثمرة، ويأكل منها ما تدلى حول حافة القصعة الخشبية الكبيرة المخصصة للضيف.",
-    "tts": "كَانَ يُحِبُّ تِلْكَ الثَّمْرَةَ، وَيَأْكُلُ مِنْهَا مَا تَدَلَّى حَوْلَ حَافَةِ الْقَصْعَةِ الْخَشَبِيَّةِ الْكَبِيرَةِ الْمُخَصَّصَةِ لِلضَّيْفِ.",
-    "image_prompt": "A wide wooden eating bowl containing cooked squash and broth on a reed mat",
-    "search_query": "wooden eating bowl",
+    "narration": "ذلك الثوب أو اللباس الذي وصف بصيغة مخصصة لبيان الستر الحقيقي كحجاب يحيط بالجسد في صيانة تامة.",
+    "tts": "ذَلِكَ الثَّوْبُ أَوِ اللِّبَاسُ الَّذِي وُصِفَ بِصِيغَةٍ مُخَصَّصَةٍ لِبَيَانِ السِّتْرِ الْحَقِيقِيِّ، كَحِجَابٍ يُحِيطُ بِالْجَسَدِ فِي صِيَانَةٍ تَامَّةٍ.",
+    "image_prompt": "A folded piece of white cotton fabric on a wooden table",
+    "search_query": "White cotton fabric",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "هذه الأصناف البسيطة ملأت حجرات أمهات المؤمنين في المسجد النبوي الشريف طوال سنوات الدعوة المباركة.",
-    "tts": "هَذِهِ الْأَصْنَافُ الْبَسِيطَةُ مَلَأَتْ حُجُرَاتِ أُمَّهَاتِ الْمُؤْمِنِينَ فِي الْمَسْجِدِ النَّبَوِيِّ الشَّرِيفِ طِوَالَ سَنَوَاتِ الدَّعْوَةِ الْمُبَارَكَةِ.",
-    "image_prompt": "A textured sun-dried mud brick wall with a small square ventilation window",
-    "search_query": "mud brick wall",
+    "narration": "أين ظهرت صيغة اسم المفعول لتدل على الحتمية والتحقق بلا ريب كقدر لا مفر منه.",
+    "tts": "أَيْنَ ظَهَرَتْ صِيغَةُ اسْمِ الْمَفْعُولِ لِتَدُلُّ عَلَى الْحَتْمِيَّةِ وَالتَّحَقُّقِ بِلَا رَيْبٍ، كَقَدَرٍ لَا مَفَرَّ مِنْهُ.",
+    "image_prompt": "A heavy iron city gate closed tightly with a large padlock",
+    "search_query": "Iron city gate",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "انتهت تلك الحياة الزاهدة المباركة بترك الدنيا الفانية، ولم يترك درهماً واحداً ولا ديناراً معدوداً ولا شاةً واحدة ولا بعيراً لأحد مطلقاً.",
-    "tts": "انتهت تلك الحياة الزاهدة المباركة بترك الدنيا الفانية، ولم يترك درهماً واحداً ولا ديناراً معدوداً ولا شاةً واحدة ولا بعيراً لأحد مطلقاً.",
-    "image_prompt": "An empty clay floor bathed in warm afternoon sunlight through a doorway",
-    "search_query": "empty clay floor",
+    "narration": "كيف أثبت أن هذه البنية الصرفية معجزة بشرية التعذر كبناء شامخ يعجز الإنس عن مضاهاة أركانه.",
+    "tts": "كَيْفَ أَثْبَتَ أَنَّ هَذِهِ الْبِنْيَةَ الصَّرْفِيَّةَ مُعْجِزَةٌ بَشَرِيَّةُ التَّعَذُّرِ، كَبِنَاءٍ شَامِخٍ يَعْجِزُ الْإِنْسُ عَنْ مُضَاهَاةِ أَرْكَانِهِ.",
+    "image_prompt": "A thick leather bound book resting on a wooden reading stand",
+    "search_query": "Leather bound book",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "فهل تظن بعد هذا كله أن هذه البساطة المعيشية العميقة كانت اختياراً حراً أم كانت فقراً مفروضاً لحكمة إلهية بالغة ومقدرة؟",
-    "tts": "فهل تظن بعد هذا كله أن هذه البساطة المعيشية العميقة كانت اختياراً حراً أم كانت فقراً مفروضاً لحكمة إلهية بالغة ومقدرة؟",
-    "image_prompt": "A quiet sunlit stone path between two old mud brick walls in a village",
-    "search_query": "sunlit stone path",
+    "narration": "تلك النتيجة البلاغية التي تظهر عند تدبر هذه القواعد الصرفية الفريدة كشمس تشرق فتنكلي غياهب الحيرة.",
+    "tts": "تِلْكَ النَّتِيجَةُ الْبَلَاغِيَّةُ الَّتِي تَظْهَرُ عِنْدَ تَدَبُّرِ هَذِهِ الْقَوَاعِدِ الصَّرْفِيَّةِ الْفَرِيدَةِ، كَشَمْسٍ تُشْرِقُ فَتَنْجَلِي غَيَاهِبُ الْحَيْرَةِ.",
+    "image_prompt": "A vintage brass reading lamp casting a warm glow on parchment",
+    "search_query": "Brass reading lamp",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    },
    {
-    "narration": "لو عجبك المحتوى، لا تنسى الاشتراك وتفعيل زر الجرس.",
-    "tts": "لَوْ عَجَبَكَ الْمُحْتوَى، لَا تَنْسَ الِاشْتِرَاكَ وَتَفْعِيلَ زِرِّ الْجَرَسِ.",
-    "image_prompt": "A clean notification bell icon rendered in gold on a dark textured background",
-    "search_query": "bell icon symbol",
+    "narration": "هل تبهرك دقة لغة القرآن الكريم في اختيار ألفاظه بدقة متناهية؟ لو أعجبك المحتوى، لا تنس الاشتراك وتفعيل زر الجرس.",
+    "tts": "هَلْ تُبْهِرُكَ دِقَّةُ لُغَةِ الْقُرْآنِ الْكَرِيمِ فِي اخْتِيَارِ أَلْفَاظِهِ بِدِقَّةٍ مُتَنَاهِيَةٍ، لَوْ أَعْجَبَكَ الْمُحْتوَى، لَا تَنْسَ الِاشْتِرَاكَ وَتَفْعِيلَ زِرِّ الْجَرَسِ.",
+    "image_prompt": "An open Quran page with clear Arabic calligraphy and decorative borders",
+    "search_query": "Open Quran page",
     "image": true,
     "audio": true,
-    "clip": false
+    "clip": true
    }
   ],
-  "final": false,
-  "uploaded": false,
+  "final": true,
+  "uploaded": true,
   "target_secs": 210.0,
   "requested_secs": 210.0,
-  "fact_check_shrink": 0.0151,
+  "fact_check_shrink": 0.0057,
   "fact_check_skipped": false,
   "required_uploads": {
    "yt": false,
@@ -265,27 +267,62 @@
   "thumb_done": false,
   "quote_done": false,
   "attempts": 1,
-  "started_at": 1798080202.8581126,
+  "started_at": 1798081045.1373847,
   "notified_start": true,
   "used_stock": [
-   "245568"
+   "42420",
+   "234934",
+   "204199",
+   "284566",
+   "238727"
   ],
-  "phase_errors": {},
-  "model_residual": 2.1,
-  "measured_wpm": 103.0,
-  "last_result": "FAILED"
+  "phase_errors": {
+   "image": "scene 6: RuntimeError: فشل توليد الصور",
+   "clip": "scene 6: FileNotFoundError: no media for scene 6"
+  },
+  "model_residual": 6.6,
+  "measured_wpm": 97.0,
+  "intro_d": 2.0,
+  "scene_starts": [
+   1.5,
+   12.28,
+   22.7,
+   33.239999999999995,
+   43.22,
+   54.36,
+   64.372,
+   73.432,
+   83.412,
+   93.83200000000001,
+   103.492,
+   114.072,
+   124.492,
+   133.43200000000002,
+   144.45200000000003,
+   154.55200000000002,
+   164.49200000000002,
+   174.872,
+   182.972,
+   192.832,
+   203.052
+  ],
+  "clips": [],
+  "clips_done": true,
+  "uncertain_since": {},
+  "hist_id": 1798081460591,
+  "last_result": "SUCCESS"
  },
  "run": {
-  "id": "51493190521",
-  "started": "2026-12-24T02:40:38",
+  "id": "51494952510",
+  "started": "2026-12-24T02:53:30",
   "finished": true,
-  "ended": "2026-12-24T02:44:16"
+  "ended": "2026-12-24T03:04:22"
  },
- "last_fmt": "قائمة: 5 حقائق مذهلة عن الموضوع، كل حقيقة في مشهد أو أكثر",
+ "last_fmt": "أسئلة وأجوبة: يطرح سؤالا في كل مشهد ثم يجيب عنه",
  "recent_areas": [
-  "السيرة النبوية"
+  "إعجاز القرآن واللغة العربية"
  ],
  "attempted_topics": [
-  "طعام النبي في الصحيحين (Prophet Food in Al-Sahihayn)"
+  "الصيغ الصرفية المعجزة في القرآن (Miraculous Morphological Forms in the Quran)"
  ]
 }
