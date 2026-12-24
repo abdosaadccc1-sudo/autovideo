@@ -1,3 +1,316 @@
 {
- "job": null
+ "job": {
+  "topic": "خاتم الإمام محمد الباقر (Imam Muhammad al-Baqir Ring)",
+  "topic_en": "Imam Muhammad al-Baqir Ring",
+  "title": "لغز النقش الملكي على خاتم الإمام محمد الباقر",
+  "thumb_text": "خاتم الإمام الباقر",
+  "sources": [
+   {
+    "title": "محمد الباقر",
+    "url": "https://ar.wikipedia.org/wiki/%D9%85%D8%AD%D9%85%D8%AF_%D8%A7%D9%84%D8%A8%D8%A7%D9%82%D8%B1"
+   },
+   {
+    "title": "محمد باقر قاليباف",
+    "url": "https://ar.wikipedia.org/wiki/%D9%85%D8%AD%D9%85%D8%AF_%D8%A8%D8%A7%D9%82%D8%B1_%D9%82%D8%A7%D9%84%D9%8A%D8%A8%D8%A7%D9%81"
+   },
+   {
+    "title": "Ali al-Rida",
+    "url": "https://en.wikipedia.org/wiki/Ali_al-Rida"
+   }
+  ],
+  "style": "documentary photograph, cinematic natural light, muted warm palette, consistent color grade, 35mm lens",
+  "description": "خاتم الإمام محمد الباقر يحمل لغزًا تاريخيًا فريدًا يرويه التاريخ الإسلامي. استكشف قصة النقش الغامض المكتوب على فص الخاتم الفضي في زمن التابعين. ما هي الرسالة الحقيقية المخبأة خلف تلك الكلمات القديمة؟",
+  "tags": [
+   "خاتم الإمام محمد الباقر",
+   "قصص التابعين",
+   "التاريخ الإسلامي",
+   "الآثار الإسلامية",
+   "قصص الصالحين"
+  ],
+  "hashtags": [
+   "#قصص_التابعين",
+   "#التاريخ_الإسلامي",
+   "#قصص_الصالحين",
+   "#محمد_الباقر",
+   "#آثار_إسلامية"
+  ],
+  "chapters": [
+   "المقدمة",
+   "البداية",
+   "الأدلة",
+   "التفاصيل",
+   "المكان",
+   "المشهد السادس",
+   "المشهد السابع",
+   "المشهد الثامن",
+   "المشهد التاسع",
+   "المشهد العاشر",
+   "المشهد الحادي عشر",
+   "المشهد الثاني عشر",
+   "المشهد الثالث عشر",
+   "المشهد الرابع عشر",
+   "المشهد الخامس عشر",
+   "المشهد السادس عشر",
+   "المشهد السابع عشر",
+   "المشهد الثامن عشر",
+   "المشهد التاسع عشر",
+   "المشهد العشرون",
+   "الخاتمة"
+  ],
+  "scenes": [
+   {
+    "narration": "هل تخيلت يومًا في ساعات الليل الطويلة سر النقش الدقيق المتقن على فص خاتم الإمام محمد الباقر في المدينة المنورة؟",
+    "tts": "هل تخيلت يومًا في ساعات الليل الطويلة سر النقش الدقيق المتقن على فص خاتم الإمام محمد الباقر في المدينة المنورة؟",
+    "image_prompt": "An ancient silver ring resting on a wooden table in Medina",
+    "search_query": "Medina silver ring artifact",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "في أزقة المدينة المنورة الضيقة والطويلة، ظهر خاتم فضي فريد ومميز يخص عالمًا جليلًا من التابعين.",
+    "tts": "فِي أَزِقَّةِ الْمَدِينَةِ الْمُنَوَّرَةِ الضَّيِّقَةِ وَالطَّوِيلَةِ، ظَهَرَ خَاتَمٌ فِضِّيٌّ فَرِيدٌ وَمُمَيَّزٌ يَخُصُّ عَالِمًا جَلِيلًا مِنَ التَّابِعِينَ.",
+    "image_prompt": "Narrow stone street in ancient Medina with mudbrick houses",
+    "search_query": "Medina narrow stone street",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "صُنِع الخاتم من معدن الفضة الخالصة النقية، وحُفِرَت عليه عبارة قصيرة بليغة بلغة عربية فصحى واضحة.",
+    "tts": "صُنِعَ الْخَاتَمُ مِنْ مَعْدِنِ الْفِضَّةِ الخَالِصَةِ النَّقِيَّةِ، وَحُفِرَتْ عَلَيْهِ عِبَارَةٌ قَصِيرَةٌ بَلِيغَةٌ بِلُغَةٍ عَرَبِيَّةٍ فُصْحَى وَاضِحَةٍ.",
+    "image_prompt": "Raw silver metal block resting on a workbench with carving tools",
+    "search_query": "silver metal block tools",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "نُقِش على فص الخاتم جملة العزة لله وحدها، بخط عربي قديم يظهر بوضوح على حجر عقيق أحمر.",
+    "tts": "نُقِشَ عَلَى فَصِّ الْخَاتَمِ جُمْلَةُ الْعِزَّةُ لِلَّهِ وَحْدَهَا، بِخَطٍّ عَرَبِيٍّ قَدِيمٍ يَظْهَرُ بِوُضُوحٍ عَلَى حَجَرِ عَقِيقٍ أَحْمَرَ.",
+    "image_prompt": "A polished red agate gemstone with ancient Arabic calligraphy engraving",
+    "search_query": "red agate gemstone",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "وُضِع الخاتم بعناية داخل صندوق خشب صغير مغلق بإحكام بالغ، وحُفِظ بأمان في بيت بسيط من الطين.",
+    "tts": "وُضِعَ الْخَاتَمُ بِعِنَايَةٍ دَاخِلَ صُندُوقِ خَشَبٍ صَغِيرٍ مُغْلَقٍ بِإِحْكَامٍ بَالِغٍ، وَحُفِظَ بِأَمَانٍ فِي بَيْتٍ بَسِيطٍ مِنَ الطِّينِ.",
+    "image_prompt": "A small wooden box resting inside a modest mudbrick house",
+    "search_query": "small wooden box",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "انتقل الخاتم بحذر شديد بين أيدي الرجال الحائرين والتجار الباحثين في سوق الحجارة الكريمة وسط المدينة القديمة العريقة.",
+    "tts": "انتقل الخاتم بحذر شديد بين أيدي الرجال الحائرين والتجار الباحثين في سوق الحجارة الكريمة وسط المدينة القديمة العريقة.",
+    "image_prompt": "A stone market stall displaying raw gemstones in ancient Medina",
+    "search_query": "ancient gemstone market",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "أضاء سراج زيت صغير خافت عتبة باب الدار العتيقة حين عُرِض الخاتم للناس في الليل المعتم الطويل.",
+    "tts": "أضاء سراج زيت صغير خافت عتبة باب الدار العتيقة حين عُرِض الخاتم للناس في الليل المعتم الطويل.",
+    "image_prompt": "A small oil lamp casting light on a wooden doorway at night",
+    "search_query": "small oil lamp",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "نُقِشَت الحروف بعناية فائقة باستخدام مبرد حديدي دقيق وصغير على حافة الفص الفضي البراق.",
+    "tts": "نُقِشَتِ الْحُرُوفُ بِعِنَايَةٍ فَائِقَةٍ بِاسْتِخْدَامِ مِبْرَدٍ حَدِيدِيٍّ دَقِيقٍ وَصَغِيرٍ عَلَى حَافَةِ الْفَصِّ الْفِضِّيِّ الْبَرَّاقِ.",
+    "image_prompt": "An iron metal file resting beside a silver ring in a workshop",
+    "search_query": "iron metal file",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "حُفِظ الخاتم الثمين في كيس قماش قطني أبيض ناعم مربوط بخيط صوفي سميك ومتين داخل الرف.",
+    "tts": "حُفِظَ الْخَاتَمُ الثَّمِينُ فِي كِيسِ قُمَاشٍ قُطْنِيٍّ أَبْيَضَ نَاعِمٍ مَرْبُوطٍ بِخَيْطٍ صُوفِيٍّ سَمِيكٍ وَمَتِينٍ دَاخِلَ الرَّفِّ.",
+    "image_prompt": "A white cotton cloth pouch tied with a thick woolen thread on a wooden shelf",
+    "search_query": "white cotton cloth pouch",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "سقط ضوء الشمس الصباحي الدافئ المنير على جدار المسجد النبوي الشريف ليلامس بريق الفضة اللامع والساطع والجميل.",
+    "tts": "سقط ضوء الشمس الصباحي الدافئ المنير على جدار المسجد النبوي الشريف ليلامس بريق الفضة اللامع والساطع والجميل.",
+    "image_prompt": "Sunlight hitting the stone wall of Al-Masjid an-Nabawi in Medina",
+    "search_query": "Al-Masjid an-Nabawi stone wall",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "كُتِبَت شروح الحكماء والعلماء الأجلاء عن هذا الخاتم الأثري في دفاتر ورق بردي صفراء اللون القديمة والمتهالكة.",
+    "tts": "كُتِبَت شروح الحكماء والعلماء الأجلاء عن هذا الخاتم الأثري في دفاتر ورق بردي صفراء اللون القديمة والمتهالكة.",
+    "image_prompt": "Yellow papyrus paper scrolls resting on a low wooden desk",
+    "search_query": "yellow papyrus paper",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "وُضِع الصندوق الخشبي القديم فوق منضدة خشبية صلبة مصنوعة من جذع النخل في زاوية الغرفة الهادئة.",
+    "tts": "وُضِعَ الصُّنْدُوقُ الْخَشَبِيُّ الْقَدِيمُ فَوْقَ مِنْضَدَةٍ خَشَبِيَّةٍ صُلْبَةٍ مَصْنُوعَةٍ مِنْ جِذْعِ النَّخْلِ فِي زَاوِيَةِ الْغُرْفَةِ الْهَادِئَةِ.",
+    "image_prompt": "A palm wood table standing in the corner of a quiet room",
+    "search_query": "palm wood table",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "حمل أحد الطلاب المجتهدين محبرة رصاصية سوداء وقلم ريشة دقيق لتسجيل قصة الخاتم العجيبة.",
+    "tts": "حَمَلَ أَحَدُ الطُّلَابِ الْمُجْتَهِدِينَ مِحْبَرَةً رَصَاصِيَّةً سَوْدَاءَ وَقَلَمَ رِيشَةٍ دَقِيقًا لِتَسْجِيلِ قِصَّةِ الْخَاتَمِ الْعَجِيبَةِ.",
+    "image_prompt": "A lead inkwell and a feather quill resting on a parchment",
+    "search_query": "lead inkwell quill",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "أُحِيط الخاتم الثمين بسور حجري قصير ومنخفض داخل دار العلم الواسعة والرحبة والفريدة في المدينة المنورة.",
+    "tts": "أُحِيط الخاتم الثمين بسور حجري قصير ومنخفض داخل دار العلم الواسعة والرحبة والفريدة في المدينة المنورة.",
+    "image_prompt": "A low stone wall surrounding an open courtyard in an ancient house",
+    "search_query": "low stone wall courtyard",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "ظهرت آثار الزمن الجميل والتاريخ العريق على حلقة الخاتم الفضية القديمة بعد مرور قرون طويلة متتالية.",
+    "tts": "ظهرت آثار الزمن الجميل والتاريخ العريق على حلقة الخاتم الفضية القديمة بعد مرور قرون طويلة متتالية.",
+    "image_prompt": "A tarnished silver ring lying on a weathered stone block",
+    "search_query": "tarnished silver ring",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "استُخْدِم النحاس الأصفر اللامع والبراقة لصنع قفل الصندوق المتين الثقيل الذي حَرَس الخاتم طوال تلك السنوات الطويلة.",
+    "tts": "استُخْدِم النحاس الأصفر اللامع والبراقة لصنع قفل الصندوق المتين الثقيل الذي حَرَس الخاتم طوال تلك السنوات الطويلة.",
+    "image_prompt": "A small brass lock attached to a heavy wooden chest",
+    "search_query": "brass box lock",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "عُلِّقَت جرة فخارية كبيرة وعميقة وفارغة قرب باب الدار لملء الماء العذب والبارد للزائرين العطشى المتعبين.",
+    "tts": "عُلِّقَت جرة فخارية كبيرة وعميقة وفارغة قرب باب الدار لملء الماء العذب والبارد للزائرين العطشى المتعبين.",
+    "image_prompt": "A large clay water jar standing beside a wooden house door",
+    "search_query": "large clay water jar",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "فُرِشَت حصيرة من السعف الأخضر الطري والناعم على أرضية الغرفة البسيطة التي استقبلت طلاب العلم والزوار الوافدين.",
+    "tts": "فُرِشَت حصيرة من السعف الأخضر الطري والناعم على أرضية الغرفة البسيطة التي استقبلت طلاب العلم والزوار الوافدين.",
+    "image_prompt": "A woven palm frond mat covering a clean stone floor",
+    "search_query": "palm frond mat",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "كُتِبَت الوصايا النافعة بخط يد واضح ومقروء على لفائف قماشية بيضاء نظيفة معلقة على الجدار.",
+    "tts": "كُتِبَتْ الْوَصَايَا النَّافِعَةُ بِخَطِّ يَدٍ وَاضِحٍ وَمَقْرُوءٍ عَلَى لَفَائِفَ قُمَاشِيَّةٍ بَيْضَاءَ نَظِيفَةٍ مُعَلَّقَةٍ عَلَى الْجِدَارِ.",
+    "image_prompt": "A white cloth scroll hanging on a bare mudbrick wall",
+    "search_query": "white cloth scroll wall",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "بقي هذا الخاتم المبارك شاهدًا صامتًا وخاشعًا على عصر ذهبي مجيد من حكمة التابعين الأجلاء والعلماء.",
+    "tts": "بَقِيَ هَذَا الْخَاتَمُ الْمُبَارَكُ شَاهِدًا صَامِتًا وَخَاشِعًا عَلَى عَصْرٍ ذَهَبِيٍّ مَجِيدٍ مِنْ حِكْمَةِ التَّابِعِينَ الأَجِلَّاءِ وَالْعُلَمَاءِ.",
+    "image_prompt": "An ancient stone archway framing a quiet alley in Medina",
+    "search_query": "ancient stone archway Medina",
+    "image": true,
+    "audio": true,
+    "clip": true
+   },
+   {
+    "narration": "فما هي الرسالة الحقيقية التي تركها الإمام لنا عبر هذا النقش الفضي البديع؟ لو عجبك المحتوى، لا تنسى الاشتراك وتفعيل زر الجرس.",
+    "tts": "فَمَا هِيَ الرِّسَالَةُ الْحَقِيقِيَّةُ الَّتِي تَرَكَهَا الإِمَامُ لَنَا عَبْرَ هَذَا النَّقْشِ الْفِضِّيِّ الْبَدِيعِ؟ لَوْ عَجَبَكَ الْمُحْتَوَى، لَا تَنْسَ الاشْتِرَالَ وَتَفْعِيلَ زِرِّ الْجَرَسِ.",
+    "image_prompt": "A silver ring resting on a stone surface with a soft glowing light",
+    "search_query": "silver ring glowing light",
+    "image": true,
+    "audio": true,
+    "clip": true
+   }
+  ],
+  "final": true,
+  "uploaded": true,
+  "target_secs": 210.0,
+  "requested_secs": 210.0,
+  "fact_check_shrink": 0.0,
+  "fact_check_skipped": false,
+  "required_uploads": {
+   "yt": false,
+   "fb": false,
+   "tt": false,
+   "ig": false
+  },
+  "save_local_required": false,
+  "history_pending": false,
+  "thumb_done": false,
+  "quote_done": false,
+  "attempts": 1,
+  "started_at": 1798072102.5463145,
+  "notified_start": true,
+  "used_stock": [],
+  "phase_errors": {},
+  "measured_wpm": 99.9,
+  "intro_d": 2.0,
+  "scene_starts": [
+   1.5,
+   11.32,
+   21.66,
+   32.04,
+   41.98,
+   52.36,
+   62.86,
+   71.8,
+   80.97999999999999,
+   90.24,
+   100.14,
+   109.92,
+   119.22,
+   128.32,
+   138.22,
+   147.8,
+   157.74,
+   167.88,
+   177.94,
+   187.4,
+   196.82
+  ],
+  "clips": [],
+  "clips_done": true,
+  "uncertain_since": {},
+  "hist_id": 1798072371719,
+  "last_result": "SUCCESS"
+ },
+ "run": {
+  "id": "51472362455",
+  "started": "2026-12-24T00:25:55",
+  "finished": true,
+  "ended": "2026-12-24T00:32:52"
+ },
+ "last_fmt": "تحقيق وثائقي: يطرح لغزا ثم يستعرض الأدلة المتاحة ويتحفظ على غير المؤكد",
+ "recent_areas": [
+  "قصص التابعين والصالحين"
+ ],
+ "attempted_topics": [
+  "خاتم الإمام محمد الباقر (Imam Muhammad al-Baqir Ring)"
+ ]
 }
