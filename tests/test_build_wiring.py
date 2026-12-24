@@ -187,9 +187,28 @@ class BuildWiringTests(unittest.TestCase):
                                            "tt": False, "ig": False})
         self.assertTrue(any("اكتملت المهمة" in str(a) for a in self.notified))
 
-    def test_uploading_to_youtube_and_facebook_finishes_the_job(self):
+    def test_uploading_to_youtube_finishes_the_job_while_facebook_is_disabled(self):
+        # فيسبوك مقفول بالإعداد: بيتشال من المطلوب، مابيتحاولش، والتشغيل يخلص أخضر.
         self.custom(upload_yt=True, upload_facebook=True, save_local=True)
-        result, st = self.run_build(do_upload=True)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            result, st = self.run_build(do_upload=True)
+        self.assertEqual(result, "SUCCESS")
+        self.assertEqual(self.uploaded, ["youtube"])
+        self.assertFalse(st["job"]["required_uploads"]["fb"])
+        self.assertIn(build.facebook_publish.FACEBOOK_SKIP_LINE, out.getvalue())
+        self.assertEqual(st["job"]["video_id"], "yt-1")
+        self.assertNotIn("fb_video_id", st["job"])
+        self.assertTrue(st["job"]["saved_file"].endswith(".saved"))
+
+    def test_uploading_to_youtube_and_facebook_finishes_the_job(self):
+        # لما فيسبوك يرجع يشتغل، المنصتين بيتحاولوا زي الأول.
+        orig = build.facebook_publish.FACEBOOK_DISABLED
+        build.facebook_publish.FACEBOOK_DISABLED = False
+        try:
+            self.custom(upload_yt=True, upload_facebook=True, save_local=True)
+            result, st = self.run_build(do_upload=True)
+        finally:
+            build.facebook_publish.FACEBOOK_DISABLED = orig
         self.assertEqual(result, "SUCCESS")
         self.assertEqual(self.uploaded, ["youtube", "facebook"])
         self.assertEqual(st["job"]["video_id"], "yt-1")
