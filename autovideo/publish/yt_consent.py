@@ -221,6 +221,10 @@ def main(argv=None):
               flush=True)
     else:
         print("\nحط القيمة اللي تحت دي في السرّ YT_REFRESH_TOKEN:\n", flush=True)
+    # التوكن بيتطبع عشان يتحط في السرّ، بس لازم يتقنّع في لوج Actions الأول:
+    # توكن في لوج = توكن اتسرّب، حتى في ريبو خاص.
+    if os.environ.get("GITHUB_ACTIONS"):
+        print("::add-mask::%s" % token, flush=True)
     print(token, flush=True)
     return 0
 
