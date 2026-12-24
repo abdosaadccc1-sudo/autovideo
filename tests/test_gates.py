@@ -85,15 +85,36 @@ class ScriptGateTests(unittest.TestCase):
             self.assertFalse(build.script_gate(job, {}, {}, lambda s: None))
         self.assertFalse(job.get("script_gate_shown"))
 
-    def test_the_gate_fires_once_per_job(self):
+    def test_the_gate_keeps_refusing_until_a_human_approves(self):
         job = self._job(["قال رسول الله ﷺ كذا.", "قال النبي ﷺ كذا.",
                          "قال تعالى ﴿إن الله يحب الصابرين﴾."])
+        buf = io.StringIO()
         with mock.patch.object(build.review, "review_text", lambda j: "ن"), \
                 mock.patch.object(build.review, "write", lambda j: "/tmp/x.md"), \
-                contextlib.redirect_stdout(io.StringIO()):
+                contextlib.redirect_stdout(buf):
             self.assertTrue(build.script_gate(job, {}, {}, lambda s: None))
-            self.assertFalse(build.script_gate(job, {}, {}, lambda s: None),
-                             "التشغيل اللي بعده بيكمّل: هو شافها")
+            self.assertTrue(build.script_gate(job, {}, {}, lambda s: None),
+                            "التشغيل اللي بعده مايمرّش: البوابة بتفضل مقفولة")
+            self.assertTrue(build.script_gate(job, {}, {}, lambda s: None))
+        self.assertIn("every run refuses", buf.getvalue())
+
+    def test_a_recorded_approval_lets_the_job_through(self):
+        job = self._job(["قال رسول الله ﷺ كذا.", "قال النبي ﷺ كذا.",
+                         "قال تعالى ﴿إن الله يحب الصابرين﴾."])
+        job["script_gate_approved"] = {"at": "2026-12-24T13:00:00"}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertFalse(build.script_gate(job, {}, {}, lambda s: None))
+        self.assertIn("approved by hand", buf.getvalue())
+
+    def test_the_approval_is_dropped_once_the_script_passes(self):
+        job = self._job(["مشهد عادي عن الصحراء."])
+        job["script_gate_approved"] = {"at": "2026-12-24T13:00:00"}
+        saved = []
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(build.script_gate(job, {}, {"job": job}, saved.append))
+        self.assertNotIn("script_gate_approved", job)
+        self.assertTrue(saved)
 
     def test_a_cited_hadith_is_not_counted(self):
         job = self._job(["قال رسول الله ﷺ كذا، رواه البخاري."])

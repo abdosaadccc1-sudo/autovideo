@@ -462,7 +462,13 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
 
     job = st["job"]
 
-    # بوابة بشرية: اقتباسات شرعية كتير بلا مصدر في نفس الجملة = وقفة للمراجعة
+    # بوابة بشرية: اقتباسات شرعية كتير بلا مصدر في نفس الجملة = وقفة للمراجعة.
+    # الموافقة بتتسجل في المهمة نفسها (state.json) وبتتكتب بس لما حد يشغّل
+    # بالعلم AV_APPROVE_UNSOURCED=1؛ التشغيل المجدول مابيحطهوش أبدًا.
+    if os.environ.get("AV_APPROVE_UNSOURCED") == "1" and not job.get("script_gate_approved"):
+        job["script_gate_approved"] = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                                       "by": "AV_APPROVE_UNSOURCED"}
+        _save(st)
     if script_gate(job, cfg, st, _save):
         return "SCRIPT"
     # وضع سريع: أول N مشاهد بس. الوضع التلقائي بيحسب عدد المشاهد من الدقايق
@@ -881,11 +887,12 @@ def unsourced_citations(data):
 
 
 def script_gate(job, cfg=None, st=None, save=None, log=print):
-    """أكتر من SCRIPT_GATE_MAX اقتباس بلا مصدر: وقفة قبل أي ميديا.
+    """أكتر من SCRIPT_GATE_MAX اقتباس بلا مصدر: المهمة بتفضل واقفة.
 
-    البوابة بتحصل مرة واحدة للمهمة: بتسجّل نفسها في المهمة، والتشغيل اللي بعده
-    بيكمّل (يعني هو شافها وقرر). الحارس الشرعي مش بديل عنها: دي بتوقف حتى لو
-    الحارس عدّى النص.
+    البوابة مابتعدّيش مرة وخلاص: كل تشغيل بيرجع يلاقي نفس الاقتباسات بلا
+    مصدر فيقف تاني، والتشغيل المجدول بيرجع أحمر. اللي بيفتحها حاجتين بس:
+    النص يتصلّح ويبقى مصدره معاه، أو موافقة بشرية متسجلة في المهمة نفسها
+    (script_gate_approved). الحارس الشرعي مش بديل عنها.
     """
     cfg = config.CFG if cfg is None else cfg
     try:
@@ -893,7 +900,15 @@ def script_gate(job, cfg=None, st=None, save=None, log=print):
     except (TypeError, ValueError):
         limit = SCRIPT_GATE_MAX
     issues = unsourced_citations(job)
-    if len(issues) <= limit or job.get("script_gate_shown"):
+    if len(issues) <= limit:
+        # النص بقى مصدره معاه: الموافقة القديمة بتتشال عشان ما تبقاش مفتاح دايم
+        if job.pop("script_gate_approved", None) is not None and st is not None and save is not None:
+            save(st)
+        return False
+    approved = job.get("script_gate_approved")
+    if approved:
+        log("SCRIPT GATE: approved by hand at %s - %d unsourced citations accepted for this job"
+            % (str((approved or {}).get("at") or "unknown"), len(issues)), flush=True)
         return False
     log("SCRIPT GATE: %d unsourced citations - waiting for review" % len(issues),
         flush=True)
@@ -909,7 +924,8 @@ def script_gate(job, cfg=None, st=None, save=None, log=print):
         print("Could not write the review file:", repr(e)[:150], flush=True)
     if st is not None and save is not None:
         save(st)
-    log("SCRIPT GATE: the job is kept; run again to build the video", flush=True)
+    log("SCRIPT GATE: the job is kept and every run refuses it until the script passes "
+        "or someone approves it by hand (AV_APPROVE_UNSOURCED=1)", flush=True)
     return True
 
 
@@ -1022,6 +1038,13 @@ def cli():
 
     # تشغيل أخضر اللي بيخلّي منصة مطلوبة من غير نشر هو بالظبط اللي مينفعش
     # يعدّي: منصة مش مطلوبة بتتخطى وبتفضل خضرا، والمطلوبة بتفشل التشغيل.
+    if result == "SCRIPT":
+        # تشغيل مجدول واقف على بوابة نصوص: مايمرّش أخضر عشان محدش يفتكره نجح
+        if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+            print("SCRIPT GATE: scheduled run refused - unsourced citations with no human "
+                  "approval; nothing is built and nothing is published", flush=True)
+            return 1
+        return 0
     if result == "INCOMPLETE":
         try:
             job = (state.load() or {}).get("job") or {}
