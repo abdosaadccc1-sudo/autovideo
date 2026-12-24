@@ -24,6 +24,8 @@ from autovideo import config
 SCOPES = ("https://www.googleapis.com/auth/youtube.upload",
           "https://www.googleapis.com/auth/youtube.readonly",
           "https://www.googleapis.com/auth/youtube.force-ssl")
+# صلاحية درايف: بس الملفات اللي التطبيق بيعملها، مش كل الدرايف.
+DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file"
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 DEFAULT_PORT = 8080
@@ -187,13 +189,17 @@ def main(argv=None):
 
     redirect = str(cfg.get("yt_redirect_uri") or "").strip() or "http://localhost:%d" % port
 
+    # --drive بيضيف صلاحية درايف لنفس الموافقة: توكن واحد ليوتيوب ودرايف،
+    # وبيتحفظ في DRIVE_REFRESH_TOKEN عشان توكن يوتيوب يفضل زي ما هو.
+    scopes = SCOPES + (DRIVE_SCOPE,) if "--drive" in argv else SCOPES
+
     if "--url" in argv:
-        print(consent_url(client_id, redirect, port), flush=True)
+        print(consent_url(client_id, redirect, port, scopes=scopes), flush=True)
         return 0
 
     if not code:
         print("افتح الرابط ده من المتصفح ووافق:\n", flush=True)
-        print(consent_url(client_id, redirect, port), flush=True)
+        print(consent_url(client_id, redirect, port, scopes=scopes), flush=True)
         print("\nمستني الرجوع على %s ..." % redirect, flush=True)
         code, err = _wait_for_code(port)
         if not code:
@@ -205,7 +211,10 @@ def main(argv=None):
     if not token:
         print("فشل تبديل الكود: " + error, flush=True)
         return 1
-    print("\nحط القيمة اللي تحت دي في السرّ YT_REFRESH_TOKEN:\n", flush=True)
+    if "--drive" in argv:
+        print("\nحط القيمة اللي تحت دي في السرّ DRIVE_REFRESH_TOKEN:\n", flush=True)
+    else:
+        print("\nحط القيمة اللي تحت دي في السرّ YT_REFRESH_TOKEN:\n", flush=True)
     print(token, flush=True)
     return 0
 

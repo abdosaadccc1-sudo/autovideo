@@ -18,6 +18,9 @@ OVERRIDES = (
     ("FB_PAGE_ID", "fb_page_id"),
     ("IG_USER_ID", "ig_user_id"),
     ("YT_REDIRECT_URI", "yt_redirect_uri"),
+    # توكن درايف: بيتولد من نفس عميل يوتيوب بصلاحية drive.file، ومابيلمسش
+    # توكن يوتيوب عشان الرفع ما يقعش لو التوكن الجديد بايظ.
+    ("DRIVE_REFRESH_TOKEN", "drive_refresh_token"),
     # مزوّد النص البديل: من غيره Gemini لوحده زي الأول
     ("OPENROUTER_API_KEY", "openrouter_key"),
 )
