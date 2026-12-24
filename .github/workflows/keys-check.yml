@@ -1,54 +1,43 @@
 name: keys-check
 
-# سؤال واحد: الريبو ده يقدر ينشر، وفين؟ بيفحص وجود مفاتيح كل منصة ويعمل
-# نداء حقيقي لكل واحدة. مابينشرش أي حاجة، ومابيطبعش أي قيمة سرية.
+# فحص أسبوعي للمفاتيح والتوكنات: بيقول قبل ما حاجة تموت، مش بعد ما تشغيل يفشل.
+# بيقرا بس: مابيرفعش ولا بينشر ولا بيحفظ أي حالة.
 on:
+  schedule: [{cron: "0 7 * * 1"}]        # كل اتنين 07:00 UTC
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  keys:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
         with:
-          python-version: "3.10"
+          ref: main
 
-      # الفحص محتاج requests بس: من غير ffmpeg ولا باقي الحزم
-      - name: Requests
-        run: |
-          python -m pip install --upgrade pip
-          pip install requests
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
-      # نفس سرّ البناء: config.json بيتبني منه، ولو السرّ فاضي الفحص بيقول
-      # إن كل المفاتيح ناقصة بدل ما يقع.
-      - name: Config
+      - name: install deps
+        run: pip install requests pyyaml
+
+      - name: write config
         env:
           CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
-        run: |
-          python - <<'PY'
-          import os
-          open("config.json", "w", encoding="utf-8").write(os.environ.get("CONFIG_JSON") or "{}")
-          PY
+        run: printf '%s' "$CONFIG_JSON" > config.json
 
-
-      # مفتاح واحد يتغيّر بسرّ واحد: الأسرار الفاضية مابتغيّرش حاجة
       - name: Credential overrides
         env:
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
-          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: python -m autovideo.ci_config
 
-      - name: Key check
-        run: python -m autovideo.keys_check --summary "$GITHUB_STEP_SUMMARY"
+      - name: key check
+        run: python -m autovideo.keys_check --no-images
