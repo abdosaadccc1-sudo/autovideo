@@ -638,7 +638,8 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
 
     out = os.path.join(work, "final.mp4")
     narr = os.path.join(work, "narration.m4a")
-    wm = _watermark_filter()
+    # cfg["watermark"]=false بيشيل الرسمة نفسها مش الفحص بس
+    wm = _watermark_filter() if cfg.get("watermark", True) else None
     music = _music_input(cfg)
     boom, whoosh = _sfx_files(cfg)
 
