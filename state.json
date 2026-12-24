@@ -1,258 +1,258 @@
 {
  "job": {
-  "topic": "دعاء ذي النون وأثره (Supplication of Dhu an-Nun and its Effect)",
-  "topic_en": "Supplication of Dhu an-Nun and its Effect",
-  "title": "كيف غيّر دعاء في ظلمات البحر مسار التاريخ البشري؟",
-  "thumb_text": "دعاء ذي النون",
+  "topic": "طعام النبي في الصحيحين (Prophet Food in Al-Sahihayn)",
+  "topic_en": "Prophet Food in Al-Sahihayn",
+  "title": "ماذا كان يطعم النبي محمد صلى الله عليه وسلم في بيته؟",
+  "thumb_text": "طعام النبي",
   "sources": [
    {
-    "title": "جامع وتكية الشيخ فتاح",
-    "url": "https://ar.wikipedia.org/wiki/%D8%AC%D8%A7%D9%85%D8%B9_%D9%88%D8%AA%D9%83%D9%8A%D8%A9_%D8%A7%D9%84%D8%B4%D9%8A%D8%AE_%D9%81%D8%AA%D8%A7%D8%AD"
+    "title": "محمد في القرآن",
+    "url": "https://ar.wikipedia.org/wiki/%D9%85%D8%AD%D9%85%D8%AF_%D9%81%D9%8A_%D8%A7%D9%84%D9%82%D8%B1%D8%A2%D9%86"
    },
    {
-    "title": "الطريقة الإدريسية",
-    "url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%B7%D8%B1%D9%8A%D9%82%D8%A9_%D8%A7%D9%84%D8%A5%D8%AF%D8%B1%D9%8A%D8%B3%D9%8A%D8%A9"
+    "title": "Muhammad",
+    "url": "https://en.wikipedia.org/wiki/Muhammad"
    },
    {
-    "title": "God in Islam",
-    "url": "https://en.wikipedia.org/wiki/God_in_Islam"
+    "title": "Gabriel",
+    "url": "https://en.wikipedia.org/wiki/Gabriel"
    }
   ],
   "style": "documentary photograph, cinematic natural light, muted warm palette, consistent color grade, 35mm lens",
-  "description": "دعاء ذي النون في بطن الحوت يمثل معجزة ربانية غيرت المصائر وأظهرت قوة التضرع. يستعرض هذا الفيديو مقارنة دقيقة بين وقع الأدعية المأثورة وبين حال الإنسان حين ينقطع به الأمل في ظلمات الصحراء أو أعماق البحر. كيف يؤثر اليقين بالدعاء على نفسية الإنسان المكروب؟ شاركنا برأيك في التعليقات حول أثره.",
+  "description": "طعام النبي محمد صلى الله عليه وسلم في بيته يعكس حياة الزهد والبساطة التي عاشها مع أهله في المدينة المنورة. تعرف على خمسة أصناف ثابتة في الصحاح كانت على مائدة رسول الله. هل تتوقع أن هذا كان طعامه الدائم؟",
   "tags": [
-   "أذكار وأدعية",
-   "دعاء ذي النون",
-   "فضل الاستغفار",
-   "قصص الأنبياء",
-   "أثر الدعاء"
+   "طعام النبي",
+   "السيرة النبوية",
+   "أحاديث الصحيحين",
+   "زهد النبي",
+   "الطب النبوي"
   ],
   "hashtags": [
-   "#أذكار",
-   "#أدعية",
-   "#قصص_قرآنية",
-   "#دعاء_ذي_النون",
-   "#الاستغفار"
+   "#السيرة_النبوية",
+   "#أحاديث_صحيحة",
+   "#الزهد",
+   "#طعام_النبي",
+   "#السنة_المطهرة"
   ],
   "chapters": [
    "المقدمة",
-   "المقارنة الأولى",
-   "المقارنة الثانية",
-   "الحدث الأول",
-   "الحدث الثاني",
-   "الموقف النفسي",
-   "الذكر النبوي",
-   "أثر الكلمات",
-   "التحليل الأول",
-   "التحليل الثاني",
-   "الحديث الشريف",
-   "استجابة الدعاء",
-   "المقارنة الثالثة",
-   "المقارنة الرابعة",
-   "قوة التضرع",
-   "التجربة الإنسانية",
-   "التحول الجذري",
-   "حكمة الذكر",
-   "الخاتمة الأولى",
-   "الخاتمة الثانية",
+   "الحقيقة الأولى",
+   "الحقيقة الأولى",
+   "الحقيقة الأولى",
+   "الحقيقة الأولى",
+   "الحقيقة الثانية",
+   "الحقيقة الثانية",
+   "الحقيقة الثانية",
+   "الحقيقة الثالثة",
+   "الحقيقة الثالثة",
+   "الحقيقة الثالثة",
+   "الحقيقة الرابعة",
+   "الحقيقة الرابعة",
+   "الحقيقة الرابعة",
+   "الحقيقة الخامسة",
+   "الحقيقة الخامسة",
+   "الحقيقة الخامسة",
+   "الخاتمة",
+   "الخاتمة",
+   "الخاتمة",
    "النهاية"
   ],
   "scenes": [
    {
-    "narration": "هل تعلم حقا أن كلمة واحدة مباركة في بطن الحوت أوقفت تماما عاصفة من الهموم؟",
-    "tts": "هَلْ تَعْلَمُ حَقّاً أَنَّ كَلِمَةً وَاحِدَةً مُبَارَكَةً فِي بَطْنِ الْحُوتِ أَوْقَفَتْ تَمَاماً عَاصِفَةً مِنَ الْهُمُومِ؟",
-    "image_prompt": "A dark deep blue ocean water surface under stormy night sky",
-    "search_query": "deep blue ocean water",
+    "narration": "هل تعلم بحق أن نبي الإسلام عاش دهراً طويلاً من عمره الكريم ولم يشبع قط من خبز البر الفاخر المخبوز بالطحين المنخول؟",
+    "tts": "هل تعلم بحق أن نبي الإسلام عاش دهراً طويلاً من عمره الكريم ولم يشبع قط من خبز البر الفاخر المخبوز بالطحين المنخول؟",
+    "image_prompt": "An old clay oven with brown barley bread inside a mud house kitchen",
+    "search_query": "clay oven bread",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "في العصر الحديث المادي يعتمد الإنسان تماما على شاشة الهاتف البراقة وجهاز حاسوب متطور للبحث الدائم عن الحل.",
-    "tts": "فِي الْعَصْرِ الْحَدِيثِ الْمَادِّيِّ يَعْتَمِدُ الْإِنْسَانُ تَمَاماً عَلَى شَاشَةِ الْهَاتِفِ الْبَرَّاقَةِ، وَجِهَازِ حَاسُوبٍ مُطَوِّرٍ لِلْبَحْثِ الدَّائِمِ عَنِ الْحَلِّ.",
-    "image_prompt": "A modern office desk computer screen glowing in a dark room",
-    "search_query": "modern office desk computer",
+    "narration": "الحقيقة الأولى، شعير بيت النبوة، فقد روى البخاري أن أهله ما شبعوا من خبز الشعير ثلاثة أيام متوالية.",
+    "tts": "الْحَقِيقَةُ الْأُولَى، شَعِيرُ بَيْتِ النُّبُوَّةِ، فَقَدْ رَوَى الْبُخَارِيُّ أَنَّ أَهْلَهُ مَا شَبَعُوا مِنْ خُبْزِ الشَّعِيرِ ثَلَاثَةَ أَيَّامٍ مُتَوَالِيَةٍ.",
+    "image_prompt": "A coarse jute sack filled with raw brown barley grains on a wooden table",
+    "search_query": "dried barley grain sack",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "بينما في العصور القديمة السحيقة كان الغريق البائس يرفع بصره المرتجف نحو سماء سوداء داكنة وموج بحر هادر.",
-    "tts": "بَيْنَمَا فِي الْعُصُورِ الْقَدِيمَةِ السَّحِيقَةِ كَانَ الْغَرِيقُ الْبَائِسُ يَرْفَعُ بَصَرَهُ الْمُرْتَجِفَ نَحْوَ سَمَاءٍ سَوْدَاءَ دَاكِنَةٍ، وَمَوْجِ بَحْرٍ هَادِرٍ.",
-    "image_prompt": "An ancient wooden rowing boat drifting alone on stormy dark waves",
-    "search_query": "ancient wooden rowing boat",
+    "narration": "في بيت عائشة رضي الله عنها، كانت حزمة الحطب وجرار الماء تحيط بوعاء الطهي المصنوع من الحجر الأسود.",
+    "tts": "فِي بَيْتِ عَائِشَةَ رَضِيَ اللَّهُ عَنْهَا، كَانَتْ حُزْمَةُ الْحَطَبِ، وَجِرَارُ الْمَاءِ تُحِيطُ بِوِعَاءِ الطَّهْيِ الْمَصْنُوعِ مِنَ الْحَجَرِ الْأَسْوَدِ.",
+    "image_prompt": "A heavy black stone cooking pot resting on cold ashes inside a small room",
+    "search_query": "stone cooking pot",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "ركب نبي الله يونس عليه السلام سفينة خشبية ثقيلة ومحملة وسط بحر لجي عميق ومتطامم الأمواج العالية.",
-    "tts": "رَكِبَ نَبِيُّ اللَّهِ يُونُسُ عَلَيْهِ السَّلَامُ سَفِينَةً خَشَبِيَّةً ثَقِيلَةً وَمُحَمَّلَةً، وَسَطَ بَحْرٍ لُجِّيٍّ عَمِيقٍ وَمُتَطَامِمِ الْأَمْوَاجِ الْعَالِيَةِ.",
-    "image_prompt": "An ancient wooden sailing ship battling high dark ocean waves",
-    "search_query": "ancient wooden sailing ship",
+    "narration": "كان الخبز المتواضع يصنع من شعير مطحون بخشونة واضحة، ويترك فوق لوح خشبي بسيط تظهر عليه آثار الطحين المتطاير هنا وهناك.",
+    "tts": "كان الخبز المتواضع يصنع من شعير مطحون بخشونة واضحة، ويترك فوق لوح خشبي بسيط تظهر عليه آثار الطحين المتطاير هنا وهناك.",
+    "image_prompt": "A rough wooden board covered with scattered white barley flour dust",
+    "search_query": "wooden flour board",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "التقمه الحوت الضخم الهائل بأمر إلهي نافذ فاستقر في بطنه المظلم تماما تحت طبقات مياه المحيط العميقة.",
-    "tts": "الْتَقَمَهُ الْحُوتُ الضَّخْمُ الْهَائِلُ بِأَمْرٍ إِلَهِيٍّ نَافِذٍ، فَاسْتَقَرَّ فِي بَطْنِهِ الْمُظْلِمِ تَمَاماً، تَحْتَ طَبَقَاتِ مِيَاهِ الْمُحِيطِ الْعَمِيقَةِ.",
-    "image_prompt": "A huge whale underwater swimming through dark deep ocean trench",
-    "search_query": "huge whale underwater",
+    "narration": "لم تكن ترفع يوماً على مائدته خوان مدورة ومزخرفة، بل كان يوضع الطعام المتواضع فوق قطعة من الجلد المدبغ البسيط والقديم.",
+    "tts": "لم تكن ترفع يوماً على مائدته خوان مدورة ومزخرفة، بل كان يوضع الطعام المتواضع فوق قطعة من الجلد المدبغ البسيط والقديم.",
+    "image_prompt": "A round brown leather dining mat spread on a dried mud floor",
+    "search_query": "leather dining mat",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "جلس الرجل الوحيد في ظلمة بطن الحوت الكثيفة وظلمة البحر العميقة وظلمة الليل الطويل البهيم والمخيف جدا.",
-    "tts": "جَلَسَ الرَّجُلُ الْوَحِيدُ فِي ظُلْمَةِ بَطْنِ الْحُوتِ الْكَثِيفَةِ، وَظُلْمَةِ الْبَحْرِ الْعَمِيقَةِ، وَظُلْمَةِ اللَّيْلِ الطَّوِيلِ الْبَهِيمِ وَالْمُخِيفِ جِدّاً.",
-    "image_prompt": "A dark cave interior stone floor with faint blue ambient light",
-    "search_query": "dark cave interior stone",
+    "narration": "الحقيقة الثانية، الأسودان التمر والماء، كما ورد في صحيح مسلم من حديث عائشة رضي الله عنها في صفة طعامهم.",
+    "tts": "الْحَقِيقَةُ الثَّانِيَةُ، الْأَسْوَدَانِ التَّمْرُ وَالْمَاءُ، كَمَا وَرَدَ فِي صَحِيحِ مُسْلِمٍ مِنْ حَدِيثِ عَائِشَةَ رَضِيَ اللَّهُ عَنْهَا فِي صِفَةِ طَعَامِهِمْ.",
+    "image_prompt": "A deep wooden bowl filled with dried dark brown dates and a clay water jug",
+    "search_query": "wooden bowl dates",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "نادَى في تلك الظلمات السحيقة الموحشة بقوله الخاشع المنيب: لا إله إلا أنت سبحانك إني كنت من الظالمين.",
-    "tts": "نَادَى فِي تِلْكَ الظُّلُمَاتِ السَّحِيقَةِ الْمُوحِشَةِ بِقَوْلِهِ الْخَاشِعِ الْمُنِيبِ، لَا إِلَهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ.",
-    "image_prompt": "An old leather bound book resting on a dark wooden table",
-    "search_query": "old leather bound book",
+    "narration": "كان التمر المبارك يجلب خصيصاً من نخل المدينة المنورة، ويوضع بعناية في سلال مصنوعة يدوياً من سعف النجم المجفف والمنسوج بدقة بالغة.",
+    "tts": "كان التمر المبارك يجلب خصيصاً من نخل المدينة المنورة، ويوضع بعناية في سلال مصنوعة يدوياً من سعف النجم المجفف والمنسوج بدقة بالغة.",
+    "image_prompt": "A woven palm leaf basket containing sticky brown dates on a stone ledge",
+    "search_query": "palm leaf basket",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "هذه الكلمات العظيمة وردت هكذا في كتاب الله الكريم كسبب مباشر وأكيد للنجاة العظيمة والفوز المبين.",
-    "tts": "هَذِهِ الْكَلِمَاتُ الْعَظِيمَةُ وَرَدَتْ هَكَذَا فِي كِتَابِ اللَّهِ الْكَرِيمِ، كَسَبَبٍ مُبَاشِرٍ وَأَكِيدٍ لِلنَّجَاةِ الْعَظِيمَةِ وَالْفَوْزِ الْمُبِينِ.",
-    "image_prompt": "An open Quran page arabic text illuminated by soft golden light",
-    "search_query": "open Quran page arabic",
+    "narration": "وإلى جانب حبات التمر الرطبة، كانت إناء الفخار المصنوع بعناية والمملوء بماء البئر العذب البارد حاضرة دائماً لتروي ظمأ أهل البيت الشريف.",
+    "tts": "وإلى جانب حبات التمر الرطبة، كانت إناء الفخار المصنوع بعناية والمملوء بماء البئر العذب البارد حاضرة دائماً لتروي ظمأ أهل البيت الشريف.",
+    "image_prompt": "A porous red clay water pitcher sweating cool drops on a wooden stool",
+    "search_query": "clay water pitcher",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "الاعتماد المادي الخالص والتجرد يترك صاحبه وحيدا تائها أمام جدار أسمنتي صلب وباب مغلق ومحكم للغاية.",
-    "tts": "الِاعْتِمَادُ الْمَادِّيُّ الْخَالِصُ وَالتَّجَرُّدُ يَتْرُكُ صَاحِبَهُ وَحِيداً تَائِهاً، أَمَامَ جِدَارٍ إِسْمَنْتِيٍّ صُلْبٍ وَبَابٍ مُغْلَقٍ وَمُحْكَمٍ لِلْغَايَةِ.",
-    "image_prompt": "A heavy iron door lock bolted firmly to a stone wall",
-    "search_query": "heavy iron door lock",
+    "narration": "الحقيقة الثالثة التي نتحدث عنها هي اللبن والثريد، وقد أخرج الإمام البخاري والإمام مسلم قصة قصعة اللبن الشهيرة في كتبهم المعتمدة.",
+    "tts": "الحقيقة الثالثة التي نتحدث عنها هي اللبن والثريد، وقد أخرج الإمام البخاري والإمام مسلم قصة قصعة اللبن الشهيرة في كتبهم المعتمدة.",
+    "image_prompt": "A wide wooden bowl filled with white fresh milk on a woven rug",
+    "search_query": "large wooden bowl",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "أما الدعاء الصادق النابع من القلب فيفتح نافذة نور سماوية مبهرة تخترق حائط الغرفة وتصل مباشرة إلى عنان السماء.",
-    "tts": "أَمَّا الدُّعَاءُ الصَّادِقُ النَّابِعُ مِنَ الْقَلْبِ فَيَفْتَحُ نَافِذَةَ نُورٍ سَمَاوِيَّةٍ مُبْهِرَةٍ، تَخْتَرِقُ حَائِطَ الْغُرْفَةِ وَتَصِلُ مُبَاشَرَةً إِلَى عِنَانِ السَّمَاءِ.",
-    "image_prompt": "A sunlight beam through window dust particles floating in old room",
-    "search_query": "sunlight beam through window",
+    "narration": "كان طبق الثريد الشهي يصنع بعناية عبر تقطيع خبز الشعير الخشن فوق إناء عميق وسقيه تماماً بمرق اللحم الساخن لتليينه.",
+    "tts": "كان طبق الثريد الشهي يصنع بعناية عبر تقطيع خبز الشعير الخشن فوق إناء عميق وسقيه تماماً بمرق اللحم الساخن لتليينه.",
+    "image_prompt": "A deep clay bowl with broken barley bread soaked in yellow meat broth",
+    "search_query": "clay bowl broth",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "روى الترمذي في سننه أن دعاء ذي النون لا يدعو به مسلم في شيء إلا استجاب الله له.",
-    "tts": "رَوَى التُّرْمِذِيُّ فِي سُنَنِهِ أَنَّ دُعَاءَ ذِي النُّونِ لَا يَدْعُو بِهِ مُسْلِمٌ فِي شَيْءٍ، إِلَّا اسْتَجَابَ اللَّهُ لَهُ.",
-    "image_prompt": "An antique brass oil lamp glowing with a warm orange flame",
-    "search_query": "antique brass oil lamp",
+    "narration": "استخدمت قديماً ملاعق مصنوعة من خشب الطلح المباركة لغرف اللبن الصافي والبارد من ذلك الإناء الكبير المصنوع بعناية فائقة ومهارة تامة.",
+    "tts": "استخدمت قديماً ملاعق مصنوعة من خشب الطلح المباركة لغرف اللبن الصافي والبارد من ذلك الإناء الكبير المصنوع بعناية فائقة ومهارة تامة.",
+    "image_prompt": "A carved wooden serving spoon resting beside a large white ceramic milk bowl",
+    "search_query": "wooden serving spoon",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "قذف الحوت الكبير نبي الله على ساحل بحر رملي فارست وأنبتت شجرة يقطين فوق جسده الضعيف والمتعب.",
-    "tts": "قَذَفَ الْحُوتُ الْكَبِيرُ نَبِيَّ اللَّهِ عَلَى سَاحِلِ بَحْرٍ رَمْلِيٍّ فَارِغٍ، وَأَنْبَتَتْ شَجَرَةُ يَقْطِينٍ فَوْقَ جَسَدِهِ الضَّعِيفِ وَالْمُتْعَبِ.",
-    "image_prompt": "Green pumpkin vine leaves growing wild on warm coastal sand dunes",
-    "search_query": "green pumpkin vine leaves",
+    "narration": "الحقيقة الرابعة تتعلق بالخل والزيت، وقد ثبت بوضوح في صحيح مسلم أنه قال في وصفهما بعبارة واضحة نعم الأدام الخل.",
+    "tts": "الحقيقة الرابعة تتعلق بالخل والزيت، وقد ثبت بوضوح في صحيح مسلم أنه قال في وصفهما بعبارة واضحة نعم الأدام الخل.",
+    "image_prompt": "A small green glass bottle of olive oil and a clay cruet of dark vinegar",
+    "search_query": "glass oil bottle",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "الإنسان المعاصر يشتري الدواء الكيميائي من الصيدلية لتسكين ألم الجسد العابر وضغط الحياة العصيب والمتسارع يوما بعد يوم.",
-    "tts": "الْإِنْسَانُ الْمُعَاصِرُ يَشْتَرِي الدَّوَاءَ الْكِيمْيَائِيَّ مِنَ الصَّيْدَلِيَّةِ لِتَسْكِينِ أَلَمِ الْجَسَدِ الْعَابِرِ، وَضَغْطِ الْحَيَاةِ الْعَصِيبِ وَالْمُتَسَارِعِ يَوْماً بَعْدَ يَوْمٍ.",
-    "image_prompt": "A glass medicine bottle pills scattered across a dark wooden table",
-    "search_query": "glass medicine bottle pills",
+    "narration": "كان الخل يحفظ في جرار صغيرة مغلقة بقطعة قماش مربوطة بخيط كتان متين داخل غرفة المخزن.",
+    "tts": "كَانَ الْخَلُّ يُحْفَظُ فِي جِرَارٍ صَغِيرَةٍ مُغْلَقَةٍ بِقِطْعَةِ قُمَاشٍ مَرْبُوطَةٍ بِخَيْطِ كَتَانٍ مَتِينٍ دَاخِلَ غُرْفَةِ الْمَخْزَنِ.",
+    "image_prompt": "A sealed small clay jar tied with linen string on a high stone shelf",
+    "search_query": "small clay jar",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "المؤمن المكروب الصادق يلجأ حائنا إلى سجادة صلاة بالية ليضع جبينه الطاهر على أرضية الغرفة بخشوع وتذلل تام.",
-    "tts": "الْمُؤْمِنُ الْمَكْرُوبُ الصَّادِقُ يَلْجَأُ حَائِناً إِلَى سَجَّادَةِ صَلَاةٍ بَالِيَةٍ، لِيَضَعَ جَبِينَهُ الطَّاهِرَ عَلَى أَرْضِيَّةِ الْغُرْفَةِ بِخُشُوعٍ وَتَذَلُّلٍ تَامٍّ.",
-    "image_prompt": "A woven prayer rug floor pattern lit by soft lamp light",
-    "search_query": "woven prayer rug floor",
+    "narration": "أما زيت الزيتون المبارك فكان يستورد من الأماكن القريبة، ويغمض به خبز الشعير الجاف بيسر وسهولة تامة لتسهيل تناوله.",
+    "tts": "أما زيت الزيتون المبارك فكان يستورد من الأماكن القريبة، ويغمض به خبز الشعير الجاف بيسر وسهولة تامة لتسهيل تناوله.",
+    "image_prompt": "A small stone olive oil jug casting a sharp shadow on a sandy floor",
+    "search_query": "olive oil jug",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "الاعتراف الصادق بالخطأ والظلم النفسي أمام الخالق العظيم يكسر كبرياء القلب تماما ويمحو بقايا رواسب اليأس السوداء والقاتمة.",
-    "tts": "الِاعْتِرَافُ الصَّادِقُ بِالْخَطَأِ وَالظُّلْمِ النَّفْسِيِّ أَمَامَ الْخَالِقِ الْعَظِيمِ، يَكْسِرُ كِبْرِيَاءَ الْقَلْبِ تَمَاماً، وَيَمْحُو بَقَايَا رَوَاسِبِ الْيَأْسِ السَّوْدَاءِ وَالْقَاتِمَةِ.",
-    "image_prompt": "A broken clay pottery shard resting on a dry dirt path",
-    "search_query": "broken clay pottery shard",
+    "narration": "الحقيقة الخامسة، الدباء اليقطين، وقد أخرج مسلم عن أنس بن مالك رضي الله عنه أنه رأى النبي صلى الله عليه وسلم يتتبع الدباء.",
+    "tts": "الْحَقِيقَةُ الْخَامِسَةُ، الدُّبَّاءُ الْيَقْطِينُ، وَقَدْ أَخْرَجَ مُسْلِمٌ عَنْ أَنَسِ بْنِ مَالِكٍ رَضِيَ اللَّهُ عَنْهُ أَنَّهُ رَأَى النَّبِيَّ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ يَتَتَبَّعُ الدُّبَّاءَ.",
+    "image_prompt": "A small orange pumpkin resting on a straw mat in a sunlit corner",
+    "search_query": "orange pumpkin squash",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "بينما تقف الشجرة الخضراء على الساحل الوضيع شاهدا حيا على الحياة، يقف البرج العالي شاهدا ممتدا على العمران.",
-    "tts": "بَيْنَمَا تَقِفُ الشَّجَرَةُ الْخضْرَاءُ عَلَى السَّاحِلِ الْوَضِيعِ شَاهِداً حَيّاً عَلَى الْحَيَاةِ، يَقِفُ الْبُرْجُ الْعَالِي شَاهِداً مُمْتَداً عَلَى الْعُمْرَانِ.",
-    "image_prompt": "A tall concrete skyscraper building piercing through gray morning fog",
-    "search_query": "tall concrete skyscraper building",
+    "narration": "كانت قرع الدباء تقطع بمدية حديدية صغيرة وتلقى في مرق اللحم لتغلي على النار المشتعلة بالحطب.",
+    "tts": "كَانَتْ قِرَعُ الدُّبَّاءِ تُقَطَّعُ بِمُدْيَةٍ حَدِيدِيَّةٍ صَغِيرَةٍ، وَتُلْقَى فِي مَرَقِ اللَّحْمِ لِتَغْلِيَ عَلَى النَّارِ الْمُشْتَعِلَةِ بِالْحَطَبِ.",
+    "image_prompt": "A short iron cooking knife beside sliced yellow pumpkin pieces on a wooden block",
+    "search_query": "iron cooking knife",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "تحول بطن الحوت المظلم والضيق إلى محراب عبادة خالص ونقي تشرق منه دائما أنوار الطمأنينة واليقين العظيم والثابت.",
-    "tts": "تَحَوَّلَ بَطْنُ الْحُوتِ الْمُظْلِمُ وَالضَّيِّقُ إِلَى مِحْرَابِ عِبَادَةٍ خَالِصٍ وَنَقِيٍّ، تُشْرِقُ مِنْهُ دَائِماً أَنْوَارُ الطُّمَأْنِينَةِ وَالْيَقِينِ الْعَظِيمِ وَالثَّابِتِ.",
-    "image_prompt": "A small glowing candle flame flickering steadily in a brass holder",
-    "search_query": "small glowing candle flame",
+    "narration": "كان يحب تلك الثمرة، ويأكل منها ما تدلى حول حافة القصعة الخشبية الكبيرة المخصصة للضيف.",
+    "tts": "كَانَ يُحِبُّ تِلْكَ الثَّمْرَةَ، وَيَأْكُلُ مِنْهَا مَا تَدَلَّى حَوْلَ حَافَةِ الْقَصْعَةِ الْخَشَبِيَّةِ الْكَبِيرَةِ الْمُخَصَّصَةِ لِلضَّيْفِ.",
+    "image_prompt": "A wide wooden eating bowl containing cooked squash and broth on a reed mat",
+    "search_query": "wooden eating bowl",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "التسبيح الخاشع والتوحيد الخالص يزيلان جبال الهموم الثقيلة عن صدر الحزين كما يزيل المطر الطاهر الغبار عن أوراق الشجر.",
-    "tts": "التَّسْبِيحُ الْخَاشِعُ وَالتَّوْحِيدُ الْخَالِصُ يُزِيلَانِ جِبَالَ الْهُمُومِ الثَّقِيلَةِ عَنْ صَدْرِ الْحَزِينِ، كَمَا يُزِيلُ الْمَطَرُ الطَّاهِرُ الْغُبَارَ عَنْ أَوْرَاقِ الشَّجَرِ.",
-    "image_prompt": "A green leaf water drops glistening under bright morning sunlight",
-    "search_query": "green leaf water drops",
+    "narration": "هذه الأصناف البسيطة ملأت حجرات أمهات المؤمنين في المسجد النبوي الشريف طوال سنوات الدعوة المباركة.",
+    "tts": "هَذِهِ الْأَصْنَافُ الْبَسِيطَةُ مَلَأَتْ حُجُرَاتِ أُمَّهَاتِ الْمُؤْمِنِينَ فِي الْمَسْجِدِ النَّبَوِيِّ الشَّرِيفِ طِوَالَ سَنَوَاتِ الدَّعْوَةِ الْمُبَارَكَةِ.",
+    "image_prompt": "A textured sun-dried mud brick wall with a small square ventilation window",
+    "search_query": "mud brick wall",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "تبقى الأدعية المباركة والثابتة ملاذا آمنا وملجأ حصينا لكل قلب تائه وحزين وسط زحام الحياة الحديثة المادية والمرهقة.",
-    "tts": "تَبْقَى الْأَدْعِيَةُ الْمُبَارَكَةُ وَالثَّابِتَةُ مَلَذاً آمِناً وَمَلْجَأً حَصِيناً، لِكُلِّ قَلْبٍ تَائِهٍ وَحَزِينٍ وَسْطَ زِحَامِ الْحَيَاةِ الْحَدِيثَةِ الْمَادِّيَّةِ وَالْمُرْهِقَةِ.",
-    "image_prompt": "A vintage pocket watch dial ticking slowly on a wooden desk",
-    "search_query": "vintage pocket watch dial",
+    "narration": "انتهت تلك الحياة الزاهدة المباركة بترك الدنيا الفانية، ولم يترك درهماً واحداً ولا ديناراً معدوداً ولا شاةً واحدة ولا بعيراً لأحد مطلقاً.",
+    "tts": "انتهت تلك الحياة الزاهدة المباركة بترك الدنيا الفانية، ولم يترك درهماً واحداً ولا ديناراً معدوداً ولا شاةً واحدة ولا بعيراً لأحد مطلقاً.",
+    "image_prompt": "An empty clay floor bathed in warm afternoon sunlight through a doorway",
+    "search_query": "empty clay floor",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "هل تظن بداخل نفسك أن الأذكار والأدعية قادرة وحدها تماما على إعادة ترتيب الأيام الصعبة والمظلمة في حياتك؟",
-    "tts": "هَلْ تَظُنُّ بِدَاخِلِ نَفْسِكَ أَنَّ الْأَذْكَارَ وَالْأَدْعِيَةَ قَادِرَةٌ وَحْدَهَا تَمَاماً، عَلَى إِعَادَةِ تَرْتِيبِ الْأَيَّامِ الصَّعْبَةِ وَالْمُظْلِمَةِ فِي حَيَاتِكَ؟",
-    "image_prompt": "A closed wooden treasure chest resting in a dimly lit room",
-    "search_query": "closed wooden treasure chest",
+    "narration": "فهل تظن بعد هذا كله أن هذه البساطة المعيشية العميقة كانت اختياراً حراً أم كانت فقراً مفروضاً لحكمة إلهية بالغة ومقدرة؟",
+    "tts": "فهل تظن بعد هذا كله أن هذه البساطة المعيشية العميقة كانت اختياراً حراً أم كانت فقراً مفروضاً لحكمة إلهية بالغة ومقدرة؟",
+    "image_prompt": "A quiet sunlit stone path between two old mud brick walls in a village",
+    "search_query": "sunlit stone path",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    },
    {
-    "narration": "لو عجبك هذا المحتوى الطيب، لا تنسى أبدا الاشتراك وتفعيل زر الجرس للمتابعة المستمرة دائما.",
-    "tts": "لَوْ عَجَبَكَ هَذَا الْمُحْتوَى الطَّيِّبُ، لَا تَنْسَ أَبَداً الِاشْتِرَاكَ وَتَفْعِيلَ زِرِّ الْجَرَسِ لِلْمُتَابَعَةِ الْمُسْتَمِرَّةِ دَائِماً.",
-    "image_prompt": "A modern video screen icon glowing brightly on a dark monitor",
-    "search_query": "modern video screen icon",
+    "narration": "لو عجبك المحتوى، لا تنسى الاشتراك وتفعيل زر الجرس.",
+    "tts": "لَوْ عَجَبَكَ الْمُحْتوَى، لَا تَنْسَ الِاشْتِرَاكَ وَتَفْعِيلَ زِرِّ الْجَرَسِ.",
+    "image_prompt": "A clean notification bell icon rendered in gold on a dark textured background",
+    "search_query": "bell icon symbol",
     "image": true,
     "audio": true,
-    "clip": true
+    "clip": false
    }
   ],
-  "final": true,
-  "uploaded": true,
+  "final": false,
+  "uploaded": false,
   "target_secs": 210.0,
   "requested_secs": 210.0,
-  "fact_check_shrink": 0.0,
+  "fact_check_shrink": 0.0151,
   "fact_check_skipped": false,
   "required_uploads": {
    "yt": false,
@@ -265,62 +265,27 @@
   "thumb_done": false,
   "quote_done": false,
   "attempts": 1,
-  "started_at": 1798077173.377039,
+  "started_at": 1798080202.8581126,
   "notified_start": true,
   "used_stock": [
-   "312178",
-   "117702",
-   "204199",
-   "70628",
-   "43209",
-   "349502",
-   "307864",
-   "359377"
+   "245568"
   ],
   "phase_errors": {},
-  "model_residual": 3.2,
-  "measured_wpm": 99.6,
-  "intro_d": 2.0,
-  "scene_starts": [
-   1.5,
-   9.4,
-   19.62,
-   30.0,
-   41.019999999999996,
-   51.599999999999994,
-   62.059999999999995,
-   71.67999999999999,
-   81.82,
-   92.75999999999999,
-   103.85999999999999,
-   111.99999999999999,
-   121.85999999999999,
-   133.0,
-   144.14,
-   156.23999999999998,
-   166.29999999999998,
-   177.23999999999998,
-   188.05999999999997,
-   199.87999999999997,
-   210.69999999999996
-  ],
-  "clips": [],
-  "clips_done": true,
-  "uncertain_since": {},
-  "hist_id": 1798077501631,
-  "last_result": "SUCCESS"
+  "model_residual": 2.1,
+  "measured_wpm": 103.0,
+  "last_result": "FAILED"
  },
  "run": {
-  "id": "51485520976",
-  "started": "2026-12-24T01:50:16",
+  "id": "51493190521",
+  "started": "2026-12-24T02:40:38",
   "finished": true,
-  "ended": "2026-12-24T01:58:22"
+  "ended": "2026-12-24T02:44:16"
  },
- "last_fmt": "مقارنة بين شيئين أو فترتين أو نظريتين مع تحليل الفروق",
+ "last_fmt": "قائمة: 5 حقائق مذهلة عن الموضوع، كل حقيقة في مشهد أو أكثر",
  "recent_areas": [
-  "أذكار وأدعية وأثرها"
+  "السيرة النبوية"
  ],
  "attempted_topics": [
-  "دعاء ذي النون وأثره (Supplication of Dhu an-Nun and its Effect)"
+  "طعام النبي في الصحيحين (Prophet Food in Al-Sahihayn)"
  ]
 }
