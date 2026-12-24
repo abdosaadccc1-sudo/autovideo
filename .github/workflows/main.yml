@@ -1,7 +1,9 @@
 name: autovideo
 
 on:
-  schedule: [{cron: "0 6 * * *"}]          # 06:00 UTC كل يوم
+  # بلوك عادي مش [{cron: ...}]: المجدول مااشتغلش ولا مرة بالشكل القديم.
+  schedule:
+    - cron: "0 6 * * *"                     # 06:00 UTC كل يوم
   workflow_dispatch:
     inputs:
       publish:
