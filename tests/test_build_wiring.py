@@ -189,9 +189,14 @@ class BuildWiringTests(unittest.TestCase):
 
     def test_uploading_to_youtube_finishes_the_job_while_facebook_is_disabled(self):
         # فيسبوك مقفول بالإعداد: بيتشال من المطلوب، مابيتحاولش، والتشغيل يخلص أخضر.
-        self.custom(upload_yt=True, upload_facebook=True, save_local=True)
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            result, st = self.run_build(do_upload=True)
+        orig = build.facebook_publish.FACEBOOK_DISABLED
+        build.facebook_publish.FACEBOOK_DISABLED = True
+        try:
+            self.custom(upload_yt=True, upload_facebook=True, save_local=True)
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                result, st = self.run_build(do_upload=True)
+        finally:
+            build.facebook_publish.FACEBOOK_DISABLED = orig
         self.assertEqual(result, "SUCCESS")
         self.assertEqual(self.uploaded, ["youtube"])
         self.assertFalse(st["job"]["required_uploads"]["fb"])

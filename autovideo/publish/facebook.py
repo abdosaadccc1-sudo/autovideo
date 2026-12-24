@@ -31,7 +31,7 @@ FACEBOOK_BLOCKED = ("FACEBOOK: skipped - this path has no privacy setting, so an
 
 # الفرق بين «مقفول بالإعداد» و«حاول وفشل» هو الفرق بين تشغيل أخضر وتشغيل أحمر.
 # العلم ده هو المصدر الوحيد: مقفول = تخطي، حاول وفشل = فشل.
-FACEBOOK_DISABLED = True
+FACEBOOK_DISABLED = False
 
 # السطر اللي بيتطبع لما المنصة تتشال من المطلوب لأنها مقفولة.
 # بيختفي أول ما العلم يرجع False، وساعتها المنصة ترجع مطلوبة وفشلها يصرخ.

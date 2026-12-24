@@ -45,6 +45,17 @@ class FacebookBlockedTests(unittest.TestCase):
 
     CFG = {"fb_page_id": "1", "fb_page_token": "t"}
 
+    def setUp(self):
+        # العلم مفتوح دلوقتے (المستخدم وافق على النشر العلني)، والاختبارات دي
+        # بتثبّت الحالة المقفولة بنفسها عشان تفضل متحكمة فيها.
+        from autovideo.publish import facebook
+        self._orig = facebook.FACEBOOK_DISABLED
+        facebook.FACEBOOK_DISABLED = True
+
+    def tearDown(self):
+        from autovideo.publish import facebook
+        facebook.FACEBOOK_DISABLED = self._orig
+
     def test_the_video_path_refuses_before_touching_the_network(self):
         from autovideo.publish import facebook
         calls = []
@@ -78,8 +89,20 @@ class FacebookBlockedTests(unittest.TestCase):
 class FacebookSkipIsNotAFailureTests(unittest.TestCase):
     """فيسبوك مقفول بالإعداد: تخطي، مش فشل - وإلا كل تشغيل نشر يبقى أحمر."""
 
-    def test_the_module_reports_itself_disabled(self):
+    def setUp(self):
         from autovideo.publish import facebook
+        self._orig = facebook.FACEBOOK_DISABLED
+        facebook.FACEBOOK_DISABLED = True
+
+    def tearDown(self):
+        from autovideo.publish import facebook
+        facebook.FACEBOOK_DISABLED = self._orig
+
+    def test_disabled_follows_the_flag(self):
+        from autovideo.publish import facebook
+        facebook.FACEBOOK_DISABLED = False
+        self.assertFalse(facebook.disabled())
+        facebook.FACEBOOK_DISABLED = True
         self.assertTrue(facebook.disabled())
         self.assertIn("SKIPPED", facebook.FACEBOOK_SKIP_LINE)
 
