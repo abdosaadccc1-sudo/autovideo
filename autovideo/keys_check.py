@@ -729,6 +729,14 @@ def render(result):
     if token:
         lines.append("KEY CHECK page_token: live %s - %s"
                      % (token.get("state") or "?", token.get("msg") or ""))
+        # أسماء الصلاحيات بس: النداء بيرجّعها في debug_token، والسطر ده هو
+        # اللي بيقول هل pages_manage_posts موجود ولا لأ من غير أي رفع.
+        perms = token.get("permissions") or []
+        if perms:
+            lines.append("KEY CHECK page_token permissions: "
+                         + ", ".join(sorted(str(p) for p in perms)))
+        else:
+            lines.append("KEY CHECK page_token permissions: none reported by debug_token")
     lines.append("KEY CHECK SUMMARY: " + ", ".join(
         "%s=%s" % (p, _platform_state(result, p)) for p in PLATFORMS))
     return lines
