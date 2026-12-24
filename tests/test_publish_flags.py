@@ -75,5 +75,51 @@ class FacebookBlockedTests(unittest.TestCase):
         self.assertIn("FACEBOOK: skipped", buf.getvalue())
 
 
+class FacebookSkipIsNotAFailureTests(unittest.TestCase):
+    """فيسبوك مقفول بالإعداد: تخطي، مش فشل - وإلا كل تشغيل نشر يبقى أحمر."""
+
+    def test_the_module_reports_itself_disabled(self):
+        from autovideo.publish import facebook
+        self.assertTrue(facebook.disabled())
+        self.assertIn("SKIPPED", facebook.FACEBOOK_SKIP_LINE)
+
+    def test_a_disabled_platform_is_not_attempted_or_retried(self):
+        from autovideo.publish import orchestrator
+        calls = []
+        orig = orchestrator.FUNCS
+        orchestrator.FUNCS = {"facebook": lambda *a, **k: calls.append(1)}
+        try:
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                out = orchestrator.upload_one("facebook", {"title": "t"},
+                                              "/tmp/x.mp4", {}, None)
+        finally:
+            orchestrator.FUNCS = orig
+        self.assertEqual(out, "skipped")
+        self.assertEqual(calls, [], "a disabled platform must not be attempted at all")
+        self.assertIn("FACEBOOK: SKIPPED by configuration", buf.getvalue())
+
+    def test_a_disabled_platform_is_dropped_from_the_required_set(self):
+        required = {"yt": True, "fb": True, "tt": False, "ig": False}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            dropped = build.skip_disabled(required)
+            again = build.skip_disabled(required)
+        self.assertTrue(dropped)
+        self.assertFalse(again, "the second call is a no-op")
+        self.assertFalse(required["fb"])
+        self.assertTrue(required["yt"])
+        self.assertIn("FACEBOOK: SKIPPED", buf.getvalue())
+
+    def test_platform_complete_ignores_a_disabled_platform(self):
+        from autovideo import state
+        job = {"video_id": "v1"}
+        required = {"yt": True, "fb": True, "tt": False, "ig": False}
+        with contextlib.redirect_stdout(io.StringIO()):
+            build.skip_disabled(required)
+        self.assertTrue(state.platform_complete(job, required),
+                        "a disabled platform must not keep the run incomplete")
+
+
 if __name__ == "__main__":
     unittest.main()

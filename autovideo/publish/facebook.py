@@ -29,8 +29,25 @@ FACEBOOK_BLOCKED = ("FACEBOOK: skipped - this path has no privacy setting, so an
                     "control exists and is tested")
 
 
+# الفرق بين «مقفول بالإعداد» و«حاول وفشل» هو الفرق بين تشغيل أخضر وتشغيل أحمر.
+# العلم ده هو المصدر الوحيد: مقفول = تخطي، حاول وفشل = فشل.
+FACEBOOK_DISABLED = True
+
+# السطر اللي بيتطبع لما المنصة تتشال من المطلوب لأنها مقفولة.
+# بيختفي أول ما العلم يرجع False، وساعتها المنصة ترجع مطلوبة وفشلها يصرخ.
+FACEBOOK_SKIP_LINE = ("FACEBOOK: SKIPPED by configuration (no privacy control yet) - "
+                      "not a required upload, so it cannot fail the run")
+
+
+def disabled():
+    """True يعني مقفول بالإعداد. مش معناها إن الرفع حاول وفشل."""
+    return bool(FACEBOOK_DISABLED)
+
+
 def _blocked(log=print):
     """يسجّل سطر المنع ويرجع True. مكان واحد، فمفيش مسار بيفلت."""
+    if not disabled():
+        return False
     try:
         log(FACEBOOK_BLOCKED, flush=True)
     except TypeError:

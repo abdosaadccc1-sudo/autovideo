@@ -7,6 +7,7 @@ import time
 
 from autovideo.errors import PermanentError, QuotaStop
 from autovideo.notify import notify_upload_failure
+from autovideo.publish import facebook as facebook_platform
 from autovideo.publish.base import uncertain_flags
 from autovideo.publish.facebook import upload_facebook
 from autovideo.publish.instagram import upload_instagram
@@ -33,6 +34,12 @@ def upload_one(platform, job, path, st, save_cb, max_attempts=3):
     if fn is None:
         log_upload_error(platform, job, None, "unknown_platform", platform)
         return False
+
+    # منصة مقفولة بالإعداد مش محاولة فاشلة: مفيش إعادة محاولة، والنتيجة
+    # "skipped" مش False، عشان ما تتحسبش فشل في نتيجة التشغيل.
+    if platform == "facebook" and facebook_platform.disabled():
+        print(facebook_platform.FACEBOOK_SKIP_LINE, flush=True)
+        return "skipped"
 
     last_err = None
     for attempt in range(max_attempts):

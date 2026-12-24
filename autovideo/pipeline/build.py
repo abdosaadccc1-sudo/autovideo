@@ -720,6 +720,8 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         print("Uploads skipped (do_upload=False)")
 
     local_ok = (not job.get("save_local_required") or bool(job.get("saved_file")))
+    # منصة مقفولة بالإعداد مش نقص في النشر، ولا تخلي التشغيل أحمر.
+    skip_disabled(required)
     # الفيديو اللي اتوقف نشره عن قصد (فحص ناقص) مش «رفع ناقص»: البناء خلص،
     # والمنصات مش مطلوبة منه أصلاً.
     platforms_ok = True if unchecked else state.platform_complete(job, required)
@@ -808,6 +810,10 @@ def _upload_all(job, required, final, st, cfg, hooks):
             scenes.stage_end("youtube upload", t0)
     elif not required.get("yt"):
         print("YouTube not required for this job")
+
+    if skip_disabled(required):
+        job["required_uploads"] = required
+        _save(st)
 
     if required.get("fb") and not job.get("fb_video_id"):
         if job.get("fb_upload_uncertain"):
@@ -940,6 +946,22 @@ def last_upload_error(platform, job):
         if why:
             return why[:300]
     return ""
+
+
+def skip_disabled(required, log=print):
+    """منصة مقفولة بالإعداد تتشال من المطلوب بدل ما تتسجل فشل.
+
+    مقفول بالإعداد = تخطي، حاول وفشل = فشل. الدالة بتعدّل required في
+    مكانه (وهو نفسه job["required_uploads"]) عشان platform_complete
+    وpublish_gaps يشوفوا نفس الحقيقة. النداء التاني مابيعملش حاجة.
+    """
+    if not (required or {}).get("fb"):
+        return False
+    if not facebook_publish.disabled():
+        return False
+    log(facebook_publish.FACEBOOK_SKIP_LINE)
+    required["fb"] = False
+    return True
 
 
 def publish_gaps(job):
