@@ -87,3 +87,26 @@ Gemini عنده صلاحية كتابة على `main`، فالقاعدة علي�
 - موديل بطيء بقى يكلفنا موديل واحد مش التشغيل كله: كل موديل له نصيب من ميزانية الدور، ولما يعدّيه بنقلب على اللي بعده، وQuotaStop مابيحصلش غير لما القائمة كلها تخلص.
 
 مفيش تغيير في البرومبت ولا في ضبط الطول: الاتنين بتوع Gemini زي ما هما. التغيير ده في قائمة البدائل اللي بتشتغل لما Gemini يقع، عشان اللانة تفضل شغالة.
+
+## M-018 — TikTok: مفيش توكن في CI، والنشر المباشر بقى خلف مفتاح — 2026-12-24 16:25 Africa/Cairo
+
+**الخلاصة اللي بتغيّر القصة:** مفيش توكن TikTok في الريبو ولا في أسرار GitHub. اللي بيشتغل بـTikTok هو جهاز واحد فيه ملفين: `tiktok.json` (client_key و client_secret) و`tiktok_token.json` (access_token و refresh_token و expires_at). الملفين مش موجودين على `main` (الاتنين 404)، و`ci_config.py` مافيهوش أي خرائط لـTikTok، وخطوة Credential-overrides في `main.yml` مابتمررش أي مفتاح TikTok. يعني TikTok عمره ما رفع من تشغيل على GitHub Actions، و«بيروح للإنبوكس» كانت حقيقة على جهازه هو بس.
+
+**الكود بيعمل إيه بالتوكن:** مش بينشر على البروفايل. بينادي `https://open.tiktokapis.com/v2/post/publish/inbox/video/init/` (`autovideo/publish/tiktok_cli.py:23`، والنداء في `upload()` سطر 105) — ده إنبوكس/مسودة: الفيديو بيوصل في صندوق المحرر وصاحبه بيكمّل النشر بإيده. الـscopes المطلوبة: `user.info.basic,user.info.stats,video.list,video.upload` (سطر 24)، و`auth()` بيرفض التوكن لو `video.upload` مش موجود.
+
+**اللي ناقص عشان ينشر فعلاً (Direct Post):**
+- المنتج Content Posting API على التطبيق، والـscope `video.publish` (مش `video.upload`).
+- النداء `https://open.tiktokapis.com/v2/post/publish/video/init/`، وقبله لازم `POST /v2/post/publish/creator_info/query/` ترجع `privacy_level_options`، وبعدها البوست بـ`post_info.privacy_level`.
+- مراجعة Content Posting API (audit) منفصلة عن app review العادي. لحد ما تعدّي: كل بوست مباشر بيتحول `SELF_ONLY` (خاص)، والتطبيقات غير المراجعة محدودة بـ5 مستخدمين كل 24 ساعة وبحسابات خاصة بس (developers.tiktok.com/doc/content-posting-api-get-started، تحديث 16 ديسمبر 2026).
+- مكان الطلبين في البوابة: developers.tiktok.com ← Manage apps ← التطبيق ← Scopes (المنتج والـscope)، وصفحة التطبيق في Production ← Content Posting API ← طلب الـaudit.
+
+**تلات خطوات عليك، مش عليّا:**
+1. ضيف Content Posting API و`video.publish` للتطبيق في بوابة المطورين.
+2. شغّل `python -m autovideo.publish.tiktok_cli auth` على الجهاز اللي فيه `tiktok.json`، عشان التوكن الجديد يبقى شايل `video.publish` (`auth()` بيطلب الـscopes من جديد وبيتحقق منها).
+3. حطّ القيمتين في GitHub secrets بإيدك، مش في الشات: `TIKTOK_KEYS_JSON` (محتوى `tiktok.json`) و`TIKTOK_TOKEN_JSON` (محتوى `tiktok_token.json`).
+
+**هل التوكن لوحده كفاية في CI؟ لأ.** `access_token()` بيعمل refresh لما التوكن يقرّب يخلص، والـrefresh محتاج `client_key` و`client_secret` من `tiktok.json`. توكن لوحده يشتغل ساعات وبعدها التشغيل اللي بعده يقع. عشان كده السرّين الاتنين لازم يكونوا في CI، وأنا اللي هضيف خطوة بتكتب الملفين من السرّين وخرائط في `ci_config.py` بعد ما تحطهم.
+
+**اللي اتعمل في الكود النهاردة:** مسار Direct Post اتضاف جنب الإنبوكس ومتقفل افتراضيًا بمتغير `TIKTOK_DIRECT_POST` (لازم 1 أو true أو yes). لما يتفتح: `auth()` بيطلب `video.publish`، و`privacy_level()` بتاخد المستويات من creator_info (الافتراضي `SELF_ONLY`، أو `TIKTOK_PRIVACY_LEVEL` لو TikTok عرضه)، و`upload()` بتبعت `post_info`. الافتراضي فضل الإنبوكس، والسبب: مسودة في الإنبوكس ينشرها بإيده علنًا أحسن من بوست خاص محدش بيشوفه. وبما إن مفيش توكن في CI، فالمسارين مش شغالين هناك دلوقتي أصلاً.
+
+**الووترمارك (Watermark Guidelines في Content Sharing Guidelines):** العلامة «تعلم واكتشف» بترسم في `autovideo/media/video.py` عن طريق `_watermark_filter()` (سطر 333: drawtext أبيض شفاف في الركن الأيمن تحت) وبتتحقن كآخر فلتر في نفس pass الـconcat (سطر 681-682). VERIFY بيفحصها في `autovideo/pipeline/verify.py::check_watermark()` (سطر 209، 12 إطار). كان `cfg["watermark"]=false` بيطفي الفحص بس ويسيب الرسمة؛ النهاردة اتصلّح فبقى بيشيل الرسمة نفسها كمان. نسخة نضيفة مخصوصة لـTikTok (encode تاني للفيديو كله + فحص معاكس في VERIFY يتوقع غياب العلامة) اتأجلت لحد ما الحساب يتوصل فعلاً: وقت encode إضافي في كل تشغيل، لمنصة لسه ملهاش توكن ومش هتنشر قبل ما الـaudit يعدّي، مكسب من غير فايدة. ملاحظة تفضل واقفة: الإنبوكس نفسه بيرفع من نفس الـAPI، فقاعدة الووترمارك ممكن تطاله كمان، مش الـdirect post بس.
