@@ -35,6 +35,15 @@ class AcceptShareTests(unittest.TestCase):
         # والاختبار كان متوقع 90%؛ بنختبر اللي بيشتغل فعلاً.
         self.assertIn("80%", msg)
 
+    def test_a_long_narration_fails_with_both_numbers(self):
+        # السقف بيتحرس قبل الدمج كمان: 120s على هدف 100s = 120% > 110%.
+        with self.assertRaises(PermanentError) as ctx:
+            self._run(120.0, 100.0)
+        msg = str(ctx.exception)
+        self.assertIn("120", msg)
+        self.assertIn("100", msg)
+        self.assertIn("110%", msg)
+
     def test_the_opt_out_allows_a_short_video_and_says_so(self):
         ok, out = self._run(60.0, 100.0, {"allow_short_video": True})
         self.assertTrue(ok)

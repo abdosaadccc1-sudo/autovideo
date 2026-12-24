@@ -91,12 +91,21 @@ class VerifyRealVideoTests(unittest.TestCase):
             ok = verify.check_duration(self.final, self.job, CFG)
         return ok, buf.getvalue()
 
-    def test_a_residual_over_five_seconds_is_a_measurement_failure(self):
-        # 6 ثواني فرق على 60: النسبة 10% بتعدّي، لكن القياس مش مقبول
+    def test_a_long_video_inside_the_percentage_band_passes(self):
+        # 6 ثواني فرق على 60 = 110%: الفيديو نفسه مقبول، والفارق بالثواني
+        # مش حكم على الفيديو (كان بيسقطه قبل كده).
         ok, out = self._check(54.0)
-        self.assertFalse(ok, "الفارق الكبير مايعديش كنجاح")
+        self.assertTrue(ok, "فيديو 110% من هدفه مش عيب")
+        self.assertIn("+10.0%", out)
+        self.assertNotIn("MEASUREMENT FAILURE", out)
+
+    def test_a_model_residual_over_five_seconds_is_logged_not_failed(self):
+        # الحكم الخمس ثواني بقى على موديل السرعة: تنبؤ مقابل قياس.
+        self.job["model_residual"] = 12.0
+        ok, out = self._check(60.0)
+        self.assertTrue(ok, "الفيديو مطابق لهدفه؛ الموديل هو اللي غلط")
         self.assertIn("MEASUREMENT FAILURE", out)
-        self.assertIn("unproven", out)
+        self.assertIn("model residual", out)
 
     def test_a_residual_within_five_seconds_is_not_a_failure(self):
         ok, out = self._check(56.0)

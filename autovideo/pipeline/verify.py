@@ -152,17 +152,23 @@ def check_duration(path, job, cfg):
     ratio = d / target if target else 0.0
     ok = 0.90 <= ratio <= 1.30
     residual = d - target
-    # فارق أكبر من 5 ثواني = فشل في القياس مش نجاح: التارجت اللي اتحسب مش
-    # مثبت، والتشغيل اللي جاي لازم يبدأ من تارجت حقيقي. بنقولها في اللوج
-    # وبترجع False عشان الفحص مايعديش بالسكوت.
-    if abs(residual) > RESIDUAL_FAIL_SECS:
-        print("VERIFY duration: %.1fs vs target %.0fs (%+.1fs residual) MEASUREMENT "
-              "FAILURE - the target is unproven (limit %.1fs)"
-              % (d, target, residual, RESIDUAL_FAIL_SECS), flush=True)
-        return False
+    # المدة النهائية مقابل الهدف = نسبة مئوية زي ما كانت دايمًا: فيديو 113%
+    # من هدفه طويل شوية مش عيب، والفرق بالثواني لوحده مش حكم.
     print("VERIFY duration: %.1fs vs target %.0fs (%+.1f%%, %+.1fs residual) %s"
           % (d, target, (ratio - 1) * 100, residual, "OK" if ok else "FAIL"),
           flush=True)
+    # الحكم الخمس ثواني بتاع موديل السرعة: تنبؤ التعليق مقابل التعليق اللي
+    # اتقاس، مش الفيديو مقابل هدفه. بيتطبع هنا وبيوقف إعادة ضبط الهدف،
+    # ومابيسقطش الفيديو نفسه.
+    try:
+        model_res = float((job or {}).get("model_residual") or 0.0)
+    except (TypeError, ValueError):
+        model_res = 0.0
+    if model_res > RESIDUAL_FAIL_SECS:
+        print("VERIFY model residual: %.1fs > %.1fs MEASUREMENT FAILURE - the pace "
+              "model is off, so the target stays unproven (the video's own length "
+              "is judged by the percentage above)"
+              % (model_res, RESIDUAL_FAIL_SECS), flush=True)
     return ok
 
 

@@ -62,6 +62,15 @@ def check_accept(job, work=None, target=0.0, cfg=None, log=print):
     total = audio_total(job, work)
     share = total / target if target else 0.0
     floor = _accept_share(cfg)
+    over = _over_tolerance(cfg)
+    if share > 1.0 + over:
+        # السقف بيتحرس هنا كمان مش في VERIFY بس: تشغيل طويل بيتقفل بعد تلات
+        # دقايق بأرقامه، بدل ما ياخد عشر دقايق ويسقط في الآخر.
+        raise PermanentError(
+            "الفيديو طويل: التعليق %.0fs من هدف %.0fs (%.0f%%، والحد الأقصى %.0f%%) - "
+            "البناء وقف بدل ما يعمل فيديو أطول من اللي اتحسب. "
+            "لو الطول مقصود: ارفع length_over_tolerance"
+            % (total, target, share * 100, (1.0 + over) * 100))
     if share >= floor:
         log("LENGTH accept: narration %.1fs is %.0f%% of the %.0fs target "
             "(floor %.0f%%)" % (total, share * 100, target, floor * 100), flush=True)
@@ -284,6 +293,18 @@ def measured_target(job, work=None, requested=0.0, cfg=None):
           % (stats["chars"], stats["words"], stats["stops"], stats["commas"],
              predicted, total,
              (total / predicted - 1) * 100 if predicted else 0), flush=True)
+    # فارق الموديل: تنبؤ التعليق مقابل التعليق اللي اتقاس. ده اللي بيتقارن
+    # بـ5 ثواني في VERIFY، مش الفيديو مقابل هدفه.
+    if predicted > 0:
+        model_res = abs(total - predicted)
+        try:
+            job["model_residual"] = round(model_res, 1)
+        except (TypeError, AttributeError):
+            pass
+        if model_res > 5.0:
+            print("LENGTH model residual: %.1fs (predicted %.1fs vs measured %.1fs) "
+                  "MEASUREMENT FAILURE - the pace model is off, the target stays "
+                  "unproven" % (model_res, predicted, total), flush=True)
     counted = _words(job.get("scenes") or [])
     spoken = _spoken_words(job.get("scenes") or [])
     wpm = spoken / total * 60.0
