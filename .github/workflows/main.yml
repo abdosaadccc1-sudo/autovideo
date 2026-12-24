@@ -219,7 +219,7 @@ jobs:
 
       - name: Views report
         continue-on-error: true
-        run: python report_views.py
+        run: python -m autovideo.legacy.report_views
 
       - name: upload the video
         if: always()
