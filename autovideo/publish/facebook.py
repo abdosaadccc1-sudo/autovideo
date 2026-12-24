@@ -44,6 +44,22 @@ def disabled():
     return bool(FACEBOOK_DISABLED)
 
 
+# المسار الرئيسي بس هو اللي بينشر على فيسبوك دلوقتي. المسارات الجانبية
+# (أذكار/اقتباسات/قرآن) بتفضل مقفولة بالإعداد لحد ما الفيديو الرئيسي ينشر
+# فيديو واحد بنجاح، وبعدها بتتفتح بقرار مش بالتخمين.
+FACEBOOK_ENABLED_ROUTES = ("video",)
+
+
+def enabled_for(route):
+    """هل المسار ده مسموح له ينشر على فيسبوك؟"""
+    return (not FACEBOOK_DISABLED) and (route in FACEBOOK_ENABLED_ROUTES)
+
+
+def route_skip_line(route):
+    return ("FACEBOOK: SKIPPED by configuration - the %s path stays off until the main "
+            "video path has posted one video" % route)
+
+
 def _blocked(log=print):
     """يسجّل سطر المنع ويرجع True. مكان واحد، فمفيش مسار بيفلت."""
     if not disabled():
@@ -56,7 +72,7 @@ def _blocked(log=print):
 
 
 def upload_facebook(job, video_path, st=None, save_callback=None, build_desc_fn=None,
-                    attach_thumb=True, thumb_fn=None, cfg=None):
+                    attach_thumb=True, thumb_fn=None, cfg=None, route="video"):
     """رفع فيديو على صفحة فيسبوك.
 
     attach_thumb=False بيستخدمه مسار الأذكار: مفيش صورة غلاف لسكريبت تاني.
@@ -65,6 +81,9 @@ def upload_facebook(job, video_path, st=None, save_callback=None, build_desc_fn=
     """
     cfg = config.CFG if cfg is None else cfg
     if _blocked():
+        return None
+    if not enabled_for(route):
+        print(route_skip_line(route), flush=True)
         return None
     build_desc_fn = build_desc_fn or build_desc
     if thumb_fn is None:
@@ -143,10 +162,14 @@ def upload_facebook(job, video_path, st=None, save_callback=None, build_desc_fn=
         return None
 
 
-def upload_facebook_photo(job, image_path, st=None, save_callback=None, cfg=None):
+def upload_facebook_photo(job, image_path, st=None, save_callback=None, cfg=None,
+                          route="video"):
     """يرفع صورة على فيسبوك كبوست."""
     cfg = config.CFG if cfg is None else cfg
     if _blocked():
+        return None
+    if not enabled_for(route):
+        print(route_skip_line(route), flush=True)
         return None
     page_id = cfg.get("fb_page_id")
     page_token = cfg.get("fb_page_token")

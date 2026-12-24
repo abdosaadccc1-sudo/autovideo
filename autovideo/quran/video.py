@@ -127,7 +127,7 @@ def make_segment(bg, kind, mp3, ass, seg, dur, fontdir, runner=subprocess.run):
 def fb_upload(path, title, desc, cfg=None, log=print):
     try:
         job = {"title": title, "description": desc, "fb_upload_uncertain": False}
-        return bool(facebook.upload_facebook(job, path, st=None, cfg=cfg))
+        return bool(facebook.upload_facebook(job, path, st=None, cfg=cfg, route="quran"))
     except Exception as e:
         log("FB UPLOAD ERROR: %s" % repr(e)[:300])
         return False

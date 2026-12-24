@@ -76,7 +76,7 @@ def main(cfg=None, http=None, runner=None, now=None, hist_path=None, work_dir=No
 
     if cfg.get("upload_facebook"):
         log("📤 جاري الرفع على فيسبوك...")
-        fb_ok = bool(facebook.upload_facebook_photo(job, img_path, cfg=cfg))
+        fb_ok = bool(facebook.upload_facebook_photo(job, img_path, cfg=cfg, route="quotes"))
 
     if cfg.get("upload_instagram"):
         log("📤 جاري الرفع على إنستجرام...")

@@ -55,7 +55,7 @@ def publish_facebook(path, title, desc, log=print, cfg=None):
     try:
         vid = facebook.upload_facebook(job, path, st=None, save_callback=None,
                                        build_desc_fn=fixed_desc(desc),
-                                       attach_thumb=False, cfg=cfg)
+                                       attach_thumb=False, cfg=cfg, route="adhkar")
     except Exception as e:
         log("❌ فيسبوك فشل (%s): %s" % (type(e).__name__, str(e)[:200]))
         return None
@@ -68,6 +68,9 @@ def publish_facebook(path, title, desc, log=print, cfg=None):
 
 def upload_facebook_story(video_path, cfg, http=requests, log=print):
     """ستوري فيسبوك (3 مراحل: start، رفع الملف، finish). بيرجع True/False."""
+    if not facebook.enabled_for("adhkar"):
+        log(facebook.route_skip_line("adhkar"))
+        return False
     page_token = cfg.get("fb_page_token")
     page_id = cfg.get("fb_page_id")
     if not page_token or not page_id:

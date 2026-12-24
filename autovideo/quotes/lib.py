@@ -384,7 +384,7 @@ def publish_quote_auto(plats=("fb", "ig"), cfg=None, http=requests):
     msg = []
     if "fb" in plats:
         ok = facebook.upload_facebook_photo({"quote_text": cap + "\n\n" + links_block()},
-                                            fp, cfg=cfg)
+                                            fp, cfg=cfg, route="quotes")
         msg.append("fb:" + ("تم" if ok else "فشل"))
     if "ig" in plats:
         ok, m = ig_photo(fp, cap, cfg=cfg, http=http)
