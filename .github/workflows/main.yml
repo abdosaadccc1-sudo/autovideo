@@ -109,6 +109,17 @@ jobs:
       - name: install deps
         run: pip install requests pillow beautifulsoup4 lxml google-api-python-client google-auth-oauthlib edge-tts pyyaml
 
+      # نص القرآن بيتنزّل مرة ويتحفظ في الكاش: الحارس الشرعي بيقارن لفظ الآية
+      # بيه، ولو التنزيل فشل بيفضل fail-closed بسطر واحد في اللوج.
+      - name: restore the Quran text
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/autovideo/quran
+          key: quran-text-bf4f57b968d0
+
+      - name: fetch the Quran text if the cache was cold
+        run: python -c "from autovideo.script import quran_corpus; quran_corpus.load()"
+
       # الكاش بيتستعيد في مجلد جانبى مش فوق ملفات الريبو: نسخة الريبو هي
       # الأصل لأنها اللي state_commit حفظها آخر تشغيل، والكاش بيسد النقص بس.
       - name: restore state from cache
