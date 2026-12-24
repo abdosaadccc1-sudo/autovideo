@@ -37,11 +37,11 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 # فالسلسلة بتبدأ باللي بيرد، والباقي بيتحط ورا كاحتياطي لو رجع تاني.
 ROLE_DEFAULTS = {
     "script": "google/gemma-4-31b-it:free",
-    # المراجعة على nemotron-3.5-super-vl: أكبر موديل بيرد فعلاً، وبيدعم JSON
-    # mode، وهو نفسه اللي رد في تشغيل 66 و67 لما glm وقع.
-    "review": "nvidia/nemotron-3.5-super-vl:free",
-    # التنقيح على نفس الموديل: بيدعم JSON mode (lightning مابيدعموش)، ورد فعلاً.
-    "style": "nvidia/nemotron-3.5-super-vl:free",
+    # المراجعة على nemotron-3.5-lightning: أسرع موديل بيرد فعلاً (رد في 1.0s)،
+    # والمراجعة محتاجة رد سريع أكتر من موديل ضخم بطيء.
+    "review": "nvidia/nemotron-3.5-lightning:free",
+    # التنقيح على نفس الموديل: المرحلة دي أكتر مرحلة بتنادي (مشهد مشهد).
+    "style": "nvidia/nemotron-3.5-lightning:free",
 }
 
 # سلسلة كل دور، بالترتيب: لو موديل الدور زحم أو اتشال، اللي بعده على طول.
@@ -50,15 +50,14 @@ ROLE_DEFAULTS = {
 # يفضل عيلة تانية غير الكاتب (وده مثبت في الاختبارات)، وهو بيقع في 0.1s فالدوران
 # بيوصل للنيموترون على طول.
 ROLE_FALLBACKS = {
-    "script": ("nvidia/nemotron-3.5-super-vl:free",
-               "nvidia/nemotron-3.5-lightning:free",
+    # مفيش موديل VL في مسار النص: موديل رؤية مش بيكتب نثر عربي، وقعدته على
+    # الطلب كانت بتقتل الدور كله. الأسرع الأول، والبدائل نصية.
+    "script": ("nvidia/nemotron-3.5-lightning:free",
                "google/gemma-4-26b-a4b-it:free",
                "z-ai/glm-5.3:free"),
-    "review": ("nvidia/nemotron-3.5-lightning:free",
-               "z-ai/glm-5.3:free",
+    "review": ("z-ai/glm-5.3:free",
                "prime-intellect/intellect-4:free"),
-    "style": ("nvidia/nemotron-3.5-lightning:free",
-              "google/gemma-4-26b-a4b-it:free",
+    "style": ("google/gemma-4-26b-a4b-it:free",
               "prime-intellect/intellect-4:free"),
 }
 
@@ -252,12 +251,16 @@ def openrouter(prompt, cfg=None, http=requests, sleep_fn=None, log=print,
     if not key:
         raise PermanentError("مفتاح OpenRouter غير موجود")
     models = openrouter_models(cfg, role)
+    # نصيب كل موديل من ميزانية الدور: الموديل البطيء بياخد نصيبه ويسيب الدور
+    # يكمل على اللي بعده، بدل ما موديل واحد يقتل التشغيل كله.
+    per_model = max(5.0, budget / float(max(1, len(models))))
     attempts = len(RETRY_DELAYS) + 1
     headers = {"Authorization": "Bearer " + key, "X-Title": "autovideo"}
     last_error = None
     missing = []
     quota = []
     for model in models:
+        model_start = time.monotonic()
         # JSON mode بيزوّد الالتزام بالشكل، ولو الموديل رفضه بنعيد من غيره مرة
         json_mode = True
         for attempt in range(attempts):
@@ -265,10 +268,17 @@ def openrouter(prompt, cfg=None, http=requests, sleep_fn=None, log=print,
                     "messages": [{"role": "user", "content": prompt}]}
             if json_mode:
                 body["response_format"] = {"type": "json_object"}
-            left = deadline - time.monotonic()
+            left = min(per_model - (time.monotonic() - model_start),
+                       deadline - time.monotonic())
             if left <= 0:
-                raise OpenRouterTimeout(
-                    "OpenRouter timed out after %ds" % int(budget))
+                last_error = OpenRouterTimeout(
+                    "OpenRouter model %s used its %.0fs slice" % (model, per_model))
+                nxt = _next_model(models, model)
+                log("OpenRouter model %s used its %.0fs slice%s"
+                    % (model, per_model,
+                       ", rotating to %s" % nxt if nxt else ", no model left"),
+                    flush=True)
+                break
             # السوكيت والثريد على نفس السقف: الباقي من ميزانية الدور، فنداء
             # المراجعة بياخد الـ90 بتاعته كاملة بدل ما يموت على 30.
             timeout = left
@@ -296,11 +306,17 @@ def openrouter(prompt, cfg=None, http=requests, sleep_fn=None, log=print,
                     log("OpenRouter answered from model %s (after %s)"
                         % (model, ", ".join(quota + missing)), flush=True)
                 return result
-            except (QuotaStop, PermanentError, OpenRouterTimeout):
+            except (QuotaStop, PermanentError):
                 raise
-            except requests.Timeout:
-                raise OpenRouterTimeout(
-                    "OpenRouter timed out after %ds" % int(budget))
+            except (requests.Timeout, OpenRouterTimeout) as e:
+                # الموديل ده عدّى نصيبه: نقلب على اللي بعده بدل ما نقتل الدور.
+                last_error = e
+                nxt = _next_model(models, model)
+                log("OpenRouter model %s timed out at %.0fs%s"
+                    % (model, per_model,
+                       ", rotating to %s" % nxt if nxt else ", no model left"),
+                    flush=True)
+                break
             except _ModelMissing as e:
                 last_error = e
                 missing.append(model)
@@ -338,6 +354,8 @@ def openrouter(prompt, cfg=None, http=requests, sleep_fn=None, log=print,
     if missing and len(missing) == len(models):
         raise PermanentError("كل موديلات OpenRouter غير موجودة (%s): %s"
                              % (names, str(last_error)[:150]))
+    if isinstance(last_error, OpenRouterTimeout):
+        raise last_error
     raise OpenRouterTransientError("فشل OpenRouter بعد كل المحاولات (%s): %s"
                                    % (names, str(last_error)[:150]))
 

@@ -259,32 +259,30 @@ class RoleTests(Base):
         self.assertEqual(providers.openrouter_models(cfg, "review")[0], "x/y:free")
 
     def test_each_role_has_its_own_fallback_chain_in_order(self):
+        # مسار النص من غير أي موديل VL: موديل رؤية مش بيكتب نثر عربي.
         self.assertEqual(providers.openrouter_models({}, "script"),
                          ["google/gemma-4-31b-it:free",
-                          "nvidia/nemotron-3.5-super-vl:free",
                           "nvidia/nemotron-3.5-lightning:free",
                           "google/gemma-4-26b-a4b-it:free",
                           "z-ai/glm-5.3:free"])
         self.assertEqual(providers.openrouter_models({}, "review"),
-                         ["nvidia/nemotron-3.5-super-vl:free",
-                          "nvidia/nemotron-3.5-lightning:free",
+                         ["nvidia/nemotron-3.5-lightning:free",
                           "z-ai/glm-5.3:free",
                           "prime-intellect/intellect-4:free"])
         self.assertEqual(providers.openrouter_models({}, "style"),
-                         ["nvidia/nemotron-3.5-super-vl:free",
-                          "nvidia/nemotron-3.5-lightning:free",
+                         ["nvidia/nemotron-3.5-lightning:free",
                           "google/gemma-4-26b-a4b-it:free",
                           "prime-intellect/intellect-4:free"])
 
     def test_a_role_fallback_chain_can_be_set_by_name(self):
         cfg = {"review_fallbacks": ["a/one:free"]}
         self.assertEqual(providers.openrouter_models(cfg, "review"),
-                         ["nvidia/nemotron-3.5-super-vl:free", "a/one:free"])
+                         ["nvidia/nemotron-3.5-lightning:free", "a/one:free"])
 
     def test_the_global_fallback_list_still_wins(self):
         cfg = {"openrouter_fallbacks": ["g/one:free"]}
         self.assertEqual(providers.openrouter_models(cfg, "review"),
-                         ["nvidia/nemotron-3.5-super-vl:free", "g/one:free"])
+                         ["nvidia/nemotron-3.5-lightning:free", "g/one:free"])
 
     def test_every_chain_rotates_to_its_second_model(self):
         http = Routed(gemini=[Resp(429, text="quota")],
@@ -292,7 +290,7 @@ class RoleTests(Base):
         result, _out = self._run(http, lambda: writer.for_role("review")("prompt"))
         self.assertEqual(result["topic"], "موضوع")
         self.assertEqual(http.bodies("openrouter")[1]["model"],
-                         "nvidia/nemotron-3.5-lightning:free")
+                         "z-ai/glm-5.3:free")
 
     def test_a_quota_on_a_role_model_rotates_inside_the_role(self):
         http = Routed(gemini=[Resp(429, text="quota")],
