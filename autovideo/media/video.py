@@ -122,7 +122,7 @@ def ken_burns(i, frames):
     return name, z, x.replace("{n}", n), y.replace("{n}", n)
 
 
-def _render_from_media(work, i, d, subf, vw, vh, rate, cfg=None):
+def _render_from_media(work, i, d, subf, vw, vh, rate, cfg=None, force_loop=False):
     """مشهد من فيديو ستوك (لو موجود) أو من صورة بحركة Ken Burns."""
     cfg = config.CFG if cfg is None else cfg
     mp3 = os.path.join(work, "%d.mp3" % i)
@@ -144,7 +144,9 @@ def _render_from_media(work, i, d, subf, vw, vh, rate, cfg=None):
               "setsar=1,format=yuv420p%s" % (vw, vh, vw, vh, rate, subf))
         cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error"]
         # لو الستوك أقصر من الصوت نعمل لوب، لو أطول نقص منه
-        if src_d < d:
+        if force_loop or src_d < d:
+            # force_loop: الستوك ادّعى مدة أطول من اللي بيتفك فعلاً (تنزيل مقطوع)،
+            # فبنلفه بدل ما المقطع يطلع أقصر من صوته.
             cmd += ["-stream_loop", "-1", "-i", src_video]
         else:
             cmd += ["-i", src_video]
@@ -247,6 +249,21 @@ def make_clip(i, work=None, cfg=None, fallback_fn=None):
             if d < 0.5:
                 raise FileNotFoundError("audio for scene %d is empty" % (i + 1))
             _render_from_media(work, i, d, sub_filter(i, work, cfg), vw, vh, rate, cfg)
+            got = duration_or_zero(os.path.join(work, "%d.mp4" % i))
+            if d > 0 and got + 0.05 < d:
+                print("CLIP SHORT: scene %d rendered %.2fs of %.2fs - re-rendering with a looped source"
+                      % (i + 1, got, d), flush=True)
+                try:
+                    os.remove(os.path.join(work, "%d.mp4" % i))
+                except OSError:
+                    pass
+                _render_from_media(work, i, d, sub_filter(i, work, cfg), vw, vh, rate, cfg,
+                                   force_loop=True)
+                got = duration_or_zero(os.path.join(work, "%d.mp4" % i))
+                if d > 0 and got + 0.05 < d:
+                    raise PermanentError(
+                        "المقطع %d طلع %.2fs من %.2fs حتى بعد اللف - البناء وقف"
+                        % (i + 1, got, d))
         except subprocess.CalledProcessError:
             vtt = os.path.join(work, "%d.vtt" % i)
             if os.path.exists(vtt):
