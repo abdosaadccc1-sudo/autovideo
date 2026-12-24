@@ -81,3 +81,85 @@ def upload_final(path, cfg=None, http=requests, log=print):
         log("DRIVE: rename failed, the file keeps its default name")
     log("DRIVE: uploaded %.1f MB as %r (file id %s)" % (size / 1048576.0, name, file_id))
     return VIEW_URL % file_id
+
+
+def find_id(cfg, name, http=requests):
+    """id أحدث ملف بالاسم ده، أو None لو مش موجود."""
+    access = _access_token(cfg, http)
+    try:
+        r = http.get(FILES_URL, params={
+            "q": "name='%s' and trashed=false" % name.replace("'", ""),
+            "fields": "files(id,name,modifiedTime)", "orderBy": "modifiedTime desc",
+            "pageSize": "5"}, headers={"Authorization": "Bearer " + access},
+            timeout=(15, 60))
+    except requests.RequestException as e:
+        raise DriveError("Drive search request failed") from e
+    if r.status_code != 200:
+        raise DriveError("Drive search rejected (HTTP %s)" % r.status_code)
+    try:
+        files = (r.json() or {}).get("files") or []
+    except Exception:
+        files = []
+    return (files[0] or {}).get("id") if files else None
+
+
+def download_to(cfg, file_id, dest, http=requests):
+    """بينزّل الملف على القرص. بيرمي DriveError لو فشل."""
+    access = _access_token(cfg, http)
+    try:
+        r = http.get(FILES_URL + "/" + str(file_id), params={"alt": "media"},
+                     headers={"Authorization": "Bearer " + access},
+                     timeout=(15, 120), stream=True)
+    except requests.RequestException as e:
+        raise DriveError("Drive download request failed") from e
+    if r.status_code != 200:
+        raise DriveError("Drive download rejected (HTTP %s)" % r.status_code)
+    fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            for chunk in r.iter_content(65536):
+                if chunk:
+                    f.write(chunk)
+    except Exception as e:
+        raise DriveError("Drive download write failed") from e
+    if not os.path.getsize(dest):
+        raise DriveError("Drive download produced an empty file")
+    return dest
+
+
+def store_file(cfg, name, path, http=requests):
+    """بيستبدل محتوى الملف اللي بالاسم ده، أو بيعمل ملف جديد لو مش موجود."""
+    if not os.path.isfile(path):
+        raise DriveError("no such file: %s" % path)
+    access = _access_token(cfg, http)
+    headers = {"Authorization": "Bearer " + access}
+    fid = find_id(cfg, name, http)
+    try:
+        with open(path, "rb") as f:
+            if fid:
+                r = http.patch(UPLOAD_URL + "/" + str(fid),
+                               params={"uploadType": "media"},
+                               headers=dict(headers, **{"Content-Type": "application/json"}),
+                               data=f, timeout=(15, 120))
+            else:
+                r = http.post(UPLOAD_URL, params={"uploadType": "media"},
+                              headers=dict(headers, **{"Content-Type": "application/json"}),
+                              data=f, timeout=(15, 120))
+    except requests.RequestException as e:
+        raise DriveError("Drive store request failed") from e
+    if r.status_code not in (200, 201):
+        raise DriveError("Drive store rejected (HTTP %s)" % r.status_code)
+    if not fid:
+        try:
+            new_id = (r.json() or {}).get("id")
+        except Exception:
+            new_id = None
+        if not new_id:
+            raise DriveError("Drive store returned no file id")
+        p = http.patch(FILES_URL + "/" + str(new_id),
+                       params={"fields": "id,name"},
+                       headers=dict(headers, **{"Content-Type": "application/json"}),
+                       json={"name": name}, timeout=(15, 60))
+        if p.status_code not in (200, 201):
+            raise DriveError("Drive rename rejected (HTTP %s)" % p.status_code)
+    return True
