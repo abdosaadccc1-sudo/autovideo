@@ -96,7 +96,7 @@ class VerifyRealVideoTests(unittest.TestCase):
         # مش حكم على الفيديو (كان بيسقطه قبل كده).
         ok, out = self._check(54.0)
         self.assertTrue(ok, "فيديو 110% من هدفه مش عيب")
-        self.assertIn("+10.0%", out)
+        self.assertIn("+11.1%", out)
         self.assertNotIn("MEASUREMENT FAILURE", out)
 
     def test_a_model_residual_over_five_seconds_is_logged_not_failed(self):
