@@ -55,7 +55,5 @@ def upload_tiktok(job, video_path, st=None, save_callback=None, build_desc_fn=No
     if rc == 0:
         return True
     if rc == 75:
-        # نتيجة غير مؤكدة: مابنعيدش لوحدنا، ومابنوقّفش باقي المنصات.
-        print("TikTok upload uncertain - no automatic retry, other platforms continue")
-        return None
+        raise PermanentError("tiktok upload uncertain (exit 75) - no retry")
     return None
