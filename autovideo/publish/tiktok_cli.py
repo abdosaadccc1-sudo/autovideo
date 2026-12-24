@@ -29,6 +29,38 @@ DIRECT_URL = "https://open.tiktokapis.com/v2/post/publish/video/init/"
 CREATOR_URL = "https://open.tiktokapis.com/v2/post/publish/creator_info/query/"
 DIRECT_SCOPES = SCOPES + ",video.publish"
 MB = 1024 * 1024
+# قيود التقسيم من TikTok (Media Transfer Guide، قسم Chunk restrictions):
+# - total_chunk_count = video_size // chunk_size (بالتقريب لتحت)
+# - كل حتة من 5MB لـ64MB، والأخيرة ممكن تبقى أكبر من chunk_size لحد 128MB
+#   عشان تشيل الباقي
+# - أصغر من 5MB تترفع كاملة، وأكبر من 64MB لازم تترفع على حتت
+# - من حتة واحدة لحد 1000 حتة، وبالترتيب
+MIN_CHUNK = 5 * MB
+MAX_CHUNK = 64 * MB
+MAX_LAST_CHUNK = 128 * MB
+MAX_CHUNKS = 1000
+WHOLE_LIMIT = 64 * MB
+PREFERRED_CHUNK = 10 * MB
+
+
+def chunk_plan(size):
+    """(chunk_size, total_chunk_count) حسب قواعد TikTok بالحرف.
+
+    الحتة الأخيرة بتاخد الباقي كله (ممكن تبقى أكبر من chunk_size)،
+    فمفيش حتة أخيرة أصغر من 5MB زي ما كان بيحصل مع التقريب لفوق.
+    """
+    if size <= 0:
+        raise ValueError("حجم غير صالح: %r" % (size,))
+    if size <= WHOLE_LIMIT:
+        # 64MB أو أقل: حتة واحدة، وchunk_size = حجم الفيديو كله
+        return size, 1
+    chunk = PREFERRED_CHUNK
+    count = size // chunk  # التقريب لتحت زي ما الـdocs بتقول
+    if count > MAX_CHUNKS:
+        # حجم ضخم: نكبّر الحتة عشان نفضل تحت حد الـ1000 حتة
+        chunk = min(MAX_CHUNK, -(-size // MAX_CHUNKS))
+        count = size // chunk
+    return chunk, max(1, count)
 
 
 def die(msg):
@@ -148,8 +180,13 @@ def upload(path, desc_file=None):
     if not size:
         die("الملف فاضي")
     # لحد 64MB حتة واحدة، وأكبر من كده حتت 10MB والأخيرة بتاخد الباقي
-    chunk = size if size <= 64 * MB else 10 * MB
-    count = (size + chunk - 1) // chunk
+    chunk, count = chunk_plan(size)
+    if not 1 <= count <= MAX_CHUNKS:
+        die("عدد الحتت %d خارج المسموح (1..%d) لحجم %d بايت" %
+            (count, MAX_CHUNKS, size))
+    last = size - (count - 1) * chunk
+    print("📤 TikTok: الحجم %d بايت، الحتة %d بايت، عدد الحتت %d، الأخيرة %d بايت"
+          % (size, chunk, count, last), flush=True)
     token = access_token()
     direct = direct_post()
     body = {"source_info": {"source": "FILE_UPLOAD", "video_size": size,
