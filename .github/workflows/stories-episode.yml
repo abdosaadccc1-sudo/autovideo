@@ -75,8 +75,10 @@ jobs:
 
       - name: render the episode
         run: |
+          DRIVE_FLAG=""
+          if [ -f config.json ]; then DRIVE_FLAG="--drive"; fi
           python -m autovideo.stories.episode \
-            --mode "$STORIES_MODE" --topic "$STORIES_TOPIC" --fps "$STORIES_FPS" \
+            --mode "$STORIES_MODE" --topic "$STORIES_TOPIC" --fps "$STORIES_FPS" $DRIVE_FLAG \
             --out work/stories/episode.mp4 --work work/stories/build
 
       - name: upload the episode
