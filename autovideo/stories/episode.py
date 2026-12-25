@@ -9,12 +9,27 @@ import argparse
 import json
 import os
 import pathlib
+import subprocess
 import time
 
 from autovideo import config
 from autovideo.stories import compose, render, scriptdoc, voice
 
 DEFAULT_SCRIPT = os.path.join("samples", "ep01", "script.md")
+
+
+class _WithSections(object):
+    """غلاف بسيط: الرندر بيقرا .sections بس، وبنضيف عليه كارت العنوان."""
+
+    def __init__(self, sections):
+        self.sections = sections
+
+
+def _silent_mp3(path, seconds):
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi",
+                    "-i", "anullsrc=r=48000:cl=mono", "-t", "%.2f" % seconds,
+                    "-q:a", "9", str(path)], check=True)
+    return str(path)
 
 
 def assert_guard_clean(doc, issues, log=print):
@@ -59,7 +74,8 @@ def upload_drive(path, cfg=None, log=print):
 
 
 def build(mode="sample", topic="", script_path="", out="", work="", fps=render.FPS,
-          gap=render.GAP, budget=None, drive_upload=False, script_only=False, draft=True, log=print):
+          gap=render.GAP, budget=None, drive_upload=False, script_only=False, draft=True,
+          title_card=False, log=print):
     out = pathlib.Path(out or os.path.join(config.BASE, "work", "stories", "episode.mp4"))
     work = pathlib.Path(work or (out.parent / "build"))
     work.mkdir(parents=True, exist_ok=True)
@@ -90,8 +106,17 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
     t0 = time.time()
     specs = compose.specs_for(doc)
     log("SCENES: " + ", ".join(compose.beat(h, l) for h, l in doc.sections))
-    render.render(doc, audio, out, work, fps=fps, gap=gap, budget=budget, log=log, specs=specs,
-                  draft=draft)
+    doc_for_render = doc
+    if title_card and doc.title:
+        secs = 2.6
+        mp3 = _silent_mp3(work / "title.mp3", secs)
+        first_bg = (specs[0] or {}).get("bg", "dawn") if specs else "dawn"
+        audio = [[{"mp3": mp3, "seconds": secs, "words": [], "sync": "silent"}]] + audio
+        specs = [{"title": doc.title, "bg": first_bg, "cast": []}] + specs
+        doc_for_render = _WithSections([("0. العنوان", [doc.title])] + doc.sections)
+        log("TITLE: كارت عنوان %.1f ثانية" % secs)
+    render.render(doc_for_render, audio, out, work, fps=fps, gap=gap, budget=budget, log=log,
+                  specs=specs, draft=draft)
     log("RENDER: %.1fs" % (time.time() - t0))
 
     link = upload_drive(out, config.CFG, log=log) if drive_upload else None
@@ -100,7 +125,7 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
         "mode": mode, "topic": topic, "engine": engine,
         "sections": len(doc.sections), "lines": doc.count_lines(),
         "beats": [compose.beat(h, l) for h, l in doc.sections],
-        "fps": fps, "gap": gap, "draft": bool(draft),
+        "fps": fps, "gap": gap, "draft": bool(draft), "title_card": bool(title_card),
         "voice_seconds": round(sum(d["seconds"] for row in audio for d in row), 2),
         "word_sync": syncs,
         "video_seconds": round(render.duration(out), 2),
@@ -130,10 +155,11 @@ def main(argv=None):
     ap.add_argument("--drive", action="store_true")
     ap.add_argument("--script-only", action="store_true")
     ap.add_argument("--no-draft", action="store_true")
+    ap.add_argument("--title-card", action="store_true")
     a = ap.parse_args(argv)
     build(mode=a.mode, topic=a.topic, script_path=a.script, out=a.out, work=a.work,
           fps=a.fps, gap=a.gap, budget=a.budget, drive_upload=a.drive,
-          script_only=a.script_only, draft=not a.no_draft)
+          script_only=a.script_only, draft=not a.no_draft, title_card=a.title_card)
 
 
 if __name__ == "__main__":
