@@ -26,6 +26,31 @@ def quote_span(sentence):
     return (m.group(1) or m.group(2) or m.group(3) or "").strip()
 
 
+_AYAT_CACHE = {}
+
+
+def _norm_ayat(corpus):
+    """كل آيات المصحف مطبَّعة مرة واحدة (الكلام ده بيتكرر لكل اقتباس)."""
+    key = id(corpus)
+    if key not in _AYAT_CACHE:
+        _AYAT_CACHE[key] = [((sura, aya), " ".join(quran_corpus.plain(text).split()))
+                            for (sura, aya), text in (getattr(corpus, "ayat", {}) or {}).items()]
+    return _AYAT_CACHE[key]
+
+
+def _find_verse(span, corpus, min_words=3):
+    """(سورة، آية) اللي اللفظ ده موجود فيها بالكامل، أو None."""
+    if corpus is None:
+        return None
+    want = " ".join(quran_corpus.plain(span).split())
+    if len(want.split()) < min_words:
+        return None
+    for key, text in _norm_ayat(corpus):
+        if want in text:
+            return key
+    return None
+
+
 def _divergence(got, want):
     """أول موضع اختلف فيه الاقتباس عن نص الآية، للتعليق على السبب."""
     for i, w in enumerate(got):
@@ -64,6 +89,11 @@ def check_quote(sentence, corpus=None):
                 why = "الاقتباس مش مطابق لنص %d:%d" % (sura, aya)
             return ("verse", "%d:%d" % ref, False, why)
         return ("verse", "%d:%d" % ref, True, "%d كلمة مطابقة بالكامل" % len(got))
+    corpus = corpus if corpus is not None else quran_corpus.load()
+    found = _find_verse(span, corpus)
+    if found:
+        return ("verse", "%d:%d" % found, False,
+                "اقتباس قرآني بلا مرجع: اللفظ في %d:%d، ولازم يتكتب اسم السورة ورقم الآية" % found)
     ok, why = religious.hadith_ok(text)
     if not ok:
         return ("hadith", "", False, "حديث مش في القايمة المقبولة أو مصدره غلط: %s" % why)
