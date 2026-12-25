@@ -43,8 +43,10 @@ jobs:
       STORIES_TOPIC: ${{ inputs.topic || '' }}
       STORIES_FPS: ${{ inputs.fps || '30' }}
       STORIES_SCRIPT_ONLY: "0"
-      STORIES_SCRIPT: "samples/stories/ashab-alghar.md"
+      # قايمة سكربتات مفصولة بمسافة: كل واحد بيطلع mp4 لوحده في نفس التشغيل
+      STORIES_SCRIPTS: "samples/stories/nesit-man-kont.md samples/stories/khod-ma-sheet.md"
       STORIES_DRAFT: "0"
+      STORIES_TITLE_CARD: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,11 +89,20 @@ jobs:
           if [ "${STORIES_SCRIPT_ONLY:-}" = "1" ]; then SCRIPT_ONLY="--script-only"; fi
           DRAFT_FLAG=""
           if [ "${STORIES_DRAFT:-1}" = "0" ]; then DRAFT_FLAG="--no-draft"; fi
-          SCRIPT_FLAG=""
-          if [ -n "${STORIES_SCRIPT:-}" ]; then SCRIPT_FLAG="--script $STORIES_SCRIPT"; fi
-          python -m autovideo.stories.episode \
-            --mode "$STORIES_MODE" --topic "$STORIES_TOPIC" --fps "$STORIES_FPS" $DRIVE_FLAG $SCRIPT_ONLY $DRAFT_FLAG $SCRIPT_FLAG \
-            --out work/stories/episode.mp4 --work work/stories/build
+          TITLE_FLAG=""
+          if [ "${STORIES_TITLE_CARD:-0}" = "1" ]; then TITLE_FLAG="--title-card"; fi
+          LIST="${STORIES_SCRIPTS:-}"
+          if [ -z "$LIST" ]; then LIST="samples/stories/ashab-alghar.md"; fi
+          for SCRIPT in $LIST; do
+            NAME=$(basename "$SCRIPT" .md)
+            echo "::group::render $NAME"
+            python -m autovideo.stories.episode \
+              --mode "$STORIES_MODE" --topic "$STORIES_TOPIC" --fps "$STORIES_FPS" \
+              $DRIVE_FLAG $SCRIPT_ONLY $DRAFT_FLAG $TITLE_FLAG --script "$SCRIPT" \
+              --out "work/stories/$NAME.mp4" --work "work/stories/build-$NAME"
+            echo "::endgroup::"
+          done
+          ls -l work/stories/
 
       - name: upload the episode
         if: always()
@@ -99,7 +110,7 @@ jobs:
         with:
           name: stories-episode
           path: |
-            work/stories/episode.mp4
-            work/stories/episode.json
-            work/stories/script.md
+            work/stories/*.mp4
+            work/stories/*.json
+            work/stories/*.md
           if-no-files-found: warn
