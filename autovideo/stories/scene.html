@@ -8,11 +8,25 @@ svg{position:absolute;inset:0}
 <script>/* الخط بييجي من render.py في ?font=file:///... عشان الشكل مايعتمدش على الجهاز */
 try{var _q=new URLSearchParams(location.search),_f=_q.get('font');
 if(_f){var _s=document.createElement('style');_s.textContent="@font-face{font-family:'StoriesFont';src:url('"+_f+"');font-display:block}";document.head.appendChild(_s)}
+var _g=_q.get('gsap');if(_g){var _gs=document.createElement('script');_gs.src=_g;document.head.appendChild(_gs)}
 if(_q.get('draft')==='0'){var _d=document.getElementById('draft');if(_d)_d.remove()}}catch(e){}
 </script>
 <script>
 const c=x=>Math.max(0,Math.min(1,x)),sm=x=>{x=c(x);return x*x*(3-2*x)},sin=Math.sin;
 let T=0,last='',shot=0,LT=0;
+window.ENTR={v:1};window._tl=null;window._in=null;window._lineKey='';
+window._setLine=(line,words)=>{const d=document.getElementById('t');d.innerHTML='';
+ const parts=String(line||'').split(/\s+/).filter(Boolean);
+ const spans=parts.map(w=>{const sp=document.createElement('span');sp.textContent=w;sp.style.display='inline-block';d.appendChild(sp);d.appendChild(document.createTextNode(' '));return sp});
+ if(window.gsap){if(window._tl){window._tl.kill()}
+  const timed=(words&&words.length===parts.length)?words:null;
+  const tl=gsap.timeline({paused:true});
+  spans.forEach((sp,i)=>{const at=timed?Math.max(0,timed[i][1]):(i*0.09);
+   tl.fromTo(sp,{opacity:0,y:18},{opacity:1,y:0,duration:0.28,ease:'power2.out'},at)});
+  window._tl=tl;
+  if(window._in){window._in.kill()}
+  window._in=gsap.timeline({paused:true}).fromTo(window.ENTR,{v:0},{v:1,duration:0.6,ease:'power2.out'});
+ } else {window._tl=null;window._in=null;window.ENTR.v=1}};
 const A='#2f7f78',B='#8a4a6b',C='#3f5f9a';
 /* person: walks from o.from to x during the first o.dur seconds of the line-independent scene time */
 const man=(x,o={})=>{const y=o.y||1650,w=o.from===undefined?1:c((o.st||0)/(o.dur||4)),X=o.from===undefined?x:o.from+(x-o.from)*w,walk=w<1&&w>0,
@@ -52,8 +66,11 @@ const rock=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse 
 const elder=(x,y,o={})=>`<g transform="translate(${x} ${y})"><ellipse rx="120" ry="18" fill="#0004"/><path d="M-110-40Q0-90 110-40V0H-110Z" fill="${o.robe||'#6b5a8a'}"/><circle cy="-105" r="42" fill="#c98e62"/><path d="M-44-110Q-30-160 20-150Q60-140 42-100Q10-140-44-110Z" fill="#e8e2d0"/></g>`;
 const bowl=(x,y)=>`<g transform="translate(${x} ${y})"><ellipse rx="46" ry="14" fill="#e8e2d0"/><path d="M-46 0Q0 46 46 0Z" fill="#d8cdb4"/><ellipse cy="-6" rx="30" ry="8" fill="#fff8e6"/></g>`;
 const caveBg=()=>`<rect x="-200" width="1480" height="1920" fill="url(#cave)"/>`;
-window.draw=(s,line,p,lt,t,spec)=>{
+window.draw=(s,line,p,lt,t,spec,words)=>{
  T=t+s*3; if(line!==last||s!==window.ps){last=line;shot++;window.ps=s;LT=0}
+ if(window._lineKey!==s+':'+line){window._lineKey=s+':'+line;window._setLine(line,words)}
+ if(window._in){window._in.time(Math.min(lt,0.6))}else{window.ENTR.v=Math.min(1,lt/0.6)}
+ if(window._tl){window._tl.time(Math.max(0,lt))}
  const dur=p>0?t/p:30, kind=['','dawn','village','village','dusk','dawn','valley','night','night','dusk','valley','village','valley'][s];
  let e='',main=540,side=540;const st=t;
  const PRIM={man:it=>man(it.x,it.o||{}),beast:it=>beast(it.kind||'sheep',it.x,it.y||1750,it.s||1,it.o||{}),palm:it=>palm(it.x,it.y||1470,it.s||1),house:it=>house(it.x,it.y||1420,it.w||220,it.h||250),light:it=>light(it.x,st),herd:it=>herd(it.kind||'sheep',it.y||1780,it.p===undefined?p:it.p,it.n||6),rock:it=>rock(it.x,it.y||1500,it.s||1),elder:it=>elder(it.x,it.y||1560,it.o||{}),bowl:it=>bowl(it.x,it.y||1450)};
@@ -76,7 +93,7 @@ window.draw=(s,line,p,lt,t,spec)=>{
  if(m==0){z=1+.12*k;fx=540}else if(m==1){z=1.55+.15*k;fx=main}else if(m==2){z=1.3;fx=main+(side-main)*sm(lt/4)}else{z=1.45-.35*k;fx=side}
  fx=Math.max(540/z-60,Math.min(1140-540/z,fx));
  const fade=Math.max(1-t/.5,1-(dur-t)/.5,0);
- document.getElementById('g').innerHTML=`<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P[0]}"/><stop offset=".72" stop-color="${P[1]}"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="#fff3b0"/><stop offset="1" stop-color="#fff3b0" stop-opacity="0"/></radialGradient><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".65"/><stop offset=".65" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs><g transform="translate(540 1450) scale(${z}) translate(${-fx} -1450)">${back}${e}</g><rect width="1080" height="900" fill="url(#shade)"/><rect width="1080" height="1920" fill="#000" opacity="${fade}"/>`;
- const d=document.getElementById('t');d.textContent=line;d.style.opacity=c(lt/.35);d.style.transform=`translateY(${(1-sm(lt/.5))*30}px)`;
+ document.getElementById('g').innerHTML=`<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P[0]}"/><stop offset=".72" stop-color="${P[1]}"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="#fff3b0"/><stop offset="1" stop-color="#fff3b0" stop-opacity="0"/></radialGradient><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".65"/><stop offset=".65" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs><g transform="translate(540 1450) scale(${z}) translate(${-fx} -1450)">${back}<g opacity="${(0.12+0.88*window.ENTR.v).toFixed(3)}" transform="translate(0 ${((1-window.ENTR.v)*46).toFixed(1)})">${e}</g></g><rect width="1080" height="900" fill="url(#shade)"/><rect width="1080" height="1920" fill="#000" opacity="${fade}"/>`;
+ const d=document.getElementById('t');d.style.opacity=1;d.style.transform='none';
 };
 </script></body></html>
