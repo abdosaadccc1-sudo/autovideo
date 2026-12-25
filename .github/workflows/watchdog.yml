@@ -20,8 +20,11 @@ permissions:
   actions: write      # قراءة تشغيلات main.yml وإطلاقها
   contents: read
 
+# نفس مجموعة main.yml: كل الوركفلو اللي بيلمس حالة التشغيل بيقف في نفس
+# الطابور (اختبار test_state_commit بيفرض ده)، والcatch-up كمان بيستفيد منه:
+# لو main.yml شغال، الwatchdog يستنى بدل ما يطلق واحد تاني.
 concurrency:
-  group: catch-up
+  group: autovideo-state
   cancel-in-progress: false
 
 jobs:
