@@ -464,6 +464,74 @@ class ReviewJsonTests(unittest.TestCase):
         self.assertEqual(data["b"]["c"], 1)
 
 
+
+class ReviewBackupChainTests(unittest.TestCase):
+    """ترتيب السلسلة: Gemini بموديل أكبر، وبعده Cloudflare، وبعده Groq."""
+
+    def test_the_chain_order(self):
+        from autovideo.script import providers
+        names = [n for n, _ in providers.review_backups()]
+        self.assertEqual(names, ["gemini-flash", "cloudflare", "groq"])
+
+    def test_gemini_review_without_a_key_returns_none_and_says_why(self):
+        from autovideo.script import providers
+        lines = []
+        got = providers.gemini_review("prompt", cfg={"gemini_key": ""},
+                                      log=lines.append)
+        self.assertIsNone(got)
+        self.assertTrue(any("gemini" in str(x) for x in lines),
+                        "لازم يبان في اللوج إن Gemini مارجّعش حاجة")
+
+
+
+class ReviewSchemaTests(unittest.TestCase):
+    """مخطط رد المراجعة: الشكل ملزم، والحد الأدنى بيتحول لـminItems."""
+
+    def test_without_a_floor_the_claims_array_has_no_minimum(self):
+        from autovideo.script import providers
+        schema = providers._review_schema(0)
+        self.assertNotIn("minItems", schema["properties"]["claims"])
+
+    def test_the_floor_becomes_min_items(self):
+        from autovideo.script import providers
+        schema = providers._review_schema(9)
+        self.assertEqual(schema["properties"]["claims"]["minItems"], 9)
+
+    def test_the_schema_forbids_a_claim_without_its_fields(self):
+        from autovideo.script import providers
+        claim = providers.REVIEW_SCHEMA["properties"]["claims"]["items"]
+        self.assertEqual(sorted(claim["required"]),
+                         ["action", "claim", "confidence", "scene"])
+
+    def test_a_schema_constrained_reply_is_parsed(self):
+        from autovideo.script import providers
+
+        class FakeResponse:
+            status_code = 200
+            text = ""
+
+            def json(self):
+                return {"candidates": [{"content": {"parts": [{"text":
+                        '{"scenes": [{"narration": "نص"}], "claims": '
+                        '[{"claim": "س", "confidence": "high", '
+                        '"action": "kept", "scene": 0}]}'}]}}]}
+
+        class FakeHttp:
+            def post(self, url, headers=None, json=None, timeout=None):
+                FakeHttp.url = url
+                FakeHttp.body = json
+                return FakeResponse()
+
+        got = providers.gemini_review("prompt", cfg={"gemini_key": "k",
+                                                     "review_floor": 9},
+                                      http=FakeHttp(), log=lambda *a, **k: None)
+        self.assertEqual(got["claims"][0]["claim"], "س")
+        self.assertIn("responseSchema", FakeHttp.body["generationConfig"])
+        self.assertEqual(
+            FakeHttp.body["generationConfig"]["responseSchema"]
+            ["properties"]["claims"]["minItems"], 9)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
