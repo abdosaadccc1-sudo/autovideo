@@ -154,8 +154,8 @@ jobs:
         env:
           CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
           PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.publish }}
-          # المجدول مابياخدش inputs، فبنكتب unlisted صريحة بدل قيمة فاضية
-          # بترجع لافتراضي جوه الناشر.
+          # المجدول مابياخذش inputs، فبنكتب public صريحة (المستخدم طلب كل النشر
+          # عام) بدل قيمة فاضية بترجع لافتراضي جوه الناشر.
           PRIVACY: ${{ github.event_name == 'schedule' && 'public' || inputs.privacy }}
           DRIVE: ${{ inputs.drive }}
           SCENES: ${{ inputs.scenes }}
