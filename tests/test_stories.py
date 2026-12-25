@@ -1,0 +1,71 @@
+"""اختبارات حلقات القصص: تحليل المستند، حسبة الفريمات، ورفض الحارس."""
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from autovideo.stories import scriptdoc
+
+
+SAMPLE = """# حكايات النور — الحلقة 1
+المصدر: البخاري (3464)، ومسلم (2964).
+ملاحظة للرسم: المَلَك لا يُرسم.
+
+## 1. المقدمة
+هل جرّبتَ أن تدعو اللهَ بشيءٍ؟
+حكايتُنا اليوم عن ثلاثةِ رجال.
+
+## 2. الرجال الثلاثة
+كان في بني إسرائيل ثلاثةُ رجال.
+والثالثُ أعمى.
+"""
+
+
+class ParseTest(unittest.TestCase):
+    def test_sections_and_lines(self):
+        doc = scriptdoc.parse(SAMPLE)
+        self.assertEqual(len(doc.sections), 2)
+        self.assertEqual(doc.sections[0][0], "1. المقدمة")
+        self.assertEqual(doc.count_lines(), 4)
+        self.assertIn("المصدر", doc.meta[0])
+
+    def test_roundtrip_markdown(self):
+        doc = scriptdoc.parse(SAMPLE)
+        again = scriptdoc.parse(doc.to_markdown())
+        self.assertEqual([h for h, _ in again.sections], [h for h, _ in doc.sections])
+        self.assertEqual(again.lines, doc.lines)
+
+    def test_no_sections_is_blocked(self):
+        with self.assertRaises(scriptdoc.StoryBlocked):
+            scriptdoc.parse("نص من غير أي قسم")
+
+    def test_json_shape(self):
+        doc = scriptdoc.from_json({"title": "ت", "sections": [{"heading": "1. أ", "lines": ["سطر"]}]})
+        self.assertEqual(doc.count_lines(), 1)
+        with self.assertRaises(scriptdoc.StoryBlocked):
+            scriptdoc.from_json({"sections": [{"heading": "", "lines": ["س"]}]})
+
+
+class FramesTest(unittest.TestCase):
+    def test_gap_and_rounding(self):
+        self.assertEqual(scriptdoc.frames_for(2.0, 24, 0.35), 56)
+        self.assertEqual(scriptdoc.frames_for(0, 24, 0.35), 8)
+
+    def test_never_zero(self):
+        self.assertGreaterEqual(scriptdoc.frames_for(-5, 24, 0), 1)
+        self.assertGreaterEqual(scriptdoc.frames_for("bad", 24, 0), 1)
+
+
+class GuardBlockTest(unittest.TestCase):
+    def test_issues_block_the_episode(self):
+        from autovideo.stories import episode
+        episode.assert_guard_clean([], issues=[])
+        with self.assertRaises(SystemExit):
+            episode.assert_guard_clean([], issues=[{"kind": "hadith", "why": "بلا مصدر", "sentence": "س"}])
+
+
+if __name__ == "__main__":
+    unittest.main()
