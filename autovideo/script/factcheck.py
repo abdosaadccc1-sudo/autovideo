@@ -132,32 +132,97 @@ UA = {"User-Agent": "autovideo/1.0 (personal documentary project)"}
 DEFAULT_RETRIES = 2      # محاولات إضافية لو رد المدقق شكله غلط
 
 
-def wiki_context(topic, http=requests):
-    """أول 3 مقالات ويكيبيديا (عربي وإنجليزي) عن الموضوع، أو قايمة فاضية."""
-    m = re.search(r"\(([^)]+)\)", str(topic))
-    en = m.group(1).strip() if m else ""
-    ar = re.sub(r"\([^)]*\)", " ", str(topic)).strip()
-    out = []
-    for lang, q in (("ar", ar), ("en", en or ar)):
-        if not q:
+STOP_WORDS = {"بنت", "ابن", "بن", "ابو", "أبو", "the", "of", "and", "in", "on", "a", "an"}
+MIN_EXTRACT = 40        # نص قصير صح أحسن من مقال طويل غلط
+
+
+def _norm(word):
+    """نشيل حرف الجر الملزوق: «لصفية» تبقى «صفية» عشان تطابق عنوان المقال."""
+    w = str(word or "").strip("«»\"'()[]،,.:;!?")
+    if len(w) > 3 and w[0] in "لبكوف" and w[1:].strip():
+        return w[1:]
+    return w
+
+
+def _words(phrase):
+    return [x for x in (_norm(w) for w in re.split(r"[\s،,()]+", str(phrase or ""))) if len(x) > 2]
+
+
+def _queries(phrase):
+    """جملة الموضوع كاملة، وبعدها ذيولها: العنوان الحقيقي غالباً في الآخر."""
+    words = str(phrase or "").split()
+    out, seen = [], set()
+    for n in (len(words), 4, 3, 2):
+        if n < 2 or n > len(words):
             continue
-        try:
-            r = http.get("https://%s.wikipedia.org/w/api.php" % lang, params={
-                "action": "query", "format": "json", "generator": "search",
-                "gsrsearch": q, "gsrlimit": 2,
-                "prop": "extracts|info", "exintro": 1, "explaintext": 1,
-                "exchars": 1500, "inprop": "url", "redirects": 1},
-                headers=UA, timeout=30)
-            r.raise_for_status()
-            pages = sorted((r.json().get("query") or {}).get("pages", {}).values(),
-                           key=lambda x: x.get("index", 99))
+        q = " ".join(words[-n:]) if n < len(words) else " ".join(words)
+        q = q.strip()
+        if q and q not in seen:
+            seen.add(q)
+            out.append(q)
+    return out
+
+
+def _title_matches(title, words):
+    """عنوان المقال فيه كلمة مميزة من الموضوع (مش كلمة زي «بنت»)."""
+    t = str(title or "")
+    for w in words:
+        if w.lower() in STOP_WORDS:
+            continue
+        if w and w in t:
+            return True
+    return False
+
+
+def _wiki_search(lang, q, http, log):
+    try:
+        r = http.get("https://%s.wikipedia.org/w/api.php" % lang, params={
+            "action": "query", "format": "json", "generator": "search",
+            "gsrsearch": q, "gsrlimit": 2,
+            "prop": "extracts|info", "exintro": 1, "explaintext": 1,
+            "exchars": 1100, "inprop": "url", "redirects": 1},
+            headers=UA, timeout=30)
+        r.raise_for_status()
+        return sorted((r.json().get("query") or {}).get("pages", {}).values(),
+                      key=lambda x: x.get("index", 99))
+    except Exception as e:
+        log("Wikipedia lookup skipped (%s, %r): %s" % (lang, q, type(e).__name__))
+        return []
+
+
+def wiki_context(topic, http=requests, log=print):
+    """أول 3 مقالات ويكيبيديا عن الموضوع نفسه، أو قايمة فاضية.
+
+    بنسأل بعنوان المقال مش بجملة الموضوع كاملة: «الرحى اليدوية لصفية بنت حيي»
+    رجّعت مقال مكة والطائف، والمدقق بياخد النص ده على إنه دليل. وبنقبل نص
+    قصير لو العنوان مطابق - 76 حرف صح أحسن من 1200 حرف عن موضوع تاني.
+    """
+    raw = str(topic or "")
+    m = re.search(r"\(([^)]+)\)", raw)
+    en = m.group(1).strip() if m else ""
+    ar = re.sub(r"\([^)]*\)", " ", raw).strip()
+    out = []
+    for lang, phrase in (("ar", ar), ("en", en or ar)):
+        if not phrase:
+            continue
+        words = _words(phrase)
+        for q in _queries(phrase):
+            pages = _wiki_search(lang, q, http, log)
+            log("WIKI: %s search %r -> %s" % (lang, q, [p.get("title") for p in pages]))
             for pg in pages:
+                title = str(pg.get("title") or "")
+                if words and not _title_matches(title, words):
+                    log("WIKI: %s %r -> %r skipped (title does not match the topic)" % (lang, q, title))
+                    continue
                 txt = (pg.get("extract") or "").strip()
-                if len(txt) > 200:
-                    out.append({"title": pg.get("title", ""),
-                                "url": pg.get("fullurl", ""), "text": txt})
-        except Exception as e:
-            print("Wikipedia lookup skipped (%s): %s" % (lang, type(e).__name__))
+                if len(txt) < MIN_EXTRACT:
+                    log("WIKI: %s %r -> %r skipped (extract too short: %d)" % (lang, q, title, len(txt)))
+                    continue
+                out.append({"title": title, "url": pg.get("fullurl", ""),
+                            "text": txt, "query": q})
+                break
+            if out:
+                break
     return out[:3]
 
 
