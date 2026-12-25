@@ -260,26 +260,48 @@ def fact_check2(data, gemini_fn, cfg=None, http=requests, stats=None, orig=None)
             soft_check=lambda r: _claims_problem(r, floor_in, words_in))
         provider = "primary"
         if not _real_audit(res, floor_in, len(orig)):
-            # المزوّد الأول رجع مرور ساكن (أو مفيش رد): بنسأل Cloudflare قبل
-            # ما نقول إن التدقيق ماحصلش. المزوّد الرابع ده للمراجعة بس.
-            backup = _review_backup()
-            if backup is not None:
-                print("REVIEW: الرد الأول مش تدقيق حقيقي (%s) - بنسأل cloudflare"
-                      % (why or ("%d claim(s)" % _claim_count(res))), flush=True)
-                alt = backup(prompt, cfg=cfg, log=print)
+            # الرد الأول مش تدقيق حقيقي: بنكمل السلسلة بالترتيب، مزوّد ورا
+            # مزوّد، وكل واحد بياخد سطره في اللوج بنتيجته - عشان الفشل يتشخّص
+            # من اللوج لوحده. أول تدقيق حقيقي بيوقف السلسلة، ولو كلهم فشلوا
+            # بنقولها صريحة بدل ما نعدّي مرور ساكن على إنه تدقيق.
+            print("REVIEW: primary gave no real audit (%s) - next provider"
+                  % (why or ("%d claim(s) for %d words"
+                             % (_claim_count(res), words_in))), flush=True)
+            chain = _review_backups(cfg)
+            for name, call in chain:
+                try:
+                    alt = call(prompt, cfg=cfg, log=print)
+                except (QuotaStop, PermanentError):
+                    raise
+                except Exception as e:
+                    print("REVIEW: %s failed (%s: %s) - next provider"
+                          % (name, type(e).__name__, str(e)[:120]), flush=True)
+                    continue
+                if alt is None:
+                    print("REVIEW: %s gave nothing usable - next provider" % name,
+                          flush=True)
+                    continue
                 if _real_audit(alt, floor_in, len(orig)):
-                    res, why, provider = alt, "", "cloudflare"
-                elif alt is not None:
-                    print("REVIEW: cloudflare كمان مش تدقيق حقيقي (%d claim(s) for "
-                          "%d words) - مفيش تدقيق في التشغيل ده"
-                          % (_claim_count(alt), words_in), flush=True)
+                    print("REVIEW: %s answered with a real audit (%d claim(s) for "
+                          "%d words) - chain stops here"
+                          % (name, _claim_count(alt), words_in), flush=True)
+                    res, why, provider = alt, "", name
+                    break
+                print("REVIEW: %s reply is not a real audit (%d claim(s) for %d "
+                      "words, floor %d) - next provider"
+                      % (name, _claim_count(alt), words_in, floor_in), flush=True)
+            else:
+                print("REVIEW: no provider returned a usable audit (tried: primary%s)"
+                      % "".join(", " + n for n, _ in chain), flush=True)
+                provider = ""
         if res is None:
             _skipped("fact_check2", why, cfg, data, print)
             return data
-        print("REVIEW: %d claim(s) for %d words - answered by %s (%s)"
-              % (_claim_count(res), words_in,
-                 _model() if provider == "primary" else "cloudflare", provider),
-              flush=True)
+        if provider:
+            print("REVIEW: %d claim(s) for %d words - answered by %s (%s)"
+                  % (_claim_count(res), words_in,
+                     _model() if provider == "primary" else provider, provider),
+                  flush=True)
         claims_out = res.get("claims")
         if floor_in and isinstance(claims_out, list):
             got = len([c for c in claims_out if isinstance(c, dict)])
@@ -354,13 +376,26 @@ def _real_audit(res, floor, want=0):
     return not (floor and _claim_count(res) < floor)
 
 
-def _review_backup():
-    """مزوّد المراجعة الاحتياطي (Cloudflare Workers AI)، أو None لو مش متاح."""
+def _review_backups(cfg=None):
+    """سلسلة مزوّدي المراجعة البديلين بالترتيب، أو [] لو مش متاحين.
+
+    السلسلة كلها: المزوّد الأول (Gemini/OpenRouter) - Cloudflare - Groq.
+    الاستيراد جوّه الدالة عشان مايبقاش دائري.
+    """
     try:
         from autovideo.script import providers
-        return providers.cloudflare_review
+        chain = providers.review_backups(cfg)
     except Exception:
-        return None
+        return []
+    out = []
+    for item in chain or []:
+        try:
+            name, fn = item
+        except (TypeError, ValueError):
+            continue
+        if callable(fn):
+            out.append((str(name), fn))
+    return out
 
 
 def _words(data):
