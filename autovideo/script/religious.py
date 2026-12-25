@@ -160,18 +160,19 @@ def verse_mismatch(sentence, corpus=None):
     sura, aya = ref
     if not corpus.ayah(sura, aya):
         return "السورة %d ملهاش آية %d" % (sura, aya)
-    words = _quote_words(sentence)
+    # القاعدة كلها: الاقتباس كله لازم يكون جوه نص الآية. مفيش «أول خمس كلمات
+    # متتالية كفاية» - الطريقة دي عدّت اقتباس محرّف في سورة القلم ١٧.
     # التطبيع هنا بتاع الكوربس نفسه: هو اللي بيشيل ٱ والرموز العثمانية،
     # ولو طبّعنا بتطبيع تاني الكلمات مش هتتقابل.
     ayah_words = quran_corpus.plain(corpus.ayah(sura, aya) or "").split()
-    if not _contiguous_run(words, ayah_words, MIN_QUOTE_WORDS):
-        return "الاقتباس مش في %d:%d" % (sura, aya)
-    return ""
-
-
-# أقل عدد كلمات متتالية من الآية يعدّ اقتباسًا صحيحًا. أقل من كده = الشك
-# معناه إسقاط، لأن كلمتين متتاليتين بيلاقيهم في أي آية تقريبًا.
-MIN_QUOTE_WORDS = 5
+    got = _quote_words(sentence)
+    if not got:
+        return "الاقتباس فاضي بعد التطبيع"
+    if " ".join(got) in " ".join(ayah_words):
+        return ""
+    i, word, expected = _divergence(got, ayah_words)
+    return ("الاقتباس مش مطابق لنص %d:%d: الكلمة %d في الاقتباس «%s» والمصحف «%s» | السطر: %s"
+            % (sura, aya, i, word, expected, _quote_line(sentence)))
 
 
 def _quote_words(sentence):
@@ -186,22 +187,17 @@ def _quote_words(sentence):
 _QUOTE_SPAN_RX = re.compile(r"﴿(.+?)﴾|«(.+?)»|\"(.+?)\"")
 
 
-def _contiguous_run(words, ayah_words, need):
-    """فيه need كلمة متتالية من words موجودة بالترتيب في الآية؟
+def _divergence(got, want):
+    """أول موضع اختلف: (رقم الكلمة، اللي في الاقتباس، اللي في المصحف)."""
+    for i, w in enumerate(got):
+        if i >= len(want) or w != want[i]:
+            return i + 1, w, (want[i] if i < len(want) else "نهاية الآية")
+    return len(got), "", "نهاية الآية"
 
-    الاقتباس الجزئي مسموح (معظم السكربتات بتقتبس جزء من الآية)، لكن لازم
-    يكون متتاليًا: كلمات متفرقة من الآية مش اقتباس.
-    """
-    words = [w for w in words if w]
-    if len(words) < need:
-        return False
-    hay = " ".join(ayah_words)
-    if not hay:
-        return False
-    for i in range(len(words) - need + 1):
-        if " ".join(words[i:i + need]) in hay:
-            return True
-    return False
+
+def _quote_line(sentence):
+    """السطر اللي فيه الاقتباس، مختصر - عشان الرفض يقول مكانه بالظبط."""
+    return " ".join(str(sentence or "").split())[:160]
 
 
 def verse_wording_ok(sentence):
