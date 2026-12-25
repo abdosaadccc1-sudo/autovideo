@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 from autovideo import config
 
 FONT = os.path.join(config.BASE, "fonts", "Amiri-Bold.ttf")
-DEFAULT_NAME = "تعلم واكتشف"
+DEFAULT_NAME = "حكايات النور"
 
 
 def brand_name(cfg=None):

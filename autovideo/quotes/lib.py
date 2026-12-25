@@ -245,7 +245,7 @@ def render_pil(text, bg=None, out=None, font=None):
 
 
 # ---------- الكابشن + حسابات التواصل ----------
-SOC = {"name": "تعلم واكتشف",
+SOC = {"name": "حكايات النور",
        "tiktok": "https://www.tiktok.com/@ahmeedsaad25",
        "instagram": "https://www.instagram.com/lfth5538",
        "youtube": "https://youtube.com/@abdosaad-u3c",

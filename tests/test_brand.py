@@ -16,6 +16,9 @@ class BrandTests(unittest.TestCase):
         self.assertEqual(brand.brand_name({}), brand.DEFAULT_NAME)
         self.assertEqual(brand.brand_name({"brand_name": "قناتي"}), "قناتي")
 
+    def test_the_footer_is_the_channel_name_he_asked_for(self):
+        self.assertEqual(brand.DEFAULT_NAME, "حكايات النور")
+
     @unittest.skipUnless(os.path.exists(FONT), "no local font")
     def test_stamp_writes_in_place(self):
         from PIL import Image
