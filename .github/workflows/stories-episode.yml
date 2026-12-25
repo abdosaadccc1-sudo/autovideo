@@ -27,6 +27,7 @@ on:
         default: "24"
 
 # trigger: data-driven scenes (compose library)
+# guard v2: strict full-quote matching
 permissions:
   contents: read
 
