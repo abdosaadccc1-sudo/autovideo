@@ -38,10 +38,12 @@ jobs:
     timeout-minutes: 60
     env:
       PYTHONUNBUFFERED: "1"
-      STORIES_MODE: ${{ inputs.mode || 'gemini' }}
+      STORIES_MODE: ${{ inputs.mode || 'sample' }}
       STORIES_TOPIC: ${{ inputs.topic || '' }}
       STORIES_FPS: ${{ inputs.fps || '24' }}
       STORIES_SCRIPT_ONLY: "0"
+      STORIES_SCRIPT: "samples/stories/ashab-alghar.md"
+      STORIES_DRAFT: "0"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -82,8 +84,12 @@ jobs:
           if [ -f config.json ]; then DRIVE_FLAG="--drive"; fi
           SCRIPT_ONLY=""
           if [ "${STORIES_SCRIPT_ONLY:-}" = "1" ]; then SCRIPT_ONLY="--script-only"; fi
+          DRAFT_FLAG=""
+          if [ "${STORIES_DRAFT:-1}" = "0" ]; then DRAFT_FLAG="--no-draft"; fi
+          SCRIPT_FLAG=""
+          if [ -n "${STORIES_SCRIPT:-}" ]; then SCRIPT_FLAG="--script $STORIES_SCRIPT"; fi
           python -m autovideo.stories.episode \
-            --mode "$STORIES_MODE" --topic "$STORIES_TOPIC" --fps "$STORIES_FPS" $DRIVE_FLAG $SCRIPT_ONLY \
+            --mode "$STORIES_MODE" --topic "$STORIES_TOPIC" --fps "$STORIES_FPS" $DRIVE_FLAG $SCRIPT_ONLY $DRAFT_FLAG $SCRIPT_FLAG \
             --out work/stories/episode.mp4 --work work/stories/build
 
       - name: upload the episode
