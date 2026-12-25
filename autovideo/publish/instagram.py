@@ -40,6 +40,11 @@ IG_TRIM_SECONDS = 58
 PHOTO_HOSTS = (
     ("https://litterbox.catbox.moe/resources/internals/api.php",
      {"reqtype": "fileupload", "time": "72h"}, "fileToUpload"),
+    # catbox الدائم: نفس الـAPI، بس الصورة بتفضل موجودة (مش 72 ساعة).
+    ("https://catbox.moe/user/api.php",
+     {"reqtype": "fileupload"}, "fileToUpload"),
+    # envs.sh بديل المضيف القديم اللي بقى بيرفض رفع البوتات بـ503.
+    ("https://envs.sh", {}, "file"),
     ("https://0x0.st", {}, "file"),
 )
 
