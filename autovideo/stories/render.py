@@ -38,18 +38,22 @@ def font_path():
     return None
 
 
-def scene_uri(font=None):
+def scene_uri(font=None, draft=True):
     uri = pathlib.Path(__file__).with_name("scene.html").resolve().as_uri()
+    q = []
     if font:
-        uri += "?font=" + urllib.parse.quote(pathlib.Path(font).resolve().as_uri())
-    return uri
+        q.append("font=" + urllib.parse.quote(pathlib.Path(font).resolve().as_uri()))
+    if not draft:
+        q.append("draft=0")
+    return uri + ("?" + "&".join(q) if q else "")
 
 
 def _frames_for(sec, fps, gap):
     return max(1, int(round((float(sec) + float(gap)) * float(fps))))
 
 
-def render(doc, audio, out, work, fps=FPS, gap=GAP, budget=None, log=print, specs=None):
+def render(doc, audio, out, work, fps=FPS, gap=GAP, budget=None, log=print, specs=None,
+           draft=True):
     """audio: [[(mp3, seconds), ...], ...] بنفس ترتيب doc.sections."""
     from playwright.sync_api import sync_playwright
     out = pathlib.Path(out)
@@ -60,9 +64,9 @@ def render(doc, audio, out, work, fps=FPS, gap=GAP, budget=None, log=print, spec
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": 1080, "height": 1920})
-        page.goto(scene_uri(font))
+        page.goto(scene_uri(font, draft))
         page.evaluate("document.fonts.ready")
-        log("RENDER: font=%s fps=%d gap=%.2f" % (font or "(page default)", fps, gap))
+        log("RENDER: font=%s fps=%d gap=%.2f draft=%s" % (font or "(page default)", fps, gap, draft))
         specs = specs or [None] * len(doc.sections)
         for s, ((head, lines), row) in enumerate(zip(doc.sections, audio), 1):
             spec = specs[s - 1] if s - 1 < len(specs) else None
