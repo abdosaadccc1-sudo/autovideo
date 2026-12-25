@@ -169,7 +169,7 @@ def render_clip(plan, final_path, work, cc, index, cfg=None, run=None, log=print
         from autovideo.media.brand import brand_name
         brand = brand_name(cfg)
     except Exception:
-        brand = cfg.get("brand_name") or "تعلم واكتشف"
+        brand = cfg.get("brand_name") or "حكايات النور"
     chain = filter_chain(cc, ass if (font and font[1]) else None, font, brand)
 
     cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error",

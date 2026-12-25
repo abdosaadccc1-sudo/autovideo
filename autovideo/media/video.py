@@ -403,6 +403,26 @@ def make_intro_outro_from_images(kind, work=None, cfg=None, image_fn=None):
         return None
 
 
+def _watermark_name():
+    """اسم العلامة على الفيديو من brand.py، مش نص متثبت هنا.
+
+    كان متثبت «تعلم واكتشف» حرفيًا، فتغيير الاسم في brand.py ما كانش بيوصل
+    للفيديو اللي بينشر.
+    """
+    try:
+        from autovideo.media.brand import brand_name
+        name = brand_name(config.CFG)
+    except Exception:
+        name = ""
+    if not name:
+        try:
+            from autovideo.media.brand import DEFAULT_NAME as name
+        except Exception:
+            name = "حكايات النور"
+    # drawtext بيفصل الخيارات بـ«:»، فأي «:» أو قوس في الاسم بيكسر الفلتر
+    return str(name).replace("\\", "").replace(":", " ").replace("'", "")
+
+
 def _watermark_filter():
     """فلتر النص على الفيديو. بيرجع None لو مفيش خط عربي على الجهاز."""
     font_candidates = (glob.glob("/system/fonts/*Arabic*.ttf")
@@ -413,12 +433,12 @@ def _watermark_filter():
     if not font_candidates:
         print("Watermark skipped (no Arabic font on this device)")
         return None
-    return ("drawtext=fontfile=%s:text='تعلم واكتشف':"
+    return ("drawtext=fontfile=%s:text='%s':"
             "fontcolor=white@0.7:fontsize=28:"
             "box=1:boxcolor=black@0.4:boxborderw=8:"
             # فوق شريط الترجمة: الترجميز بتترسم تحت بـMarginV=40، فالعلامة
             # بتطلع 52 بكسل أعلى عشان الكابشن ما يقعدش تحتها ولا يغطيها
-            "x=w-tw-20:y=h-th-20-52" % font_candidates[0])
+            "x=w-tw-20:y=h-th-20-52" % (font_candidates[0], _watermark_name()))
 
 
 def _run_ffmpeg(cmd, what, every=30):
