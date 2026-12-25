@@ -26,7 +26,8 @@ class CheckTests(unittest.TestCase):
             f.write(b"x" * existing.MIN_BYTES)
 
     def test_a_real_video_and_a_job_pass(self):
-        self.assertEqual(existing.check(_job(), self.video), existing.MIN_BYTES)
+        self.assertEqual(existing.check(_job(review_clear=True), self.video),
+                         existing.MIN_BYTES)
 
     def test_no_job_is_refused(self):
         with self.assertRaises(existing.Refused):
@@ -78,7 +79,8 @@ class PublishTests(unittest.TestCase):
             f.write(b"x" * existing.MIN_BYTES)
         self.state = os.path.join(self.dir, "state.json")
         with open(self.state, "w", encoding="utf-8") as f:
-            json.dump({"job": _job(), "used_topics": []}, f, ensure_ascii=False)
+            json.dump({"job": _job(review_clear=True), "used_topics": []}, f,
+                  ensure_ascii=False)
         self.logs = []
 
     def _log(self, *a, **k):

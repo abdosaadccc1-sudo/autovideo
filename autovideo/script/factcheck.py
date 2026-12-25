@@ -129,6 +129,10 @@ def _fail(cfg, what, err, log=print):
 
 UA = {"User-Agent": "autovideo/1.0 (personal documentary project)"}
 
+
+class LookupUnavailable(Exception):
+    """كل محاولات البحث فشلت (شبكة أو سيرفر) - ده مش دليل إن الموضوع مالوش مقال."""
+
 DEFAULT_RETRIES = 2      # محاولات إضافية لو رد المدقق شكله غلط
 
 
@@ -164,13 +168,20 @@ def _queries(phrase):
     return out
 
 
+def _bare(w):
+    """نشيل «ال» التعريف: «الأهرامات» لازم تطابق عنوان «أهرامات الجيزة»."""
+    w = str(w or "")
+    return w[2:] if w.startswith("ال") and len(w) > 4 else w
+
+
 def _title_matches(title, words):
     """عنوان المقال فيه كلمة مميزة من الموضوع (مش كلمة زي «بنت»)."""
     t = str(title or "")
+    bare = _bare(t)
     for w in words:
         if w.lower() in STOP_WORDS:
             continue
-        if w and w in t:
+        if w and (w in t or _bare(w) in bare):
             return True
     return False
 
@@ -188,7 +199,7 @@ def _wiki_search(lang, q, http, log):
                       key=lambda x: x.get("index", 99))
     except Exception as e:
         log("Wikipedia lookup skipped (%s, %r): %s" % (lang, q, type(e).__name__))
-        return []
+        return None
 
 
 def wiki_context(topic, http=requests, log=print):
@@ -203,12 +214,16 @@ def wiki_context(topic, http=requests, log=print):
     en = m.group(1).strip() if m else ""
     ar = re.sub(r"\([^)]*\)", " ", raw).strip()
     out = []
+    checked = 0
     for lang, phrase in (("ar", ar), ("en", en or ar)):
         if not phrase:
             continue
         words = _phrase_words(phrase)
         for q in _queries(phrase):
             pages = _wiki_search(lang, q, http, log)
+            if pages is None:
+                continue
+            checked += 1
             log("WIKI: %s search %r -> %s" % (lang, q, [p.get("title") for p in pages]))
             for pg in pages:
                 title = str(pg.get("title") or "")
@@ -224,6 +239,8 @@ def wiki_context(topic, http=requests, log=print):
                 break
             if out:
                 break
+    if not checked:
+        raise LookupUnavailable("مفيش أي بحث ويكيبيديا نجح للموضوع %r" % raw[:80])
     return out[:3]
 
 
@@ -240,7 +257,13 @@ def topic_guard(topic, cfg=None, http=requests, log=print):
         seen.append(str(msg))
         log(msg)
 
-    refs = wiki_context(topic, http=http, log=_log)
+    try:
+        refs = wiki_context(topic, http=http, log=_log)
+    except LookupUnavailable:
+        print("TOPIC GUARD: skipped - ويكيبيديا مش متاحة دلوقتي فما قدرناش نتحقق "
+              "من الموضوع %r (%s). البناء بيكمل، والنشر لسه موقوف على مراجعة حقيقية"
+              % (str(topic)[:80], " | ".join(seen[-2:]) or "مفيش بحث اتقال"), flush=True)
+        return []
     if not refs:
         raise PermanentError(
             "TOPIC GUARD: مفيش مقال ويكيبيديا مطابق للموضوع %r. البحث: %s"
@@ -311,7 +334,10 @@ def fact_check2(data, gemini_fn, cfg=None, http=requests, stats=None, orig=None)
     try:
         orig = [x["narration"] for x in data["scenes"]]
         inp = json.dumps({"scenes": [{"narration": t} for t in orig]}, ensure_ascii=False)
-        refs = wiki_context(data.get("topic", ""), http) if cfg.get("wiki_check", True) else []
+        try:
+            refs = wiki_context(data.get("topic", ""), http) if cfg.get("wiki_check", True) else []
+        except LookupUnavailable:
+            refs = []
         ref_txt = ""
         if refs:
             ref_txt = ("\nمراجع مستقلة للمقارنة (من ويكيبيديا). إذا تعارض رقم أو تاريخ "

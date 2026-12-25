@@ -88,13 +88,13 @@ class GlyphTests(unittest.TestCase):
 
     @unittest.skipUnless(os.path.exists(DEJAVU), "no system font to test against")
     def test_a_font_without_the_marks_is_caught(self):
-        missing = quran_font.missing_glyphs(DEJAVU, "\u06e1\u0670")
+        missing = quran_font.missing_glyphs(DEJAVU, "\u4e00\u06e1")
         self.assertTrue(missing, "خط لاتيني لازم يبان ناقص العلامات دي")
 
     @unittest.skipUnless(os.path.exists(DEJAVU), "no system font to test against")
     def test_check_text_raises_on_a_missing_glyph(self):
         with self.assertRaises(SystemExit):
-            quran_font.check_text(DEJAVU, "\u06e1", log=lambda *a, **k: None)
+            quran_font.check_text(DEJAVU, "\u4e00", log=lambda *a, **k: None)
 
 
 if __name__ == "__main__":

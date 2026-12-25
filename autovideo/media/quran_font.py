@@ -104,7 +104,7 @@ def describe(path, log=print):
         pass
     line = ("QURAN FONT: %s | family=%s | %d bytes | sha256=%s"
             % (path, family, os.path.getsize(path), sha256_file(path)[:16]))
-    log(line, flush=True)
+    log(line)
     return line
 
 
