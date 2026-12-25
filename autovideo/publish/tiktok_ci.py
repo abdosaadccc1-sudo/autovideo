@@ -163,10 +163,30 @@ def caption():
     return "تعلّم واكتشف"
 
 
+def _fresh():
+    """وحدة علامة التشغيل (بتتقرا من نفس المجلد لو اتشغّل كسكربت)."""
+    try:
+        from autovideo.publish import fresh
+        return fresh
+    except ImportError:
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        import fresh
+        return fresh
+
+
 def post(video):
     if not os.path.isfile(video):
         say("مفيش فيديو في التشغيل ده - مفيش حاجة تتنشر")
-        result(stage="post", ok=True, skipped=True)
+        result(stage="post", ok=True, skipped=True, why="مفيش فيديو في التشغيل ده")
+        return 0
+    fresh = _fresh()
+    why = fresh.reason(video)
+    if why:
+        # work/final.mp4 متسجل في الريبو: من غير الفحص ده تشغيل بيفشل قبل
+        # الرندر بيبعت فيديو تشغيل قديم على TikTok.
+        say("%s - مش بنرفع (SKIPPED)" % why)
+        result(stage="post", ok=True, skipped=True, why=why)
         return 0
     if not os.path.isfile(TOKEN):
         say("مفيش توكن محلي - خطوة الجلب فشلت، مش بننشر")
@@ -193,6 +213,11 @@ def post(video):
     m = re.search(r"publish_id:\s*(\S+)", out)
     pid = m.group(1) if m else None
     if p.returncode == 0:
+        # سطر الحجم/الحتة/العدد بيتطبع في tiktok_cli وبيتقفل هنا لأن النداء
+        # بـcapture_output؛ بنطلّعه عشان الرفع الناجح يبان بحجمه في اللوج.
+        for line in out.splitlines():
+            if line.startswith("📤"):
+                say(line.lstrip("📤 ").strip())
         say("مسودة اترفعت للإنبوكس %s" % (pid or ""))
         result(stage="post", ok=True, publish_id=pid)
         return 0
@@ -210,7 +235,7 @@ def verdict():
         return 1
     if r.get("ok"):
         if r.get("skipped"):
-            say("اتخطى: مفيش فيديو في التشغيل ده")
+            say("اتخطى: %s" % (r.get("why") or "مفيش فيديو في التشغيل ده"))
         elif r.get("publish_id"):
             say("تم: مسودة على TikTok %s" % r["publish_id"])
         else:
