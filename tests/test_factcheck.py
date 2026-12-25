@@ -333,8 +333,12 @@ class KeepRemovedOnlyTests(unittest.TestCase):
         self.assertEqual(len(calls), 2, "v1 then v2")
 
 
-class ReviewBackupTests(unittest.TestCase):
-    """Cloudflare مزوّد مراجعة احتياطي: بيتنادى بس لما الرد الأول يبقى مرور ساكن."""
+class ReviewChainTests(unittest.TestCase):
+    """سلسلة المراجعة: المزوّد الأول، وبعده Cloudflare، وبعده Groq.
+
+    كل مزوّد بيتنادى بس لو اللي قبله مارجّعش تدقيق حقيقي، وكل واحد بياخد سطر
+    verdict في اللوج، وآخر سطر بيقول مين اللي رد أو إن مفيش حد رد.
+    """
 
     def _data(self):
         return {"topic": "قصة", "title": "عنوان", "description": "وصف",
@@ -354,12 +358,14 @@ class ReviewBackupTests(unittest.TestCase):
             return {}
         return gem
 
-    def _backup(self, d, claims_n=12):
+    def _provider(self, d, claims_n=12):
         scenes = [{"narration": x["narration"]} for x in d["scenes"]]
         calls = []
 
         def fn(prompt, cfg=None, log=print):
             calls.append(1)
+            if claims_n is None:
+                return None
             return {"scenes": scenes,
                     "claims": [{"claim": "b%d" % i, "confidence": "high",
                                 "action": "kept", "scene": i % len(scenes)}
@@ -367,48 +373,95 @@ class ReviewBackupTests(unittest.TestCase):
         fn.calls = calls
         return fn
 
-    def test_a_degenerate_primary_review_goes_to_cloudflare(self):
-        d = self._data()
-        backup = self._backup(d)
+    def _run(self, d, primary, chain, cfg=None):
         buf = io.StringIO()
-        with mock.patch.object(factcheck, "_review_backup", lambda: backup):
+        with mock.patch.object(factcheck, "_review_backups", lambda cfg=None: chain):
             with contextlib.redirect_stdout(buf):
-                out = factcheck.fact_check(d, self._primary(d, claims_n=1),
-                                           cfg={"wiki_check": False})
-        text = buf.getvalue()
-        self.assertEqual(len(backup.calls), 1, "cloudflare لازم يتسأل مرة")
-        self.assertNotIn("fact_check_skipped", out)
-        self.assertIn("answered by cloudflare", text)
+                out = factcheck.fact_check(d, primary,
+                                           cfg=cfg or {"wiki_check": False})
+        return out, buf.getvalue()
 
-    def test_a_real_primary_review_never_calls_cloudflare(self):
+    def test_a_degenerate_primary_walks_the_chain_until_one_answers(self):
         d = self._data()
-        backup = self._backup(d)
-        with mock.patch.object(factcheck, "_review_backup", lambda: backup):
-            with contextlib.redirect_stdout(io.StringIO()):
-                out = factcheck.fact_check(d, self._primary(d, claims_n=12),
-                                           cfg={"wiki_check": False})
-        self.assertEqual(backup.calls, [])
+        cf = self._provider(d, claims_n=1)
+        gq = self._provider(d, claims_n=12)
+        out, text = self._run(d, self._primary(d, claims_n=1),
+                              [("cloudflare", cf), ("groq", gq)])
+        self.assertEqual(len(cf.calls), 1, "cloudflare لازم يتسأل مرة")
+        self.assertEqual(len(gq.calls), 1, "groq لازم يتسأل بعد ما cloudflare فشل")
+        self.assertNotIn("fact_check_skipped", out)
+        self.assertIn("answered by groq", text)
+        self.assertIn("cloudflare reply is not a real audit", text)
+        self.assertIn("chain stops here", text)
+
+    def test_a_real_primary_review_never_touches_the_chain(self):
+        d = self._data()
+        cf = self._provider(d)
+        gq = self._provider(d)
+        out, text = self._run(d, self._primary(d, claims_n=12),
+                              [("cloudflare", cf), ("groq", gq)])
+        self.assertEqual(cf.calls, [])
+        self.assertEqual(gq.calls, [])
         self.assertNotIn("fact_check_skipped", out)
 
-    def test_when_cloudflare_is_also_degenerate_the_audit_is_marked_unchecked(self):
+    def test_when_every_provider_is_degenerate_the_audit_is_unchecked(self):
         d = self._data()
-        backup = self._backup(d, claims_n=1)
-        buf = io.StringIO()
-        with mock.patch.object(factcheck, "_review_backup", lambda: backup):
-            with contextlib.redirect_stdout(buf):
-                out = factcheck.fact_check(d, self._primary(d, claims_n=1),
-                                           cfg={"wiki_check": False})
-        text = buf.getvalue()
+        cf = self._provider(d, claims_n=1)
+        gq = self._provider(d, claims_n=1)
+        out, text = self._run(d, self._primary(d, claims_n=1),
+                              [("cloudflare", cf), ("groq", gq)])
         self.assertIn("fact_check_skipped", out)
+        self.assertIn("no provider returned a usable audit", text)
         self.assertIn("cloudflare", text)
+        self.assertIn("groq", text)
+        self.assertEqual(len(cf.calls), 1)
+        self.assertEqual(len(gq.calls), 1)
+
+    def test_a_provider_that_raises_does_not_stop_the_chain(self):
+        d = self._data()
+        gq = self._provider(d, claims_n=12)
+
+        def boom(prompt, cfg=None, log=print):
+            raise RuntimeError("cloudflare down")
+        out, text = self._run(d, self._primary(d, claims_n=1),
+                              [("cloudflare", boom), ("groq", gq)])
+        self.assertIn("cloudflare failed", text)
+        self.assertIn("answered by groq", text)
+        self.assertNotIn("fact_check_skipped", out)
 
     def test_no_backup_configured_keeps_the_old_behaviour(self):
         d = self._data()
-        with mock.patch.object(factcheck, "_review_backup", lambda: None):
-            with contextlib.redirect_stdout(io.StringIO()):
-                out = factcheck.fact_check(d, self._primary(d, claims_n=1),
-                                           cfg={"wiki_check": False})
+        out, text = self._run(d, self._primary(d, claims_n=1), [])
         self.assertIn("fact_check_skipped", out)
+        self.assertIn("no provider returned a usable audit", text)
+
+
+class ReviewJsonTests(unittest.TestCase):
+    """رد المراجعة اللي حواليه كلام أو سياج مش رد فاشل - بنقطعه ونقراه."""
+
+    def test_json_surrounded_by_prose_is_still_read(self):
+        from autovideo.script import providers
+        txt = 'طبعًا، ده التدقيق:\n{"scenes": [{"narration": "نص"}], "claims": []}\nأتمنى يكون مفيد.'
+        data = providers._json_from_text(txt)
+        self.assertEqual(data["scenes"][0]["narration"], "نص")
+
+    def test_json_inside_a_code_fence_with_chatter_is_still_read(self):
+        from autovideo.script import providers
+        txt = 'Here you go:\n```json\n{"claims": [{"claim": "x"}]}\n```\nDone.'
+        data = providers._json_from_text(txt)
+        self.assertEqual(len(data["claims"]), 1)
+
+    def test_a_reply_with_no_json_at_all_still_raises(self):
+        from autovideo.script import providers
+        with self.assertRaises(ValueError):
+            providers._json_from_text("مفيش JSON هنا خالص")
+
+    def test_braces_inside_strings_do_not_confuse_the_span(self):
+        from autovideo.script import providers
+        txt = 'x {"a": "قوس } جوه نص", "b": {"c": 1}} y'
+        data = providers._json_from_text(txt)
+        self.assertEqual(data["a"], "قوس } جوه نص")
+        self.assertEqual(data["b"]["c"], 1)
 
 
 if __name__ == "__main__":
