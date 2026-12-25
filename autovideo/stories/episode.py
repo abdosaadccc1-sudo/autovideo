@@ -42,8 +42,24 @@ def _load_script(mode, topic, script_path, log):
     raise SystemExit("mode مش معروف: %s" % mode)
 
 
+def upload_drive(path, cfg=None, log=print):
+    """رفع الحلقة على Google Drive بمسار المشروع (نفس اللي الفيديوهات العادية بتستخدمه)."""
+    try:
+        from autovideo.publish import drive
+    except Exception as e:
+        log("DRIVE: موديول الرفع مش موجود: %s" % e)
+        return None
+    try:
+        res = drive.upload_final(path, cfg=cfg, log=log)
+    except Exception as e:
+        log("DRIVE: الرفع فشل: %s" % e)
+        return None
+    log("DRIVE: %s" % (res,))
+    return res
+
+
 def build(mode="sample", topic="", script_path="", out="", work="", fps=render.FPS,
-          gap=render.GAP, budget=None, log=print):
+          gap=render.GAP, budget=None, drive_upload=False, log=print):
     out = pathlib.Path(out or os.path.join(config.BASE, "work", "stories", "episode.mp4"))
     work = pathlib.Path(work or (out.parent / "build"))
     work.mkdir(parents=True, exist_ok=True)
@@ -73,6 +89,8 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
     render.render(doc, audio, out, work, fps=fps, gap=gap, budget=budget, log=log, specs=specs)
     log("RENDER: %.1fs" % (time.time() - t0))
 
+    link = upload_drive(out, config.CFG, log=log) if drive_upload else None
+
     manifest = {
         "mode": mode, "topic": topic, "engine": engine,
         "sections": len(doc.sections), "lines": doc.count_lines(),
@@ -84,6 +102,7 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
         "size_mb": round(out.stat().st_size / 1048576.0, 2),
         "total_seconds": round(time.time() - started, 1),
         "out": str(out),
+        "drive": str(link) if link else "",
     }
     (out.parent / "episode.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
                                              encoding="utf-8")
@@ -102,9 +121,10 @@ def main(argv=None):
     ap.add_argument("--fps", type=int, default=render.FPS)
     ap.add_argument("--gap", type=float, default=render.GAP)
     ap.add_argument("--budget", type=float, default=None)
+    ap.add_argument("--drive", action="store_true")
     a = ap.parse_args(argv)
     build(mode=a.mode, topic=a.topic, script_path=a.script, out=a.out, work=a.work,
-          fps=a.fps, gap=a.gap, budget=a.budget)
+          fps=a.fps, gap=a.gap, budget=a.budget, drive_upload=a.drive)
 
 
 if __name__ == "__main__":
