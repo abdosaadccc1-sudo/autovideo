@@ -25,10 +25,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: autovideo-review
-  cancel-in-progress: false
-
 jobs:
   review:
     runs-on: ubuntu-latest
