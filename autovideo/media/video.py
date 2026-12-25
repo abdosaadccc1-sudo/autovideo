@@ -406,7 +406,7 @@ def make_intro_outro_from_images(kind, work=None, cfg=None, image_fn=None):
 def _watermark_name():
     """اسم العلامة على الفيديو من brand.py، مش نص متثبت هنا.
 
-    كان متثبت «تعلم واكتشف» حرفيًا، فتغيير الاسم في brand.py ما كانش بيوصل
+    الاسم القديم كان متثبت هنا حرفيًا، فتغيير الاسم في brand.py ما كانش بيوصل
     للفيديو اللي بينشر.
     """
     try:
