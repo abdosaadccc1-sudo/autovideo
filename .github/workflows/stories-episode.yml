@@ -36,7 +36,7 @@ jobs:
     timeout-minutes: 60
     env:
       PYTHONUNBUFFERED: "1"
-      STORIES_MODE: ${{ inputs.mode || 'gemini' }}
+      STORIES_MODE: ${{ inputs.mode || 'sample' }}
       STORIES_TOPIC: ${{ inputs.topic || '' }}
       STORIES_FPS: ${{ inputs.fps || '24' }}
     steps:
