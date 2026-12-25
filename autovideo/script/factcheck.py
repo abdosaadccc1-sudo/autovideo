@@ -705,3 +705,61 @@ def fact_check(data, gemini_fn, cfg=None, http=requests):
     # الحارس قبل فحص النقص: المشاهد اللي بتتشال لازم تتحسب في النقص
     data = religious.check_and_fix(data, gemini_fn, cfg)
     return shrink_guard(data, before, cfg)
+
+# ---- قاعدة المطابقة المعدّلة (حارس الموضوع) ----
+# العنوان لازم يحتوي أول كلمة معنى في الموضوع، مش أي كلمة مشتركة:
+# موضوع «سر السفينة المجهولة في فتوحات الأندلس» عدّى على مقال «الدولة الأموية
+# في الأندلس» لمجرد كلمة «الأندلس»، والتدقيق بعدها بياخد نص مش عن الموضوع على
+# إنه دليل - وده بالظبط عيب #97. التعريفات دي بتغلب اللي فوق لأن بايثون بياخد
+# آخر تعريف في الملف، والـcall sites بتقرا الاسم وقت التنفيذ.
+_GEO_WORDS = {"الأندلس", "الاندلس", "مصر", "مكة", "الطائف", "الشام", "العراق",
+              "الحجاز", "القدس", "بغداد", "دمشق", "اليمن", "المدينة", "فلسطين",
+              "سوريا", "الأردن", "الاردن", "إيران", "ايران", "تركيا"}
+
+
+def _content_words(phrase):
+    """كلمات الموضوع المعنوية: بدون أدوات ولا أسماء أماكن عامة."""
+    out = []
+    for w in _phrase_words(phrase):
+        bare = _bare(w)
+        if bare.lower() in STOP_WORDS or bare in _GEO_WORDS or w in _GEO_WORDS:
+            continue
+        out.append(bare)
+    return out
+
+
+def _queries(phrase):
+    """جملة الموضوع كاملة، وبعدها ذيولها وبداياتها.
+
+    الذيل بيساعد لما الجملة الوصفية تبوّظ البحث، والبداية (أول كلمتين) هي اللي
+    بتجيب المقال الحقيقي، لأن أول كلمة في الموضوع هي موضوع الفيديو نفسه.
+    """
+    words = str(phrase or "").split()
+    out, seen = [], set()
+    for n in ((len(words), 4, 3, 2) if len(words) > 1 else (1,)):
+        if n < 1 or n > len(words):
+            continue
+        for q in (" ".join(words[-n:]), " ".join(words[:n])):
+            q = q.strip()
+            if q and q not in seen:
+                seen.add(q)
+                out.append(q)
+    return out
+
+
+def _title_matches(title, words):
+    """العنوان لازم يحتوي أول كلمة معنى في الموضوع، وكلمة معنى تانية لو فيه غيرها."""
+    t = _bare(str(title or ""))
+    content = []
+    for w in words:
+        bare = _bare(w)
+        if bare.lower() in STOP_WORDS or bare in _GEO_WORDS or w in _GEO_WORDS:
+            continue
+        content.append(bare)
+    if not content:
+        return False
+    if content[0] not in t:
+        return False
+    if len(content) == 1:
+        return True
+    return any(w in t for w in content[1:])
