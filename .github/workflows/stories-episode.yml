@@ -28,6 +28,7 @@ on:
 
 # trigger: data-driven scenes (compose library)
 # guard v2: strict full-quote matching
+# guard v3: unreferenced Quran quotes named
 permissions:
   contents: read
 
