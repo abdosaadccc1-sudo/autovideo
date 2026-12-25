@@ -109,10 +109,13 @@ class BuildWiringTests(unittest.TestCase):
             json.dump(base, f, ensure_ascii=False)
         return base
 
-    def run_build(self, do_upload=True):
+    def run_build(self, do_upload=True, stage=None):
         # الوركفلو بيحط AV_STAGE من الـinput، والاختبار ده بيمتحن المسار الكامل:
-        # لو الـenv اتسرّب هنا البناء بيرجع SCRIPT بدل ما يكمّل.
+        # لو الـenv اتسرّب هنا البناء بيرجع SCRIPT بدل ما يكمّل. الاختبار اللي
+        # عايز المرحلة دي بيطلبها بنفسه بـstage.
         os.environ.pop("AV_STAGE", None)
+        if stage:
+            os.environ["AV_STAGE"] = stage
         st = {"used_topics": [], "job": None}
         # الفحص النهائي بيقرا فيديو حقيقي؛ هنا الدمج نفسه بديل، فبنعدّيه.
         orig = build.verify.verify_final
@@ -127,6 +130,7 @@ class BuildWiringTests(unittest.TestCase):
                               do_upload=do_upload), st
         finally:
             build.verify.verify_final = orig
+            os.environ.pop("AV_STAGE", None)
 
     def test_a_mixed_voice_video_does_not_publish(self):
         orig = build.mixed_voice_scenes
@@ -159,11 +163,7 @@ class BuildWiringTests(unittest.TestCase):
 
     def test_script_stage_stops_before_any_video_work(self):
         self.custom()
-        os.environ["AV_STAGE"] = "script"
-        try:
-            result, st = self.run_build(do_upload=False)
-        finally:
-            os.environ.pop("AV_STAGE", None)
+        result, st = self.run_build(do_upload=False, stage="script")
         self.assertEqual(result, "SCRIPT")
         self.assertEqual(len(st["job"]["scenes"]), 2)
         self.assertFalse(st["job"].get("final"))
