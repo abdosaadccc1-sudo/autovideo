@@ -51,6 +51,19 @@ class StrictVerseTest(unittest.TestCase):
         res = guard.check_quote(good.replace("17", "18"))
         self.assertFalse(res[2], res[3])
 
+    def test_unreferenced_verse_names_the_problem(self):
+        from autovideo.script import quran_corpus
+        corpus = quran_corpus.load()
+        if corpus is None:
+            self.skipTest("no Quran corpus in this environment")
+        ayah = corpus.ayah(68, 26)
+        if not ayah:
+            self.skipTest("68:26 not in corpus")
+        res = guard.check_quote("قالوا «%s» من شدة ما رأوا." % ayah)
+        self.assertIsNotNone(res)
+        self.assertFalse(res[2])
+        self.assertIn("بلا مرجع", res[3])
+
     def test_no_quote_is_ignored(self):
         self.assertIsNone(guard.check_quote("كان في بني إسرائيل ثلاثة رجال."))
 
