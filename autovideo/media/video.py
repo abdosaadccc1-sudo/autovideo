@@ -434,7 +434,7 @@ def _watermark_filter():
         print("Watermark skipped (no Arabic font on this device)")
         return None
     return ("drawtext=fontfile=%s:text='%s':"
-            "fontcolor=white@0.7:fontsize=28:"
+            "fontcolor=white@0.7:fontsize=32:"
             "box=1:boxcolor=black@0.4:boxborderw=8:"
             # فوق شريط الترجمة: الترجميز بتترسم تحت بـMarginV=40، فالعلامة
             # بتطلع 52 بكسل أعلى عشان الكابشن ما يقعدش تحتها ولا يغطيها

@@ -110,6 +110,9 @@ class BuildWiringTests(unittest.TestCase):
         return base
 
     def run_build(self, do_upload=True):
+        # الوركفلو بيحط AV_STAGE من الـinput، والاختبار ده بيمتحن المسار الكامل:
+        # لو الـenv اتسرّب هنا البناء بيرجع SCRIPT بدل ما يكمّل.
+        os.environ.pop("AV_STAGE", None)
         st = {"used_topics": [], "job": None}
         # الفحص النهائي بيقرا فيديو حقيقي؛ هنا الدمج نفسه بديل، فبنعدّيه.
         orig = build.verify.verify_final

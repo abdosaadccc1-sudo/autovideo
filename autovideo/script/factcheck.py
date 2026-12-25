@@ -157,8 +157,10 @@ def _queries(phrase):
     """جملة الموضوع كاملة، وبعدها ذيولها: العنوان الحقيقي غالباً في الآخر."""
     words = str(phrase or "").split()
     out, seen = [], set()
-    for n in (len(words), 4, 3, 2):
-        if n < 2 or n > len(words):
+    # موضوع من كلمة واحدة (زي «الأهرامات») لازم يتسأل بيه كامل، وإلا مفيش
+    # أي استعلام خالص ويبقى الحارس أعمى عن موضوعات كتير.
+    for n in ((len(words), 4, 3, 2) if len(words) > 1 else (1,)):
+        if n < 1 or n > len(words):
             continue
         q = " ".join(words[-n:]) if n < len(words) else " ".join(words)
         q = q.strip()
