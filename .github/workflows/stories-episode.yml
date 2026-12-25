@@ -39,7 +39,7 @@ jobs:
       STORIES_MODE: ${{ inputs.mode || 'gemini' }}
       STORIES_TOPIC: ${{ inputs.topic || '' }}
       STORIES_FPS: ${{ inputs.fps || '24' }}
-      STORIES_SCRIPT_ONLY: "0"
+      STORIES_SCRIPT_ONLY: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -72,7 +72,7 @@ jobs:
         run: python -c "from autovideo.script import quran_corpus; quran_corpus.load()"
 
       - name: tests
-        run: python -m unittest discover -s tests -p 'test_stories.py' -v
+        run: python -m unittest discover -s tests -p 'test_stories*.py' -v
 
       - name: render the episode
         run: |
