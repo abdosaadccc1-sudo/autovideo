@@ -1,0 +1,126 @@
+"""رندر الحلقة: Chromium بيشغّل scene.html، وكل فريم بيتاخد screenshot ويدخل
+على ffmpeg كـimage2pipe، وبعدين صوت كل سطر بيتلزق على الجزء بتاعه.
+
+نفس طريقة Claude في samples/ep01/build.py، بس بموديول مستقل: نفس المقاس
+العمودي 1080×1920، ونفس عدد الفريمات لكل سطر (مدة صوته + فاصل).
+"""
+import json
+import os
+import pathlib
+import subprocess
+import time
+import urllib.parse
+
+FPS = 24
+GAP = 0.35
+
+
+def duration(path):
+    out = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
+                                   "format=duration", "-of", "csv=p=0", str(path)])
+    return float(out.strip() or 0)
+
+
+def ff(*args):
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + [str(a) for a in args], check=True)
+
+
+def font_path():
+    """الخط المضموم في الريبو أولاً، وبعده خط النظام."""
+    here = pathlib.Path(__file__).resolve()
+    base = here.parents[2]
+    for cand in (os.environ.get("STORIES_FONT"),
+                 base / "Amiri-Regular.ttf",
+                 base / "fonts" / "Amiri-Regular.ttf",
+                 pathlib.Path("/usr/share/fonts/truetype/fonts-hosny-amiri/Amiri-Regular.ttf")):
+        if cand and pathlib.Path(cand).exists():
+            return pathlib.Path(cand).resolve()
+    return None
+
+
+def scene_uri(font=None):
+    uri = pathlib.Path(__file__).with_name("scene.html").resolve().as_uri()
+    if font:
+        uri += "?font=" + urllib.parse.quote(pathlib.Path(font).resolve().as_uri())
+    return uri
+
+
+def _frames_for(sec, fps, gap):
+    return max(1, int(round((float(sec) + float(gap)) * float(fps))))
+
+
+def render(doc, audio, out, work, fps=FPS, gap=GAP, budget=None, log=print):
+    """audio: [[(mp3, seconds), ...], ...] بنفس ترتيب doc.sections."""
+    from playwright.sync_api import sync_playwright
+    out = pathlib.Path(out)
+    parts = pathlib.Path(work) / "parts"
+    parts.mkdir(parents=True, exist_ok=True)
+    font = font_path()
+    started = time.time()
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1080, "height": 1920})
+        page.goto(scene_uri(font))
+        page.evaluate("document.fonts.ready")
+        log("RENDER: font=%s fps=%d gap=%.2f" % (font or "(page default)", fps, gap))
+        for s, ((head, lines), row) in enumerate(zip(doc.sections, audio), 1):
+            part = parts / ("%02d.mp4" % s)
+            if part.exists() and part.stat().st_size > 10000:
+                log("RENDER: part %d موجود (%d بايت) - بيتخطى" % (s, part.stat().st_size))
+                continue
+            frames = [_frames_for(sec, fps, gap) for _p, sec in row]
+            total = sum(frames)
+            if budget and (time.time() - started) > float(budget):
+                raise SystemExit("RENDER: الوقت خلص عند الجزء %d - شغّل تاني وهو يكمل" % s)
+            t0 = time.time()
+            enc = subprocess.Popen(
+                ["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe",
+                 "-framerate", str(fps), "-i", "-", "-c:v", "libx264", "-crf", "22",
+                 "-pix_fmt", "yuv420p", str(parts / "_v.mp4")],
+                stdin=subprocess.PIPE)
+            done = 0
+            try:
+                for (mp3, _sec), n, line in zip(row, frames, lines):
+                    for i in range(n):
+                        page.evaluate("draw(%d, %s, %r, %r, %r)" % (
+                            s, json.dumps(line), (done + i) / float(total),
+                            i / float(fps), (done + i) / float(fps)))
+                        enc.stdin.write(page.screenshot(type="jpeg", quality=88))
+                    done += n
+                    if done % 240 == 0:
+                        log("RENDER part %d: %d/%d فريم (%.0fs)" % (s, done, total, time.time() - t0))
+            finally:
+                enc.stdin.close()
+                rc = enc.wait()
+            if rc != 0:
+                raise SystemExit("RENDER: ffmpeg فشل في الجزء %d (exit %d)" % (s, rc))
+            _mux(parts / "_v.mp4", row, frames, fps, part)
+            (parts / "_v.mp4").unlink()
+            log("RENDER part %d: %.1fs فيديو في %.0fs (%.1f×)" % (
+                s, total / float(fps), time.time() - t0,
+                (total / float(fps)) / max(0.1, time.time() - t0)))
+        browser.close()
+    listing = parts / "list.txt"
+    listing.write_text("".join("file '%s'\n" % ("%02d.mp4" % s) for s in range(1, len(doc.sections) + 1)),
+                       encoding="utf-8")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    ff("-f", "concat", "-safe", "0", "-i", listing, "-c", "copy", "-movflags", "+faststart", out)
+    log("RENDER: %s (%.1f ثانية، %.1f ميجا) في %.0fs" % (
+        out, duration(out), out.stat().st_size / 1048576.0, time.time() - started))
+    return out
+
+
+def _mux(video, row, frames, fps, out):
+    """صوت كل سطر: apad + atrim على عدد فريمات السطر، وبعدين concat."""
+    args = ["-i", str(video)]
+    chain = ""
+    for k, ((mp3, _sec), n) in enumerate(zip(row, frames)):
+        args += ["-i", str(mp3)]
+        chain += "[%d:a]apad,atrim=0:%.6f,asetpts=N/SR/TB[a%d];" % (k + 1, n / float(fps), k)
+    if len(row) == 1:
+        flt = chain + "[a0]anull[a]"
+    else:
+        flt = chain + "".join("[a%d]" % k for k in range(len(row))) + \
+            "concat=n=%d:v=0:a=1[a]" % len(row)
+    ff(*args, "-filter_complex", flt, "-map", "0:v", "-map", "[a]",
+       "-c:v", "copy", "-c:a", "aac", "-ar", "48000", str(out))
