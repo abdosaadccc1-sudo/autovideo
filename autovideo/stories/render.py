@@ -49,7 +49,7 @@ def _frames_for(sec, fps, gap):
     return max(1, int(round((float(sec) + float(gap)) * float(fps))))
 
 
-def render(doc, audio, out, work, fps=FPS, gap=GAP, budget=None, log=print):
+def render(doc, audio, out, work, fps=FPS, gap=GAP, budget=None, log=print, specs=None):
     """audio: [[(mp3, seconds), ...], ...] بنفس ترتيب doc.sections."""
     from playwright.sync_api import sync_playwright
     out = pathlib.Path(out)
@@ -63,7 +63,9 @@ def render(doc, audio, out, work, fps=FPS, gap=GAP, budget=None, log=print):
         page.goto(scene_uri(font))
         page.evaluate("document.fonts.ready")
         log("RENDER: font=%s fps=%d gap=%.2f" % (font or "(page default)", fps, gap))
+        specs = specs or [None] * len(doc.sections)
         for s, ((head, lines), row) in enumerate(zip(doc.sections, audio), 1):
+            spec = specs[s - 1] if s - 1 < len(specs) else None
             part = parts / ("%02d.mp4" % s)
             if part.exists() and part.stat().st_size > 10000:
                 log("RENDER: part %d موجود (%d بايت) - بيتخطى" % (s, part.stat().st_size))
@@ -82,9 +84,10 @@ def render(doc, audio, out, work, fps=FPS, gap=GAP, budget=None, log=print):
             try:
                 for (mp3, _sec), n, line in zip(row, frames, lines):
                     for i in range(n):
-                        page.evaluate("draw(%d, %s, %r, %r, %r)" % (
+                        page.evaluate("draw(%d, %s, %r, %r, %r, %s)" % (
                             s, json.dumps(line), (done + i) / float(total),
-                            i / float(fps), (done + i) / float(fps)))
+                            i / float(fps), (done + i) / float(fps),
+                            json.dumps(spec)))
                         enc.stdin.write(page.screenshot(type="jpeg", quality=88))
                     done += n
                     if done % 240 == 0:
