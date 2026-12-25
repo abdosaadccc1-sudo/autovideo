@@ -3,6 +3,13 @@ name: stories-episode
 # يرندر حلقة «حكايات النور» كاملة ويرفعها artifact. مفيش أي نشر هنا:
 # لا يوتيوب ولا فيسبوك ولا انستجرام ولا تيك توك. الفرع: claude/stories فقط.
 on:
+  # الدفع على الفرع هو اللي بيشغّله: GitHub مايعرضش ووركفلو موجود على فرع
+  # مش main في قايمة Actions، فزر Run workflow مش هيظهر.
+  push:
+    branches: [claude/stories]
+    paths:
+      - 'autovideo/stories/**'
+      - '.github/workflows/stories-episode.yml'
   workflow_dispatch:
     inputs:
       mode:
@@ -28,8 +35,8 @@ jobs:
     timeout-minutes: 60
     env:
       PYTHONUNBUFFERED: "1"
-      STORIES_MODE: ${{ inputs.mode }}
-      STORIES_TOPIC: ${{ inputs.topic }}
+      STORIES_MODE: ${{ inputs.mode || 'sample' }}
+      STORIES_TOPIC: ${{ inputs.topic || '' }}
       STORIES_FPS: ${{ inputs.fps || '24' }}
     steps:
       - uses: actions/checkout@v4
