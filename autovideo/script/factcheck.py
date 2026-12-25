@@ -59,8 +59,10 @@ def _claims_problem(res, floor=0, words=0):
     معناه إن التدقيق ماشتغلش فعلًا - مرور ساكت مش توثيق.
     """
     cl = res.get("claims")
-    if floor:
-        got = len([c for c in cl if isinstance(c, dict)]) if isinstance(cl, list) else 0
+    # الحد بيتطبق بس لما الرد يرد على سؤال الادعاءات بقايمة مقروءة. رد من غير
+    # قايمة خالص مش "مرور ساكت" بالمعنى ده - ليه مساره القديم (سطر "no claims").
+    if floor and isinstance(cl, list):
+        got = len([c for c in cl if isinstance(c, dict)])
         if got < floor:
             return ("%d claim(s) for %d words (floor %d) - the audit did not "
                     "really run" % (got, words, floor))
@@ -259,14 +261,16 @@ def fact_check2(data, gemini_fn, cfg=None, http=requests, stats=None, orig=None)
         if res is None:
             _skipped("fact_check2", why, cfg, data, print)
             return data
-        got = res.get("claims")
-        got = len([c for c in got if isinstance(c, dict)]) if isinstance(got, list) else 0
-        if floor_in and got < floor_in:
-            # مرور ساكت مش توثيق: النص بيرجع زي ما دخل، والبناء بيمنع النشر.
-            _skipped("fact_check2",
-                     "%d claim(s) for %d words (floor %d) - the audit did not "
-                     "really run" % (got, words_in, floor_in), cfg, data, print)
-            return data
+        claims_out = res.get("claims")
+        if floor_in and isinstance(claims_out, list):
+            got = len([c for c in claims_out if isinstance(c, dict)])
+            if got < floor_in:
+                # مرور ساكت مش توثيق: النص بيرجع زي ما دخل، والبناء بيمنع النشر.
+                _skipped("fact_check2",
+                         "%d claim(s) for %d words (floor %d) - the audit did "
+                         "not really run" % (got, words_in, floor_in),
+                         cfg, data, print)
+                return data
         if why:
             print("FACTCHECK: claims unreadable after %d attempts (%s): %s - "
                   "treating as no claims" % (_retries(cfg) + 1, _model(), why),

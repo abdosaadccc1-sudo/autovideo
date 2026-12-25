@@ -246,14 +246,26 @@ class KeepRemovedOnlyTests(unittest.TestCase):
                                   {"narration": " ".join(["سطر"] * 20)}], [])
         self.assertEqual([x["narration"] for x in out["scenes"]], orig)
 
-    def test_softened_claim_keeps_the_rewrite(self):
-        # تعميم معلومة (softened) تعديل حقيقي، فالنص الجديد بيكمل
-        short = " ".join(["كلمة"] * 8)
+    def test_softened_claim_with_a_small_cut_keeps_the_rewrite(self):
+        # تعميم معلومة (softened) تعديل حقيقي، والنص الجديد بيكمل طول ما القص
+        # في حدود 10% - 10 كلمات لـ9 = 10%.
+        short = " ".join(["كلمة"] * 9)
         out, _, _ = self._run(
             [{"narration": short}, {"narration": " ".join(["سطر"] * 4)}],
             [{"claim": "رقم غير مؤكد", "confidence": "medium",
               "action": "softened", "scene": 0}])
         self.assertEqual(out["scenes"][0]["narration"], short)
+
+    def test_softened_claim_with_a_big_cut_keeps_the_original(self):
+        # نفس الادعاء المتلطّف، بس المشهد اتقص 20% من غير ما يتشال منه حاجة:
+        # ده ضغط أسلوبي مش تدقيق، فالنص الأصلي هو اللي يفضل (تشغيل 94).
+        short = " ".join(["كلمة"] * 8)
+        out, orig, text = self._run(
+            [{"narration": short}, {"narration": " ".join(["سطر"] * 4)}],
+            [{"claim": "رقم غير مؤكد", "confidence": "medium",
+              "action": "softened", "scene": 0}])
+        self.assertEqual(out["scenes"][0]["narration"], orig[0])
+        self.assertIn("rewrite rejected", text)
 
     def test_reworded_change_is_kept_as_written(self):
         # kind=reworded معناه صياغة بس، فالنص الأصلي هو اللي يفضل
