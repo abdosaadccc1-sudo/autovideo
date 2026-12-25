@@ -10,7 +10,7 @@ import os
 from autovideo import config
 from autovideo.media import audio as media_audio
 from autovideo.media.video import duration
-from autovideo.stories import scriptdoc
+from autovideo.stories import scriptdoc, words as words_mod
 
 
 def engine(cfg=None):
@@ -36,6 +36,7 @@ def speak(doc, work, cfg=None, log=print):
     log("VOICE: engine=%s work=%s" % (label, work))
     out = []
     n = 0
+    syncs = {}
     for si, (_head, lines) in enumerate(doc.sections, 1):
         row = []
         for li, line in enumerate(lines, 1):
@@ -43,10 +44,15 @@ def speak(doc, work, cfg=None, log=print):
             sec = float(duration(path) or 0)
             if sec <= 0.05:
                 raise scriptdoc.StoryBlocked("سطر %d.%d طلع صوته %.2f ثانية" % (si, li, sec))
-            row.append((path, sec))
-            log("VOICE %d.%d %.2fs" % (si, li, sec))
+            vtt = os.path.splitext(str(path))[0] + ".vtt"
+            timed, sync = words_mod.words_for(line, words_mod.parse_vtt(vtt), sec)
+            row.append({"mp3": path, "seconds": sec,
+                        "words": [[w, round(a, 3), round(b, 3)] for w, a, b in timed],
+                        "sync": sync})
+            syncs[sync] = syncs.get(sync, 0) + 1
+            log("VOICE %d.%d %.2fs sync=%s" % (si, li, sec, sync))
             n += 1
         out.append(row)
-    total = sum(s for row in out for _p, s in row)
-    log("VOICE: %d سطر، إجمالي %.1f ثانية" % (n, total))
-    return out, label
+    total = sum(d["seconds"] for row in out for d in row)
+    log("VOICE: %d سطر، إجمالي %.1f ثانية، التزامن: %s" % (n, total, syncs or "لا شيء"))
+    return out, label, syncs
