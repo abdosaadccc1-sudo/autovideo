@@ -59,7 +59,7 @@ def upload_drive(path, cfg=None, log=print):
 
 
 def build(mode="sample", topic="", script_path="", out="", work="", fps=render.FPS,
-          gap=render.GAP, budget=None, drive_upload=False, log=print):
+          gap=render.GAP, budget=None, drive_upload=False, script_only=False, log=print):
     out = pathlib.Path(out or os.path.join(config.BASE, "work", "stories", "episode.mp4"))
     work = pathlib.Path(work or (out.parent / "build"))
     work.mkdir(parents=True, exist_ok=True)
@@ -78,6 +78,10 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
         from autovideo.script import religious
         assert_guard_clean(doc, religious.issues_in_texts(doc.lines) or [], log=log)
     log("GUARD: %.1fs" % (time.time() - t0))
+
+    if script_only:
+        log("STORIES SCRIPT-ONLY: الحلقة اتكتبت وعدّت الحارس، مفيش صوت ولا رندر")
+        return {"mode": mode, "sections": len(doc.sections), "lines": doc.count_lines()}
 
     t0 = time.time()
     audio, engine = voice.speak(doc, work / "audio", cfg=config.CFG, log=log)
@@ -122,9 +126,11 @@ def main(argv=None):
     ap.add_argument("--gap", type=float, default=render.GAP)
     ap.add_argument("--budget", type=float, default=None)
     ap.add_argument("--drive", action="store_true")
+    ap.add_argument("--script-only", action="store_true")
     a = ap.parse_args(argv)
     build(mode=a.mode, topic=a.topic, script_path=a.script, out=a.out, work=a.work,
-          fps=a.fps, gap=a.gap, budget=a.budget, drive_upload=a.drive)
+          fps=a.fps, gap=a.gap, budget=a.budget, drive_upload=a.drive,
+          script_only=a.script_only)
 
 
 if __name__ == "__main__":
