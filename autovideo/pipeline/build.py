@@ -23,6 +23,7 @@ from autovideo.pipeline import length, local, maintenance, pace, review, verify
 from autovideo.pipeline import scenes
 from autovideo.pipeline.deliver import ig_deliver
 from autovideo.publish import facebook as facebook_publish
+from autovideo.publish import fresh as fresh_mark
 from autovideo.publish import drive as drive_upload
 from autovideo.publish import orchestrator
 from autovideo.script import providers as text_providers
@@ -668,6 +669,13 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         job["final"] = True
         _save(st)
         scenes.stage_end("concat", t0)
+        # علامة التشغيل: work/final.mp4 متسجل في الريبو، فمن غير العلامة دي
+        # تشغيل بيفشل قبل الرندر بيسيب فيديو تشغيل قديم في work/ ويتنشر على
+        # TikTok كإنه ناتج النهارده. tiktok_ci.post() بيفحص العلامة قبل الرفع.
+        try:
+            fresh_mark.mark(final)
+        except Exception as e:
+            print("FRESH: مش قادر أكتب علامة التشغيل:", repr(e)[:120], flush=True)
 
     # مقاطع قصيرة (ريلز/شورتس/تيك توك) من الفيديو النهائي: بتتعمل بعد الفحص
     # وقبل أي رفع، وبتنسجّل في job["clips"]. المرحلة دي مابتعرفش المنصات -
