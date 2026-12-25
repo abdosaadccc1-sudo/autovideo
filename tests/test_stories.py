@@ -77,6 +77,25 @@ class ComposeTest(unittest.TestCase):
                                           "herd", "rock", "elder", "bowl"), name)
 
 
+class VarietyTest(unittest.TestCase):
+    def test_repeats_are_broken_up(self):
+        from autovideo.stories import compose
+        doc = scriptdoc.parse("""# ت
+## 1. الكهف
+دخلوا كهفًا.
+## 2. الصخرة
+صخرة سدت الباب.
+## 3. الحيلة
+قال بعضهم لبعض.
+""")
+        beats = compose.beats_for(doc)
+        self.assertGreater(len(set(beats)), 1, beats)
+
+    def test_lesson_beats_herd(self):
+        from autovideo.stories import compose
+        self.assertEqual(compose.beat("9. الدرس", ["فما نجا القوم بمال ولا بحيلة"]), "light")
+
+
 class GuardBlockTest(unittest.TestCase):
     def test_issues_block_the_episode(self):
         from autovideo.stories import episode
