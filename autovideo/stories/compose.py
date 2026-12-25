@@ -73,12 +73,30 @@ SPECS = {
 DEFAULT = {"bg": "dawn", "main": 540, "side": 540, "cast": [
     {"k": "man", "x": 540, "o": {"robe": "#3f5f9a", "talk": 1}}]}
 
+# كلمات بتحدد المشهد مهما كان فيه كلمات تانية (الدرس مش «مال» مثلاً)
+PRIORITY = ("درس", "خاتمة", "دعاء", "فرج", "اللهم")
+
+# لو مشهدين ورا بعض طلعوا نفس التركيبة، بنبدّل بواحدة قريبة عشان مايتكررش
+ALTERNATES = {
+    "cave": ("cave", "mountain", "night"),
+    "gather": ("gather", "crowd", "door"),
+    "walk": ("walk", "crowd", "water"),
+    "herd": ("herd", "walk", "light"),
+    "light": ("light", "night", "gather"),
+    "night": ("night", "cave", "light"),
+    "water": ("water", "walk", "cave"),
+    "door": ("door", "gather", "crowd"),
+}
+
 _WS = re.compile(r"\s+")
 
 
 def beat(heading, lines):
     """اسم التركيبة المناسبة لقسم: أول كلمة مفتاحية، وإلا walk."""
     text = _WS.sub(" ", " ".join([str(heading or "")] + [str(x) for x in (lines or [])]))
+    for k in PRIORITY:
+        if k in text:
+            return "light"
     for name, keys in BEATS:
         for k in keys:
             if k in text:
@@ -90,6 +108,23 @@ def spec_for(heading, lines):
     return SPECS.get(beat(heading, lines), DEFAULT)
 
 
+def beats_for(doc):
+    """اسم التركيبة لكل قسم، مع تبديل لما يتكرر ورا بعضه."""
+    out, prev, run = [], None, 0
+    for head, lines in doc.sections:
+        name = beat(head, lines)
+        if name == prev:
+            run += 1
+            alts = ALTERNATES.get(name)
+            if alts:
+                name = alts[run % len(alts)]
+        else:
+            run = 0
+        prev = name
+        out.append(name)
+    return out
+
+
 def specs_for(doc):
     """قايمة specs بنفس ترتيب أقسام المستند."""
-    return [spec_for(h, lines) for h, lines in doc.sections]
+    return [SPECS.get(n, DEFAULT) for n in beats_for(doc)]
