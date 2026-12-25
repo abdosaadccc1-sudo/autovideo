@@ -12,7 +12,7 @@ import pathlib
 import time
 
 from autovideo import config
-from autovideo.stories import render, scriptdoc, voice
+from autovideo.stories import compose, render, scriptdoc, voice
 
 DEFAULT_SCRIPT = os.path.join("samples", "ep01", "script.md")
 
@@ -68,12 +68,15 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
     log("VOICE: %.1fs (%s)" % (time.time() - t0, engine))
 
     t0 = time.time()
-    render.render(doc, audio, out, work, fps=fps, gap=gap, budget=budget, log=log)
+    specs = compose.specs_for(doc)
+    log("SCENES: " + ", ".join(compose.beat(h, l) for h, l in doc.sections))
+    render.render(doc, audio, out, work, fps=fps, gap=gap, budget=budget, log=log, specs=specs)
     log("RENDER: %.1fs" % (time.time() - t0))
 
     manifest = {
         "mode": mode, "topic": topic, "engine": engine,
         "sections": len(doc.sections), "lines": doc.count_lines(),
+        "beats": [compose.beat(h, l) for h, l in doc.sections],
         "fps": fps, "gap": gap,
         "voice_seconds": round(sum(s for row in audio for _p, s in row), 2),
         "video_seconds": round(render.duration(out), 2),
