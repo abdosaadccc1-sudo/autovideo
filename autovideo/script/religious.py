@@ -180,7 +180,9 @@ def _quote_words(sentence):
     text = str(sentence or "")
     m = _QUOTE_SPAN_RX.search(text)
     if m:
-        text = m.group(1)
+        # «» و﴿﴾ و"" كلهم في نفس التعبير بس كل واحد في مجموعة مختلفة؛
+        # group(1) لوحدها كانت بترجع None لكل اقتباس بـ«» فيبقى الاقتباس «فاضي».
+        text = m.group(1) or m.group(2) or m.group(3) or text
     return quran_corpus.plain(text).split()
 
 
