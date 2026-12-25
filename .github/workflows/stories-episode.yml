@@ -39,6 +39,7 @@ jobs:
       STORIES_MODE: ${{ inputs.mode || 'sample' }}
       STORIES_TOPIC: ${{ inputs.topic || '' }}
       STORIES_FPS: ${{ inputs.fps || '24' }}
+      STORIES_SCRIPT_ONLY: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -77,8 +78,10 @@ jobs:
         run: |
           DRIVE_FLAG=""
           if [ -f config.json ]; then DRIVE_FLAG="--drive"; fi
+          SCRIPT_ONLY=""
+          if [ "${STORIES_SCRIPT_ONLY:-}" = "1" ]; then SCRIPT_ONLY="--script-only"; fi
           python -m autovideo.stories.episode \
-            --mode "$STORIES_MODE" --topic "$STORIES_TOPIC" --fps "$STORIES_FPS" $DRIVE_FLAG \
+            --mode "$STORIES_MODE" --topic "$STORIES_TOPIC" --fps "$STORIES_FPS" $DRIVE_FLAG $SCRIPT_ONLY \
             --out work/stories/episode.mp4 --work work/stories/build
 
       - name: upload the episode
