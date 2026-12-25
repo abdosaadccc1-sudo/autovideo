@@ -51,6 +51,15 @@ def check(job, path):
     if flags:
         raise Refused("فيه رفع غير مؤكد من قبل (%s) - مش بعيد المحاولة"
                       % ",".join(flags))
+    # تصريح المراجعة لازم يكون على الـartifact نفسه. غيابه = مرفوض: مفيش
+    # «مفيش مشكلة» افتراضية لمهمة ماتعرفش عنها حاجة.
+    if not job.get("review_clear"):
+        raise Refused("مفيش تصريح مراجعة على الـartifact (review_clear) - "
+                      "شغّل review_only على الحالة دي الأول")
+    flagged = int(job.get("review_flagged_unchanged") or 0)
+    if flagged:
+        raise Refused("%d معلومة التدقيق شالها أو لطّفها لسه في النص (أولها: %s)"
+                      % (flagged, str(job.get("review_top_flag") or "")[:60]))
     return size
 
 

@@ -51,6 +51,24 @@ class CheckTests(unittest.TestCase):
         with self.assertRaises(existing.Refused):
             existing.check(_job(yt_upload_uncertain=True), self.video)
 
+    def test_no_review_clearance_on_the_artifact_is_refused(self):
+        with self.assertRaises(existing.Refused) as ctx:
+            existing.check(_job(), self.video)
+        self.assertIn("review_clear", str(ctx.exception))
+
+    def test_a_flagged_claim_left_in_the_narration_is_refused(self):
+        job = _job(review_clear=True, review_flagged_unchanged=9,
+                   review_top_flag="صفية بنت حيي")
+        with self.assertRaises(existing.Refused) as ctx:
+            existing.check(job, self.video)
+        msg = str(ctx.exception)
+        self.assertIn("9", msg)
+        self.assertIn("صفية بنت حيي", msg)
+
+    def test_a_cleared_job_passes(self):
+        self.assertEqual(existing.check(_job(review_clear=True), self.video),
+                         existing.MIN_BYTES)
+
 
 class PublishTests(unittest.TestCase):
     def setUp(self):

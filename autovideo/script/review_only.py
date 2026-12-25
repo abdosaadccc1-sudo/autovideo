@@ -82,6 +82,34 @@ def summarise(before, after, skipped, text, floor):
                sum(len(t.split()) for t in before), floor, edits, len(before)))
 
 
+def flagged_from_log(text):
+    """أسماء المعلومات اللي التدقيق شالها أو لطّفها، من سطور اللوج."""
+    out = []
+    for line in str(text or "").splitlines():
+        s = line.strip()
+        if not s.startswith("- "):
+            continue
+        parts = s[2:].split(None, 2)
+        if len(parts) == 3 and parts[1] in ("removed", "softened"):
+            name = parts[2].strip()
+            if name:
+                out.append(name)
+    return out
+
+
+def flagged_claims(text, before, after):
+    """اللي التدقيق رفضه والنص لسه فيه. المرفوض اللي اتشال مش بيتحسب."""
+    return [n for n in flagged_from_log(text) if any(n in t for t in after)]
+
+
+def guard_line(flags):
+    """سطر الحراسة: النشر مرفوض لو فيه حاجة مرفوضة لسه في النص."""
+    if not flags:
+        return "REVIEW GUARD: clear - no removed or softened claim left in the narration"
+    return ("REVIEW GUARD: %d flagged claim(s) still in the narration (top: %s) - "
+            "publishing refused" % (len(flags), flags[0][:80]))
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv:
@@ -113,6 +141,8 @@ def main(argv=None):
     floor = factcheck._claims_floor(cfg, sum(len(t.split()) for t in before))
     line = summarise(before, after, skipped, buf.getvalue(), floor)
     print(line, flush=True)
+    flags = flagged_claims(buf.getvalue(), before, after)
+    print(guard_line(flags), flush=True)
     if out_path:
         job = dict(job)
         job["scenes"] = [dict(s, narration=t) for s, t in zip(job["scenes"], after)]
@@ -121,6 +151,9 @@ def main(argv=None):
         else:
             job.pop("fact_check_skipped", None)
         job["review_result"] = line
+        job["review_clear"] = bool(not skipped and not flags)
+        job["review_flagged_unchanged"] = len(flags)
+        job["review_top_flag"] = (flags[0][:120] if flags else "")
         with open(out_path, "w", encoding="utf-8") as fh:
             json.dump(job, fh, ensure_ascii=False, indent=1)
         print("SCRIPT: audited copy written to %s" % out_path, flush=True)
