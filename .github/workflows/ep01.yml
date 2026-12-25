@@ -1,0 +1,22 @@
+name: ep01-draft
+on:
+  push:
+    branches: [claude/stories]
+    paths: ['samples/ep01/**', '.github/workflows/ep01.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults: {run: {working-directory: samples/ep01}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-hosny-amiri
+      - run: pip install playwright edge-tts && playwright install --with-deps chromium
+      - run: python voice.py
+      - run: python build.py
+      - uses: actions/upload-artifact@v4
+        with: {name: episode01-draft, path: samples/ep01/episode01.mp4}
