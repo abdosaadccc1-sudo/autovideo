@@ -12,6 +12,7 @@ import urllib.request
 from PIL import ImageFont
 
 from autovideo import config, media_licenses, notify
+from autovideo.media import quran_font
 from autovideo.publish import facebook, instagram, youtube
 from autovideo.quran import bg as quran_bg
 from autovideo.quran import mp3quran, pick, text as quran_text
@@ -173,7 +174,11 @@ def build(s, a1, a2, rec, flags=(), out="", cfg=None, runner=subprocess.run,
     cfg = config.CFG if cfg is None else cfg
     work = work or WORK
     os.makedirs(work, exist_ok=True)
-    font_path = font_path or find_font()
+    # خط واحد مثبّت بالهاش بدل أي خط بيلاقيه على الجهاز: الـrunner مالوش خط
+    # عربي، وlibass بيبدّل الخط بالسكوت لما الخط مايغطيش علامات المصحف - وده
+    # اللي طلّع مربعات فاضية في فيديو قرآن اتنشر. سطر الخط بيتطبع كل مرة.
+    font_path = font_path or quran_font.ensure(base=config.BASE, log=log)
+    quran_font.describe(font_path, log=log)
     font_family = family(font_path)
     fontdir = os.path.join(work, "fonts")
 
@@ -223,6 +228,8 @@ def build(s, a1, a2, rec, flags=(), out="", cfg=None, runner=subprocess.run,
         })
 
         dur = duration(mp3, runner) + 0.4
+        # مربع فاضي واحد في آية = الفيديو مايطلعش. الفحص قبل الرسم، مش بعده.
+        quran_font.check_text(font_path, txt, log=log)
         make_ass(txt, title, n, ass, dur, font_family, note="--note" in flags)
         bg, kind = backgrounds[i % len(backgrounds)]
         make_segment(bg, kind, mp3, ass, seg, dur, fontdir, runner)
