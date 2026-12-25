@@ -602,6 +602,8 @@ def groq_review(prompt, cfg=None, http=requests, log=print):
 
 
 GEMINI_REVIEW_MODEL = "gemini-3.6-flash"
+# 3.6-flash بيرد 503 ساعات؛ flash-lite هو اللي بيرد فعلاً، فبنقيس المخطط عليه كمان.
+GEMINI_REVIEW_FALLBACKS = ("gemini-3.5-flash-lite",)
 GEMINI_REVIEW_URL = ("https://generativelanguage.googleapis.com/v1beta/models/%s"
                      ":generateContent")
 GEMINI_REVIEW_TIMEOUT = (15, 180)
@@ -665,8 +667,11 @@ def gemini_review(prompt, cfg=None, http=requests, log=print):
     if not key:
         _say(log, "REVIEW: gemini-schema skipped - no gemini_key in config")
         return None
-    model = str(cfg.get("gemini_review_model") or GEMINI_REVIEW_MODEL).strip() \
-        or GEMINI_REVIEW_MODEL
+    models = [str(cfg.get("gemini_review_model") or GEMINI_REVIEW_MODEL).strip()
+              or GEMINI_REVIEW_MODEL]
+    for m in GEMINI_REVIEW_FALLBACKS:
+        if m not in models:
+            models.append(m)
     body = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
@@ -674,22 +679,33 @@ def gemini_review(prompt, cfg=None, http=requests, log=print):
             "responseSchema": _review_schema(cfg.get("review_floor")),
         },
     }
-    try:
-        r = http.post(GEMINI_REVIEW_URL % model,
-                      headers={"x-goog-api-key": key,
-                               "Content-Type": "application/json"},
-                      json=body, timeout=GEMINI_REVIEW_TIMEOUT)
-    except Exception as e:
-        _say(log, "REVIEW: gemini %s failed (%s: %s)"
-             % (model, type(e).__name__, str(e)[:120]))
-        return None
-    code = getattr(r, "status_code", 0)
-    if code == 429:
-        _say(log, "REVIEW: gemini %s rate limited (HTTP 429)" % model)
-        return None
-    if code >= 400:
-        _say(log, "REVIEW: gemini %s HTTP %s (%s)"
-             % (model, code, str(getattr(r, "text", ""))[:120]))
+    r = None
+    model = models[0]
+    for model in models:
+        try:
+            r = http.post(GEMINI_REVIEW_URL % model,
+                          headers={"x-goog-api-key": key,
+                                   "Content-Type": "application/json"},
+                          json=body, timeout=GEMINI_REVIEW_TIMEOUT)
+        except Exception as e:
+            _say(log, "REVIEW: gemini %s failed (%s: %s) - next model"
+                 % (model, type(e).__name__, str(e)[:120]))
+            r = None
+            continue
+        code = getattr(r, "status_code", 0)
+        if code == 429:
+            _say(log, "REVIEW: gemini %s rate limited (HTTP 429) - next model" % model)
+            r = None
+            continue
+        if code >= 400:
+            _say(log, "REVIEW: gemini %s HTTP %s (%s) - next model"
+                 % (model, code, str(getattr(r, "text", ""))[:100]))
+            r = None
+            continue
+        break
+    if r is None:
+        _say(log, "REVIEW: no gemini model answered with the schema (tried: %s)"
+             % ", ".join(models))
         return None
     try:
         payload = r.json()
