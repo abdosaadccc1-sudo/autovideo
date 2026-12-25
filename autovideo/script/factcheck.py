@@ -144,7 +144,8 @@ def _norm(word):
     return w
 
 
-def _words(phrase):
+def _phrase_words(phrase):
+    """كلمات البحث للاستعلام، مش محلل النص الكامل بتاع fact_check2."""
     return [x for x in (_norm(w) for w in re.split(r"[\s،,()]+", str(phrase or ""))) if len(x) > 2]
 
 
@@ -205,7 +206,7 @@ def wiki_context(topic, http=requests, log=print):
     for lang, phrase in (("ar", ar), ("en", en or ar)):
         if not phrase:
             continue
-        words = _words(phrase)
+        words = _phrase_words(phrase)
         for q in _queries(phrase):
             pages = _wiki_search(lang, q, http, log)
             log("WIKI: %s search %r -> %s" % (lang, q, [p.get("title") for p in pages]))
