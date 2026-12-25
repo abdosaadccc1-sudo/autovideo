@@ -59,6 +59,24 @@ class FramesTest(unittest.TestCase):
         self.assertGreaterEqual(scriptdoc.frames_for("bad", 24, 0), 1)
 
 
+class ComposeTest(unittest.TestCase):
+    def test_beats_from_keywords(self):
+        from autovideo.stories import compose
+        self.assertEqual(compose.beat("2. الكهف", ["صخرة سدت الباب"]), "cave")
+        self.assertEqual(compose.beat("3. الليل", ["نجوم في السماء"]), "night")
+        self.assertEqual(compose.beat("4. المال", ["إبل وبقر وغنم"]), "herd")
+        self.assertIn("cast", compose.spec_for("أي حاجة", ["مشي في الطريق"]))
+
+    def test_every_spec_is_renderable(self):
+        from autovideo.stories import compose
+        for name, spec in compose.SPECS.items():
+            self.assertIn("bg", spec, name)
+            self.assertIsInstance(spec["cast"], list, name)
+            for item in spec["cast"]:
+                self.assertIn(item["k"], ("man", "beast", "palm", "house", "light",
+                                          "herd", "rock", "elder", "bowl"), name)
+
+
 class GuardBlockTest(unittest.TestCase):
     def test_issues_block_the_episode(self):
         from autovideo.stories import episode
