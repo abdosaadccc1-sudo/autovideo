@@ -71,12 +71,12 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
     log("SCRIPT: %.1fs" % (time.time() - t0))
 
     t0 = time.time()
+    from autovideo.stories import guard
+    issues = list(guard.audit(doc.lines, cfg=config.CFG, log=log))
     if mode == "gemini":
         from autovideo.stories import script_gen
-        assert_guard_clean(doc, script_gen.issues(doc, config.CFG), log=log)
-    else:
-        from autovideo.script import religious
-        assert_guard_clean(doc, religious.issues_in_texts(doc.lines) or [], log=log)
+        issues += list(script_gen.issues(doc, config.CFG))
+    assert_guard_clean(doc, issues, log=log)
     log("GUARD: %.1fs" % (time.time() - t0))
 
     if script_only:
