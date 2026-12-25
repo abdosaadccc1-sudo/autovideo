@@ -1,0 +1,31 @@
+{
+  "mode": "sample",
+  "topic": "",
+  "engine": "edge-tts (azure key/region not configured)",
+  "sections": 8,
+  "lines": 9,
+  "beats": [
+    "walk",
+    "herd",
+    "walk",
+    "walk",
+    "gather",
+    "herd",
+    "herd",
+    "light"
+  ],
+  "fps": 30,
+  "gap": 0.35,
+  "draft": false,
+  "title_card": true,
+  "voice_seconds": 44.07,
+  "word_sync": {
+    "vtt-words": 9
+  },
+  "video_seconds": 47.59,
+  "size_bytes": 6175010,
+  "size_mb": 5.89,
+  "total_seconds": 138.8,
+  "out": "work/stories/khod-ma-sheet.mp4",
+  "drive": ""
+}
