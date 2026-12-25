@@ -80,9 +80,11 @@ class ComposeTest(unittest.TestCase):
 class GuardBlockTest(unittest.TestCase):
     def test_issues_block_the_episode(self):
         from autovideo.stories import episode
-        episode.assert_guard_clean([], issues=[])
+        doc = scriptdoc.parse(SAMPLE)
+        episode.assert_guard_clean(doc, [], log=lambda *a, **k: None)
         with self.assertRaises(SystemExit):
-            episode.assert_guard_clean([], issues=[{"kind": "hadith", "why": "بلا مصدر", "sentence": "س"}])
+            episode.assert_guard_clean(doc, [{"kind": "hadith", "why": "بلا مصدر", "sentence": "س"}],
+                                       log=lambda *a, **k: None)
 
 
 if __name__ == "__main__":
