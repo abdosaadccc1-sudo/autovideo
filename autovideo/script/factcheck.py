@@ -52,9 +52,18 @@ def _scenes_problem(res, want):
     return ""
 
 
-def _claims_problem(res):
-    """شكل قايمة الادعاءات: غلطها مايوقفش البناء، بس يستاهل محاولة تانية."""
+def _claims_problem(res, floor=0, words=0):
+    """شكل قايمة الادعاءات: غلطها مايوقفش البناء، بس يستاهل محاولة تانية.
+
+    floor: أقل عدد ادعاءات مقبول للنص ده. رد فيه ادعاء واحد على 300 كلمة
+    معناه إن التدقيق ماشتغلش فعلًا - مرور ساكت مش توثيق.
+    """
     cl = res.get("claims")
+    if floor:
+        got = len([c for c in cl if isinstance(c, dict)]) if isinstance(cl, list) else 0
+        if got < floor:
+            return ("%d claim(s) for %d words (floor %d) - the audit did not "
+                    "really run" % (got, words, floor))
     if cl is None:
         return ""
     if not isinstance(cl, list):
@@ -241,11 +250,22 @@ def fact_check2(data, gemini_fn, cfg=None, http=requests, stats=None, orig=None)
             '"action": "kept|softened|removed", "scene": 0}]}\n'
             "وفي كل claim حط رقم المشهد (scene، يبدأ من 0) اللي الادعاء ده فيه.\n\n"
             + inp)
-        res, why = _run_attempts("fact_check2", cfg, lambda: gemini_fn(prompt),
-                                 lambda r: _scenes_problem(r, len(orig)), print,
-                                 soft_check=_claims_problem)
+        words_in = sum(len(str(t).split()) for t in orig)
+        floor_in = _claims_floor(cfg, words_in)
+        res, why = _run_attempts(
+            "fact_check2", cfg, lambda: gemini_fn(prompt),
+            lambda r: _scenes_problem(r, len(orig)), print,
+            soft_check=lambda r: _claims_problem(r, floor_in, words_in))
         if res is None:
             _skipped("fact_check2", why, cfg, data, print)
+            return data
+        got = res.get("claims")
+        got = len([c for c in got if isinstance(c, dict)]) if isinstance(got, list) else 0
+        if floor_in and got < floor_in:
+            # مرور ساكت مش توثيق: النص بيرجع زي ما دخل، والبناء بيمنع النشر.
+            _skipped("fact_check2",
+                     "%d claim(s) for %d words (floor %d) - the audit did not "
+                     "really run" % (got, words_in, floor_in), cfg, data, print)
             return data
         if why:
             print("FACTCHECK: claims unreadable after %d attempts (%s): %s - "
@@ -274,6 +294,20 @@ def fact_check2(data, gemini_fn, cfg=None, http=requests, stats=None, orig=None)
 
 DEFAULT_MAX_SHRINK = 0.30      # أقصى نسبة كلام تتفقد في التدقيق قبل ما البناء يقف
 DEFAULT_MIN_FILL = 0.80        # أقل نسبة من الطول المطلوب لازم النص يقدر يملاه
+DEFAULT_SCENE_MAX_SHRINK = 0.10   # أقصى قص لمشهد من غير ما يتشال منه ادعاء
+DEFAULT_MIN_CLAIMS_PER_100 = 3    # أقل ادعاءات لكل 100 كلمة عشان التدقيق يتحسب
+
+
+def _claims_floor(cfg, words):
+    """أقل عدد ادعاءات مقبول لعدد كلمات معين (0 = الباب مفتوح)."""
+    try:
+        per100 = float(cfg.get("fact_check_min_claims_per_100",
+                               DEFAULT_MIN_CLAIMS_PER_100))
+    except (TypeError, ValueError):
+        per100 = DEFAULT_MIN_CLAIMS_PER_100
+    if per100 <= 0 or words <= 0:
+        return 0
+    return max(1, int(round(words * per100 / 100.0)))
 
 
 def _words(data):
@@ -385,8 +419,19 @@ def keep_edited_only(data, orig, stats, cfg=None, log=print):
         counts = by_scene.get(i) or {}
         total = sum(counts.values())
         if total and new != old:
-            diff = len(new.split()) - len(old.split())
+            old_words, new_words = len(old.split()), len(new.split())
+            diff = new_words - old_words
             removed = counts.get("removed", 0)
+            # مشهد اتقص كتير من غير ما يتشال منه ادعاء: ده ضغط أسلوبي، مش
+            # تدقيق. بنرجّع الأصل - التدقيق مابيغيّرش غير اللي عدّله.
+            scene_limit = _share(cfg, "fact_check_scene_max_shrink",
+                                 DEFAULT_SCENE_MAX_SHRINK)
+            cut = ((old_words - new_words) / float(old_words)) if old_words else 0.0
+            if not removed and cut > scene_limit:
+                sc["narration"] = old
+                log("FACTCHECK scene %d: rewrite rejected (%d%% shorter, no claim "
+                    "removed) - kept as written" % (i + 1, round(cut * 100)))
+                continue
             if removed == total:
                 what = "%d claim%s removed" % (removed, "" if removed == 1 else "s")
             elif removed:
