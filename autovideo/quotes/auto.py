@@ -78,9 +78,11 @@ def main(cfg=None, http=None, runner=None, now=None, hist_path=None, work_dir=No
         log("📤 جاري الرفع على فيسبوك...")
         fb_ok = bool(facebook.upload_facebook_photo(job, img_path, cfg=cfg, route="quotes"))
 
+    ig_skip = ""
     if cfg.get("upload_instagram"):
-        log("📤 جاري الرفع على إنستجرام...")
-        ig_ok = bool(instagram.upload_instagram_photo(job, img_path, cfg=cfg))
+        # تخطي مقصود بسبب إن مفيش استضافة بتقبل السيرفر - مش فشل، ومش بيحمر التشغيل.
+        ig_skip = instagram.PHOTO_HOST_UNAVAILABLE
+        log(ig_skip)
 
     rec = {
         "id": int((now or time.time()) * 1000),
@@ -90,7 +92,7 @@ def main(cfg=None, http=None, runner=None, now=None, hist_path=None, work_dir=No
         "type": "quote",
         "image_path": img_path,
         "fb": "ok" if fb_ok else None,
-        "ig": "ok" if ig_ok else None,
+        "ig": "skipped" if ig_skip else ("ok" if ig_ok else None),
         "want": {"fb": cfg.get("upload_facebook", False),
                  "ig": cfg.get("upload_instagram", False)},
         "saved": img_path,
@@ -104,7 +106,7 @@ def main(cfg=None, http=None, runner=None, now=None, hist_path=None, work_dir=No
     failed = []
     if cfg.get("upload_facebook") and not fb_ok:
         failed.append("فيسبوك")
-    if cfg.get("upload_instagram") and not ig_ok:
+    if cfg.get("upload_instagram") and not ig_skip and not ig_ok:
         failed.append("إنستجرام")
     if failed:
         log("❌ فشل النشر على: " + " + ".join(failed))

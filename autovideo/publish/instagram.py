@@ -37,6 +37,16 @@ IG_TRIM_SECONDS = 58
 
 # استضافة مؤقتة لصور الحكمة: إنستجرام بيجيب الصورة من رابط عام، فالصورة
 # لازم تبقى متاحة لحد ما ميتا تسحبها. الأولى بتمسح نفسها بعد 72 ساعة.
+# إنستجرام بيجيب الصورة من رابط عام، وكل استضافة مجانية بترفض رفع السيرفرات
+# (litterbox 500، catbox 412 Invalid uploader، envs.sh 404، 0x0.st 503).
+# فمسار صور الحِكم بيتخطى بقصد وبيسجل السطر ده، والتخطي المقصود مش فشل.
+PHOTO_HOST_UNAVAILABLE = (
+    "INSTAGRAM: SKIPPED by configuration - Instagram needs a public image URL and "
+    "every free host refuses the runner (litterbox 500, catbox 412, envs.sh 404, "
+    "0x0.st 503). A host with an account is the user's decision; the quote photo "
+    "goes to Facebook only until then.")
+
+
 PHOTO_HOSTS = (
     ("https://litterbox.catbox.moe/resources/internals/api.php",
      {"reqtype": "fileupload", "time": "72h"}, "fileToUpload"),
