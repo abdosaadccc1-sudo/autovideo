@@ -33,16 +33,34 @@ PROMPT = """أنت كاتب حلقات لقناة «حكايات النور» ع
 """
 
 
-def _json_from(raw):
-    text = str(raw or "").strip()
+def _clean(text):
+    """الموديلات بترجّع أحيانًا علامات تنصيص مطبعية أو فاصلة زايدة - بنصلحها قبل json."""
+    text = (text.replace("\u201c", '"').replace("\u201d", '"')
+                .replace("\u2018", "'").replace("\u2019", "'"))
+    text = re.sub(r",(\s*[}\]])", r"\1", text)
+    return text
+
+
+def _json_from(raw, log=print):
+    text = _clean(str(raw or "").strip())
     text = re.sub(r"^```(?:json)?\s*", "", text)
     text = re.sub(r"\s*```$", "", text)
+    # لو الموديل لفّ الـJSON جوّه string
+    try:
+        outer = json.loads(text)
+        if isinstance(outer, str):
+            text = _clean(outer.strip())
+    except ValueError:
+        pass
     i, j = text.find("{"), text.rfind("}")
     if i < 0 or j <= i:
+        log("SCRIPT RAW: %r" % text[:300])
         raise scriptdoc.StoryBlocked("رد الموديل مش JSON")
+    body = text[i:j + 1]
     try:
-        return json.loads(text[i:j + 1])
+        return json.loads(body)
     except ValueError as e:
+        log("SCRIPT RAW: %r" % body[:400])
         raise scriptdoc.StoryBlocked("JSON بايظ من الموديل: %s" % e)
 
 
@@ -55,7 +73,7 @@ def generate(topic, cfg=None, log=print):
     """بيرجع scriptdoc.Doc جاهز، أو بيرفع StoryBlocked."""
     cfg = config.CFG if cfg is None else cfg
     raw = writer.gemini(prompt(topic, cfg), cfg=cfg, role="script")
-    doc = scriptdoc.from_json(_json_from(raw))
+    doc = scriptdoc.from_json(_json_from(raw, log=log))
     if len(doc.sections) > MAX_SECTIONS:
         raise scriptdoc.StoryBlocked("أقسام أكتر من الحد: %d" % len(doc.sections))
     log("SCRIPT: %d قسم، %d سطر، %d كلمة" % (
