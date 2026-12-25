@@ -601,13 +601,122 @@ def groq_review(prompt, cfg=None, http=requests, log=print):
     return data
 
 
-def review_backups(cfg=None):
-    """مزوّدو المراجعة البديلين بالترتيب بعد المزوّد الأول: Cloudflare ثم Groq.
+GEMINI_REVIEW_MODEL = "gemini-3.6-flash"
+GEMINI_REVIEW_URL = ("https://generativelanguage.googleapis.com/v1beta/models/%s"
+                     ":generateContent")
+GEMINI_REVIEW_TIMEOUT = (15, 180)
 
-    السلسلة كاملة: المزوّد الأول (Gemini/OpenRouter) - Cloudflare - Groq.
-    كل واحد بيتنادى بس لو اللي قبله مارجّعش تدقيق حقيقي.
+# مخطط الرد للمراجعة: الشكل بس. الموديل ملزم يرجّع مشاهد بنصوص وقايمة ادعاءات
+# كل واحد فيها نص وتقييم وإجراء ورقم مشهد. من غير المخطط، flash-lite بيرد
+# بتدقيق فيه ادعاء واحد ونص حر - مرور ساكت مش توثيق.
+REVIEW_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "scenes": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"narration": {"type": "string"}},
+                "required": ["narration"],
+            },
+        },
+        "claims": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "claim": {"type": "string"},
+                    "confidence": {"type": "string",
+                                   "enum": ["high", "medium", "low"]},
+                    "action": {"type": "string",
+                               "enum": ["kept", "softened", "removed"]},
+                    "scene": {"type": "integer"},
+                },
+                "required": ["claim", "confidence", "action", "scene"],
+            },
+        },
+    },
+    "required": ["scenes", "claims"],
+}
+
+
+def _review_schema(floor):
+    """المخطط، ولو عندنا حد أدنى للادعاءات بيتحط كـminItems."""
+    schema = json.loads(json.dumps(REVIEW_SCHEMA))
+    try:
+        floor = int(floor or 0)
+    except (TypeError, ValueError):
+        floor = 0
+    if floor > 0:
+        schema["properties"]["claims"]["minItems"] = floor
+    return schema
+
+
+def gemini_review(prompt, cfg=None, http=requests, log=print):
+    """مراجعة على Gemini بمخطط رد صريح (responseSchema) وموديل أكبر.
+
+    المزوّد الأول بيمشي على gemini_model في الإعدادات، واللي بيشتغل فعلاً في
+    المراجعة هو gemini-3.5-flash-lite - بيرد دايمًا وبيرجّع ادعاء واحد على
+    300 كلمة. النداء ده بيستخدم gemini-3.6-flash (نفس المفتاح ونفس الكوتة
+    المجانية) مع responseMimeType وresponseSchema، فالموديل ملزم بالشكل.
     """
-    return [("cloudflare", cloudflare_review), ("groq", groq_review)]
+    cfg = config.CFG if cfg is None else cfg
+    key = str(cfg.get("gemini_key") or "").strip()
+    if not key:
+        _say(log, "REVIEW: gemini-schema skipped - no gemini_key in config")
+        return None
+    model = str(cfg.get("gemini_review_model") or GEMINI_REVIEW_MODEL).strip() \
+        or GEMINI_REVIEW_MODEL
+    body = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "responseSchema": _review_schema(cfg.get("review_floor")),
+        },
+    }
+    try:
+        r = http.post(GEMINI_REVIEW_URL % model,
+                      headers={"x-goog-api-key": key,
+                               "Content-Type": "application/json"},
+                      json=body, timeout=GEMINI_REVIEW_TIMEOUT)
+    except Exception as e:
+        _say(log, "REVIEW: gemini %s failed (%s: %s)"
+             % (model, type(e).__name__, str(e)[:120]))
+        return None
+    code = getattr(r, "status_code", 0)
+    if code == 429:
+        _say(log, "REVIEW: gemini %s rate limited (HTTP 429)" % model)
+        return None
+    if code >= 400:
+        _say(log, "REVIEW: gemini %s HTTP %s (%s)"
+             % (model, code, str(getattr(r, "text", ""))[:120]))
+        return None
+    try:
+        payload = r.json()
+        text = payload["candidates"][0]["content"]["parts"][0]["text"]
+        data = _json_from_text(text)
+    except Exception as e:
+        _say(log, "REVIEW: gemini %s gave nothing usable (%s: %s)"
+             % (model, type(e).__name__, str(e)[:120]))
+        return None
+    if not isinstance(data, dict):
+        _say(log, "REVIEW: gemini %s JSON is %s, not an object"
+             % (model, type(data).__name__))
+        return None
+    _say(log, "REVIEW: gemini %s answered with a schema-constrained reply" % model)
+    return data
+
+
+def review_backups(cfg=None):
+    """مزوّدو المراجعة البديلين بالترتيب بعد المزوّد الأول.
+
+    السلسلة كاملة: المزوّد الأول (OpenRouter/Gemini) - Gemini بموديل أكبر -
+    Cloudflare Workers AI - Groq. كل واحد بيتنادى بس لو اللي قبله مارجّعش
+    تدقيق حقيقي.
+    """
+    return [("gemini-flash", gemini_review),
+            ("cloudflare", cloudflare_review),
+            ("groq", groq_review)]
 
 
 def text(prompt, cfg=None, http=requests, sleep_fn=None, log=print, role=None):
