@@ -38,13 +38,25 @@ def font_path():
     return None
 
 
-def scene_uri(font=None, draft=True):
+def gsap_path():
+    """GSAP مضموم في الريبو (النواة المجانية) وبيتحمّل من ملف محلي."""
+    base = pathlib.Path(__file__).resolve().parents[2]
+    for cand in (os.environ.get("STORIES_GSAP"), base / "gsap.min.js",
+                 base / "gsap-3.13.0.min.js"):
+        if cand and pathlib.Path(cand).exists():
+            return pathlib.Path(cand).resolve()
+    return None
+
+
+def scene_uri(font=None, draft=True, gsap=None):
     uri = pathlib.Path(__file__).with_name("scene.html").resolve().as_uri()
     q = []
     if font:
         q.append("font=" + urllib.parse.quote(pathlib.Path(font).resolve().as_uri()))
     if not draft:
         q.append("draft=0")
+    if gsap:
+        q.append("gsap=" + urllib.parse.quote(pathlib.Path(gsap).resolve().as_uri()))
     return uri + ("?" + "&".join(q) if q else "")
 
 
@@ -64,8 +76,13 @@ def render(doc, audio, out, work, fps=FPS, gap=GAP, budget=None, log=print, spec
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": 1080, "height": 1920})
-        page.goto(scene_uri(font, draft))
+        page.goto(scene_uri(font, draft, gsap_path()))
         page.evaluate("document.fonts.ready")
+        try:
+            page.wait_for_function("() => !!window.gsap", timeout=15000)
+            log("RENDER: GSAP محمّل من %s" % (gsap_path() or "(none)"))
+        except Exception:
+            log("RENDER: GSAP لم يتحمّل - النص بيظهر من غير GSAP")
         log("RENDER: font=%s fps=%d gap=%.2f draft=%s" % (font or "(page default)", fps, gap, draft))
         specs = specs or [None] * len(doc.sections)
         for s, ((head, lines), row) in enumerate(zip(doc.sections, audio), 1):
@@ -74,7 +91,7 @@ def render(doc, audio, out, work, fps=FPS, gap=GAP, budget=None, log=print, spec
             if part.exists() and part.stat().st_size > 10000:
                 log("RENDER: part %d موجود (%d بايت) - بيتخطى" % (s, part.stat().st_size))
                 continue
-            frames = [_frames_for(sec, fps, gap) for _p, sec in row]
+            frames = [_frames_for(d["seconds"], fps, gap) for d in row]
             total = sum(frames)
             if budget and (time.time() - started) > float(budget):
                 raise SystemExit("RENDER: الوقت خلص عند الجزء %d - شغّل تاني وهو يكمل" % s)
@@ -86,12 +103,12 @@ def render(doc, audio, out, work, fps=FPS, gap=GAP, budget=None, log=print, spec
                 stdin=subprocess.PIPE)
             done = 0
             try:
-                for (mp3, _sec), n, line in zip(row, frames, lines):
+                for entry, n, line in zip(row, frames, lines):
                     for i in range(n):
-                        page.evaluate("draw(%d, %s, %r, %r, %r, %s)" % (
+                        page.evaluate("draw(%d, %s, %r, %r, %r, %s, %s)" % (
                             s, json.dumps(line), (done + i) / float(total),
                             i / float(fps), (done + i) / float(fps),
-                            json.dumps(spec)))
+                            json.dumps(spec), json.dumps(entry.get("words") or [])))
                         enc.stdin.write(page.screenshot(type="jpeg", quality=88))
                     done += n
                     if done % 240 == 0:
@@ -121,8 +138,8 @@ def _mux(video, row, frames, fps, out):
     """صوت كل سطر: apad + atrim على عدد فريمات السطر، وبعدين concat."""
     args = ["-i", str(video)]
     chain = ""
-    for k, ((mp3, _sec), n) in enumerate(zip(row, frames)):
-        args += ["-i", str(mp3)]
+    for k, (entry, n) in enumerate(zip(row, frames)):
+        args += ["-i", str(entry["mp3"])]
         chain += "[%d:a]apad,atrim=0:%.6f,asetpts=N/SR/TB[a%d];" % (k + 1, n / float(fps), k)
     if len(row) == 1:
         flt = chain + "[a0]anull[a]"
