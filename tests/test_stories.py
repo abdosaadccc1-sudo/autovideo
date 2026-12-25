@@ -59,6 +59,32 @@ class FramesTest(unittest.TestCase):
         self.assertGreaterEqual(scriptdoc.frames_for("bad", 24, 0), 1)
 
 
+class WordSyncTest(unittest.TestCase):
+    VTT = ("WEBVTT\n\n00:00:00.100 --> 00:00:00.600\nهل\n\n"
+           "00:00:00.600 --> 00:00:01.200\nسمعت\n\n"
+           "00:00:01.200 --> 00:00:02.000\nعن ثلاثة\n")
+
+    def test_vtt_words(self):
+        import tempfile, os
+        from autovideo.stories import words
+        p = os.path.join(tempfile.mkdtemp(), "1.vtt")
+        open(p, "w", encoding="utf-8").write(self.VTT)
+        cues = words.parse_vtt(p)
+        self.assertEqual(len(cues), 3)
+        timed, mode = words.words_for("هل سمعت عن ثلاثة", cues, 2.0)
+        self.assertEqual(mode, "vtt-words")
+        self.assertEqual(len(timed), 4)
+        self.assertAlmostEqual(timed[0][1], 0.1, places=2)
+        self.assertAlmostEqual(timed[-1][2], 2.0, places=2)
+
+    def test_no_vtt_is_marked_estimated(self):
+        from autovideo.stories import words
+        timed, mode = words.words_for("كلمة تانية", [], 1.4)
+        self.assertEqual(mode, "estimated")
+        self.assertEqual(len(timed), 2)
+        self.assertAlmostEqual(timed[-1][2], 1.4, places=2)
+
+
 class ComposeTest(unittest.TestCase):
     def test_beats_from_keywords(self):
         from autovideo.stories import compose
