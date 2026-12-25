@@ -1,0 +1,68 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><style>
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden;font-family:Amiri,"DejaVu Sans",serif;color:#fff6e0}
+svg{position:absolute;inset:0}
+#t{position:absolute;left:80px;right:80px;top:300px;text-align:center;font-size:68px;line-height:1.8;text-shadow:0 3px 14px #000b}
+#brand,#draft{position:absolute;width:100%;text-align:center;font-weight:bold;color:#ffd47a}
+#brand{top:100px;font-size:54px}#draft{background:#0007;padding:6px 0}#draft{bottom:50px;font-size:34px;opacity:.8}
+</style><body><svg id="g" viewBox="0 0 1080 1920"></svg><div id="brand">حكايات النور</div><div id="t"></div><div id="draft">مسودة للمراجعة — غير معتمدة للنشر</div>
+<script>
+const c=x=>Math.max(0,Math.min(1,x)),sm=x=>{x=c(x);return x*x*(3-2*x)},sin=Math.sin;
+let T=0,last='',shot=0,LT=0;
+const A='#2f7f78',B='#8a4a6b',C='#3f5f9a';
+/* person: walks from o.from to x during the first o.dur seconds of the line-independent scene time */
+const man=(x,o={})=>{const y=o.y||1650,w=o.from===undefined?1:c((o.st||0)/(o.dur||4)),X=o.from===undefined?x:o.from+(x-o.from)*w,walk=w<1&&w>0,
+ leg=walk?sin(T*9)*32:0,bob=walk?-Math.abs(sin(T*9))*10:sin(T*2+x)*3,arm=o.talk?sin(T*3+x)*28:walk?sin(T*9)*20:sin(T*1.5+x)*6,flip=o.flip?-1:1;
+ return `<g transform="translate(${X} ${y+bob}) scale(${(o.s||1.3)*flip} ${o.s||1.3})"><ellipse cy="${2-bob}" rx="80" ry="14" fill="#0004"/>
+ <path d="M-18-50L${-18-leg} 0M18-50L${18+leg} 0" stroke="#3d2416" stroke-width="24" stroke-linecap="round"/>
+ <path d="M-42-240Q0-265 42-240L${70+sin(T*3)*4}-40H${-70+sin(T*3)*4}Z" fill="${o.robe}"/><path d="M-60-90H60" stroke="#ffd47a" stroke-width="10" opacity="${o.rich?1:0}"/>
+ ${o.stick?`<path d="M-30-200L-90-160" stroke="#c98e62" stroke-width="20" stroke-linecap="round"/><path d="M-90-180L${-130+sin(T*4)*(walk?25:6)} 0" stroke="#e2c08a" stroke-width="12" stroke-linecap="round"/>`
+ :`<path d="M-28-210Q-60-160 ${-85+arm/3} ${-150-arm}" stroke="${o.robe}" stroke-width="28" fill="none" stroke-linecap="round"/><circle cx="${-85+arm/3}" cy="${-150-arm}" r="14" fill="#c98e62"/>`}
+ <g transform="rotate(${sin(T*1.7+x)*3} 0 -250)"><circle cy="-290" r="46" fill="#c98e62"/><path d="M-44-280Q-35-225 5-235Q30-245 28-270Q-5-248-44-280Z" fill="#4a2f1f"/>${
+ o.bald?'':o.hair?'<path d="M-48-295Q-40-355 10-345Q58-330 46-270Q30-320-48-295Z" fill="#2b1a10"/>':`<path d="M-52-290Q-50-355 0-352Q55-350 54-285L${66+sin(T*2)*6}-210L28-245Q45-320-5-320Q-40-320-52-290Z" fill="#f3e6cc"/>`}${
+ o.spots?'<g fill="#f4d9c4"><circle cx="-18" cy="-300" r="10"/><circle cx="14" cy="-272" r="8"/><circle cx="20" cy="-312" r="6"/></g>':''}</g></g>`};
+const beast=(k,x,y,s=1,o={})=>{const col={camel:'#d8a860',cow:'#efe6d6',sheep:'#f7f1e3'}[k],ph=x*.07,walk=o.walk,l=walk?sin(T*7+ph)*20:0,nod=sin(T*2.2+ph)*9,
+ X=walk?x+(o.from-x)*(1-sm((o.st||0)/(o.dur||5))):x,lc=k=='sheep'?'#6b4a38':col;
+ const body=k=='sheep'?[0,1,2,3,4].map(i=>`<circle cx="${-60+i*30}" cy="${-75-(i%2)*18}" r="36" fill="${col}"/>`).join(''):`<ellipse cy="-90" rx="90" ry="50" fill="${col}"/>`;
+ const head=k=='camel'?`<path d="M-70-95Q-120-100-112 ${-185+nod}" stroke="${col}" stroke-width="28" fill="none"/><ellipse cx="-126" cy="${-192+nod}" rx="34" ry="20" fill="${col}"/>`
+  :`<g transform="translate(0 ${nod})"><ellipse cx="-102" cy="-112" rx="34" ry="30" fill="${k=='sheep'?'#6b4a38':col}"/>${k=='cow'?'<path d="M-118-135l-16-28M-88-138l14-28" stroke="#d9b37a" stroke-width="9"/>':''}</g>`;
+ return `<g transform="translate(${X} ${y}) scale(${s})"><ellipse rx="95" ry="12" fill="#0003"/><path d="M-55-60L${-55+l} 0M-25-60L${-25-l} 0M30-60L${30+l} 0M60-60L${60-l} 0" stroke="${lc}" stroke-width="18" stroke-linecap="round"/>${body}${k=='camel'?`<circle cx="5" cy="-135" r="40" fill="${col}"/>`:''}${k=='cow'?'<ellipse cx="10" cy="-95" rx="34" ry="24" fill="#6b4a38"/>':''}<path d="M85-100Q120-90 ${115+sin(T*4+ph)*14}-55" stroke="${lc}" stroke-width="9" fill="none"/>${head}</g>`};
+const stars=(x,y,n,r)=>Array.from({length:n},(_,i)=>{const a=i*2.4+T*1.3,d=r*(.35+((i*37)%60)/100);return `<circle cx="${x+Math.cos(a)*d}" cy="${y+sin(a)*d}" r="${3+3*Math.abs(sin(T*4+i))}" fill="#fff3b0"/>`}).join('');
+const light=(x,st)=>`<g transform="translate(${x} ${1360+sin(T*1.8)*18})" opacity="${sm(st/1.5)}"><circle r="${200+sin(T*2)*18}" fill="url(#glow)"/><circle r="46" fill="#fffbe8"/></g>${stars(x,1360,9,150)}`;
+const herd=(k,y,p,n=7)=>Array.from({length:n},(_,i)=>{const a=c((p-i/(n+3))*5);return a?beast(k,110+i*145+(i%2)*20+(1-a)*500,y+(i%2)*45,.62,a<1?{walk:1,from:110+i*145+(1-a)*500,st:9}:{}):''}).join('');
+const palm=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0Q14-150-6-290" stroke="#5a3a22" stroke-width="26" fill="none"/><g transform="translate(-6 -290) rotate(${sin(T*1.4+x)*5})" fill="#2f6b3f"><path d="M0 0Q-80-70-170 20Q-80-20 0 0Q80-80 170 10Q80-25 0 0Q-40-110-110-90Q-40-60 0 0Q50-120 120-90Q45-60 0 0"/></g></g>`;
+const house=(x,y,w,hh)=>`<g transform="translate(${x} ${y})"><rect y="${-hh}" width="${w}" height="${hh}" fill="#c48a5a"/><path d="M0 ${-hh}h${w}" stroke="#7a4a2c" stroke-width="22"/><path d="M${w/2-35} 0v-90q35-45 70 0v90Z" fill="#4a2c1c"/><rect x="28" y="${-hh+45}" width="50" height="60" fill="#ffd47a" opacity="${.7+sin(T*3+x)*.2}"/></g>`;
+const bg=(kind)=>{const P={dawn:['#27407a','#f0a062','#c9854d','#9a5c34'],village:['#3b7bc0','#f6d7a0','#d9a566','#a9703f'],valley:['#4d9bd6','#cdebf2','#7fae55','#55843c'],dusk:['#2a1f52','#e07a4f','#9a5b45','#6d3d2c'],night:['#060a1f','#2c2a55','#4b3b52','#33273a']}[kind];
+ let e=`<rect x="-200" width="1480" height="1920" fill="url(#sky)"/>`;
+ if(kind=='night')e+=Array.from({length:50},(_,i)=>`<circle cx="${(i*211)%1080}" cy="${(i*137)%1150}" r="${1.5+2*Math.abs(sin(T*1.5+i))}" fill="#fff"/>`).join('')+'<circle cx="850" cy="950" r="65" fill="#e8ecff"/><circle cx="822" cy="932" r="58" fill="#1b1b42"/>';
+ else e+=`<circle cx="${880-T*3}" cy="${950+T*4}" r="75" fill="#ffd47a"/>`+[0,1,2].map(i=>`<g transform="translate(${((T*(18+i*7)+i*430)%1500)-200} ${820+i*130})" fill="#ffffff" opacity=".28"><ellipse rx="110" ry="30"/><circle cx="-30" cy="-20" r="38"/><circle cx="35" cy="-12" r="30"/></g>`).join('');
+ e+=`<path d="M-200 1360Q250 1180 640 1340T1280 1270V1920H-200Z" fill="${P[2]}"/>`;
+ if(kind=='village')e+=house(20,1420,220,250)+house(270,1400,180,190)+house(800,1430,260,300)+palm(520,1440,.9)+palm(740,1430,.7);
+ if(kind=='valley'||kind=='dawn')e+=palm(90,1470)+palm(990,1450,.85);
+ if(kind=='dusk')e+=`<path d="M620 1470L850 1150L1080 1470Z" fill="#7a2f3a"/><path d="M850 1150L790 1470H910Z" fill="#2a1420"/>`+palm(100,1460);
+ e+=`<path d="M-200 1520Q380 1420 700 1520T1280 1490V1920H-200Z" fill="${P[3]}"/>`;
+ if(kind=='valley')e+=Array.from({length:40},(_,i)=>`<path d="M${(i*83)%1080} ${1560+(i*47)%330}q${sin(T*2+i)*8}-30 ${sin(T*2+i)*14}-42" stroke="#3f6b2c" stroke-width="6" fill="none"/>`).join('');
+ return [P,e]};
+window.draw=(s,line,p,lt,t)=>{
+ T=t+s*3; if(line!==last||s!==window.ps){last=line;shot++;window.ps=s;LT=0}
+ const dur=p>0?t/p:30, kind=['','dawn','village','village','dusk','dawn','valley','night','night','dusk','valley','village','valley'][s];
+ let e='',main=540,side=540;const st=t;
+ const three=o=>man(830,{robe:A,spots:!o,from:1250,st,dur:4,talk:shot%3==0})+man(540,{robe:B,bald:true,from:1400,st,dur:5.5})+man(260,{robe:C,stick:true,from:-200,st,dur:5,flip:true});
+ if(s<=2){e=three(false);main=[830,540,260][shot%3];side=540}
+ if(s>=3&&s<=5){const o=[0,0,0,{robe:A,spots:p<.5},{robe:B,bald:p<.55,hair:p>=.55},{robe:C,stick:p<.55}][s],k=['','','','camel','cow','sheep'][s];
+   e=light(280,st)+man(720,{...o,from:1200,st,dur:4,talk:shot%2==1})+(p>.45&&p<.7?stars(720,1360,26,230):'')+(p>.72?beast(k,450,1740,1,{walk:1,from:-250,st:(p-.72)*dur,dur:3}):'');main=720;side=p>.72?450:280}
+ if(s==6){e=herd('camel',1500,p*1.3)+herd('cow',1650,p*1.3-.2)+herd('sheep',1800,p*1.3-.4);main=300;side=780}
+ if(s>=7&&s<=9){const o=[{robe:A,rich:1},{robe:B,hair:true,rich:1},{robe:C,rich:1}][s-7],k=['camel','cow','sheep'][s-7];
+   e=light(230,st)+man(780,{...o,talk:shot%2==0,flip:false})+beast(k,940,1780,.9)+beast(k,520,1810,.72)+beast(k,120,1800,.6,{walk:p<.5,from:-250,st,dur:10});main=shot%2?780:300;side=520}
+ if(s==10){e=light(260,st)+man(720,{robe:C,talk:shot%2==0})+herd('sheep',1790,1,6)+(p>.5?stars(720,1350,30,280):'');main=720;side=260}
+ if(s==11){const x=[540,800,300,540][shot%4];e=man(x,{robe:C,from:x-260,st:lt,dur:2.5,flip:true,talk:true})+beast('sheep',180,1780)+beast('sheep',920,1800,.8)+(shot%4==3?man(820,{robe:A,talk:true}):'');main=x;side=540}
+ if(s==12){e=man(540,{robe:C,talk:true})+herd('sheep',1780,1,6);main=540;side=540}
+ const [P,back]=bg(kind);
+ /* camera: a different move for every line */
+ const k=sm(lt/6),m=shot%4;let z,fx;
+ if(m==0){z=1+.12*k;fx=540}else if(m==1){z=1.55+.15*k;fx=main}else if(m==2){z=1.3;fx=main+(side-main)*sm(lt/4)}else{z=1.45-.35*k;fx=side}
+ fx=Math.max(540/z-60,Math.min(1140-540/z,fx));
+ const fade=Math.max(1-t/.5,1-(dur-t)/.5,0);
+ document.getElementById('g').innerHTML=`<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P[0]}"/><stop offset=".72" stop-color="${P[1]}"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="#fff3b0"/><stop offset="1" stop-color="#fff3b0" stop-opacity="0"/></radialGradient><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".65"/><stop offset=".65" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs><g transform="translate(540 1450) scale(${z}) translate(${-fx} -1450)">${back}${e}</g><rect width="1080" height="900" fill="url(#shade)"/><rect width="1080" height="1920" fill="#000" opacity="${fade}"/>`;
+ const d=document.getElementById('t');d.textContent=line;d.style.opacity=c(lt/.35);d.style.transform=`translateY(${(1-sm(lt/.5))*30}px)`;
+};
+</script></body></html>
