@@ -1,0 +1,51 @@
+name: branch-write
+
+# أداة على الفرع بس: بتكتب ملف من base64 وتعمل commit على نفس الفرع.
+# مش للدمج على main - بتتشال قبل الدمج.
+on:
+  workflow_dispatch:
+    inputs:
+      path:
+        description: "مسار الملف داخل المستودع"
+        required: true
+        type: string
+      content_b64:
+        description: "محتوى الملف base64"
+        required: true
+        type: string
+      message:
+        description: "رسالة الـcommit"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: write the file
+        env:
+          P: ${{ inputs.path }}
+          B: ${{ inputs.content_b64 }}
+        run: |
+          mkdir -p "$(dirname "$P")"
+          printf '%s' "$B" | base64 -d > "$P"
+          wc -c "$P"
+
+      - name: commit and push
+        env:
+          M: ${{ inputs.message }}
+        run: |
+          git config user.name "autovideo-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git commit -m "$M"
+          git push
