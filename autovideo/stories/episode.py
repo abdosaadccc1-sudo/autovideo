@@ -1,0 +1,108 @@
+"""بناء حلقة «حكايات النور» كاملة: سكربت -> حارس شرعي -> صوت -> رندر -> mp4.
+
+مفيش أي نشر هنا: المخرج ملف mp4 + script.md + episode.json للمراجعة.
+
+    python -m autovideo.stories.episode --mode sample
+    python -m autovideo.stories.episode --mode gemini --topic "قصة أصحاب الكهف"
+"""
+import argparse
+import json
+import os
+import pathlib
+import time
+
+from autovideo import config
+from autovideo.stories import render, scriptdoc, voice
+
+DEFAULT_SCRIPT = os.path.join("samples", "ep01", "script.md")
+
+
+def assert_guard_clean(doc, issues, log=print):
+    """أي مخالفة شرعية = الحلقة تقف هنا (exit 2)، مش تكمل لرندر."""
+    if not issues:
+        log("GUARD: سليم (%d سطر)" % doc.count_lines())
+        return
+    log("GUARD: رفض الحلقة - %d مخالفة" % len(issues))
+    for it in issues[:10]:
+        log("  - [%s] %s | %s" % (it.get("kind") or "?", it.get("why") or "?",
+                                  str(it.get("sentence") or "")[:90]))
+    raise SystemExit(2)
+
+
+def _load_script(mode, topic, script_path, log):
+    if mode == "sample":
+        path = script_path or os.path.join(config.BASE, DEFAULT_SCRIPT)
+        doc = scriptdoc.parse(pathlib.Path(path).read_text(encoding="utf-8"))
+        log("SCRIPT: عينة من %s" % path)
+        return doc, pathlib.Path(path).read_text(encoding="utf-8")
+    if mode == "gemini":
+        from autovideo.stories import script_gen
+        doc = script_gen.generate(topic, cfg=config.CFG, log=log)
+        return doc, doc.to_markdown()
+    raise SystemExit("mode مش معروف: %s" % mode)
+
+
+def build(mode="sample", topic="", script_path="", out="", work="", fps=render.FPS,
+          gap=render.GAP, budget=None, log=print):
+    out = pathlib.Path(out or os.path.join(config.BASE, "work", "stories", "episode.mp4"))
+    work = pathlib.Path(work or (out.parent / "build"))
+    work.mkdir(parents=True, exist_ok=True)
+    started = time.time()
+    t0 = time.time()
+    doc, md = _load_script(mode, topic, script_path, log)
+    (out.parent).mkdir(parents=True, exist_ok=True)
+    (out.parent / "script.md").write_text(md, encoding="utf-8")
+    log("SCRIPT: %.1fs" % (time.time() - t0))
+
+    t0 = time.time()
+    if mode == "gemini":
+        from autovideo.stories import script_gen
+        assert_guard_clean(doc, script_gen.issues(doc, config.CFG), log=log)
+    else:
+        from autovideo.script import religious
+        assert_guard_clean(doc, religious.issues_in_texts(doc.lines) or [], log=log)
+    log("GUARD: %.1fs" % (time.time() - t0))
+
+    t0 = time.time()
+    audio, engine = voice.speak(doc, work / "audio", cfg=config.CFG, log=log)
+    log("VOICE: %.1fs (%s)" % (time.time() - t0, engine))
+
+    t0 = time.time()
+    render.render(doc, audio, out, work, fps=fps, gap=gap, budget=budget, log=log)
+    log("RENDER: %.1fs" % (time.time() - t0))
+
+    manifest = {
+        "mode": mode, "topic": topic, "engine": engine,
+        "sections": len(doc.sections), "lines": doc.count_lines(),
+        "fps": fps, "gap": gap,
+        "voice_seconds": round(sum(s for row in audio for _p, s in row), 2),
+        "video_seconds": round(render.duration(out), 2),
+        "size_bytes": out.stat().st_size,
+        "size_mb": round(out.stat().st_size / 1048576.0, 2),
+        "total_seconds": round(time.time() - started, 1),
+        "out": str(out),
+    }
+    (out.parent / "episode.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+                                             encoding="utf-8")
+    log("STORIES DONE: %(video_seconds).1fs فيديو، %(size_mb).2f ميجا، %(lines)d سطر، "
+        "صوت %(engine)s، %(total_seconds).0fs إجمالي" % manifest)
+    return manifest
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mode", default="sample", choices=["sample", "gemini"])
+    ap.add_argument("--topic", default="")
+    ap.add_argument("--script", default="")
+    ap.add_argument("--out", default="")
+    ap.add_argument("--work", default="")
+    ap.add_argument("--fps", type=int, default=render.FPS)
+    ap.add_argument("--gap", type=float, default=render.GAP)
+    ap.add_argument("--budget", type=float, default=None)
+    a = ap.parse_args(argv)
+    build(mode=a.mode, topic=a.topic, script_path=a.script, out=a.out, work=a.work,
+          fps=a.fps, gap=a.gap, budget=a.budget)
+
+
+if __name__ == "__main__":
+    main()
