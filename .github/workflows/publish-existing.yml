@@ -1,0 +1,123 @@
+name: publish-existing
+
+# ينشر فيديو اتعمل في تشغيل سابق، من غير إعادة رندر: نفس الفيديو اللي اتراجع
+# سكربته. مابيولّدش ومابيعدّلش أي حاجة في السكربت.
+#
+# الحراسة قبل الرفع: الاختبارات، وبعدين autovideo.publish.existing بيرفض لو
+# الحالة مالهاش job، أو الفيديو مش موجود/ناقص، أو الـjob فيه video_id، أو فيه
+# علامة رفع غير مؤكد. مفيش إعادة محاولة لرفع غير مؤكد - ده نشر مكرر على قناة
+# حقيقية.
+#
+# concurrency هنا بنفس مجموعة الحالة: الـworkflow ده بيكتب state.json في الآخر،
+# فمابيشتغلش في نفس وقت تشغيل تاني.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "رقم التشغيل اللي فيه artifact الفيديو (final-video)"
+        required: true
+        type: string
+      state_sha:
+        description: "commit اللي فيه state.json بالسكربت اللي بنى الفيديو"
+        required: true
+        type: string
+      privacy:
+        description: "ظهور الفيديو على يوتيوب"
+        type: choice
+        options:
+          - unlisted
+          - public
+          - private
+        default: unlisted
+      publish:
+        description: "true = ارفع فعلاً، false = جرب من غير رفع"
+        type: choice
+        options:
+          - "true"
+          - "false"
+        default: "true"
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: autovideo-state
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: install deps
+        run: pip install requests pillow beautifulsoup4 lxml google-api-python-client google-auth-oauthlib edge-tts pyyaml
+
+      - name: write config
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+          PRIVACY: ${{ inputs.privacy }}
+        run: |
+          printf '%s' "$CONFIG_JSON" > config.json
+          jq --arg p "$PRIVACY" '.privacy=$p | .upload_youtube=true | .upload_facebook=false | .upload_instagram=false | .upload_tiktok=false' config.json > c.json && mv c.json config.json
+          python -c "import json;json.load(open('config.json'));print('config ok')"
+
+      # نفس السرّ اللي main.yml بيمرّره: الأسرار الفاضية مابتغيّرش حاجة.
+      - name: Credential overrides
+        env:
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: python -m autovideo.ci_config
+
+      # قبل أي رفع: نفس بوابة الريبو.
+      - name: tests
+        run: python -m unittest discover -s tests
+
+      - name: pull the state from that run
+        env:
+          STATE_SHA: ${{ inputs.state_sha }}
+        run: |
+          git show "${STATE_SHA}:state.json" > /tmp/state_at_run.json
+          python -c "import json;d=json.load(open('/tmp/state_at_run.json'));j=d.get('job') or {};print('JOB:',j.get('title',''));print('JOB scenes:',len(j.get('scenes') or []));print('JOB video_id:',j.get('video_id'))"
+
+      - name: download the video artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          gh run download "$RUN_ID" -n final-video -D /tmp/art
+          ls -lR /tmp/art
+          f=$(find /tmp/art -name '*.mp4' | head -1)
+          test -n "$f"
+          echo "VIDEO=$f" >> "$GITHUB_ENV"
+          echo "VIDEO: $f"
+
+      - name: publish the existing video
+        env:
+          PRIVACY: ${{ inputs.privacy }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          if [ "$PUBLISH" != "true" ]; then
+            echo "EXISTING: publish=false - مفيش رفع"
+            exit 0
+          fi
+          cp /tmp/state_at_run.json state.json
+          python -u -m autovideo.publish.existing state.json "$VIDEO"
+
+      # الفيديو اللي اترفع بيتسجل في الحالة: video_id موجود، فإعادة تشغيل
+      # الـworkflow ده بترفض من غير ما تلمس الشبكة.
+      - name: Save state
+        if: always()
+        run: python -m autovideo.state_commit
