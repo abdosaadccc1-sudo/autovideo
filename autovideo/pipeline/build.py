@@ -26,6 +26,7 @@ from autovideo.publish import facebook as facebook_publish
 from autovideo.publish import fresh as fresh_mark
 from autovideo.publish import drive as drive_upload
 from autovideo.publish import orchestrator
+from autovideo.script import factcheck
 from autovideo.script import providers as text_providers
 from autovideo.script import writer as writer_mod
 from autovideo.publish.instagram import cleanup_pending as ig_cleanup_pending
@@ -472,6 +473,11 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         _save(st)
     if script_gate(job, cfg, st, _save):
         return "SCRIPT"
+    # بوابة الموضوع: موضوع مالوش مقال ويكيبيديا مطابق بيتوقف قبل أي رندر،
+    # ومابنعيدهاش على مهمة نصها مبني بالفعل (استكمال تشغيل).
+    if not any(sc.get("image") or sc.get("audio") or sc.get("clip")
+               for sc in job.get("scenes") or []):
+        factcheck.topic_guard(job.get("topic", ""), cfg=cfg)
     # وضع سريع: أول N مشاهد بس. الوضع التلقائي بيحسب عدد المشاهد من الدقايق
     # (scenes_for) وبيتجاهل custom_settings.scenes، فبنقص هنا بعد ما المهمة
     # اتعملت وقبل أي صورة أو صوت. الشرط إن المشاهد لسه فاضية عشان ما نقصّش

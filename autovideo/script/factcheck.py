@@ -226,6 +226,28 @@ def wiki_context(topic, http=requests, log=print):
     return out[:3]
 
 
+def topic_guard(topic, cfg=None, http=requests, log=print):
+    """موضوع مالوش مقال ويكيبيديا مطابق مايتبنيش أصلاً.
+
+    البوابة دي بتوقف التشغيل قبل أي رندر، وبتقول بحثت عن إيه وجاب إيه - لأن
+    الموضوع اللي مالوش مصدر بيطلع فيديو كل ادعاءاته «low» في التدقيق، وده
+    فشل بيتكرر كل يوم من غير ما حد يعرف السبب.
+    """
+    seen = []
+
+    def _log(msg):
+        seen.append(str(msg))
+        log(msg)
+
+    refs = wiki_context(topic, http=http, log=_log)
+    if not refs:
+        raise PermanentError(
+            "TOPIC GUARD: مفيش مقال ويكيبيديا مطابق للموضوع %r. البحث: %s"
+            % (str(topic)[:120], " | ".join(seen[-4:]) or "مفيش"))
+    print("TOPIC GUARD: ok - %s" % " / ".join(r["title"] for r in refs), flush=True)
+    return refs
+
+
 def fact_check_v1(data, gemini_fn, cfg=None, stats=None, orig=None):
     """تدقيق مباشر: يصحح الغلط ويحذف أو يعمّم غير المؤكد."""
     cfg = config.CFG if cfg is None else cfg
