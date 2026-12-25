@@ -78,15 +78,20 @@ PRIORITY = ("درس", "خاتمة", "دعاء", "فرج", "اللهم")
 
 # لو مشهدين ورا بعض طلعوا نفس التركيبة، بنبدّل بواحدة قريبة عشان مايتكررش
 ALTERNATES = {
-    "cave": ("cave", "mountain", "night"),
-    "gather": ("gather", "crowd", "door"),
-    "walk": ("walk", "crowd", "water"),
-    "herd": ("herd", "walk", "light"),
-    "light": ("light", "night", "gather"),
-    "night": ("night", "cave", "light"),
-    "water": ("water", "walk", "cave"),
-    "door": ("door", "gather", "crowd"),
+    "cave": ("cave", "mountain", "night", "door"),
+    "mountain": ("mountain", "cave", "night", "walk"),
+    "gather": ("gather", "crowd", "door", "market"),
+    "walk": ("walk", "crowd", "water", "market", "door"),
+    "herd": ("herd", "walk", "water", "light", "market"),
+    "light": ("light", "night", "gather", "door"),
+    "night": ("night", "cave", "light", "mountain"),
+    "water": ("water", "walk", "cave", "market"),
+    "door": ("door", "gather", "crowd", "market"),
+    "market": ("market", "crowd", "door", "walk"),
+    "crowd": ("crowd", "gather", "market", "door", "walk"),
 }
+
+RECENT = 3
 
 _WS = re.compile(r"\s+")
 
@@ -109,19 +114,25 @@ def spec_for(heading, lines):
 
 
 def beats_for(doc):
-    """اسم التركيبة لكل قسم، مع تبديل لما يتكرر ورا بعضه."""
-    out, prev, run = [], None, 0
+    """اسم التركيبة لكل قسم، مع تبديل لما اتكرر قريب (آخر RECENT أقسام).
+
+    القاعدة القديمة كانت بتمنع التكرار المتتالي بس، فكانت اللقطات بتلف في دورة
+    قصيرة (مشي/قوم/مال/مشي/قوم/مال) وده اللي بيتقرأ على الشاشة كأنه لقطة واحدة
+    مكررة. دلوقتي بنمنع أي تكرار داخل نافذة RECENT أقسام.
+    """
+    recent = []
+    out = []
     for head, lines in doc.sections:
         name = beat(head, lines)
-        if name == prev:
-            run += 1
-            alts = ALTERNATES.get(name)
-            if alts:
-                name = alts[run % len(alts)]
-        else:
-            run = 0
-        prev = name
+        if name in recent:
+            alts = ALTERNATES.get(name) or (name,)
+            for cand in alts:
+                if cand not in recent:
+                    name = cand
+                    break
         out.append(name)
+        recent.append(name)
+        recent = recent[-RECENT:]
     return out
 
 
