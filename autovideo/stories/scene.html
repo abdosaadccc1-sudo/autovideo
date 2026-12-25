@@ -47,10 +47,18 @@ const bg=(kind)=>{const P={dawn:['#27407a','#f0a062','#c9854d','#9a5c34'],villag
  e+=`<path d="M-200 1520Q380 1420 700 1520T1280 1490V1920H-200Z" fill="${P[3]}"/>`;
  if(kind=='valley')e+=Array.from({length:40},(_,i)=>`<path d="M${(i*83)%1080} ${1560+(i*47)%330}q${sin(T*2+i)*8}-30 ${sin(T*2+i)*14}-42" stroke="#3f6b2c" stroke-width="6" fill="none"/>`).join('');
  return [P,e]};
-window.draw=(s,line,p,lt,t)=>{
+/* مكتبة عناصر إضافية: صخرة، شيخ، صحن، خلفية كهف */
+const rock=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse rx="300" ry="60" fill="#0006"/><path d="M-300 0Q-330-330-90-430Q160-520 300-230Q380-40 300 0Z" fill="#4a3b33"/><path d="M-230-60Q-250-300-70-370Q120-430 240-200" stroke="#5d4a40" stroke-width="26" fill="none" opacity=".8"/><path d="M-160-250q40-60 100-40t60 90" stroke="#3a2d26" stroke-width="14" fill="none"/></g>`;
+const elder=(x,y,o={})=>`<g transform="translate(${x} ${y})"><ellipse rx="120" ry="18" fill="#0004"/><path d="M-110-40Q0-90 110-40V0H-110Z" fill="${o.robe||'#6b5a8a'}"/><circle cy="-105" r="42" fill="#c98e62"/><path d="M-44-110Q-30-160 20-150Q60-140 42-100Q10-140-44-110Z" fill="#e8e2d0"/></g>`;
+const bowl=(x,y)=>`<g transform="translate(${x} ${y})"><ellipse rx="46" ry="14" fill="#e8e2d0"/><path d="M-46 0Q0 46 46 0Z" fill="#d8cdb4"/><ellipse cy="-6" rx="30" ry="8" fill="#fff8e6"/></g>`;
+const caveBg=()=>`<rect x="-200" width="1480" height="1920" fill="url(#cave)"/>`;
+window.draw=(s,line,p,lt,t,spec)=>{
  T=t+s*3; if(line!==last||s!==window.ps){last=line;shot++;window.ps=s;LT=0}
  const dur=p>0?t/p:30, kind=['','dawn','village','village','dusk','dawn','valley','night','night','dusk','valley','village','valley'][s];
  let e='',main=540,side=540;const st=t;
+ const PRIM={man:it=>man(it.x,it.o||{}),beast:it=>beast(it.kind||'sheep',it.x,it.y||1750,it.s||1,it.o||{}),palm:it=>palm(it.x,it.y||1470,it.s||1),house:it=>house(it.x,it.y||1420,it.w||220,it.h||250),light:it=>light(it.x,st),herd:it=>herd(it.kind||'sheep',it.y||1780,it.p===undefined?p:it.p,it.n||6),rock:it=>rock(it.x,it.y||1500,it.s||1),elder:it=>elder(it.x,it.y||1560,it.o||{}),bowl:it=>bowl(it.x,it.y||1450)};
+ if(spec&&spec.cast){for(const it of (spec.cast||[])){try{e+=PRIM[it.k](it)}catch(err){}}main=spec.main||540;side=spec.side||540}
+ else{
  const three=o=>man(830,{robe:A,spots:!o,from:1250,st,dur:4,talk:shot%3==0})+man(540,{robe:B,bald:true,from:1400,st,dur:5.5})+man(260,{robe:C,stick:true,from:-200,st,dur:5,flip:true});
  if(s<=2){e=three(false);main=[830,540,260][shot%3];side=540}
  if(s>=3&&s<=5){const o=[0,0,0,{robe:A,spots:p<.5},{robe:B,bald:p<.55,hair:p>=.55},{robe:C,stick:p<.55}][s],k=['','','','camel','cow','sheep'][s];
@@ -61,7 +69,8 @@ window.draw=(s,line,p,lt,t)=>{
  if(s==10){e=light(260,st)+man(720,{robe:C,talk:shot%2==0})+herd('sheep',1790,1,6)+(p>.5?stars(720,1350,30,280):'');main=720;side=260}
  if(s==11){const x=[540,800,300,540][shot%4];e=man(x,{robe:C,from:x-260,st:lt,dur:2.5,flip:true,talk:true})+beast('sheep',180,1780)+beast('sheep',920,1800,.8)+(shot%4==3?man(820,{robe:A,talk:true}):'');main=x;side=540}
  if(s==12){e=man(540,{robe:C,talk:true})+herd('sheep',1780,1,6);main=540;side=540}
- const [P,back]=bg(kind);
+}
+ const [P,back]=(spec&&spec.bg==='cave')?[bg('night')[0],caveBg()]:bg((spec&&spec.bg)||kind);
  /* camera: a different move for every line */
  const k=sm(lt/6),m=shot%4;let z,fx;
  if(m==0){z=1+.12*k;fx=540}else if(m==1){z=1.55+.15*k;fx=main}else if(m==2){z=1.3;fx=main+(side-main)*sm(lt/4)}else{z=1.45-.35*k;fx=side}
