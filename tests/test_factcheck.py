@@ -333,6 +333,84 @@ class KeepRemovedOnlyTests(unittest.TestCase):
         self.assertEqual(len(calls), 2, "v1 then v2")
 
 
+class ReviewBackupTests(unittest.TestCase):
+    """Cloudflare مزوّد مراجعة احتياطي: بيتنادى بس لما الرد الأول يبقى مرور ساكن."""
+
+    def _data(self):
+        return {"topic": "قصة", "title": "عنوان", "description": "وصف",
+                "scenes": [{"narration": " ".join(["كلمة"] * 16)} for _ in range(20)]}
+
+    def _primary(self, d, claims_n=1):
+        scenes = [{"narration": x["narration"]} for x in d["scenes"]]
+
+        def gem(p):
+            if "مدقق حقائق صارم" in p:
+                return {"scenes": scenes, "changes": []}
+            if "مراجع حقائق متشكك" in p:
+                return {"scenes": scenes,
+                        "claims": [{"claim": "c%d" % i, "confidence": "high",
+                                    "action": "kept", "scene": 0}
+                                   for i in range(claims_n)]}
+            return {}
+        return gem
+
+    def _backup(self, d, claims_n=12):
+        scenes = [{"narration": x["narration"]} for x in d["scenes"]]
+        calls = []
+
+        def fn(prompt, cfg=None, log=print):
+            calls.append(1)
+            return {"scenes": scenes,
+                    "claims": [{"claim": "b%d" % i, "confidence": "high",
+                                "action": "kept", "scene": i % len(scenes)}
+                               for i in range(claims_n)]}
+        fn.calls = calls
+        return fn
+
+    def test_a_degenerate_primary_review_goes_to_cloudflare(self):
+        d = self._data()
+        backup = self._backup(d)
+        buf = io.StringIO()
+        with mock.patch.object(factcheck, "_review_backup", lambda: backup):
+            with contextlib.redirect_stdout(buf):
+                out = factcheck.fact_check(d, self._primary(d, claims_n=1),
+                                           cfg={"wiki_check": False})
+        text = buf.getvalue()
+        self.assertEqual(len(backup.calls), 1, "cloudflare لازم يتسأل مرة")
+        self.assertNotIn("fact_check_skipped", out)
+        self.assertIn("answered by cloudflare", text)
+
+    def test_a_real_primary_review_never_calls_cloudflare(self):
+        d = self._data()
+        backup = self._backup(d)
+        with mock.patch.object(factcheck, "_review_backup", lambda: backup):
+            with contextlib.redirect_stdout(io.StringIO()):
+                out = factcheck.fact_check(d, self._primary(d, claims_n=12),
+                                           cfg={"wiki_check": False})
+        self.assertEqual(backup.calls, [])
+        self.assertNotIn("fact_check_skipped", out)
+
+    def test_when_cloudflare_is_also_degenerate_the_audit_is_marked_unchecked(self):
+        d = self._data()
+        backup = self._backup(d, claims_n=1)
+        buf = io.StringIO()
+        with mock.patch.object(factcheck, "_review_backup", lambda: backup):
+            with contextlib.redirect_stdout(buf):
+                out = factcheck.fact_check(d, self._primary(d, claims_n=1),
+                                           cfg={"wiki_check": False})
+        text = buf.getvalue()
+        self.assertIn("fact_check_skipped", out)
+        self.assertIn("cloudflare", text)
+
+    def test_no_backup_configured_keeps_the_old_behaviour(self):
+        d = self._data()
+        with mock.patch.object(factcheck, "_review_backup", lambda: None):
+            with contextlib.redirect_stdout(io.StringIO()):
+                out = factcheck.fact_check(d, self._primary(d, claims_n=1),
+                                           cfg={"wiki_check": False})
+        self.assertIn("fact_check_skipped", out)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 

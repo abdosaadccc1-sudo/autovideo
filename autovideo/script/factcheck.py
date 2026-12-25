@@ -258,9 +258,28 @@ def fact_check2(data, gemini_fn, cfg=None, http=requests, stats=None, orig=None)
             "fact_check2", cfg, lambda: gemini_fn(prompt),
             lambda r: _scenes_problem(r, len(orig)), print,
             soft_check=lambda r: _claims_problem(r, floor_in, words_in))
+        provider = "primary"
+        if not _real_audit(res, floor_in, len(orig)):
+            # المزوّد الأول رجع مرور ساكن (أو مفيش رد): بنسأل Cloudflare قبل
+            # ما نقول إن التدقيق ماحصلش. المزوّد الرابع ده للمراجعة بس.
+            backup = _review_backup()
+            if backup is not None:
+                print("REVIEW: الرد الأول مش تدقيق حقيقي (%s) - بنسأل cloudflare"
+                      % (why or ("%d claim(s)" % _claim_count(res))), flush=True)
+                alt = backup(prompt, cfg=cfg, log=print)
+                if _real_audit(alt, floor_in, len(orig)):
+                    res, why, provider = alt, "", "cloudflare"
+                elif alt is not None:
+                    print("REVIEW: cloudflare كمان مش تدقيق حقيقي (%d claim(s) for "
+                          "%d words) - مفيش تدقيق في التشغيل ده"
+                          % (_claim_count(alt), words_in), flush=True)
         if res is None:
             _skipped("fact_check2", why, cfg, data, print)
             return data
+        print("REVIEW: %d claim(s) for %d words - answered by %s (%s)"
+              % (_claim_count(res), words_in,
+                 _model() if provider == "primary" else "cloudflare", provider),
+              flush=True)
         claims_out = res.get("claims")
         if floor_in and isinstance(claims_out, list):
             got = len([c for c in claims_out if isinstance(c, dict)])
@@ -312,6 +331,36 @@ def _claims_floor(cfg, words):
     if per100 <= 0 or words <= 0:
         return 0
     return max(1, int(round(words * per100 / 100.0)))
+
+
+def _claim_count(res):
+    """عدد الادعاءات المقروءة في الرد (0 لو مفيش قايمة)."""
+    cl = (res or {}).get("claims")
+    return len([c for c in cl if isinstance(c, dict)]) if isinstance(cl, list) else 0
+
+
+def _real_audit(res, floor, want=0):
+    """الرد ده توثيق حقيقي؟ مشاهد سليمة + قايمة ادعاءات فوق الحد."""
+    if not isinstance(res, dict) or not isinstance(res.get("scenes"), list):
+        return False
+    sc = res["scenes"]
+    if want and len(sc) != want:
+        return False
+    if any(not isinstance(x, dict) or not str(x.get("narration") or "").strip()
+           for x in sc):
+        return False
+    if not isinstance(res.get("claims"), list):
+        return False
+    return not (floor and _claim_count(res) < floor)
+
+
+def _review_backup():
+    """مزوّد المراجعة الاحتياطي (Cloudflare Workers AI)، أو None لو مش متاح."""
+    try:
+        from autovideo.script import providers
+        return providers.cloudflare_review
+    except Exception:
+        return None
 
 
 def _words(data):

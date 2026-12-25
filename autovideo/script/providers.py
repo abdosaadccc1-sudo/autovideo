@@ -413,6 +413,74 @@ def log_budget(log=print, cfg=None, http=requests, where=""):
     return used, limit
 
 
+CF_REVIEW_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+CF_REVIEW_MAX_TOKENS = 4096
+
+
+def cloudflare_review(prompt, cfg=None, http=requests, log=print):
+    """مراجعة الحقائق على Cloudflare Workers AI: مزوّد رابع لدور المراجعة بس.
+
+    السبب: Gemini (والبديل بتاعه) بيرجّعوا أحيانًا "تدقيق" فيه ادعاء واحد على
+    300 كلمة - مرور ساكن مش توثيق. النداء ده بيتنادى بس لما الرد الأول يبقى
+    كده، وبيرجع dict الرد بعد فك الـJSON، أو None لو مفيش توكن أو مفيش رد صالح.
+    التوكنات نفسها اللي الصور بتستخدمها: cf_pool أو cf_token/cf_account.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    try:
+        from autovideo.media import cf_image   # نفس مصدر توكنات Cloudflare
+        creds = cf_image.pool(cfg)
+    except Exception as e:
+        log("REVIEW: cloudflare unavailable (%s)" % str(e)[:100], flush=True)
+        return None
+    if not creds:
+        log("REVIEW: cloudflare skipped - no cf token in config", flush=True)
+        return None
+    model = str(cfg.get("cf_review_model") or CF_REVIEW_MODEL).strip() or CF_REVIEW_MODEL
+    last = ""
+    for tok, acc in creds:
+        url = ("https://api.cloudflare.com/client/v4/accounts/%s/ai/run/%s"
+               % (acc, model))
+        try:
+            r = http.post(url, headers={"Authorization": "Bearer " + tok,
+                                        "Content-Type": "application/json"},
+                          json={"messages": [{"role": "user", "content": prompt}],
+                                "max_tokens": CF_REVIEW_MAX_TOKENS},
+                          timeout=(15, 180))
+        except Exception as e:
+            last = "%s: %s" % (type(e).__name__, str(e)[:100])
+            continue
+        code = getattr(r, "status_code", 0)
+        if code == 429:
+            last = "HTTP 429 (neurons or rate limit)"
+            continue
+        try:
+            payload = r.json()
+        except ValueError:
+            last = "non-JSON reply (HTTP %s)" % code
+            continue
+        if not payload.get("success", True):
+            errs = payload.get("errors") or [{}]
+            last = str((errs[0] or {}).get("message") or "success=false")[:120]
+            continue
+        txt = str(((payload.get("result") or {}).get("response")) or "").strip()
+        try:
+            data = _json_from_text(txt)
+        except (ValueError, TypeError):
+            last = "reply is not JSON (%d chars)" % len(txt)
+            continue
+        if isinstance(data, dict):
+            try:
+                from autovideo.script import writer
+                writer.note_model(model, "review")
+            except Exception:
+                pass
+            log("REVIEW: cloudflare answered (%s)" % model, flush=True)
+            return data
+        last = "JSON is %s, not an object" % type(data).__name__
+    log("REVIEW: cloudflare gave nothing usable (%s)" % last[:140], flush=True)
+    return None
+
+
 def text(prompt, cfg=None, http=requests, sleep_fn=None, log=print, role=None):
     """نداء النص من المزوّدين: Gemini الأول، وOpenRouter بديل لما كوتة Gemini تخلص.
 
