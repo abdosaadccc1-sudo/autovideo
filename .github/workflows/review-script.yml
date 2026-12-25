@@ -1,0 +1,87 @@
+name: review-script
+
+# مراجعة سكربت من تشغيل سابق من غير إعادة توليده.
+# بيقرا الـjob من state.json عند commit معيّن، وبيشغّل نفس سلسلة المراجعة اللي
+# في fact_check2 (OpenRouter/Gemini ثم Cloudflare ثم Groq)، وبيكتب نسخة مدققة
+# كـartifact مع سطر نتيجة واحد.
+#
+# مابينشرش حاجة: النشر من هنا مش مفعّل بالتصميم. الفيديو اللي اتعمل من سكربت
+# ماتدققش مايتنشرش، والفيديو القديم مايتنشرش لو التدقيق عدّل فيه - الحالتين
+# محتاجين مسار إعادة بناء، وده مش في الـworkflow ده.
+
+on:
+  workflow_dispatch:
+    inputs:
+      state_sha:
+        description: "commit اللي فيه state.json بالسكربت المطلوب مراجعته"
+        required: true
+        type: string
+      label:
+        description: "اسم مختصر للتشغيل (بيظهر في اللوج بس)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autovideo-review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: install deps
+        run: pip install requests
+
+      - name: pull the script out of that state
+        env:
+          LABEL: ${{ inputs.label }}
+          STATE_SHA: ${{ inputs.state_sha }}
+        run: |
+          echo "REVIEW RUN: ${LABEL:-unlabelled} from ${STATE_SHA}"
+          git show "${STATE_SHA}:state.json" > /tmp/state_at_run.json
+          python -c "import json;d=json.load(open('/tmp/state_at_run.json'));j=d.get('job') or {};print('SCRIPT:',j.get('title',''));print('SCRIPT scenes:',len(j.get('scenes') or []))"
+
+      - name: write config
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          printf '%s' "$CONFIG_JSON" > config.json
+          python -c "import json;json.load(open('config.json'));print('config ok')"
+
+      # نفس السرّ اللي main.yml بيمرّره: الأسرار الفاضية مابتغيّرش حاجة.
+      - name: Credential overrides
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: python -m autovideo.ci_config
+
+      - name: review the script
+        run: |
+          set -o pipefail
+          python -m autovideo.script.review_only /tmp/state_at_run.json /tmp/job_audited.json 2>&1 | tee /tmp/review.log
+
+      - name: verdict
+        if: always()
+        run: |
+          grep -E '^REVIEW RESULT: ' /tmp/review.log \
+            || echo "REVIEW RESULT: audited=no provider=none claims=0 words=0 floor=0 edits=0 scenes=0"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audited-script
+          path: /tmp/job_audited.json
+          if-no-files-found: ignore
