@@ -1,0 +1,82 @@
+name: stories-episode
+
+# يرندر حلقة «حكايات النور» كاملة ويرفعها artifact. مفيش أي نشر هنا:
+# لا يوتيوب ولا فيسبوك ولا انستجرام ولا تيك توك. الفرع: claude/stories فقط.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "sample = حلقة العينة من samples/ep01، gemini = حلقة جديدة بسكربت من جيميني"
+        type: choice
+        options: [sample, gemini]
+        default: sample
+      topic:
+        description: "موضوع الحلقة (فاضي = الموديل يختار قصة صحيحة مشهورة)"
+        type: string
+        default: ""
+      fps:
+        description: "فريمات في الثانية"
+        type: string
+        default: "24"
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUNBUFFERED: "1"
+      STORIES_MODE: ${{ inputs.mode }}
+      STORIES_TOPIC: ${{ inputs.topic }}
+      STORIES_FPS: ${{ inputs.fps || '24' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/stories
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: install python deps
+        run: pip install requests playwright && playwright install --with-deps chromium
+
+      - name: config.json from secrets (like main.yml does)
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          if [ -z "$CONFIG_JSON" ]; then
+            echo "::warning::CONFIG_JSON مش موجود - حلقة العينة تشتغل، وحلقة جيميني لأ"
+            exit 0
+          fi
+          printf '%s' "$CONFIG_JSON" > config.json
+          echo "config.json: $(wc -c < config.json) بايت"
+
+      - name: Quran text for the religious guard
+        continue-on-error: true
+        run: python -c "from autovideo.script import quran_corpus; quran_corpus.load()"
+
+      - name: tests
+        run: python -m unittest discover -s tests -p 'test_stories.py' -v
+
+      - name: render the episode
+        run: |
+          python -m autovideo.stories.episode \
+            --mode "$STORIES_MODE" --topic "$STORIES_TOPIC" --fps "$STORIES_FPS" \
+            --out work/stories/episode.mp4 --work work/stories/build
+
+      - name: upload the episode
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stories-episode
+          path: |
+            work/stories/episode.mp4
+            work/stories/episode.json
+            work/stories/script.md
+          if-no-files-found: warn
