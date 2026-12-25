@@ -26,6 +26,7 @@ on:
         type: string
         default: "24"
 
+# trigger: data-driven scenes (compose library)
 permissions:
   contents: read
 
