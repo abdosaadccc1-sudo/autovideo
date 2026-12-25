@@ -268,9 +268,12 @@ def fact_check2(data, gemini_fn, cfg=None, http=requests, stats=None, orig=None)
                   % (why or ("%d claim(s) for %d words"
                              % (_claim_count(res), words_in))), flush=True)
             chain = _review_backups(cfg)
+            # الحد الأدنى بيتبعت للمزوّدين عشان مخطط الرد يقدر يفرضه (minItems).
+            chain_cfg = dict(cfg)
+            chain_cfg["review_floor"] = floor_in
             for name, call in chain:
                 try:
-                    alt = call(prompt, cfg=cfg, log=print)
+                    alt = call(prompt, cfg=chain_cfg, log=print)
                 except (QuotaStop, PermanentError):
                     raise
                 except Exception as e:
