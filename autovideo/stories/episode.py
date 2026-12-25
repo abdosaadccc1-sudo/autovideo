@@ -59,7 +59,7 @@ def upload_drive(path, cfg=None, log=print):
 
 
 def build(mode="sample", topic="", script_path="", out="", work="", fps=render.FPS,
-          gap=render.GAP, budget=None, drive_upload=False, script_only=False, log=print):
+          gap=render.GAP, budget=None, drive_upload=False, script_only=False, draft=True, log=print):
     out = pathlib.Path(out or os.path.join(config.BASE, "work", "stories", "episode.mp4"))
     work = pathlib.Path(work or (out.parent / "build"))
     work.mkdir(parents=True, exist_ok=True)
@@ -90,7 +90,8 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
     t0 = time.time()
     specs = compose.specs_for(doc)
     log("SCENES: " + ", ".join(compose.beat(h, l) for h, l in doc.sections))
-    render.render(doc, audio, out, work, fps=fps, gap=gap, budget=budget, log=log, specs=specs)
+    render.render(doc, audio, out, work, fps=fps, gap=gap, budget=budget, log=log, specs=specs,
+                  draft=draft)
     log("RENDER: %.1fs" % (time.time() - t0))
 
     link = upload_drive(out, config.CFG, log=log) if drive_upload else None
@@ -99,7 +100,7 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
         "mode": mode, "topic": topic, "engine": engine,
         "sections": len(doc.sections), "lines": doc.count_lines(),
         "beats": [compose.beat(h, l) for h, l in doc.sections],
-        "fps": fps, "gap": gap,
+        "fps": fps, "gap": gap, "draft": bool(draft),
         "voice_seconds": round(sum(s for row in audio for _p, s in row), 2),
         "video_seconds": round(render.duration(out), 2),
         "size_bytes": out.stat().st_size,
@@ -127,10 +128,11 @@ def main(argv=None):
     ap.add_argument("--budget", type=float, default=None)
     ap.add_argument("--drive", action="store_true")
     ap.add_argument("--script-only", action="store_true")
+    ap.add_argument("--no-draft", action="store_true")
     a = ap.parse_args(argv)
     build(mode=a.mode, topic=a.topic, script_path=a.script, out=a.out, work=a.work,
           fps=a.fps, gap=a.gap, budget=a.budget, drive_upload=a.drive,
-          script_only=a.script_only)
+          script_only=a.script_only, draft=not a.no_draft)
 
 
 if __name__ == "__main__":
