@@ -223,7 +223,12 @@ jobs:
       - name: build video
         env:
           PYTHONUNBUFFERED: "1"
-        run: python -u -m autovideo.pipeline.build
+        # العلامة بتتكتب بعد نجاح البناء بس. work/final.mp4 متسجل في الريبو،
+        # فتشغيل بيفشل قبل الرندر بيسيب في work/ فيديو تشغيل قديم - والعلامة
+        # دي هي اللي بتمنع إنه يتنشر على TikTok أو يتارشف كإنه فيديو النهارده.
+        run: |
+          python -u -m autovideo.pipeline.build
+          python -m autovideo.publish.fresh mark work/final.mp4
 
       # إثبات نطاق التحليلات على التشغيل اليدوي بس، مش على مسار النشر المجدول:
       # الخروج 2 معناه النطاق ناقص، و0 معناه موجود. بنعرف في تشغيل اخترناه إحنا.
@@ -243,8 +248,20 @@ jobs:
         continue-on-error: true
         run: python -m autovideo.legacy.report_views
 
-      - name: upload the video
+      # الفيديو بيتأرشف لو من التشغيل ده بس: تشغيل فشل قبل الرندر بيلاقي
+      # فيديو قديم في work/ ومش عايزينه يبان كإنه ناتج التشغيل.
+      - name: check the video is from this run
+        id: fresh
         if: always()
+        run: |
+          if python -m autovideo.publish.fresh check work/final.mp4; then
+            echo "fresh=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "fresh=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: upload the video
+        if: always() && steps.fresh.outputs.fresh == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: final-video
