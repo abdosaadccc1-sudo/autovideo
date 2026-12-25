@@ -87,6 +87,9 @@ def flagged_from_log(text):
     out = []
     for line in str(text or "").splitlines():
         s = line.strip()
+        # لوج الـCI بيحط طابع وقت في أول السطر؛ بنشيله قبل ما نقرا السطر.
+        if s[:1].isdigit() and " - " in s:
+            s = "- " + s.split(" - ", 1)[1]
         if not s.startswith("- "):
             continue
         parts = s[2:].split(None, 2)
