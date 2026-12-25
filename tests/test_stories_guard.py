@@ -11,7 +11,19 @@ from autovideo.stories import guard
 
 # الاقتباس اللي عدّى غلط في تشغيل 25 ديسمبر: أول خمس كلمات صح والباقي مصوغ
 BAD = "قال الله تعالى في سورة القلم الآية 17: «إنا بلوناهم كما بلونا أصحاب الجنة إذن ليصبرن مصبحين»."
-GOOD = "قال الله تعالى في سورة القلم الآية 17: «إنا بلوناهم كما بلونا أصحاب الجنة إذ أقسموا ليصرمنها مصبحين»."
+def _good_sentence():
+    """اللفظ الصحيح: بناخده من الكوربس نفسه عشان الاختبار مايعتمدش على إملاء أنا كتبته."""
+    from autovideo.script import quran_corpus
+    corpus = quran_corpus.load()
+    if corpus is None:
+        return None
+    ayah = corpus.ayah(68, 17)
+    if not ayah:
+        return None
+    return "قال الله تعالى في سورة القلم الآية 17: «%s»." % ayah
+
+
+GOOD = None
 
 
 class StrictVerseTest(unittest.TestCase):
@@ -24,20 +36,20 @@ class StrictVerseTest(unittest.TestCase):
         self.assertIn("17", ref)
 
     def test_correct_wording_passes(self):
-        from autovideo.script import quran_corpus
-        if quran_corpus.load() is None:
+        good = _good_sentence()
+        if not good:
             self.skipTest("no Quran corpus in this environment")
-        res = guard.check_quote(GOOD)
+        res = guard.check_quote(good)
         self.assertIsNotNone(res)
         self.assertTrue(res[2], res[3])
 
     def test_wrong_ayah_number_is_blocked(self):
-        from autovideo.script import quran_corpus
-        if quran_corpus.load() is None:
+        good = _good_sentence()
+        if not good:
             self.skipTest("no Quran corpus in this environment")
         # نفس اللفظ الصحيح بس منسوب لآية تانية
-        res = guard.check_quote(GOOD.replace("17", "18"))
-        self.assertFalse(res[2])
+        res = guard.check_quote(good.replace("17", "18"))
+        self.assertFalse(res[2], res[3])
 
     def test_no_quote_is_ignored(self):
         self.assertIsNone(guard.check_quote("كان في بني إسرائيل ثلاثة رجال."))
