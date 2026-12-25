@@ -3,6 +3,7 @@
 الحارس الشرعي (autovideo.script.religious) بيتحقن في البرومبت، وبعد الرد
 بيتفحص كل سطر؛ أي مخالفة = الحلقة تتوقف، مش تتنشر.
 """
+import ast
 import json
 import re
 
@@ -57,11 +58,15 @@ def _json_from(raw, log=print):
         log("SCRIPT RAW: %r" % text[:300])
         raise scriptdoc.StoryBlocked("رد الموديل مش JSON")
     body = text[i:j + 1]
-    try:
-        return json.loads(body)
-    except ValueError as e:
-        log("SCRIPT RAW: %r" % body[:400])
-        raise scriptdoc.StoryBlocked("JSON بايظ من الموديل: %s" % e)
+    for parse in (json.loads, ast.literal_eval):
+        try:
+            data = parse(body)
+        except (ValueError, SyntaxError):
+            continue
+        if isinstance(data, dict):
+            return data
+    log("SCRIPT RAW: %r" % body[:400])
+    raise scriptdoc.StoryBlocked("رد الموديل مش JSON سليم")
 
 
 def prompt(topic, cfg=None):
