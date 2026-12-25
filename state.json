@@ -1,3 +1,277 @@
 {
- "job": null
+ "job": {
+  "topic": "سر السفينة المجهولة في فتوحات الأندلس (The Mystery Ship of Andalusian Conquests)",
+  "topic_en": "The Mystery Ship of Andalusian Conquests",
+  "title": "كيف عبر المسلمون البحر إلى الأندلس بلا أسطول بحري؟",
+  "thumb_text": "سفينة مجهولة فتحت الأندلس",
+  "sources": [
+   {
+    "title": "الأندلس",
+    "url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%A3%D9%86%D8%AF%D9%84%D8%B3"
+   }
+  ],
+  "style": "documentary photograph, cinematic natural light, muted warm palette, consistent color grade, 35mm lens",
+  "description": "سر السفينة المجهولة في فتوحات الأندلس يكشف قصة فريدة عن أول رحلة بحرية حاسمة. كيف استطاع القائد طارق بن زياد الوصول إلى جبل طارق بسفن غامضة؟ تابع معنا تفاصيل هذه المغامرة التاريخية المثيرة. ما هي القصة الحقيقية خلف هذه السفن؟",
+  "tags": [
+   "الفتوحات الإسلامية",
+   "فتح الأندلس",
+   "طارق بن زياد",
+   "جبل طارق",
+   "التاريخ الإسلامي"
+  ],
+  "hashtags": [
+   "#فتح_الأندلس",
+   "#التاريخ_الإسلامي",
+   "#الفتوحات_الإسلامية",
+   "#طارق_بن_زياد",
+   "#جبل_طرق"
+  ],
+  "chapters": [
+   "المقدمة",
+   "البداية",
+   "التخطيط",
+   "الاستعداد",
+   "العبور",
+   "الوصول",
+   "النزول",
+   "المعسكر",
+   "العدة",
+   "المؤونة",
+   "الاستطلاع",
+   "التحرك",
+   "المواجهة",
+   "الاستعداد للصدام",
+   "الاشتباك",
+   "النصر",
+   "الاستقرار",
+   "التوسع",
+   "الأثر",
+   "الخاتمة",
+   "النهاية"
+  ],
+  "scenes": [
+   {
+    "narration": "هل تخيلت يوما كيف سقطت إمبراطورية القوط العريقة بسفينة واحدة غامضة عبرت مياه مضيق جبل طارق العميقة؟",
+    "tts": "هَلْ تَخَيَّلْتَ يَوْماً كَيْفَ سَقَطَتْ إِمْبْرَاطُورِيَّةُ الْقُوطِ الْعَرِيقَةِ، بِسَفِينَةٍ وَاحِدَةٍ غَامِضَةٍ، عَبَرَتْ مِيَاهَ مَضِيقِ جَبَلِ طَارِقٍ الْعَمِيقَةِ؟",
+    "image_prompt": "A dark blue narrow sea channel between two rocky shores at dawn",
+    "search_query": "Strait of Gibraltar sea",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "في مدينة سبتة العالية المطلة على صفحة الماء الساكنة، وقف الحاكم يوليان قرب بابه الخشبي الكبير يفكر بعمق.",
+    "tts": "فِي مَدِينَةِ سَبْتَةَ الْعَالِيَةِ الْمُطُلَّةِ عَلَى صَفْحَةِ الْمَاءِ السَّاكِنَةِ، وَقَفَ الْحَاكِمُ يُولِيَانُ قُرْبَ بَابِهِ الْخَشَبِيِّ الْكَبِيرِ يُفَكِّرُ بِعُمْقٍ.",
+    "image_prompt": "An ancient stone fortress wall with a weathered wooden door overlooking water",
+    "search_query": "Ceuta medieval stone wall",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "حمل يوليان بيديه وثيقة جلدية قديمة صفراء، ونقش عليها بحذر شديد تفاصيل الشواطئ الصخرية المقابلة لجزيرة الأندلس بعناية فائقة.",
+    "tts": "حَمَلَ يُولِيَانُ بِيَدَيْهِ وَثِيقَةً جِلْدِيَّةً قَدِيمَةً صَفْرَاءَ، وَنَقَشَ عَلَيْهَا بِحَذَرٍ شَدِيدٍ، تَفَاصِيلَ الشَّوَاطِئِ الصَّخْرِيَّةِ الْمُقَابِلَةِ لِجَزِيرَةِ الْأَنْدَلُسِ بِعِنَايَةٍ فَائِقَةٍ.",
+    "image_prompt": "An old rolled animal skin parchment with ink drawings of coastal maps on a wooden table",
+    "search_query": "Ancient parchment map",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "في الميناء الصخري الضيق، تحركت مراكب تجارية بسيطة مصنوعة من الخشب المتين لتبحر سرا تحت جنح الليل البهيم.",
+    "tts": "فِي الْمِينَاءِ الصَّخْرِيِّ الضَّيِّقِ، تَحَرَّكَتْ مَرَاكِبُ تِجَارِيَّةٌ بَسِيطَةٌ مَصْنُوعَةٌ مِنَ الْخَشَبِ الْمَتِينِ، لِتُبْحِرَ سِرّاً تَحْتَ جُنَحِ اللَّيْلِ الْبَهِيمِ.",
+    "image_prompt": "A small wooden sailing ship moored by a rocky Mediterranean harbor shore",
+    "search_query": "Wooden merchant ship",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "شق المركب الخشبي أمواج البحر الأبيض المتوسط العاتية المتلاطمة تحت ضوء القمر الساطع في قلب السماء الصافية.",
+    "tts": "شَقَّ الْمَرْكَبُ الْخَشَبِيُّ أَمْوَاجَ الْبَحْرِ الْأَبْيَضِ الْمُتَوَسِّطِ الْعَاتِيَةَ الْمُتَلَطِمَةَ، تَحْتَ ضَوْءِ الْقَمَرِ السّاطِعِ فِي قَلْبِ السِّمَاءِ الصَّافِيَةِ.",
+    "image_prompt": "A solitary wooden boat cutting through dark sea waves under bright moonlight",
+    "search_query": "Moonlit sea waves",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "اصطدمت مقدمة السفينة الخشبية برمال شاطئ جبل طارق الصخري المظلم المتوحش مع هبوب رياح قوية باردة عصفت بالأرجاء.",
+    "tts": "اصْطَدَمَتْ مُقَدِّمَةُ السَّفِينَةِ الْخَشَبِيَّةِ بِرِمَالِ شَاطِئِ جَبَلِ طَارِقٍ الصَّخْرِيِّ الْمُظْلِمِ الْمُتَوَحِّشِ، مَعَ هُبُوبِ رِيَاحٍ قَوِيَّةٍ بَارِدَةٍ عَصَفَتْ بِالْأَرْجَاءِ.",
+    "image_prompt": "A steep limestone rock face rising directly above a narrow dark pebble beach",
+    "search_query": "Gibraltar rocky beach",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "وضع القائد قدمه الثابتة على صخور الشاطئ الرطبة المبللة، ورمى حبلا طويلا متكينا لتثبيت السفينة المحملة باليابسة الصخرية.",
+    "tts": "وَضَعَ الْقَائِدُ قَدَمَهُ الثَّابِتَةَ عَلَى صُخُورِ الشَّاطِئِ الرَّطْبَةِ الْمُبَلَّلَةِ، وَرَمَى حَبْلاً طَوِيلاً مَتِيناً لِتَثْبِيتِ السَّفِينَةِ الْمُحَمَّلَةِ بِالْيَابِسَةِ الصَّخْرِيَّةِ.",
+    "image_prompt": "A thick hemp rope tied around a weathered coastal boulder by the sea",
+    "search_query": "Rocky shore rope",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "نصبت الخيام المصنوعة من الصوف الثقيل الداكن بسرعة فائقة فوق هضبة ترابية عالية تشرف مباشرة على الساحل الممتد.",
+    "tts": "نُصِبَتِ الْخِيَامُ الْمَصْنُوعَةُ مِنَ الصُّوفِ الثَّقِيلِ الدَّاكِنِ بِسُرْعَةٍ فَائِقَةٍ، فَوْقَ هَضْبَةٍ تُرَابِيَّةٍ عَالِيَةٍ تُشْرِفُ مُبَاشَرَةً عَلَى السَّاحِلِ الْمُمْتَدِّ.",
+    "image_prompt": "A coarse woolen tent pitched on a dry dirt hill overlooking the ocean",
+    "search_query": "Nomadic wool tent",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "صفقت الدروع الحديدية الثقيلة والسيوف الفولاذية القاطعة داخل صناديق خشبية كبيرة أخرجت بعناية من بطن السفينة المعتم.",
+    "tts": "صَفَّقَتِ الدُّرُوعُ الْحَدِيدِيَّةُ الثَّقِيلَةُ وَالسِّيُوفُ الْفُولَاذِيَّةُ الْقَاطِعَةُ دَاخِلَ صَنَادِيقَ خَشَبِيَّةٍ كَبِيرَةٍ أُخْرِجَتْ بِعِنَايَةٍ مِنْ بَطْنِ السَّفِينَةِ الْمُعْتَمِ.",
+    "image_prompt": "An open wooden chest filled with rusty iron swords and chainmail armor",
+    "search_query": "Iron swords wooden crate",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "وزعت أكياس القمح المصنوعة من الخيش الخشن وجرار الماء الفخارية الصغيرة على الجنود المتأهبين بحذر شديد وبالغ الحرص.",
+    "tts": "وُزِّعَتْ أْكْيَاسُ الْقَمْحِ الْمَصْنُوعَةُ مِنَ الْخِيشِ الْخَشِنِ، وَجِرَارُ الْمَاءِ الْفَخَّارِيَّةُ الصَّغِيرَةُ، عَلَى الْجُنُودِ الْمُتَأَهِّبِينَ بِحَذَرٍ شَدِيدٍ وَبَالِغِ الْحِرْصِ.",
+    "image_prompt": "Several traditional terracotta amphorae jugs standing on dry earth",
+    "search_query": "Clay water jars",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "صعد الفارس أعلى تل صخري شاهق، مستخدما منظارا نحاسيا قديما لماعا ليرصد طرق العدو المجاورة الملتفة.",
+    "tts": "صَعِدَ الْفَارِسُ أَعْلَى تَلٍّ صَخْرِيٍّ شَاهِقٍ، مُسْتَخْدِماً مِنْظَاراً نُحَاسِيّاً قَدِيمَاً لَمَّاعاً، لِيَرْصُدَ طُرُقَ الْعَدُوِّ الْمُجَاوِرَةَ الْمُلْتَفَّةَ.",
+    "image_prompt": "An antique polished brass spyglass resting on a flat mountain rock",
+    "search_query": "Brass telescope instrument",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "سارت الخيول العربية الأصيلة ذات الحوافر القوية ببطء هادئ عبر وادي أخضر ضيق يكسوه العشب البري الكثيف الندي.",
+    "tts": "سَارَتِ الْخُيُولُ الْعَرَبِيَّةُ الْأَصِيلَةُ ذَاتُ الْحَوَافِرِ الْقَوِيَّةِ بِبُطْءٍ هَادِئٍ، عَبْرَ وَادٍ أَخْضَرَ ضَيِّقٍ يَكْسُوهُ الْعُشْبُ الْبَرِّيُّ الْكَثِيفُ النَّدِيُّ.",
+    "image_prompt": "A narrow green mountain valley filled with wild bushes and winding dirt path",
+    "search_query": "Green mountain valley",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "ظهرت قلعة قوطية حجرية ضخمة بأبراج عالية شاهقة، تغلق بوابتها الحديدية السوداء الثقيلة بإحكام شديد ورهبة بالغة.",
+    "tts": "ظَهَرَتْ قَلْعَةٌ قُوطِيَّةٌ حَجَرِيَّةٌ ضَخْمَةٌ بِأَبْرَاجٍ عَالِيَةٍ شَاهِقَةٍ، تُغْلِقُ بَوَّابَتَهَا الْحَدِيدِيَّةَ السَّوْدَاءَ الثَّقِيلَةَ بِإِحْكَامٍ شَدِيدٍ وَرَهْبَةٍ بَالِغَةٍ.",
+    "image_prompt": "A massive medieval stone fortress with high defensive walls and small windows",
+    "search_query": "Visigothic stone castle",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "علقت الرايات السوداء فوق أعمدة خشبية طويلة أمام صفوف الفرسان البباسل المنتظرة في الميدان الواسع.",
+    "tts": "عُلِّقَتِ الرَّايَاتُ السَّوْدَاءُ فَوْقَ أَعْمِدَةٍ خَشَبِيَّةٍ طَوِيلَةٍ أَمَامَ صُفُوفِ الْفُرْسَانِ الْبَوَاسِلِ الْمُنْتَظِرَةِ فِي الْمَيْدَانِ الْوَاسِعِ.",
+    "image_prompt": "A solid dark cloth banner hanging from a tall wooden pole in an open field",
+    "search_query": "Black military flag",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "تطايرت شرارة النار الملتهبة من احتكاك السيوف الحادة القاطعة بدروع الفولاذ الصلبة اللامعة في قلب المعركة الضارية.",
+    "tts": "تَطَايَرَتْ شَرَارَةُ النَّارِ الْمُلْتَهِبَةِ مِنْ احْتِكَاكِ السِّيُوفِ الْحَادَّةِ الْقَاطِعَةِ بِدُرُوعِ الْفُولَاذِ الصَّلْبَةِ اللَّامِعَةِ، فِي قَلْبِ الْمَعْرَكَةِ الضَّارِيَةِ.",
+    "image_prompt": "Two crossed steel swords resting on a dark bloody battlefield stone",
+    "search_query": "Clashing steel swords",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "سقط تاج ملكي ثمين مرصع بالأحجار الكريمة البرّاقة على أرضية القاعة الرخامية الفاخرة الباردة بعد انتهاء المعركة الطاحنة.",
+    "tts": "سَقَطَ تَاجٌ مَلَكِيٌّ ثَمِينٌ مُرَصَّعٌ بِالْأَحْجَارِ الْكَرِيمَةِ الْبَرَّاقَةِ عَلَى أَرْضِيَّةِ الْقَاعَةِ الرُّخَامِيَّةِ الْفَاخِرَةِ الْبَارِدَةِ، بَعْدَ انْتِهَاءِ الْمَعْرَكَةِ الطَّاحِنَةِ.",
+    "image_prompt": "A golden crown with red jewels lying on a cracked white marble floor",
+    "search_query": "Marble floor crown",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "أضيفت المصابيح الزجاجية الزرقاء الشفافة داخل القصور الواسعة الفخمة لتنشر نورا هادئا دافئا على الجدران المزخرفة بنقوش دقيقة.",
+    "tts": "أُضِيفَتِ الْمَصَابِيحُ الزُّجَاجِيَّةُ الزَّرْقَاءُ الشَّفَّافَةُ دَاخِلَ الْقُصُورِ الْوَاسِعَةِ الْفَخْمَةِ، لِتَنْشُرَ نُوراً هَادِئاً دَافِئاً عَلَى الْجُدْرَانِ الْمُزَخْرَفَةِ بِنُقُوشٍ دَقِيقَةٍ.",
+    "image_prompt": "An ornate hanging glass oil lamp casting a warm glow on carved stone walls",
+    "search_query": "Blue glass lamp",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "رسمت خطوط السيطرة والسيادة الجديدة بعناية على لوحة طينية واسعة وممهدة توضح بدقة حدود المدن المفتوحة حديثا.",
+    "tts": "رُسِمَتْ خُطُوطُ السَّيْطَرَةِ وَالسِّيَادَةِ الْجَدِيدَةِ بِعِنَايَةٍ عَلَى لَوْحَةٍ طِينِيَّةٍ وَاسِعَةٍ وَمُمَهَّدَةٍ، تُوَضِّحُ بِدِقَّةٍ حُدُودَ الْمُدُنِ الْمَفْتُوحَةِ حَدِيثاً.",
+    "image_prompt": "An ancient clay tablet carved with geometric map lines on a wooden desk",
+    "search_query": "Clay boundary tablet",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "بنيت منارة حجرية جديدة شامخة على ساحل البحر المترامي الأطراف لتنير الطريق المظلم أمام السفن القادمة باستمرار بلا انقطاع.",
+    "tts": "بُنِيَتْ مَنَارَةٌ حَجَرِيَّةٌ جَدِيدَةٌ شَامِخَةٌ عَلَى سَاحِلِ الْبَحْرِ الْمُتَرَامِي الْأَطْرَافِ، لِتُنِيرَ الطَّرِيقَ الْمُظْلِمَ أَمَامَ السُّفُنِ الْقَادِمَةِ بِاسْتِمْرَارٍ بِلَا انْقِطَاعٍ.",
+    "image_prompt": "A cylindrical stone tower lighthouse standing on a cliff edge facing the sea",
+    "search_query": "Stone coastal lighthouse",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "هكذا غيرت تماما تلك الرحلة البحرية الغامضة مجرى التاريخ الطويل في شبه الجزيرة الأيبيرية الواسعة للأبد بلا رجعة.",
+    "tts": "هَكَذَا غَيَّرَتْ تَمَاماً تِلْكَ الرِّحْلَةُ الْبَحْرِيَّةُ الْغَامِضَةُ مَجْرَى التَّارِيخِ الطَّوِيلِ، فِي شِبْهِ الْجَزِيرَةِ الْأَيْبِيرِيَّةِ الْوَاسِعَةِ لِلْأَبَدِ بِلَا رَجْعَةٍ.",
+    "image_prompt": "An old parchment map showing the coastline of southern Europe and North Africa",
+    "search_query": "Iberian peninsula map",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "هل تعتقد حقا أن سفينة واحدة كانت كفيلة بفتح تاريخ أمة كاملة، لو عجبك المحتوى، لا تنسى الاشتراك وتفعيل زر الجرس.",
+    "tts": "هَلْ تَعْتَقِدُ حَقّاً أَنَّ سَفِينَةً وَاحِدَةً كَانَتْ كَفِيلَةً بِفَتْحِ تَارِيخِ أُمَّةٍ كَامِلَةٍ؟ لَوْ عَجَبَكَ الْمُحْتوَى، لَا تَنْسَى الِاشْتِرَاكَ وَتَفْعِيلَ زِرِّ الْجَرَسِ.",
+    "image_prompt": "A weathered wooden ship steering oar resting against an old stone wall",
+    "search_query": "Ancient wooden rudder",
+    "image": false,
+    "audio": false,
+    "clip": false
+   }
+  ],
+  "final": false,
+  "uploaded": false,
+  "target_secs": 210.0,
+  "requested_secs": 210.0,
+  "fact_check_shrink": 0.0,
+  "fact_check_skipped": false,
+  "required_uploads": {
+   "yt": false,
+   "fb": false,
+   "tt": false,
+   "ig": false
+  },
+  "save_local_required": false,
+  "history_pending": false,
+  "thumb_done": false,
+  "quote_done": false,
+  "attempts": 1,
+  "started_at": 1798216244.663502,
+  "script_only": true,
+  "last_result": "SCRIPT_ONLY"
+ },
+ "run": {
+  "id": "51814196708",
+  "started": "2026-12-25T16:29:05",
+  "finished": true,
+  "ended": "2026-12-25T16:30:44"
+ },
+ "last_fmt": "قصة سردية متسلسلة بحبكة وذروة",
+ "recent_areas": [
+  "التاريخ الإسلامي والفتوحات"
+ ],
+ "attempted_topics": [
+  "سر السفينة المجهولة في فتوحات الأندلس (The Mystery Ship of Andalusian Conquests)"
+ ]
 }
