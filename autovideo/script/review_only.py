@@ -102,8 +102,11 @@ def flagged_claims(text, before, after):
     return [n for n in flagged_from_log(text) if any(n in t for t in after)]
 
 
-def guard_line(flags):
-    """سطر الحراسة: النشر مرفوض لو فيه حاجة مرفوضة لسه في النص."""
+def guard_line(flags, skipped=""):
+    """سطر الحراسة: النشر مرفوض لو مفيش تدقيق أو فيه حاجة مرفوضة لسه في النص."""
+    if skipped:
+        return ("REVIEW GUARD: no usable audit (%s) - publishing refused"
+                % str(skipped)[:100])
     if not flags:
         return "REVIEW GUARD: clear - no removed or softened claim left in the narration"
     return ("REVIEW GUARD: %d flagged claim(s) still in the narration (top: %s) - "
@@ -142,7 +145,7 @@ def main(argv=None):
     line = summarise(before, after, skipped, buf.getvalue(), floor)
     print(line, flush=True)
     flags = flagged_claims(buf.getvalue(), before, after)
-    print(guard_line(flags), flush=True)
+    print(guard_line(flags, skipped), flush=True)
     if out_path:
         job = dict(job)
         job["scenes"] = [dict(s, narration=t) for s, t in zip(job["scenes"], after)]
