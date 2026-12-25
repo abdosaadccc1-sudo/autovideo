@@ -83,7 +83,8 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
     t0 = time.time()
     doc, md = _load_script(mode, topic, script_path, log)
     (out.parent).mkdir(parents=True, exist_ok=True)
-    (out.parent / "script.md").write_text(md, encoding="utf-8")
+    # اسم الملف مربوط بالسكربت: تشغيل أكتر من سكربت في نفس المجلد مايمسحش سجل التاني
+    (out.parent / (out.stem + ".md")).write_text(md, encoding="utf-8")
     log("SCRIPT: %.1fs" % (time.time() - t0))
 
     t0 = time.time()
@@ -124,7 +125,7 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
     manifest = {
         "mode": mode, "topic": topic, "engine": engine,
         "sections": len(doc.sections), "lines": doc.count_lines(),
-        "beats": [compose.beat(h, l) for h, l in doc.sections],
+        "beats": compose.beats_for(doc),
         "fps": fps, "gap": gap, "draft": bool(draft), "title_card": bool(title_card),
         "voice_seconds": round(sum(d["seconds"] for row in audio for d in row), 2),
         "word_sync": syncs,
@@ -135,7 +136,7 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
         "out": str(out),
         "drive": str(link) if link else "",
     }
-    (out.parent / "episode.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+    (out.parent / (out.stem + ".json")).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
                                              encoding="utf-8")
     log("STORIES DONE: %(video_seconds).1fs فيديو، %(size_mb).2f ميجا، %(lines)d سطر، "
         "صوت %(engine)s، %(total_seconds).0fs إجمالي" % manifest)
