@@ -84,8 +84,8 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
         return {"mode": mode, "sections": len(doc.sections), "lines": doc.count_lines()}
 
     t0 = time.time()
-    audio, engine = voice.speak(doc, work / "audio", cfg=config.CFG, log=log)
-    log("VOICE: %.1fs (%s)" % (time.time() - t0, engine))
+    audio, engine, syncs = voice.speak(doc, work / "audio", cfg=config.CFG, log=log)
+    log("VOICE: %.1fs (%s، التزامن %s)" % (time.time() - t0, engine, syncs))
 
     t0 = time.time()
     specs = compose.specs_for(doc)
@@ -101,7 +101,8 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
         "sections": len(doc.sections), "lines": doc.count_lines(),
         "beats": [compose.beat(h, l) for h, l in doc.sections],
         "fps": fps, "gap": gap, "draft": bool(draft),
-        "voice_seconds": round(sum(s for row in audio for _p, s in row), 2),
+        "voice_seconds": round(sum(d["seconds"] for row in audio for d in row), 2),
+        "word_sync": syncs,
         "video_seconds": round(render.duration(out), 2),
         "size_bytes": out.stat().st_size,
         "size_mb": round(out.stat().st_size / 1048576.0, 2),
