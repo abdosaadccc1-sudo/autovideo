@@ -19,6 +19,31 @@ from autovideo.errors import PermanentError
 from autovideo.media import audio
 
 
+class NormalizeTests(unittest.TestCase):
+    def test_digits_become_words(self):
+        from autovideo.media.audio import normalize_for_tts
+        out = normalize_for_tts("اقرأ 100 مرة و3 مرات")
+        self.assertNotIn("100", out)
+        self.assertIn("وَاحِد صِفْر صِفْر", out)
+        self.assertIn("ثَلَاثَة", out)
+
+    def test_symbols_and_latin_and_tatweel_are_handled(self):
+        from autovideo.media.audio import normalize_for_tts
+        out = normalize_for_tts("قال النبي ﷺ: هذا Quran text ـــ طيب")
+        self.assertIn("صَلَّى اللهُ عَلَيْهِ وَسَلَّمَ", out)
+        self.assertNotIn("Quran", out)
+        self.assertNotIn("\u0640", out)
+
+    def test_keeps_the_diacritics_that_make_pronunciation_right(self):
+        from autovideo.media.audio import normalize_for_tts
+        src = "وَمَا أَرْسَلْنَاكَ إِلَّا رَحْمَةً لِلْعَالَمِينَ"
+        self.assertEqual(normalize_for_tts(src), src)
+
+    def test_the_default_voice_is_the_one_the_owner_picked(self):
+        from autovideo.media import audio
+        self.assertEqual(audio.DEFAULT_VOICE, "ar-AE-HamdanNeural")
+
+
 class MakeAudioEdgeTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -50,7 +75,7 @@ class MakeAudioEdgeTests(unittest.TestCase):
 
     def test_defaults_are_the_saudi_voice_at_a_slower_rate(self):
         cmd = self.run_edge({})
-        self.assertIn("ar-SA-HamedNeural", cmd)
+        self.assertIn("ar-AE-HamdanNeural", cmd)
         self.assertIn("--rate=-20%", cmd)
         self.assertIn("--pitch=-2Hz", cmd)
 

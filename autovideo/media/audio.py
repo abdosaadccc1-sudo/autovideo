@@ -18,10 +18,10 @@ class _BadVoice(Exception):
 # المقاسات الحقيقية على عيّنة 119 كلمة فصحى:
 #   ar-EG-ShakirNeural (القديم) بدون تعديل: 146 كلمة/دقيقة
 #   ar-SA-HamedNeural بدون تعديل: 126، وبـ-20%: 101، وبـ-25%: 95
-DEFAULT_VOICE = "ar-SA-HamedNeural"
+DEFAULT_VOICE = "ar-AE-HamdanNeural"
 # صوت بديل بنفس اللهجة (فصحى سعودية) لو الأول فشل أو رجع ملف فاضي.
 # ar-EG-ShakirNeural كان بيرجع ملفات صفر بايت أحيانًا، والتشغيل كان بيقف عشانه.
-VOICE_FALLBACK = "ar-SA-ZariyahNeural"
+VOICE_FALLBACK = "ar-SA-HamedNeural"
 DEFAULT_RATE = "-20%"
 DEFAULT_PITCH = "-2Hz"
 
@@ -256,6 +256,42 @@ def _split_vtt(path, max_words=6):
     return out
 
 
+QURAN_MARKS = re.compile(r"[\u0610-\u061A\u06D6-\u06ED\u08D3-\u08FF\u0670]")
+TATWEEL = re.compile("\u0640")
+AR_DIGITS = "٠١٢٣٤٥٦٧٨٩"
+TTS_SYMBOLS = {
+    "ﷺ": "صَلَّى اللهُ عَلَيْهِ وَسَلَّمَ",
+    "ﷲ": "الله",
+    "ﷻ": "جَلَّ جَلَالُهُ",
+    "﷽": "بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ",
+    "ؓ": "رَضِيَ اللهُ عَنْهُ",
+}
+TTS_DIGITS = {"0": "صِفْر", "1": "وَاحِد", "2": "اِثْنَان", "3": "ثَلَاثَة",
+              "4": "أَرْبَعَة", "5": "خَمْسَة", "6": "سِتَّة", "7": "سَبْعَة",
+              "8": "ثَمَانِيَة", "9": "تِسْعَة"}
+
+
+def normalize_for_tts(text):
+    """نص نضيف للمحرك قبل النطق.
+
+    المحرك بيخمّن الحركات لما النص يبقى من غير تشكيل، وده مصدر معظم أخطاء
+    النطق. التشكيل اللي في النص بيتساب زي ما هو، واللي بيتشال هو الحاجات
+    اللي المحرك بينطقها غلط: الأرقام (بتتكتب بالحروف)، الرموز القرآنية
+    (ﷺ وﷲ)، الحروف اللاتينية، التطويل، وعلامات الوقف.
+    """
+    t = str(text or "")
+    for k, v in TTS_SYMBOLS.items():
+        t = t.replace(k, v)
+    t = TATWEEL.sub("", t)
+    for i, ch in enumerate(AR_DIGITS):
+        t = t.replace(ch, str(i))
+    t = re.sub(r"\d+", lambda m: " ".join(TTS_DIGITS[d] for d in m.group(0)), t)
+    t = re.sub(r"[A-Za-z]+", " ", t)
+    t = QURAN_MARKS.sub("", t)
+    t = re.sub(r"[*#_\[\]{}<>|/\\^~`=+@$%&]", " ", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
 def make_audio_edge(i, scene, work=None, voice=None, rate=None, cfg=None):
     """صوت المشهد من edge-tts + ملف ترجمة. بيرجع مسار mp3.
 
@@ -270,7 +306,7 @@ def make_audio_edge(i, scene, work=None, voice=None, rate=None, cfg=None):
     pitch = cfg.get("voice_pitch") or DEFAULT_PITCH
     mp3 = os.path.join(work, "%d.mp3" % i)
     vtt = os.path.join(work, "%d.vtt" % i)
-    text = str(scene.get("tts") or scene.get("narration") or "").strip()
+    text = normalize_for_tts(scene.get("tts") or scene.get("narration") or "")
     if not text:
         raise PermanentError("مفيش نص للمشهد %d" % (i + 1))
 
