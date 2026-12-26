@@ -44,3 +44,4 @@ def publish_episode(mp4, title, topic="", tags=None, privacy="public",
     return vid
 
 # كل حلقة جديدة بتتنشر public من غير أي مدخلات يدوية.
+# التشغيل الجاري: مفتاح Gemini من السرّ المفرد، والنشر public افتراضيًا.
