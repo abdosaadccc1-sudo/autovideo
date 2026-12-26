@@ -55,7 +55,7 @@ jobs:
     timeout-minutes: 60
     env:
       PYTHONUNBUFFERED: "1"
-      STORIES_MODE: ${{ inputs.mode || 'sample' }}
+      STORIES_MODE: ${{ inputs.mode || 'gemini' }}
       STORIES_TOPIC: ${{ inputs.topic || '' }}
       STORIES_FPS: ${{ inputs.fps || '30' }}
       STORIES_SCRIPT_ONLY: "0"
@@ -64,7 +64,7 @@ jobs:
       STORIES_DRAFT: "0"
       STORIES_TITLE_CARD: "1"
       STORIES_TASHKEEL: ${{ inputs.tashkeel || 'light' }}
-      STORIES_PUBLISH: ${{ inputs.publish || 'false' }}
+      STORIES_PUBLISH: ${{ inputs.publish || 'true' }}
       STORIES_PRIVACY: ${{ inputs.privacy || 'public' }}
     steps:
       - uses: actions/checkout@v4
