@@ -20,7 +20,7 @@ from autovideo.media import video as media_video
 from autovideo.notify import notify
 from autovideo.pipeline import job as job_mod
 from autovideo.pipeline import length, local, maintenance, pace, review, verify
-from autovideo.pipeline import scenes
+from autovideo.pipeline import review_gate, scenes
 from autovideo.pipeline.deliver import ig_deliver
 from autovideo.publish import facebook as facebook_publish
 from autovideo.publish import fresh as fresh_mark
@@ -709,12 +709,7 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
             from autovideo.clips import build as clips_build
             clips_build(job, work, final, cfg)
         except Exception as e:
-            # السطر ده هو المكان الوحيد اللي بيقول إن المرحلة اتخطت، فلازم
-            # يقول السبب كامل: النوع + الرسالة + هل الفيديو النهائي موجود.
-            print("CLIPS: stage skipped - %s: %s (final exists=%s size=%s)"
-                  % (type(e).__name__, str(e)[:300], os.path.exists(final),
-                     (os.path.getsize(final) if os.path.exists(final) else 0)),
-                  flush=True)
+            print("CLIPS: stage skipped - %r" % (e,), flush=True)
         _save(st)
         scenes.stage_end("clips", t0)
 
@@ -755,6 +750,15 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     # ويفضل على الجهاز، ومابيروحش لأي منصة - والسطر ده هو اللي بيقول كده في
     # اللوج. قبل كده كان البناء بيكمل وينشر نص مش متحقق منه.
     do_upload, unchecked = publish_gate(job, do_upload)
+
+    # بوابة القاعدة: مهمة «مبنية قبل النشر بـ١٠ ساعات» مابتنشرش غير بعد
+    # موعدها وبعد موافقة مسجلة على المهمة نفسها. المهمة اللي مالهاش
+    # publish_after (تشغيل يدوي عادي) زي ما هي - البوابة مابتلمسهاش.
+    if do_upload and job.get("publish_after"):
+        allowed, why = review_gate.can_publish(job)
+        if not allowed:
+            print("PUBLISH BLOCKED: %s" % why, flush=True)
+            do_upload = False
 
     if do_upload:
         job["kind"] = slot_key or job.get("kind") or history.slot_key("video")
