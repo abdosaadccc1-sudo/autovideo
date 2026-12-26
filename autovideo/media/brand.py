@@ -46,6 +46,37 @@ def stamp(path, name=None, cfg=None, font_path=None):
     return path
 
 
+def overlay(name=None, width=1080, height=1920, font_path=None, cfg=None):
+    """صورة PNG شفافة بحجم الفيديو فيها الاسم أسفل يمين، بمسافة أمان.
+
+    ffmpeg drawtext مابيشكّلش العربي من غير harfbuzz: بيرسم الحروف مفكوكة
+    وبيحسب عرض أقل من اللي بيترسم، فآخر حرف بيتقص على حرف الكادر. هنا
+    الاسم بيترسم بـPIL (بيشكّل صح) مرة واحدة، والفيديو بيعمله overlay.
+    """
+    name = name or brand_name(cfg)
+    assert_no_old_name(name)
+    font_path = font_path or FONT
+    size = max(24, int(height * 0.021))
+    font = ImageFont.truetype(font_path, size)
+    im = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    box = d.textbbox((0, 0), name, font=font, direction="rtl", language="ar",
+                     stroke_width=1)
+    tw, th = box[2] - box[0], box[3] - box[1]
+    margin_x = max(int(width * 0.05), size)
+    margin_y = max(int(height * 0.07), size)
+    x = width - margin_x - tw - box[0]
+    y = height - margin_y - th - box[1]
+    pad = max(6, int(size * 0.35))
+    d.rounded_rectangle([x + box[0] - pad, y + box[1] - pad,
+                         x + box[0] + tw + pad, y + box[1] + th + pad],
+                        radius=max(6, size // 4), fill=(0, 0, 0, 90))
+    d.text((x, y), name, font=font, fill=(255, 255, 255, 235),
+           direction="rtl", language="ar", stroke_width=1,
+           stroke_fill=(0, 0, 0, 140))
+    return im
+
+
 if __name__ == "__main__":
     import sys
     print(stamp(sys.argv[1]))

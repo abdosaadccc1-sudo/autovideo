@@ -146,14 +146,12 @@ def sub_filter(i, work=None, cfg=None):
     ft = sub_font()
     if not ft:
         return ""
-    if cfg.get("sub_style", "box") == "yellow":
-        base = ("FontSize=22,Bold=1,PrimaryColour=&H0000DDFF,"
-                "OutlineColour=&H00000000,BackColour=&H80000000,"
-                "BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginV=32")
-    else:
-        base = ("FontSize=22,Bold=1,PrimaryColour=&H00FFFFFF,"
-                "OutlineColour=&H00000000,BackColour=&H80000000,"
-                "BorderStyle=1,Outline=3,Shadow=2,Alignment=2,MarginV=40")
+    # ستايل واحد نضيف لكل الفيديوهات: نص أبيض بحدود رقيقة وشريط داكن خفيف
+    # وراه. sub_style=yellow القديم (أصفر عريض بحدود سودا تقيلة) بقى بيستخدم
+    # نفس الستايل: على الموبايل كان مش مقروء ومش شكله احترافي.
+    base = ("FontSize=25,Bold=1,PrimaryColour=&H00FFFFFF,"
+            "OutlineColour=&H99000000,BackColour=&H99000000,"
+            "BorderStyle=3,Outline=1,Shadow=0,Alignment=2,MarginV=72")
     st = "FontName=%s," % ft[1] + base
     return ",subtitles=%s:fontsdir=%s:force_style='%s'" % (vtt, ft[0], st)
 
@@ -434,11 +432,26 @@ def _watermark_filter():
         print("Watermark skipped (no Arabic font on this device)")
         return None
     return ("drawtext=fontfile=%s:text='%s':"
-            "fontcolor=white@0.7:fontsize=32:"
-            "box=1:boxcolor=black@0.4:boxborderw=8:"
-            # فوق شريط الترجمة: الترجميز بتترسم تحت بـMarginV=40، فالعلامة
-            # بتطلع 52 بكسل أعلى عشان الكابشن ما يقعدش تحتها ولا يغطيها
-            "x=w-tw-20:y=h-th-20-52" % (font_candidates[0], _watermark_name()))
+            "fontcolor=white@0.75:fontsize=h*0.021:"
+            "box=1:boxcolor=black@0.35:boxborderw=8:"
+            # مسافة أمان حقيقية: ٨٪ من تحت و٨٪ من اليمين. drawtext بيقيس عرض
+            # النص العربي (tw) أقل من اللي بيترسم فعلًا، فالهامش الواسع هو
+            # اللي بيمنع القص على الحرف. الكابشن فوقها بـMarginV=72.
+            "x=w-tw-w*0.08:y=h-th-h*0.08" % (font_candidates[0], _watermark_name()))
+
+
+def _watermark_png(work, vw, vh, cfg=None):
+    """PNG شفاف بالاسم لـoverlay، أو None لو تعذّر رسمه."""
+    try:
+        from autovideo.media import brand
+        im = brand.overlay(width=vw, height=vh, cfg=cfg)
+        path = os.path.join(work, "watermark.png")
+        im.save(path)
+        return path
+    except Exception as e:
+        print("Watermark overlay failed (%s) - falling back to drawtext" % e,
+              flush=True)
+        return None
 
 
 def _run_ffmpeg(cmd, what, every=30):
@@ -714,8 +727,16 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
 
     out = os.path.join(work, "final.mp4")
     narr = os.path.join(work, "narration.m4a")
-    # cfg["watermark"]=false بيشيل الرسمة نفسها مش الفحص بس
-    wm = _watermark_filter() if cfg.get("watermark", True) else None
+    # cfg["watermark"]=false بيشيل الرسمة نفسها مش الفحص بس.
+    # الاسم بيترسم PNG بـPIL (بيشكّل العربي) وبيتعمل overlay، وdrawtext
+    # بيفضل احتياطي بس لو الرسم فشل.
+    wm_png = None
+    wm = None
+    if cfg.get("watermark", True):
+        _vw, _vh = video_size(cfg)
+        wm_png = _watermark_png(work, _vw, _vh, cfg)
+        if wm_png is None:
+            wm = _watermark_filter()
     music = _music_input(cfg)
     boom, whoosh = _sfx_files(cfg)
 
@@ -729,6 +750,11 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
         music_idx = idx
         idx += 1
         inputs += ["-stream_loop", "-1", "-i", music]
+    wm_idx = None
+    if wm_png:
+        wm_idx = idx
+        idx += 1
+        inputs += ["-i", wm_png]
     boom_idx = whoosh_idx = None
     if boom:
         boom_idx = idx
@@ -778,7 +804,11 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
         print("SCENE %d: starts %.1fs, %.1fs long" % (i + 1, st, dd), flush=True)
 
     vlabel = curr_v
-    if wm:
+    if wm_idx is not None:
+        filter_parts.append("[%s][%d:v]overlay=0:0:format=auto[vout];"
+                            % (curr_v, wm_idx))
+        vlabel = "vout"
+    elif wm:
         filter_parts.append("[%s]%s[vout];" % (curr_v, wm))
         vlabel = "vout"
 
