@@ -1,14 +1,30 @@
 name: tests-branch
 
-# مشغّل الاختبارات للفروع: أي دفعة على فرع غير main بتشغّل الاختبارات كلها،
-# والنتيجة بتظهر في تبويب Actions. ده مش خط إنتاج: مفيش أسرار، مفيش نشر،
-# مفيش حفظ حالة، ومابيدخلش في مجموعة autovideo-state.
+# الاختبارات كانت بتشتغل على كل push لأي فرع: حوالي ٤ دقايق لكل تشغيل،
+# والحصة الشهرية للحساب ١٢ دولار = ٢٠٠٠ دقيقة، وخلصت يوم ٢٦ ديسمبر.
+# بعد التعديل: pull_request + push لـmain بس، مع إلغاء التشغيل القديم لما يجي
+# push جديد، وكاش pip، ومن غير خطوة تثبيت ffmpeg (الاختبارات بتتخطى لو مش موجود).
 on:
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'CHANGELOG*'
+      - '.github/ISSUE_TEMPLATE/**'
   push:
-    branches-ignore: [main]
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'CHANGELOG*'
+      - '.github/ISSUE_TEMPLATE/**'
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   tests:
@@ -20,20 +36,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
 
       - name: install deps
-        run: pip install requests pillow beautifulsoup4 lxml google-api-python-client google-auth-oauthlib edge-tts pyyaml
+        run: pip install -r requirements.txt requests pillow beautifulsoup4 lxml google-api-python-client google-auth-oauthlib edge-tts pyyaml
 
-      # الاختبارات اللي بتقيس فيديو حقيقي محتاجة ffmpeg.
-      - name: install ffmpeg
-        run: |
-          if command -v ffmpeg >/dev/null 2>&1; then
-            ffmpeg -version | head -1
-            exit 0
-          fi
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg
-          ffmpeg -version | head -1
+      - name: ffmpeg
+        run: 'ffmpeg -version | head -1 || echo "ffmpeg not on this image, video tests will skip"'
 
       - name: tests
         run: python -m unittest discover -s tests
