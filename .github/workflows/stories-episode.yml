@@ -16,7 +16,7 @@ on:
         description: "sample = حلقة العينة من samples/ep01، gemini = حلقة جديدة بسكربت من جيميني"
         type: choice
         options: [sample, gemini]
-        default: sample
+        default: gemini
       topic:
         description: "موضوع الحلقة (فاضي = الموديل يختار قصة صحيحة مشهورة)"
         type: string
@@ -34,7 +34,7 @@ on:
         description: "true = ارفع الحلقة على يوتيوب، false = رندر بس (artifact)"
         type: choice
         options: ["true", "false"]
-        default: "false"
+        default: "true"
       privacy:
         description: "ظهور الحلقة على يوتيوب (يشتغل بس لو publish=true)"
         type: choice
