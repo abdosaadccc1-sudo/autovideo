@@ -1,0 +1,43 @@
+{
+  "video_id": "fd51bcd39701463fab6c9ec539dd4de5",
+  "created_at": "2026-12-26T20:49:18.037993+00:00",
+  "updated_at": "2026-12-26T20:49:18.037993+00:00",
+  "status": "complete",
+  "metadata": {
+    "content_type": "music_asset",
+    "title": "Heart of Faith – Spiritual Oud & Ambient Pads",
+    "asset_path": "music.mp3",
+    "note": "التراك الخلفي الموحّد لكل الفيديوهات (music.mp3 في جذر المشروع) — استبدل تراك مجهول المصدر."
+  },
+  "assets": [
+    {
+      "asset_type": "audio",
+      "role": "background_music",
+      "provider": "pixabay",
+      "source_id": "audio_5cc1a094c1",
+      "source_url": "https://pixabay.com/music/world-heart-of-faith-spiritual-oud-amp-ambient-pads-459631/",
+      "download_url": "https://cdn.pixabay.com/download/audio/2026/01/01/audio_5cc1a094c1.mp3?filename=desifreemusic-heart-of-faith-spiritual-oud-amp-ambient-pads-459631.mp3",
+      "title": "Heart of Faith – Spiritual Oud & Ambient Pads",
+      "author": "DesiFreeMusic",
+      "author_url": "https://pixabay.com/users/desifreemusic-28163210/",
+      "duration_seconds": 173.232,
+      "bit_rate": 256000,
+      "ai_generated": true,
+      "license_name": "Pixabay Content License",
+      "license_url": "https://pixabay.com/service/terms/",
+      "license_summary_url": "https://pixabay.com/service/license-summary/",
+      "license_status": "verified",
+      "license_metadata_source": "pages pixabay.com/service/terms و /service/faq اتقرت 2026-12-26",
+      "license_quote": "we grant you an irrevocable, worldwide, perpetual (or as long as allowed by law), non-exclusive and royalty-free right to download, use, copy, modify or adapt the Content for commercial or non-commercial purposes ('Content License')",
+      "attribution_required": false,
+      "attribution_quote": "All contents are released under the Pixabay License, which makes them safe to use without attribution - even for commercial purposes.",
+      "rights_note": "مسموح للاستخدام التجاري وبدون إسناد إلزامي. ممنوع بيعه أو توزيعه وحده (standalone) أو استخدامه كعلامة تجارية.",
+      "sha256": "8d69d0ff13436d570cb0c4a4858f6d5bd3c8ba43423aa47dce59118585c24e1c",
+      "byte_size": 5543424,
+      "local_file": "music.mp3",
+      "verified_at": "2026-12-26T20:49:18.037993+00:00",
+      "recorded_at": "2026-12-26T20:49:18.037993+00:00"
+    }
+  ],
+  "completed_at": "2026-12-26T20:49:18.037993+00:00"
+}
