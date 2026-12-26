@@ -548,14 +548,38 @@ def _stock_scene(scene, query):
     return {"search_query": str(query or "")}
 
 
-def best_stock_photo(hits, scene, query, log=print, index=None):
-    """أحسن صورة من نتايج البحث، أو None. كل مرشح بيتسجل بسبب قبوله/رفضه."""
+# الأصول اللي استخدمت في الفيديو الحالي: ممنوع نفس الأصل مرتين في نفس
+# البناء (صورة أو مقطع). المفتاح مجلد العمل، فكل بناء عنده مجموعته.
+_USED = {}
+
+
+def _used_for(path):
+    key = os.path.dirname(os.path.abspath(str(path or ".")))
+    return _USED.setdefault(key, set())
+
+
+def used_assets(path):
+    """الأصول المستخدمة في البناء ده (للتست واللوج)."""
+    return set(_used_for(path))
+
+
+def best_stock_photo(hits, scene, query, log=print, index=None, used=None):
+    """أحسن صورة من نتايج البحث، أو None. كل مرشح بيتسجل بسبب قبوله/رفضه.
+
+    المرشح اللي أصله اتستخدم قبل كده في نفس البناء بيترفض: المشهد الواحد
+    مابيعيدش نفس الصورة، وده اللي كان بيخلي الفيديو شكله مكرر.
+    """
     from autovideo.media import relevance
     scene = _stock_scene(scene, query)
     tag = "scene %s" % (index + 1 if isinstance(index, int) else "?")
     scored = []
     for hit in hits or []:
         if not isinstance(hit, dict):
+            continue
+        hit_id = str(hit.get("id") or "")
+        if used is not None and hit_id and hit_id in used:
+            log("stock photo %s: rejected - asset %s already used in this video"
+                % (tag, hit_id))
             continue
         tags = hit.get("tags") or ""
         title = " ".join(str(hit.get(k) or "") for k in ("title", "alt", "alt_description"))
@@ -585,7 +609,9 @@ def try_pixabay(query, out_path, cfg=None, scene=None, log=print, index=None):
         if not r.ok:
             return False
         data = r.json()
-        best = best_stock_photo(data.get("hits") or [], scene, query, log=log, index=index)
+        used = _used_for(out_path)
+        best = best_stock_photo(data.get("hits") or [], scene, query, log=log,
+                                index=index, used=used)
         if not best:
             if data.get("hits"):
                 log("stock photo scene %s: no candidate matched %r - using a neutral image"
@@ -596,6 +622,8 @@ def try_pixabay(query, out_path, cfg=None, scene=None, log=print, index=None):
         if r2.ok and len(r2.content) > 5000:
             with open(out_path, "wb") as f:
                 f.write(r2.content)
+            if hit.get("id"):
+                used.add(str(hit.get("id")))
             log("stock photo accepted: query=%r tags=%r score=%d"
                 % (query, str(hit.get("tags") or "")[:60], score))
             return True
