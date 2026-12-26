@@ -29,13 +29,32 @@ def load(path=None):
     return data
 
 
-def published_today(kind, day=None, path=None):
-    """True لو النوع ده (quran/adhkar/quotes/video) اتنشر النهاردة.
+def slot_of(when=None, size=30):
+    """الساعة اللي السلوت بيبدأ فيها: "HH:MM" مقرّبة لتحت لأقرب نص ساعة.
 
-    القفل اللي بيمنع نشر نفس النوع مرتين في نفس اليوم: أكتر من مجدول (الـWorker
-    وجدولة جيت هاب) كانوا بيضربوا نفس الموعد فينشر مرتين. ملف تالف أو نوع فاضي
-    بيرجع False: الشك مش سبب لمنع النشر. الاختبارات بتقفله بـAV_NO_SLOT_GUARD
-    عشان سجل الإنتاج مايأثرش على تشغيل وهمي.
+    المواعيد كلها على :00 أو :30 أو :17، فالتقريب ده بيرجّع وقت الموعد نفسه
+    مهما اتأخر التشغيل دقايق. اللي بيتحسب هو سلوت التشغيل مش نوع المحتوى:
+    أذكار ٠٥:٣٠ وأذكار ١٧:٣٠ سلوتين مختلفين.
+    """
+    t = when if when is not None else time.localtime()
+    hour = int(getattr(t, "tm_hour", t[3]))
+    minute = int(getattr(t, "tm_min", t[4]))
+    return "%02d:%02d" % (hour, (minute // size) * size)
+
+
+def slot_key(kind, when=None):
+    """مفتاح السلوت اللي بيتحفظ في السجل: "kind@HH:MM" (مثال adhkar@17:30)."""
+    return "%s@%s" % (kind, slot_of(when))
+
+
+def published_today(kind, day=None, path=None):
+    """True لو السلوت ده اتنشر النهاردة.
+
+    المفتاح هو "kind@HH:MM" (شوف slot_key): نفس النوع في سلوت تاني في نفس
+    اليوم مسموح، ونفس السلوت مايتكررش. القفل ده هو اللي بيمنع الـWorker وجدولة
+    جيت هاب من إنهم ينشروا نفس الموعد مرتين. ملف تالف أو مفتاح فاضي بيرجع
+    False: الشك مش سبب لمنع النشر. الاختبارات بتقفله بـAV_NO_SLOT_GUARD عشان
+    سجل الإنتاج مايأثرش على تشغيل وهمي.
     """
     if not kind or os.environ.get("AV_NO_SLOT_GUARD") == "1":
         return False
