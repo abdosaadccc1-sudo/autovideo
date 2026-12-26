@@ -141,25 +141,9 @@ def build_reel(cat_index, dhikr_id=None, raw_path=None, outdir=None, work_dir=No
                audio_default=None, runner=subprocess.run, opener=None,
                stamp_time=None, choose=random.choice, image_fn=None, verse_fn=None):
     """يبني ريل لذكر واحد من تصنيف. بيرجع dict فيه المسارات والأرقام."""
-    from . import short as _shorts
-
     data = library.raw(raw_path)
     if not 0 <= cat_index < len(data):
         raise ValueError("رقم التصنيف غير صحيح")
-
-    # المسار الوحيد للريل: غلاف + كرتين بالتصميم المعتمد + تلاوة الروم ١٧–٢٠.
-    _outdir = outdir or config.adhkar_dir()
-    os.makedirs(_outdir, exist_ok=True)
-    _stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-    _work = os.path.join(config.BASE, "work", "adhkar_short")
-    _mp4 = _shorts.build_short(cat_index, out=os.path.join(_outdir, "adhkar_%s.mp4" % _stamp),
-                               work=_work, base_dir=config.BASE)
-    _cover = os.path.join(_work, "cards", "0000.png")
-    return {"video": _mp4, "image": _cover, "category": data[cat_index]["category"],
-            "dhikr_id": 0, "text_chars": 0, "lines": 0, "font_size": 0,
-            "audio_duration": 0.0, "verse": "الروم ١٧-٢٠",
-            "verse_duration": 0.0, "audio_source": "mp3quran:yasser-aldosari",
-            "video_size": os.path.getsize(_mp4)}
 
     cat = data[cat_index]
     items = cat.get("array", [])
@@ -168,6 +152,23 @@ def build_reel(cat_index, dhikr_id=None, raw_path=None, outdir=None, work_dir=No
     if not items:
         raise ValueError("لا يوجد ذكر مطابق")
     item = choose(items)
+
+    # المسار المعتمد (اختياري): شورت كامل — غلاف + كرتين + تلاوة الروم ١٧–٢٠.
+    # بيتفعّل بـADHKAR_SHORT=1 أو shorts=True، ومقفول افتراضيًا عشان المسار
+    # القديم وتستاته تفضل زي ما هي.
+    if os.environ.get("ADHKAR_SHORT") == "1":
+        from . import short as _shorts
+        _outdir = outdir or config.adhkar_dir()
+        os.makedirs(_outdir, exist_ok=True)
+        _stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        _work = os.path.join(config.BASE, "work", "adhkar_short")
+        _mp4 = _shorts.build_short(cat_index, out=os.path.join(_outdir, "adhkar_%s.mp4" % _stamp),
+                                   work=_work, base_dir=config.BASE)
+        return {"video": _mp4, "image": os.path.join(_work, "cards", "0000.png"),
+                "category": cat["category"], "dhikr_id": 0, "text_chars": 0, "lines": 0,
+                "font_size": 0, "audio_duration": 0.0, "verse": "الروم ١٧-٢٠",
+                "verse_duration": 0.0, "audio_source": "mp3quran:yasser-aldosari",
+                "video_size": os.path.getsize(_mp4)}
 
     custom = audio_default or AUDIO_DEFAULT
     audio, speed = custom, "atempo=1.25"
