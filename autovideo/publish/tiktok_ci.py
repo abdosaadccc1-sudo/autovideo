@@ -68,6 +68,15 @@ def keys():
     sys.path.insert(0, HERE)
     import tiktok_cli
     k = tiktok_cli.load(tiktok_cli.KEYS)
+    # سر التطبيق لوحده: بيتغيّر من بوابة تيك توك، والسرّ الكامل (TIKTOK_KEYS)
+    # بيتخزن ومابيتقراش تاني، فلو عندنا السرّ الجديد في سرّ مستقل بنركّبه على
+    # client_key الموجود بدل ما نطلب السرّ الكامل. فاضي = زي ما هو.
+    fresh = (os.environ.get("TIKTOK_CLIENT_SECRET") or "").strip()
+    if fresh and isinstance(k, dict) and k.get("client_key"):
+        k = dict(k)
+        k["client_secret"] = fresh
+        _write_private(tiktok_cli.KEYS, k)
+        return True
     if isinstance(k, dict) and k.get("client_key") and k.get("client_secret"):
         return True
     raw = (os.environ.get("TIKTOK_KEYS") or "").strip()
@@ -84,6 +93,8 @@ def keys():
         data = {"client_key": parts[0].strip(), "client_secret": parts[1].strip()}
     if not (data.get("client_key") and data.get("client_secret")):
         return False
+    if fresh:
+        data["client_secret"] = fresh
     _write_private(tiktok_cli.KEYS, data)
     return True
 
