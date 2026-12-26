@@ -23,6 +23,9 @@ OVERRIDES = (
     ("YT_CLIENT_SECRET", "yt_client_secret"),
     ("FB_PAGE_TOKEN", "fb_page_token"),
     ("FB_PAGE_ID", "fb_page_id"),
+ # سر التطبيق: بيتغيّر من لوحة ميتا، وdebug_token (فحص التوكن وتعليقات
+ # فيسبوك) بيحتاجه مع معرّف التطبيق. فاضي = اللي في config.json.
+ ("FB_APP_SECRET", "fb_app_secret"),
     ("IG_USER_ID", "ig_user_id"),
     ("YT_REDIRECT_URI", "yt_redirect_uri"),
     # توكن درايف: بيتولد من نفس عميل يوتيوب بصلاحية drive.file، ومابيلمسش
@@ -33,6 +36,9 @@ OVERRIDES = (
     ("YT_ANALYTICS_REFRESH_TOKEN", "yt_analytics_refresh_token"),
     # مزوّد النص البديل: من غيره Gemini لوحده زي الأول
     ("OPENROUTER_API_KEY", "openrouter_key"),
+ # مفتاح بيكساباي: بيتغيّر من حساب بيكساباي، والبحث عن الكليبات
+ # بيقف على المفتاح ده. فاضي = اللي في config.json.
+ ("PIXABAY_API_KEY", "pixabay_key"),
     # كلاودفلير: التوكن ورقم الحساب كانوا جوّه CONFIG_JSON بس، وقيمة السرّ
     # مابتتقريش تاني من جيت هاب، فتبديل التوكن كان معناه إعادة كتابة الـJSON
     # كله. السرّين دول بيغطوا cf_token/cf_account لما يتحددوا بس، وفاضيين
