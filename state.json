@@ -1,18 +1,251 @@
 {
- "job": null,
- "run": {
-  "id": "51869302871",
-  "started": "2026-12-26T00:22:46",
-  "finished": true,
-  "ended": "2026-12-26T00:24:06"
+ "job": {
+  "topic": "جذع شجرة النخلة الحنين (The Crying Palm Tree Trunk)",
+  "topic_en": "The Crying Palm Tree Trunk",
+  "title": "لماذا بكى جذع النخلة شوقا للنبي محمد؟",
+  "thumb_text": "بكى الجذع شوقا",
+  "sources": [
+   {
+    "title": "غزوة حنين",
+    "url": "https://ar.wikipedia.org/wiki/%D8%BA%D8%B2%D9%88%D8%A9_%D8%AD%D9%86%D9%8A%D9%86"
+   },
+   {
+    "title": "Palm Trees and Power Lines",
+    "url": "https://en.wikipedia.org/wiki/Palm_Trees_and_Power_Lines"
+   }
+  ],
+  "style": "documentary photograph, cinematic natural light, muted warm palette, consistent color grade, 35mm lens",
+  "description": "معجزة حنين جذع النخلة للنبي محمد في المسجد النبوي. تعرف على قصة الجذع اليابس الذي بكى بصوت سمعه الصحابة في مسجد المدينة المنورة. هل سمعت من قبل عن هذه المعجزة الخالدة؟",
+  "tags": [
+   "معجزات النبي",
+   "حنين جذع النخلة",
+   "السيرة النبوية",
+   "المسجد النبوي",
+   "معجزات محمد"
+  ],
+  "hashtags": [
+   "#معجزات_النبي",
+   "#السيرة_النبوية",
+   "#المسجد_النبوي",
+   "#حنين_الجذع",
+   "#قصص_إسلامية"
+  ],
+  "chapters": [
+   "البداية",
+   "الحدث",
+   "التطور",
+   "الصوت",
+   "رد الفعل",
+   "المصدر",
+   "الحزن",
+   "الرواية",
+   "الاقتراب",
+   "الاحتضان",
+   "التخيير",
+   "الاختيار",
+   "الوصية",
+   "التأثير",
+   "الحقيقة",
+   "التأمل",
+   "الخاتمة",
+   "النهاية"
+  ],
+  "scenes": [
+   {
+    "narration": "هل سمعت من قبل عن شجرة يابسة بكت بصوت عال كصوت الأطفال داخل المسجد النبوي؟",
+    "tts": "هَلْ سَمِعْتَ مِنْ قَبْلُ عَنْ شَجَرَةٍ يَابِسَةٍ بَكَتْ بِصَوْتٍ عَالٍ كَصَوْتِ الْأَطْفَالِ دَاخِلَ الْمَسْجِدِ النَّبَوِيِّ؟",
+    "image_prompt": "An empty ancient mosque courtyard with weathered stone pillars under clear daylight",
+    "search_query": "Al Masjid an Nabawi mosque",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "صنع الصحابة الأجلاء للنبي العظيم منبرا جديدا من الخشب لكي يستريح عليه أثناء خطبة الجمعة العظيمة أمام المصلين.",
+    "tts": "صَنَعَ الصَّحَابَةُ الْأَجِلَّاءُ لِلنَّبِيِّ الْعَظِيمِ مِنْبَرًا جَدِيدًا مِنَ الْخَشَبِ، لِكَيْ يَسْتَرِيحَ عَلَيْهِ أَثْنَاءَ خُطْبَةِ الْجُمُعَةِ الْعَظِيمَةِ أَمَامَ الْمُصَلِّينَ.",
+    "image_prompt": "A simple ancient wooden pulpit standing inside an empty stone hall",
+    "search_query": "wooden pulpit mosque",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "ترك النبي الكريم ذلك الجذع القديم وصعد المنبر الجديد متجاهلا مكانه المعتاد بجانب الجدار الحجري المنيع.",
+    "tts": "تَرَكَ النَّبِيُّ الْكَرِيمُ ذَلِكَ الْجِذْعَ الْقَدِيمَ، وَصَعِدَ الْمِنْبَرَ الْجَدِيدَ، مُتَجَاهِلًا مَكَانَهُ الْمُعْتَادَ بِجَانِبِ الْجِدَارِ الْحَجَرِيِّ الْمَنِيعِ.",
+    "image_prompt": "A rough brown stone wall inside an ancient hypostyle hall",
+    "search_query": "stone wall mosque",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "فجأة سمع أهل المسجد صوتا غريبا وعجيبا يشبه تماما صوت الناقة العشراء الحزينة على صغيرها المفقود.",
+    "tts": "فَجْأَةً سَمِعَ أَهْلُ الْمَسْجِدِ صَوْتًا غَرِيبًا وَعَجِيبًا، يُشْبِهُ تَمَامًا صَوْتَ النَّاقَةِ الْعُشْرَاءِ الْحَزِينَةِ عَلَى صَغِيرِهَا الْمَفْقُودِ.",
+    "image_prompt": "A vast and quiet desert landscape under a pale evening sky",
+    "search_query": "desert sand dune",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "التفت الصحابة المذهولون بسرعة بحثا عن مصدر ذلك الصوت الغريب داخل قاعة المسجد الواسعة والممتدة.",
+    "tts": "الْتَفَتَ الصَّحَابَةُ الْمَذْهُولُونَ بِسُرْعَةٍ، بَحْثًا عَنْ مَصْدَرِ ذَلِكَ الصَّوْتِ الْغَرِيبِ دَاخِلَ قَاعَةِ الْمَسْجِدِ الْوَاسِعَةِ وَالْمُمْتَدَّةِ.",
+    "image_prompt": "A long empty stone corridor with arched doorways and soft natural light",
+    "search_query": "empty stone archway",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "وجد الجميع متأكدين أن الصوت الصاخب يخرج بوضوح من جوف جذع النخلة اليابس المعلق بالمكان.",
+    "tts": "وَجَدَ الْجَمِيعُ مُتَأَكِّدِينَ أَنَّ الصَّوْتَ الصَّاخِبَ، يَخْرُجُ بِوُضُوحٍ مِنْ جَوْفِ جِذْعِ النَّخْلَةِ الْيَابِسِ الْمُعَلَّقِ بِالْمَكَانِ.",
+    "image_prompt": "A close up of a dry and cracked palm tree trunk",
+    "search_query": "dry palm tree trunk",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "اهتز الجذع الخشبي الصامت بشدة وكأنه يبكي حزنا على فراق النبي محمد صلى الله عليه وسلم.",
+    "tts": "اهْتَزَّ الْجِذْعُ الْخَشَبِيُّ الصَّامِتُ بِشِدَّةٍ، وَكَأَنَّهُ يَبْكِي حُزْنًا عَلَى فِرَاقِ النَّبِيِّ مُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ.",
+    "image_prompt": "An aged cracked wooden log lying on dusty ground",
+    "search_query": "cracked wooden log",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "جاء في صحيح البخاري أن هذا الصوت ظل يعلو حتى انشق الجذع من كثرة البكاء.",
+    "tts": "جَاءَ فِي صَحِيحِ الْبُخَارِيِّ، أَنَّ هَذَا الصَّوْتَ ظَلَّ يَعْلُو، حَتَّى انْشَقَّ الْجِذْعُ مِنْ كَثْرَةِ الْبُكَاءِ.",
+    "image_prompt": "An open ancient leather bound book resting on a wooden desk",
+    "search_query": "open ancient book",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "نزل النبي الكريم من على المنبر الخشبي الطاهر واتجه نحو جذع النخلة الحزين بخطوات هادئة ومطمئنة.",
+    "tts": "نَزَلَ النَّبِيُّ الْكَرِيمُ مِنْ عَلَى الْمِنْبَرِ الْخَشَبِيِّ الطَّاهِرِ، وَاتَّجَهَ نَحْوَ جِذْعِ النَّخْلَةِ الْحَزِينِ بِخُطُوَاتٍ هَادِئَةٍ وَمُطْمَئِنَّةٍ.",
+    "image_prompt": "A set of weathered wooden stairs leading up to a raised platform",
+    "search_query": "wooden pulpit stairs",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "وضع النبي المبارك يديه الشريفتين على الجذع المرتعش فسكن تماما وتوقف نهائيا عن إصدار الأصوات الحزينة المؤلمة.",
+    "tts": "وَضَعَ النَّبِيُّ الْمُبَارَكُ يَدَيْهِ الشَّرِيفَتَيْنِ عَلَى الْجِذْعِ الْمُرْتَعِشِ، فَسَكَنَ تَمَامًا، وَتَوَقَّفَ نِهَائِيًّا عَنْ إِصْدَارِ الْأَصْوَاتِ الْحَزِينَةِ الْمُؤْلِمَةِ.",
+    "image_prompt": "Close up of textured rough bark on an old date palm tree",
+    "search_query": "date palm bark",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "خيّر النبي ذلك الجذع اليابس بين أن يغرس من جديد في الأرض أو يعود للجنة.",
+    "tts": "خَيَّرَ النَّبِيُّ ذَلِكَ الْجِذْعَ الْيَابِسَ، بَيْنَ أَنْ يُغْرَسَ مِنْ جَدِيدٍ فِي الْأَرْضِ، أَوْ يَعُودَ لِلْجَنَّةِ.",
+    "image_prompt": "A peaceful green oasis with date palm trees surrounding a water spring",
+    "search_query": "lush green oasis",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "اختار الجذع الصامت أن يغرس في الجنة العالية ليشرب من أنهارها الخالدة الطاهرة التي لا تجف أبدا.",
+    "tts": "اخْتَارَ الْجِذْعُ الصَّامِتُ أَنْ يُغْرَسَ فِي الْجَنَّةِ الْعَالِيَةِ، لِيَشْرَبَ مِنْ أَنْهَارِهَا الْخَالِدَةِ الطَّاهِرَةِ الَّتِي لَا تَجِفُّ أَبَدًا.",
+    "image_prompt": "A clear flowing river stream running through smooth grey stones in a valley",
+    "search_query": "flowing river water",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "دفن الصحابة الجذع في تلك الحفرة المظلمة لتبقى قصته عبرة للأجيال القادمة في كل مكان.",
+    "tts": "دَفَنَ الصَّحَابَةُ الْجِذْعَ فِي تِلْكَ الْحُفْرَةِ الْمُظْلِمَةِ، لِتَبْقَى قِصَّتُهُ عِبْرَةً لِلْأَجْيَالِ الْقَادِمَةِ فِي كُلِّ مَكَانٍ.",
+    "image_prompt": "A dark subterranean cavern with rough rock walls and dim natural light",
+    "search_query": "dark underground cave",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "كان الحسن البصري إذا حدث هذه القصة لطلابه بكى بدموع حارة وقال الخشب حنّ فكيف بكم.",
+    "tts": "كَانَ الْحَسَنُ الْبَصْرِيُّ إِذَا حَدَّثَ هَذِهِ الْقِصَّةَ لِطُلَّابِهِ، بَكَى بِدُمُوعٍ حَارَّةٍ وَقَالَ: الْخَشَبُ حَنَّ، فَكَيْفَ بِكُمْ.",
+    "image_prompt": "An old wooden window frame overlooking an empty courtyard at sunset",
+    "search_query": "old wooden window",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "تلك المعجزة الصامتة العظيمة بقيت راسخة في كتب الحديث الصحيح شاهدة بصدق على صدق النبوة الخاتمة.",
+    "tts": "تِلْكَ الْمُعْجِزَةُ الصَّامِتَةُ الْعَظِيمَةُ بَقِيَتْ رَاسِخَةً فِي كُتُبِ الْحَدِيثِ الصَّحِيحِ، شَاهِدَةً بِصِدْقٍ عَلَى صِدْقِ النُّبُوَّةِ الْخَاتِمَةِ.",
+    "image_prompt": "An ancient rolled parchment paper lying on a dark wooden table",
+    "search_query": "ancient parchment scroll",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "الجماد الأصم أحب النبي العظيم اشتياقاً عظيماً فهل تحرك قلبك حباً واقتداء بسنته المطهرة طوال حياتك؟",
+    "tts": "الْجَمَادُ الْأَصَمُّ أَحَبَّ النَّبِيَّ الْعَظِيمَ اشْتِيَاقًا عَظِيمًا، فَهَلْ تَحَرَّكَ قَلْبُكَ حُبًّا وَاقْتِدَاءً بِسُنَّتِهِ الْمُطَهَّرَةِ طُولَ حَيَاتِكَ؟",
+    "image_prompt": "A lonely mountain peak rising above a sea of white clouds at dawn",
+    "search_query": "lonely mountain peak",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "انتهت قصة الجذع المؤثرة التي أبكت الصحابة الأبرار في مسجد النبي محمد صلى الله عليه وسلم.",
+    "tts": "انْتَهَتْ قِصَّةُ الْجِذْعِ الْمُؤَثِّرَةُ، الَّتِي أَبْكَتِ الصَّحَابَةَ الْأَبْرَارَ فِي مَسْجِدِ النَّبِيِّ مُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ.",
+    "image_prompt": "The green dome of Al Masjid an Nabawi under a clear blue sky",
+    "search_query": "Al Masjid an Nabawi dome",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "لو عجبك المحتوى الطيب، لا تنسى أبدا الاشتراك وتفعيل زر الجرس المخصص للمتابعة.",
+    "tts": "لَوْ أَعْجَبَكَ الْمُحْتَوَى الطَّيِّبُ، لَا تَنْسَ أَبَدًا الِاشْتِرَاكَ وَتَفْعِيلَ زِرِّ الْجَرَسِ الْمُخَصَّصِ لِلْمُتَابَعَةِ.",
+    "image_prompt": "A golden bell icon glowing softly against a dark blue background",
+    "search_query": "notification bell icon",
+    "image": false,
+    "audio": false,
+    "clip": false
+   }
+  ],
+  "final": false,
+  "uploaded": false,
+  "target_secs": 181,
+  "requested_secs": 210.0,
+  "fact_check_shrink": 0.1502,
+  "fact_check_skipped": false,
+  "required_uploads": {
+   "yt": false,
+   "fb": false,
+   "tt": false,
+   "ig": false
+  },
+  "save_local_required": false,
+  "history_pending": false,
+  "thumb_done": false,
+  "quote_done": false,
+  "attempts": 1,
+  "started_at": 1798245327.1467204,
+  "script_only": true,
+  "last_result": "SCRIPT_ONLY"
  },
- "last_fmt": "أسئلة وأجوبة: يطرح سؤالا في كل مشهد ثم يجيب عنه",
+ "run": {
+  "id": "51871035584",
+  "started": "2026-12-26T00:34:04",
+  "finished": true,
+  "ended": "2026-12-26T00:35:27"
+ },
+ "last_fmt": "لغز: يبدأ بسؤال غامض ثم يكشف الحل تدريجيا",
  "recent_areas": [
-  "التاريخ الإسلامي والفتوحات",
-  "السيرة النبوية"
+  "معجزات النبي ﷺ"
  ],
  "attempted_topics": [
-  "سر السفينة المجهولة في فتوحات الأندلس (The Mystery Ship of Andalusian Conquests)",
-  "حصان سراقة بن مالك (Suraqa ibn Malik horse)"
+  "جذع شجرة النخلة الحنين (The Crying Palm Tree Trunk)"
  ]
 }
