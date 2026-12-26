@@ -12,7 +12,7 @@ import time
 
 from autovideo import config
 from autovideo.errors import PermanentError
-from autovideo.media import captions
+from autovideo.media import captions, music_source
 
 
 # ---------- قياس ----------
@@ -684,8 +684,12 @@ def make_title_clip(kind, job, work=None, cfg=None, image_fn=None):
 
 
 def _music_input(cfg):
-    """مسار الموسيقى لو مفعّلة وموجودة، وإلا None."""
-    mus = os.path.join(config.BASE, "music.mp3")
+    """مسار الموسيقى لو مفعّلة وموجودة، وإلا None.
+
+    الأولوية للتراك المرخّص اللي بيتنزّل ويتحقق من بصمته، وبعده music.mp3
+    اللي في الريبو (مصدره مش معروف - بيستخدم كاحتياطي بس لو التنزيل فشل).
+    """
+    mus = music_source.ensure(config.WORK) or os.path.join(config.BASE, "music.mp3")
     if not cfg.get("music", True) or not os.path.exists(mus):
         print("Music skipped (no music.mp3)", flush=True)
         return None
@@ -921,7 +925,8 @@ def add_music(path, work=None, cfg=None):
     """موسيقى خلفية بتوطى تحت الكلام (sidechain ducking)."""
     work = work or config.WORK
     cfg = config.CFG if cfg is None else cfg
-    mus = os.path.join(config.BASE, "music.mp3")
+    mus = (music_source.ensure(work) if cfg.get("music", True) else None) \
+        or os.path.join(config.BASE, "music.mp3")
     if not cfg.get("music", True) or not os.path.exists(mus):
         print("Music skipped (no music.mp3)")
         return
