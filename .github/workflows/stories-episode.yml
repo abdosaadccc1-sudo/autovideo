@@ -93,6 +93,25 @@ jobs:
           printf '%s' "$CONFIG_JSON" > config.json
           echo "config.json: $(wc -c < config.json) بايت"
 
+      # مفتاح Gemini: السرّ المفرد بتاع المشروع (نفس اللي keys-check بيفحصه
+      # وبينجح) بيغلب اللي جوه CONFIG_JSON، لأن اللي جواه بيرجع 401.
+      - name: Gemini key from the single secret
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
+        run: |
+          python - <<'PY'
+          import json, os
+          key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GEMINIAPIKEY") or "").strip()
+          if not key:
+              print("no GEMINI_API_KEY secret - leaving config.json as it is")
+              raise SystemExit(0)
+          cfg = json.load(open("config.json", encoding="utf-8"))
+          cfg["gemini_key"] = key
+          json.dump(cfg, open("config.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+          print("gemini_key: from the secret (%d chars)" % len(key))
+          PY
+
       - name: Quran text for the religious guard
         continue-on-error: true
         run: python -c "from autovideo.script import quran_corpus; quran_corpus.load()"
