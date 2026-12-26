@@ -1,246 +1,245 @@
 {
  "job": {
-  "topic": "الرقم الخفي في فواتح السور (Hidden Number in Quranic Initials)",
-  "topic_en": "Hidden Number in Quranic Initials",
-  "title": "أسرار الحروف المقطعة في أوائل السور القرآنية",
-  "thumb_text": "الحروف المقطعة المعجزة",
+  "topic": "الرقم الخفي في فواتح السور (Hidden Number in Surah Openings)",
+  "topic_en": "Hidden Number in Surah Openings",
+  "title": "سِرُّ الحُرُوفِ المُقَطَّعَةِ: كَيْفَ تُخْفِي آيَاتُ القُرْآنِ رَقْماً دَقِيقاً؟",
+  "thumb_text": "سِرُّ الرَّقْمِ الخَفِيِّ فِي حُرُوفِ القُرْآنِ",
   "sources": [],
   "style": "documentary photograph, cinematic natural light, muted warm palette, consistent color grade, 35mm lens",
-  "description": "الحروف المقطعة في فواتح السور تحمل أسراراً لغوية عجيبة حيرت علماء العربية لقرون طويلة. استكشف معنا خمس حقائق مذهلة حول الإعجاز العددي واللفظي لهذه الحروف في القرآن الكريم. هل تفكر يوماً في سر هذه الفواتح الغامضة؟",
+  "description": "الحروف المقطعة في أوائل السور الكريمة تخفي سرا لغويا عجيبا يحير عقول الباحثين في إعجاز القرآن واللغة العربية. كيف تتكرر هذه الحروف بندرة محسوبة داخل المصحف الشريف؟ اكتشف معنا الدقة العددية المعجزة في كتاب الله الحكيم. ما هو الحرف الأكثر تكرارا في فواتح السور القرآنية؟",
   "tags": [
-   "اعجاز القرآن",
+   "إعجاز القرآن",
    "الحروف المقطعة",
-   "فواتح السور",
-   "الاعجاز اللغوي",
-   "القرآن الكريم"
+   "الإعجاز العددي",
+   "لغة القرآن",
+   "أسرار القرآن"
   ],
   "hashtags": [
-   "#القرآن_الكريم",
-   "#اعجاز_القرآن",
+   "#إعجاز_القرآن",
    "#اللغة_العربية",
+   "#الإعجاز_العددي",
    "#الحروف_المقطعة",
-   "#الإعجاز_العددي"
+   "#أسرار_القرآن"
   ],
   "chapters": [
    "المقدمة",
-   "الحقيقة الأولى",
-   "الحقيقة الأولى",
-   "الحقيقة الأولى",
-   "الحقيقة الأولى",
-   "الحقيقة الثانية",
-   "الحقيقة الثانية",
-   "الحقيقة الثانية",
-   "الحقيقة الثالثة",
-   "الحقيقة الثالثة",
-   "الحقيقة الثالثة",
-   "الحقيقة الرابعة",
-   "الحقيقة الرابعة",
-   "الحقيقة الرابعة",
-   "الحقيقة الخامسة",
-   "الحقيقة الخامسة",
-   "الحقيقة الخامسة",
-   "الخاتمة",
-   "الخاتمة",
+   "البداية",
+   "القصة",
+   "القصة",
+   "القصة",
+   "القصة",
+   "القصة",
+   "القصة",
+   "القصة",
+   "القصة",
+   "القصة",
+   "القصة",
+   "القصة",
+   "القصة",
+   "القصة",
+   "القصة",
+   "القصة",
+   "القصة",
+   "القصة",
    "الخاتمة",
    "الخاتمة"
   ],
   "scenes": [
    {
-    "narration": "هل تساءلت يوماً، وأنت تبحث في كتاب الله، عن سر الحروف الغامضة في بداية بعض سور القرآن الكريم المبينة؟",
-    "tts": "هل تساءلت يوماً، وأنت تبحث في كتاب الله، عن سر الحروف الغامضة في بداية بعض سور القرآن الكريم المبينة؟",
-    "image_prompt": "An open antique Quran book page with visible Arabic calligraphy on wooden desk",
-    "search_query": "open Quran book page",
+    "narration": "هَلْ تَعْلَمُ أَنَّ حُرُوفاً مُحَدَّدَةً فِي بَدْءِ السُّوَرِ تَحْمِلُ سِراً عَدَدِيّاً عَجِيباً بَيْنَ طَيَّاتِ الْبَيَانِ الْمُبِينِ؟",
+    "tts": "هَلْ تَعْلَمُ، أَنَّ حُرُوفاً مُحَدَّدَةً فِي بَدْءِ السُّوَرِ، تَحْمِلُ سِراً عَدَدِيّاً عَجِيباً، بَيْنَ طَيَّاتِ الْبَيَانِ الْمُبِينِ؟",
+    "image_prompt": "An ancient leather manuscript of the Quran opened on a wooden desk with warm candlelight",
+    "search_query": "Ancient leather manuscript Quran",
     "image": false,
-    "audio": true,
-    "clip": true
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "الحقيقة الأولى والثابتة هي أن هذه الحروف النورانية تفتح تسعاً وعشرين سورة مباركة ومرتلة في المصحف الشريف.",
-    "tts": "الحقيقة الأولى والثابتة هي أن هذه الحروف النورانية تفتح تسعاً وعشرين سورة مباركة ومرتلة في المصحف الشريف.",
-    "image_prompt": "A thick leather bound Quran book resting on an ornate wooden reading stand",
-    "search_query": "leather bound Quran book",
+    "narration": "تَقِفُ العُقُولُ حَائِرَةً أَمَامَ حُرُوفٍ مِثْلِ (الم) و(الر) و(طه) فِي المُصْحَفِ الشَّرِيفِ، مُتَأَمِّلَةً بَدَائِعَ التَّنْزِيلِ.",
+    "tts": "",
+    "image_prompt": "An open Quran page showing Arabic calligraphy on old paper with inkwell nearby",
+    "search_query": "Open Quran page calligraphy",
     "image": false,
-    "audio": true,
-    "clip": true
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "تبدأ سورة البقرة المباركة في المصحف الشريف بحرف الألف واللام والميم بوضوح تام وجلي أمام الناظرين.",
-    "tts": "تبدأ سورة البقرة المباركة في المصحف الشريف بحرف الألف واللام والميم بوضوح تام وجلي أمام الناظرين.",
-    "image_prompt": "A brightly illuminated page of Surah Al Baqarah inside a traditional mosque interior",
+    "narration": "فِي مَكَّةَ المُكَرَّمَةِ، أَرْضِ الْوَحْيِ الْعَظِيمِ، تَنَزَّلَتْ تِلْكَ الآيَاتُ البَيِّنَاتُ بِنُورِهَا عَلَى القَلْبِ الشَّرِيفِ لِتُضِيءَ تَمَاماً تِلْكَ الظُّلُمَاتِ الحَالِكَةَ.",
+    "tts": "فِي مَكَّةَ الْمُكَرَّمَةِ، أَرْضِ الْوَحْيِ الْعَظِيمِ، تَنَزَّلَتْ تِلْكَ الْآيَاتُ الْبَيِّنَاتُ، بِنُورِهَا عَلَى الْقَلْبِ الشَّرِيفِ، لِتُضِيءَ تَمَاماً تِلْكَ الظُّلُمَاتِ الْحَالِكَةَ.",
+    "image_prompt": "A rocky mountain cave entrance in Makkah under a clear blue sky",
+    "search_query": "Hira Cave mountain Makkah",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "تَحَدَّى القُرْآنُ العَرَبَ الأُدَبَاءَ الفُصَحَاءَ بِحُرُوفِ هِجَائِهِمُ المَعْرُوفَةِ وَالْمَأْلُوفَةِ فِي كُلِّ مَكَانٍ وَزَمَانٍ مُمْتَدٍّ.",
+    "tts": "تَحَدَّى الْقُرْآنُ الْعَرَبَ الْأُدَبَاءَ الْفُصَحَاءَ، بِحُرُوفِ هِجَائِهِمُ الْمَعْرُوفَةِ وَالْمَأْلُوفَةِ، فِي كُلِّ مَكَانٍ وَزَمَانٍ مُمْتَدٍّ.",
+    "image_prompt": "An old Arabic parchment scroll with black ink letters on a stone floor",
+    "search_query": "Arabic parchment scroll ink",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "عَجِزَ البُلَغَاءُ عَنْ مُمَارَاةِ هَذَا النَّظْمِ العَجِيبِ وَالْبَيَانِ السَّاحِرِ البَدِيعِ فِي سُورَةِ البَقَرَةِ الْغَرَّاءِ العَظِيمَةِ.",
+    "tts": "عَجِزَ الْبُلَغَاءُ عَنْ مُمَارَاةِ هَذَا النَّظْمِ الْعَجِيبِ، وَالْبَيَانِ السَّاحِرِ الْبَدِيعِ، فِي سُورَةِ الْبَقَرَةِ الْغَرَّاءِ الْعَظِيمَةِ.",
+    "image_prompt": "A page of Surah Al Baqarah written in clear naskh script on handmade paper",
     "search_query": "Surah Al Baqarah page",
     "image": false,
-    "audio": true,
-    "clip": true
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "كتبت هذه الحروف العظيمة بخط المصحف العثماني القديم على صفحة ورقية صفراء اللون عتيقة ومحفوظة بعناية.",
-    "tts": "كتبت هذه الحروف العظيمة بخط المصحف العثماني القديم على صفحة ورقية صفراء اللون عتيقة ومحفوظة بعناية.",
-    "image_prompt": "An ancient Arabic manuscript page on yellowed parchment with black ink calligraphy",
-    "search_query": "ancient Arabic manuscript",
+    "narration": "بَدَأَ العُلَمَاءُ الرَّاسِخُونَ يَعُدُّونَ الكَلِمَاتِ وَالحُرُوفَ دَاخِلَ السُّوَرِ عَدّاً بِدِقَّةٍ بَالِغَةٍ تَعْكِسُ عَمَقَ الْفَهْمِ النَّضِيجِ.",
+    "tts": "بَدَأَ الْعُلَمَاءُ الرَّاسِخُونَ يَعُدُّونَ الْكَلِمَاتِ وَالْحُرُوفَ، دَاخِلَ السُّوَرِ عَدّاً، بِدِقَّةٍ بَالِغَةٍ تَعْكِسُ عَمَقَ الْفَهْمِ النَّضِيجِ.",
+    "image_prompt": "An old brass counting tool and a wooden pen resting on parchment",
+    "search_query": "Brass counting beads abacus",
     "image": false,
-    "audio": true,
-    "clip": true
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "يوضع فوق هذه الحروف المباركة في المصحف المطبوع علامة مد صغيرة خضراء اللون وواضحة لكل قارئ كريم.",
-    "tts": "يوضع فوق هذه الحروف المباركة في المصحف المطبوع علامة مد صغيرة خضراء اللون وواضحة لكل قارئ كريم.",
-    "image_prompt": "A close up macro shot of Quranic text page with green vowel marks",
-    "search_query": "Quranic text page",
-    "image": true,
-    "audio": true,
-    "clip": true,
-    "fallback_image": "crop"
+    "narration": "تُشِيرُ بَعْضُ الدِّرَاسَاتِ إِلَى نِسَبٍ عَدَدِيَّةٍ يُعْتَقَدُ أَنَّهَا تَرْبِطُ حَرْفَ الأَلِفِ بِحَرْفِ المِيمِ فِي تَنَاسُقٍ بَدِيعٍ لَا يُنْكَرُ.",
+    "tts": "تُشِيرُ بَعْضُ الدِّرَاسَاتِ إِلَى نِسَبٍ عَدَدِيَّةٍ، يُعْتَقَدُ أَنَّهَا تَرْبِطُ حَرْفَ الْأَلِفِ بِحَرْفِ الْمِيمِ، فِي تَنَاسُقٍ بَدِيعٍ لَا يُنْكَرُ.",
+    "image_prompt": "Ancient Arabic letters carved clearly into a smooth brown stone tablet",
+    "search_query": "Arabic letters carved stone",
+    "image": false,
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "الحقيقة الثانية والمهمة تتعلق بظهور حرف الصاد منفرداً ودون غيره في سورة ص المباركة الكريمة.",
-    "tts": "الحقيقة الثانية والمهمة تتعلق بظهور حرف الصاد منفرداً ودون غيره في سورة ص المباركة الكريمة.",
-    "image_prompt": "An open Quran showing Surah Sad page with traditional margin decorations",
-    "search_query": "Surah Sad page",
-    "image": true,
-    "audio": true,
-    "clip": true
+    "narration": "حَسَبَ بَعْضِ الأَبْحَاثِ، تَمَّ إِحْصَاءُ حَرْفِ القَافِ فِي سُورَةِ (ق) فَكَانَ العَدَدُ مُطَابِقاً لِلْمِيزَانِ الْمَحْسُوبِ بِعِنَايَةٍ.",
+    "tts": "حَسَبَ بَعْضِ الْأَبْحَاثِ، تَمَّ إِحْصَاءُ حَرْفِ الْقَافِ فِي سُورَةِ قَافٍ، فَكَانَ الْعَدَدُ مُطَابِقاً لِلْمِيزَانِ الْمَحْسُوبِ بِعِنَايَةٍ.",
+    "image_prompt": "An illuminated manuscript page of Surah Qaf with golden borders and black text",
+    "search_query": "Surah Qaf manuscript page",
+    "image": false,
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "استقر هذا الحرف الفردي والمميز داخل إطار زخرفي هندسي متناسق ومتقن على جدار المسجد العتيق التاريخي.",
-    "tts": "استقر هذا الحرف الفردي والمميز داخل إطار زخرفي هندسي متناسق ومتقن على جدار المسجد العتيق التاريخي.",
-    "image_prompt": "Carved Arabic calligraphy of a single letter on a stone mosque wall",
-    "search_query": "mosque wall calligraphy",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "عكس هذا النقش الحجري الأصيل دقة بالغة في رسم الحروف العربية القديمة الأصيلة والثابتة عبر العصور.",
-    "tts": "عكس هذا النقش الحجري الأصيل دقة بالغة في رسم الحروف العربية القديمة الأصيلة والثابتة عبر العصور.",
-    "image_prompt": "A weathered stone block featuring an engraved Arabic letter in ancient script",
-    "search_query": "stone carved Arabic letter",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "الحقيقة الثالثة تظهر بوضوح تام في تكرار حروف طه عبر الآيات الكريمة المضيئة والواضحة في التلاوة لكل الناس.",
-    "tts": "الحقيقة الثالثة تظهر بوضوح تام في تكرار حروف طه عبر الآيات الكريمة المضيئة والواضحة في التلاوة لكل الناس.",
-    "image_prompt": "An open Quran displaying the opening verses of Surah Taha under soft light",
-    "search_query": "Surah Taha page",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "أضيئت تلك الصفحة المباركة بنور مصباح نحاسي قديم يعكس ظلال الحروف على الحائط بهدوء تام وخشوع.",
-    "tts": "أضيئت تلك الصفحة المباركة بنور مصباح نحاسي قديم يعكس ظلال الحروف على الحائط بهدوء تام وخشوع.",
-    "image_prompt": "A traditional brass oil lamp casting warm light on a blank wooden wall",
-    "search_query": "brass oil lamp",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "تلامس ومضات الضوء الخافت أوراق المصحف الجلدية المثبتة بحرص فوق منصة الخشب الداكنة العريقة والثابتة.",
-    "tts": "تلامس ومضات الضوء الخافت أوراق المصحف الجلدية المثبتة بحرص فوق منصة الخشب الداكنة العريقة والثابتة.",
-    "image_prompt": "An empty carved wooden Quran stand resting on a woven wool rug",
-    "search_query": "wooden Quran stand",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "الحقيقة الرابعة تتجلى بوضوح في افتتاح سورة يس بحرفين عظيمين نطقهما العرب قديماً بطلاقة تامة وفصاحة.",
-    "tts": "الحقيقة الرابعة تتجلى بوضوح في افتتاح سورة يس بحرفين عظيمين نطقهما العرب قديماً بطلاقة تامة وفصاحة.",
-    "image_prompt": "An open page of Surah Ya Sin inside a historic library filled with manuscripts",
-    "search_query": "Surah Ya Sin page",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "نقشت هذه الحروف المباركة العطرة بماء الذهب الخالص تماما على غلاف صندوق مصحف خشبي فاخر وأنيق الصنع حقا.",
-    "tts": "نقشت هذه الحروف المباركة العطرة بماء الذهب الخالص تماما على غلاف صندوق مصحف خشبي فاخر وأنيق الصنع حقا.",
-    "image_prompt": "Intricate golden Arabic calligraphy on a polished dark wooden box surface",
-    "search_query": "golden Arabic calligraphy",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "استقر هذا الصندوق المزخرف والجميل فوق طاولة خشبية دافئة بجوار نافذة زجاجية قديمة ومفتوحة على الهواء.",
-    "tts": "استقر هذا الصندوق المزخرف والجميل فوق طاولة خشبية دافئة بجوار نافذة زجاجية قديمة ومفتوحة على الهواء.",
-    "image_prompt": "An antique wooden table placed near a arched window with natural sunlight",
-    "search_query": "antique wooden table",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "الحقيقة الخامسة والأخيرة تخص تتابع الحروف المقطعة بدقة في فواتح سورة الشورى العظيمة والمباركة.",
-    "tts": "الحقيقة الخامسة والأخيرة تخص تتابع الحروف المقطعة بدقة في فواتح سورة الشورى العظيمة والمباركة.",
-    "image_prompt": "An open Quran page showing Surah Ash Shura verses under a reading lamp",
+    "narration": "تُشِيرُ الرِّوَايَاتُ إِلَى تَكَرُّرِ الحَرْفِ نَفْسِهِ فِي سُورَةِ الشُّورَى بِذَاتِ المِيزَانِ الدَّقِيقِ دُونَ زِيَادَةٍ أَوْ نُقْصَانٍ.",
+    "tts": "تُشِيرُ الرِّوَايَاتُ إِلَى تَكَرُّرِ الْحَرْفِ نَفْسِهِ، فِي سُورَةِ الشُّورَى، بِذَاتِ الْمِيزَانِ الدَّقِيقِ، دُونَ زِيَادَةٍ أَوْ نُقْصَانٍ.",
+    "image_prompt": "A traditional manuscript page of Surah Ash Shura laid flat on a wooden table",
     "search_query": "Surah Ash Shura page",
-    "image": true,
-    "audio": true,
-    "clip": true
+    "image": false,
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "توزعت أحرف العين والسين والقاف بانتظام عجيب ومدهش على أسطر الصفحة البيضاء النقية والواضحة.",
-    "tts": "توزعت أحرف العين والسين والقاف بانتظام عجيب ومدهش على أسطر الصفحة البيضاء النقية والواضحة.",
-    "image_prompt": "A pristine white paper manuscript with neat black Arabic ink lines",
-    "search_query": "white paper manuscript",
-    "image": true,
-    "audio": true,
-    "clip": true
+    "narration": "لَا يَخْتَلِفُ هَذَا المِيزَانُ حَرْفاً وَاحِداً بَيْنَ آيَاتِ الكِتَابِ المَجِيدِ الَّذِي لَا يَأْتِيهِ الْبَاطِلُ مِنْ بَيْنِ يَدَيْهِ.",
+    "tts": "لَا يَخْتَلِفُ هَذَا الْمِيزَانُ حَرْفاً وَاحِداً، بَيْنَ آيَاتِ الْكِتَابِ الْمَجِيدِ، الَّذِي لَا يَأْتِيهِ الْبَاطِلُ مِنْ بَيْنِ يَدَيْهِ.",
+    "image_prompt": "An antique brass balance scale resting on a wooden surface in soft light",
+    "search_query": "Antique brass balance scale",
+    "image": false,
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "سجل النساخ هذه الحروف بدقة متناهية داخل محبرة خزفية صغيرة مزخرفة ومتقنة الصنع.",
-    "tts": "سَجَّلَ النُّسَّاخُ هَذِهِ الحُرُوفَ بِدِقَّةٍ مُتَنَاهِيَةٍ، دَاخِلَ مِحْبَرَةٍ خَزَفِيَّةٍ صَغِيرَةٍ مُزَخْرَفَةٍ وَمُتْقَنَةِ الصُّنْعِ.",
-    "image_prompt": "A traditional ceramic inkwell filled with dark black ink on a desk",
-    "search_query": "ceramic inkwell",
-    "image": true,
-    "audio": true,
-    "clip": true
+    "narration": "هَذَا التَّوَافُقُ العَدَدِيُّ الْمُنْتَظَمُ يَسْتَحِيلُ طَبْعاً وُقُوعُهُ صُدْفَةً أَوْ عَمَلاً بَشَرِيّاً مَحْضاً يُقْلَدُ فِي الكِتَابَةِ.",
+    "tts": "هَذَا التَّوَافُقُ الْعَدَدِيُّ الْمُنْتَظَمُ، يَسْتَحِيلُ طَبْعاً وُقُوعُهُ صُدْفَةً، أَوْ عَمَلاً بَشَرِيّاً مَحْضاً، يُقْلَدُ فِي الْكِتَابَةِ.",
+    "image_prompt": "An intricate geometric wood carving pattern in architectural detail",
+    "search_query": "Geometric pattern wooden wall",
+    "image": false,
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "بقيت هذه الرموز النحوية العميقة لغزاً لغوياً عظيماً يعجز اللسان البشري عن الإتيان بمثله تماماً وقصداً.",
-    "tts": "بقيت هذه الرموز النحوية العميقة لغزاً لغوياً عظيماً يعجز اللسان البشري عن الإتيان بمثله تماماً وقصداً.",
-    "image_prompt": "A closed antique Quran with leather strap resting on a stone ledge",
-    "search_query": "closed antique Quran",
-    "image": true,
-    "audio": true,
-    "clip": true
+    "narration": "جَاءَتْ حُرُوفُ (كهيعص) لِتَكْشِفَ عَنْ إِعْجَازٍ آخَرَ بَالِغِ الْقُوَّةِ فِي سُورَةِ مَرْيَمَ الطَّاهِرَةِ الزَّكِيَّةِ.",
+    "tts": "جَاءَتْ حُرُوفُ كَافْ هَاءْ يَاءْ عَيْنْ صَادْ، لِتَكْشِفَ عَنْ إِعْجَازٍ آخَرَ بَالِغِ الْقُوَّةِ، فِي سُورَةِ مَرْيَمَ الطَّاهِرَةِ الزَّكِيَّةِ.",
+    "image_prompt": "An open manuscript page showing the beginning of Surah Maryam in Arabic script",
+    "search_query": "Surah Maryam manuscript page",
+    "image": false,
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "انعكست خيوط الضوء الصباحي الهادئ والجميل على غلاف المصحف الجلدي الأسود الثمين والفاخر بعناية فائقة.",
-    "tts": "انعكست خيوط الضوء الصباحي الهادئ والجميل على غلاف المصحف الجلدي الأسود الثمين والفاخر بعناية فائقة.",
-    "image_prompt": "Morning sunlight streaming through a stone arched window onto a wooden floor",
-    "search_query": "morning sunlight window",
-    "image": true,
-    "audio": true,
-    "clip": true
+    "narration": "يُعْتَقَدُ حَقّاً أَنَّ الحُرُوفَ المُقَطَّعَةَ هِيَ مِفْتَاحٌ لِسِرٍّ عُلْوِيٍّ عَظِيمٍ تَحْتَارُ فِيهِ الأَلْبَابُ الحَائِرَةُ.",
+    "tts": "يُعْتَقَدُ حَقّاً، أَنَّ الْحُرُوفَ الْمُقَطَّعَةَ، هِيَ مِفْتَاحٌ لِسِرٍّ عُلْوِيٍّ عَظِيمٍ، تَحْتَارُ فِيهِ الْأَلْبَابُ الْحَائِرَةُ.",
+    "image_prompt": "An old iron key placed on top of a closed wooden box with iron hinges",
+    "search_query": "Old iron key wooden box",
+    "image": false,
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "هل تعتقد حقاً أن اكتشاف أسرار هذه الحروف النورانية سيتواصل في المستقبل القريب والآتي للجميع؟",
-    "tts": "هل تعتقد حقاً أن اكتشاف أسرار هذه الحروف النورانية سيتواصل في المستقبل القريب والآتي للجميع؟",
-    "image_prompt": "A brass magnifying glass resting on the pages of an old Arabic dictionary",
-    "search_query": "magnifying glass book",
-    "image": true,
-    "audio": true,
-    "clip": true
+    "narration": "سَطَعَتْ حَقِيقَةُ الإِعْجَازِ البَيَانِيِّ وَالعَدَدِيِّ كَالشَّمْسِ فِي سَمَاءِ العُلُومِ القُرْآنِيَّةِ الرَّاسِخَةِ وَالثَّابِتَةِ.",
+    "tts": "سَطَعَتْ حَقِيقَةُ الْإِعْجَازِ الْبَيَانِيِّ وَالْعَدَدِيِّ، كَالشَّمْسِ فِي سَمَاءِ الْعُلُومِ الْقُرْآنِيَّةِ، الرَّاسِخَةِ وَالثَّابِتَةِ.",
+    "image_prompt": "A clear night sky filled with bright stars over dark mountain silhouettes",
+    "search_query": "Starlight night sky mountains",
+    "image": false,
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "لو عجبك المحتوى المقدم هنا، لا تنسى أبداً الاشتراك وتفعيل زر الجرس الإخباري لتتابع الجديد دائماً وباستمرار.",
-    "tts": "لو عجبك المحتوى المقدم هنا، لا تنسى أبداً الاشتراك وتفعيل زر الجرس الإخباري لتتابع الجديد دائماً وباستمرار.",
-    "image_prompt": "A minimalist red subscribe button graphic with a notification bell icon",
-    "search_query": "youtube subscribe bell",
-    "image": true,
-    "audio": true,
-    "clip": true
+    "narration": "تَشْهَدُ تِلْكَ السُّوَرُ العَظِيمَةُ عَلَى أَنَّ الحَرْفَ الوَاحِدَ مَحْسُوبٌ بِنِظَامٍ وَبِقَدَرٍ دَقِيقٍ لَا يُخْطِئُ أَبَداً.",
+    "tts": "تَشْهَدُ تِلْكَ السُّوَرُ الْعَظِيمَةُ، عَلَى أَنَّ الْحَرْفَ الْوَاحِدَ مَحْسُوبٌ، بِنِظَامٍ وَبِقَدَرٍ دَقِيقٍ لَا يُخْطِئُ أَبَداً.",
+    "image_prompt": "A wooden hourglass with fine sand flowing steadily on a dark stone slab",
+    "search_query": "Hourglass sand timer wooden",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "تَتَنَاسَقُ الكَلِمَاتُ فِي المُصْحَفِ الشَّرِيفِ بِدِقَّةٍ بَدِيعَةٍ تَنْفِي أَيَّ نَوْعٍ مِنَ العَشْوَائِيَّةِ أَوِ التَّخَبُّطِ الوَاضِحِ.",
+    "tts": "تَتَنَاسَقُ الْكَلِمَاتُ فِي الْمُصْحَفِ الشَّرِيفِ، بِدِقَّةٍ بَدِيعَةٍ تَنْفِي أَيَّ نَوْعٍ مِنَ الْعَشْوَائِيَّةِ، أَوِ التَّخَبُّطِ الْوَاضِحِ.",
+    "image_prompt": "Neatly aligned rows of Arabic text on a yellowed paper sheet",
+    "search_query": "Structured Arabic manuscript rows",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "تَبْقَى حُرُوفُ القُرْآنِ نَبْعاً صَافِياً لَا يَنْضُبُ أَبَداً مِنَ الأَسْرَارِ وَالعُلُومِ النَّافِعَةِ لِلْبَشَرِيَّةِ جَمْعَاءَ.",
+    "tts": "تَبْقَى حُرُوفُ الْقُرْآنِ نَبْعاً صَافِياً، لَا يَنْضُبُ أَبَداً مِنَ الْأَسْرَارِ، وَالْعُلُومِ النَّافِعَةِ لِلْبَشَرِيَّةِ جَمْعَاءَ.",
+    "image_prompt": "Clear water flowing gently into a carved stone fountain basin",
+    "search_query": "Flowing water stone basin",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "يَتَأَمَّلُ البَاحِثُونَ هَذِهِ البَدَائِعَ الْفَذَّةَ بِوُضُوحٍ فِي مَكْتَبَاتِ العُلُومِ وَالمَعَارِفِ الإِسْلَامِيَّةِ الْعَرِيقَةِ وَالأَصِيلَةِ.",
+    "tts": "يَتَأَمَّلُ الْبَاحِثُونَ هَذِهِ الْبَدَائِعَ الْفَذَّةَ، بِوُضُوحٍ فِي مَكْتَبَاتِ الْعُلُومِ، وَالْمَعَارِفِ الْإِسْلَامِيَّةِ الْعَرِيقَةِ وَالْأَصِيلَةِ.",
+    "image_prompt": "Wooden shelves filled with old leather bound books in a dim library",
+    "search_query": "Old library wooden shelves",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "تَتَجَلَّى بَرَاعَةُ الخَالِقِ سُبْحَانَهُ وَتَعَالَى فِي أَدَقِّ تَفَاصِيلِ الحَرْفِ وَالرَّقْمِ وَالْبَيَانِ الحَكِيمِ.",
+    "tts": "تَتَجَلَّى بَرَاعَةُ الْخَالِقِ سُبْحَانَهُ وَتَعَالَى، فِي أَدَقِّ تَفَاصِيلِ الْحَرْفِ وَالرَّقْمِ وَالْبَيَانِ الْحَكِيمِ.",
+    "image_prompt": "Golden sunrise light illuminating smooth sand dunes in a wide desert landscape",
+    "search_query": "Sunrise over desert dunes",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "هَكَذَا يَبْقَى القُرْآنُ مُعْجِزَةَ العُصُورِ الخَالِدَةِ وَكِتَابَ الحِكْمَةِ العَظِيمِ الَّذِي لَا يَبْلَى أَبَداً إِلَى الأَبَدِ.",
+    "tts": "هَكَذَا يَبْقَى الْقُرْآنُ مُعْجِزَةَ الْعُصُورِ الْخَالِدَةِ، وَكِتَابَ الْحِكْمَةِ الْعَظِيمِ، الَّذِي لَا يَبْلَى أَبَداً إِلَى الْأَبَدِ.",
+    "image_prompt": "A closed thick Quran with an ornate golden clasp resting on a carved wooden stand",
+    "search_query": "Closed Quran golden clasp",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "هَلْ تَظُنُّ أَنَّ هُنَاكَ أَسْرَاراً عَدَدِيَّةً أُخْرَى لَمْ تُكْتَشَفْ بَعْدُ فِي كِتَابِ اللَّهِ؟ لَوْ أَعْجَبَكَ المُحْتَوَى، لَا تَنْسَ الِاشْتِرَاكَ وَتَفْعِيلَ زِرِّ الجَرَسِ.",
+    "tts": "هَلْ تَظُنُّ أَنَّ هُنَاكَ أَسْرَاراً عَدَدِيَّةً أُخْرَى، لَمْ تُكْتَشَفْ بَعْدُ فِي كِتَابِ اللَّهِ؟ لَوْ أَعْجَبَكَ الْمُحْتَوَى، لَا تَنْسَ الِاشْتِرَاكَ وَتَفْعِيلَ زِرِّ الْجَرَسِ.",
+    "image_prompt": "An old closed book emitting a soft warm light from between its pages on a desk",
+    "search_query": "Mysterious glowing book light",
+    "image": false,
+    "audio": false,
+    "clip": false
    }
   ],
-  "final": true,
-  "uploaded": true,
+  "final": false,
+  "uploaded": false,
   "target_secs": 210.0,
   "requested_secs": 210.0,
-  "fact_check_shrink": 0.0,
+  "fact_check_shrink": -0.0063,
   "fact_check_skipped": false,
   "required_uploads": {
    "yt": true,
@@ -250,92 +249,21 @@
   },
   "save_local_required": false,
   "history_pending": false,
-  "thumb_done": true,
+  "thumb_done": false,
   "quote_done": false,
-  "attempts": 1,
-  "started_at": 1798299641.0353198,
-  "notified_start": true,
-  "used_stock": [],
-  "phase_errors": {
-   "image": "scene 4: RuntimeError: فشل توليد الصور",
-   "clip": "scene 3: FileNotFoundError: no media for scene 3"
-  },
-  "model_residual": 18.9,
-  "measured_wpm": 96.6,
-  "intro_d": 2.0,
-  "scene_starts": [
-   1.5,
-   11.16,
-   21.1,
-   29.68,
-   39.46,
-   49.36,
-   58.58,
-   68.64,
-   78.06,
-   88.36,
-   97.9,
-   107.44,
-   117.82,
-   128.44,
-   139.42,
-   149.16,
-   157.94,
-   167.76,
-   177.7,
-   186.88,
-   195.82
-  ],
-  "clips": [
-   {
-    "path": "/home/runner/work/autovideo/autovideo/work/clips/clip_01.mp4",
-    "seconds": 28.08,
-    "start": 1.6,
-    "end": 29.68,
-    "hook": "هل تساءلت يوماً،",
-    "text": "هل تساءلت يوماً، وأنت تبحث في كتاب الله، عن سر الحروف الغامضة في بداية بعض سور القرآن الكريم المبينة؟ الحقيقة الأولى والثابتة هي أن هذه الحروف النورانية تفتح تسعاً وعشرين سورة مباركة ومرتلة في المصحف الشريف. تبدأ سورة البقرة المباركة في المصحف الشريف بحرف الألف واللام والميم بوضوح تام وجلي أمام الناظرين.",
-    "score": 8.74,
-    "scenes": [
-     1,
-     3
-    ],
-    "profile": "vertical"
-   },
-   {
-    "path": "/home/runner/work/autovideo/autovideo/work/clips/clip_02.mp4",
-    "seconds": 28.84,
-    "start": 158.04,
-    "end": 186.88,
-    "hook": "سَجَّلَ النُّسَّاخُ هَذِهِ الحُرُوفَ بِدِقَّةٍ مُتَنَاهِيَةٍ،",
-    "text": "سَجَّلَ النُّسَّاخُ هَذِهِ الحُرُوفَ بِدِقَّةٍ مُتَنَاهِيَةٍ، دَاخِلَ مِحْبَرَةٍ خَزَفِيَّةٍ صَغِيرَةٍ مُزَخْرَفَةٍ وَمُتْقَنَةِ الصُّنْعِ. بقيت هذه الرموز النحوية العميقة لغزاً لغوياً عظيماً يعجز اللسان البشري عن الإتيان بمثله تماماً وقصداً. انعكست خيوط الضوء الصباحي الهادئ والجميل على غلاف المصحف الجلدي الأسود الثمين والفاخر بعناية فائقة.",
-    "score": 6.85,
-    "scenes": [
-     17,
-     19
-    ],
-    "profile": "vertical"
-   }
-  ],
-  "clips_done": true,
-  "kind": "video@15:30",
-  "uncertain_since": {},
-  "video_id": "B3mjb3RgB_g",
-  "fb_video_id": "2098580480853095",
-  "thumb_pending": false,
-  "hist_id": 1798299883626,
-  "last_result": "SUCCESS"
+  "last_result": "FAILED"
  },
  "run": {
-  "id": "51968998693",
-  "started": "2026-12-26T15:39:15",
+  "id": "51972574858",
+  "started": "2026-12-26T16:10:31",
   "finished": true,
-  "ended": "2026-12-26T15:44:45"
+  "ended": "2026-12-26T16:12:10"
  },
- "last_fmt": "قائمة: 5 حقائق مذهلة عن الموضوع، كل حقيقة في مشهد أو أكثر",
+ "last_fmt": "قصة سردية متسلسلة بحبكة وذروة",
  "recent_areas": [
   "إعجاز القرآن واللغة العربية"
  ],
  "attempted_topics": [
-  "الرقم الخفي في فواتح السور (Hidden Number in Quranic Initials)"
+  "الرقم الخفي في فواتح السور (Hidden Number in Surah Openings)"
  ]
 }
