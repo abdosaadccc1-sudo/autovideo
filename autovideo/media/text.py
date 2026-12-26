@@ -94,7 +94,11 @@ def add_tashkeel(data, gemini_fn, mode=None, cfg=None, min_recall=0.8):
     if mode is None:
         if not cfg.get("tashkeel", True):
             return data
-        mode = cfg.get("tashkeel_mode", "minimal")
+        # لوحة الإعدادات (custom_settings.json) بتغلب config.json، والأصل
+        # "light": تشكيل كامل على كل حروف الكلمة من غير حركات الإعراب على
+        # آخر الكلمة، زي قراءة المذيعين - أنسب للنطق الآلي من "full".
+        custom_mode = (config.custom() or {}).get("tashkeel_mode")
+        mode = custom_mode or cfg.get("tashkeel_mode", "light")
     prompt = _tashkeel_prompt([x["narration"] for x in data["scenes"]], mode)
     res = None
     for attempt in range(2):

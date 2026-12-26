@@ -1,1 +1,12 @@
-{"mode": "auto", "topic": "", "scenes": 4, "minutes": 3.0, "save_local": true, "upload_yt": true, "upload_facebook": true, "upload_tiktok": true, "upload_instagram": false}
+{
+ "mode": "auto",
+ "topic": "أسرار الحروف المقطعة في أوائل السور",
+ "scenes": 4,
+ "minutes": 3.0,
+ "save_local": true,
+ "upload_yt": true,
+ "upload_facebook": true,
+ "upload_tiktok": true,
+ "upload_instagram": false,
+ "tashkeel_mode": "light"
+}

@@ -258,6 +258,18 @@ def words_for(minutes, scenes_count, default, cfg=None):
     return max(12, min(160, int(round(float(total) / int(scenes_count)))))
 
 
+HARAKAT = set("\u064b\u064c\u064d\u064e\u064f\u0650\u0651\u0652\u0670")
+
+
+def tashkeel_ratio(text):
+    """نسبة الحروف اللي عليها حركة: مقياس سريع للتشكيل الكامل."""
+    letters = [c for c in str(text or "") if "\u0621" <= c <= "\u064a"]
+    if not letters:
+        return 0.0
+    marks = sum(1 for c in str(text or "") if c in HARAKAT)
+    return marks / float(len(letters))
+
+
 def script_prompt(head, topic_line, scenes_count, words, fmt, extra=""):
     schema = ('أعد JSON بهذا الشكل فقط:\n'
               '{"topic": "الاسم بالعربية (English name)", "title": "...", "thumb_text": "...", '
@@ -289,6 +301,10 @@ def script_prompt(head, topic_line, scenes_count, words, fmt, extra=""):
             "كل مشهد لازم يذكر مكانا أو شيئا ملموسا (بيت، سوق، بئر، جبل، صحراء، حيوان، "
             "أداة، ثوب، ضوء) عشان الصورة يكون لها حاجة محددة ترسمها، خصوصا المشاهد اللي "
             "بطلها شخص.\n"
+            "التعليق حكاية مش وصف صورة: ممنوع توصف الشكل أو الإطار أو الزخرفة أو العناصر "
+            "المرسومة — احكِ الحدث والمعنى. وصف الصورة مكانه في image_prompt الإنجليزي بس.\n"
+            "اكتب نص التعليق مشكولاً تشكيلاً كاملاً: كل حرف بحركته (فتحة/ضمة/كسرة/سكون/"
+            "تنوين/شدة)، لأن الصوت الآلي بيخمّن الحركات لما تغيب والنطق بيطلع غلط.\n"
             "التعليق سرد فقط: ممنوع أي كلام عن المصادر أو عن صحة المعلومة أو أي جدال "
             "مع النفس زي «فهل نعتبر هذه القصة مما يروى أم نتحفظ على تفاصيلها»، وممنوع "
             "مخاطبة المشاهد بما يجب أن يعتقده. لو تفصيلة مشكوك فيها اسكت عنها ولا تناقشها. "

@@ -572,3 +572,15 @@ class CiConfigTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TashkeelTests(unittest.TestCase):
+    def test_the_prompt_asks_for_a_story_not_a_picture(self):
+        from autovideo.script import writer
+        p = writer.script_prompt("HEAD", "TOPIC", 6, 40, "story")
+        self.assertIn("حكاية مش وصف صورة", p)
+        self.assertIn("مشكولاً", p)
+
+    def test_ratio_counts_harakat(self):
+        from autovideo.script.writer import tashkeel_ratio
+        self.assertGreater(tashkeel_ratio("كَتَبَ الوَلَدُ"), 0.5)
+        self.assertEqual(tashkeel_ratio("كتب الولد"), 0.0)
