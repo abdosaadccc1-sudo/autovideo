@@ -42,3 +42,5 @@ def publish_episode(mp4, title, topic="", tags=None, privacy="public",
     else:
         log("PUBLISH: الرفع خلص من غير معرّف - راجع يوتيوب ستوديو")
     return vid
+
+# كل حلقة جديدة بتتنشر public من غير أي مدخلات يدوية.
