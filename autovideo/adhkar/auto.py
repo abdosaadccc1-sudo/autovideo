@@ -144,9 +144,11 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
     المستخدم يقرر، وساعتها يتصلحوا في تغيير منفصل.
     """
     cfg = config.CFG if cfg is None else cfg
-    # حزام أمان: الأذكار اتنشرت النهاردة؟ مفيش موعد تاني النهاردة.
-    if history.published_today("adhkar"):
-        log("already published today, skipped (adhkar)")
+    # حزام أمان على مستوى السلوت: نفس موعد الأذكار مايتنفذش مرتين في نفس اليوم
+    # (الـWorker وجدولة جيت هاب كانوا بيضربوا نفس الموعد). موعد تاني بيعدّي.
+    slot_key = history.slot_key("adhkar")
+    if history.published_today(slot_key):
+        log("already published today, skipped (%s)" % slot_key)
         return
     category = category_name(cat, raw_path)
     # الإعدادات بتغلب الثابت، والثابت بيتحسب من config.adhkar_dir عند التحميل
@@ -213,7 +215,7 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
     # بيتكتب بس لو حاجة اتنشرت فعلاً، عشان التشغيل اللي مابينشرش مايقفلش اليوم.
     if published:
         try:
-            history.add({"kind": "adhkar", "title": "%s - %s" % (category, last_dhikr),
+            history.add({"kind": slot_key, "title": "%s - %s" % (category, last_dhikr),
                          "topic": category,
                          "hist_id": int(time.time() * 1000)}, custom={})
         except Exception as e:
