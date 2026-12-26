@@ -161,7 +161,9 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
     if dhikr is None:
         log("ADHKAR: cat %d -> dhikrs %s" % (cat, ", ".join(str(d) for d in dhikr_list)))
 
-    published = 0
+    # تخطي ≠ فشل: كل منصة بتتسجل بنتيجتها الحقيقية عشان الملخص مايكدبش.
+    outcome = {"yt_ok": 0, "yt_fail": 0, "fb_ok": 0, "fb_fail": 0, "fb_skip": 0,
+               "ig_ok": 0, "ig_fail": 0}
     for dhikr in dhikr_list:
         print("\n▶️ جاري تجهيز الذكر رقم %s..." % dhikr)
         # الخرج محبوس (capture_output)، فلو العملية فشلت لازم يتطبع هنا،
@@ -181,24 +183,32 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
 
         if cfg.get("upload_youtube"):
             if adhkar_publish.publish_youtube(latest_video, title, desc, log=log):
-                published += 1
+                outcome["yt_ok"] += 1
+            else:
+                outcome["yt_fail"] += 1
 
         if cfg.get("upload_instagram"):
             try:
-                if instagram.upload_instagram_reel({}, latest_video, cfg):
-                    print("✅ Instagram Reel uploaded!")
+                reel = bool(instagram.upload_instagram_reel({}, latest_video, cfg))
+                print("✅ Instagram Reel uploaded!" if reel else "❌ Instagram Reel FAILED.")
+                story = bool(instagram.publish_instagram_story({}, latest_video, cfg))
+                print("✅ Instagram Story uploaded!" if story else "❌ Instagram Story FAILED.")
+                if reel or story:
+                    outcome["ig_ok"] += 1
                 else:
-                    print("❌ Instagram Reel FAILED.")
-                if instagram.publish_instagram_story({}, latest_video, cfg):
-                    print("✅ Instagram Story uploaded!")
-                else:
-                    print("❌ Instagram Story FAILED.")
+                    outcome["ig_fail"] += 1
             except Exception as e:
+                outcome["ig_fail"] += 1
                 log("❌ إنستجرام فشل (%s): %s" % (type(e).__name__, str(e)[:200]))
 
         if cfg.get("upload_facebook"):
-            if adhkar_publish.publish_facebook(latest_video, title, desc, log=log):
-                published += 1
+            fb = adhkar_publish.publish_facebook(latest_video, title, desc, log=log)
+            if fb == "skipped":
+                outcome["fb_skip"] += 1
+            elif fb:
+                outcome["fb_ok"] += 1
+            else:
+                outcome["fb_fail"] += 1
             try:
                 adhkar_publish.upload_facebook_story(latest_video, cfg, log=log)
             except Exception as e:
@@ -211,8 +221,9 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
 
     if last_dhikr is not None:
         save_state(last_dhikr, state_path)
-    # سجل kind=adhkar: هو اللي بيخلي حزام الأمان يعرف إن النهاردة اتنشر.
-    # بيتكتب بس لو حاجة اتنشرت فعلاً، عشان التشغيل اللي مابينشرش مايقفلش اليوم.
+    published = outcome["yt_ok"] + outcome["fb_ok"] + outcome["ig_ok"]
+    # سجل السلوت: هو اللي بيخلي حزام الأمان يعرف إن الموعد ده اتنفذ النهاردة.
+    # بيتكتب بس لو حاجة اتنشرت فعلاً، عشان التشغيل اللي مابينشرش مايقفلش السلوت.
     if published:
         try:
             history.add({"kind": slot_key, "title": "%s - %s" % (category, last_dhikr),
@@ -220,7 +231,25 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
                          "hist_id": int(time.time() * 1000)}, custom={})
         except Exception as e:
             log("⚠️ فشل تسجيل الأذكار في السجل: %s" % str(e)[:120])
-    print("🎉 تم الانتهاء من نشر 3 أذكار بنجاح!")
+    parts = []
+    if outcome["yt_ok"] or outcome["yt_fail"]:
+        parts.append("يوتيوب %d/%d" % (outcome["yt_ok"], outcome["yt_ok"] + outcome["yt_fail"]))
+    if outcome["fb_ok"] or outcome["fb_fail"]:
+        parts.append("فيسبوك %d/%d" % (outcome["fb_ok"], outcome["fb_ok"] + outcome["fb_fail"]))
+    if outcome["fb_skip"]:
+        parts.append("فيسبوك SKIPPED ×%d (مقفول بالإعداد)" % outcome["fb_skip"])
+    if outcome["ig_ok"] or outcome["ig_fail"]:
+        parts.append("إنستجرام %d/%d" % (outcome["ig_ok"], outcome["ig_ok"] + outcome["ig_fail"]))
+    line = "، ".join(parts) if parts else "مفيش منصة مطلوبة"
+    failed_count = outcome["yt_fail"] + outcome["fb_fail"] + outcome["ig_fail"]
+    if failed_count:
+        log("⚠️ خلص بفشل: %s" % line)
+        try:
+            notify.notify("⚠️ أذكار: فشل النشر", line[:200], level="error")
+        except Exception:
+            pass
+    else:
+        print("🎉 تم الانتهاء: %s" % line)
 
 
 def _load_ledger():
