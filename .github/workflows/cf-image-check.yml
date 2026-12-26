@@ -31,6 +31,8 @@ jobs:
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          # توكن Workers AI لوحده للصور؛ فاضي = cf_token زي الأول
+          CF_AI_TOKEN: ${{ secrets.CF_AI_TOKEN }}
         run: python -m autovideo.ci_config
 
       - name: Workers AI image probe
