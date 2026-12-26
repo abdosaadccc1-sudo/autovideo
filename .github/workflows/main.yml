@@ -211,6 +211,9 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
+          # كلاودفلير: توكن لوحده، بدل ما يتغيّر CONFIG_JSON كله
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
         run: python -m autovideo.ci_config
 
       - name: tests
