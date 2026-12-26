@@ -2,7 +2,13 @@
 
 الفشل بيتكتب في upload_errors.jsonl الأول، عشان يفضل مسجل حتى لو
 الإشعار نفسه فشل أو اتمنع مؤقتاً.
+
+على رنر جيت هاب مفيش termux، فالإشعار كان بيضيع: Popen بيرمي
+FileNotFoundError والسطر بيتكتب في اللوج وخلاص. المسار التاني ده بيوصل
+لنفس المكان اللي صاحب المشروع بيشوف منه التشغيل: annotation على التشغيل
++ سطر في ملخص الـrun (GITHUB_STEP_SUMMARY). من غير أي مفتاح جديد.
 """
+import os
 import subprocess
 import time
 
@@ -25,8 +31,32 @@ def notify(title, msg, level="info", dedupe_key=None, cooldown=600):
         args += ["--sound", "--vibrate", "400,200,400"]
     try:
         subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
     except Exception as e:
+        # مفيش termux (رنر جيت هاب): بنوصّل الإشعار بالطريق اللي بيشتغل هناك
+        if runner_notice(title, msg, level):
+            return True
         print("notification failed (%s): %s" % (type(e).__name__, str(e)[:120]))
+    return True
+
+
+def runner_notice(title, msg, level="info"):
+    """إشعار من رنر جيت هاب من غير أي مفاتيح: annotation + ملخص التشغيل.
+
+    بيرجع True لو الإشعار اتكتب، False لو إحنا مش على رنر.
+    """
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return False
+    kind = "error" if level == "error" else "warning"
+    text = ("%s: %s" % (title, msg)).replace("\n", " ")[:800]
+    print("::%s::%s" % (kind, text), flush=True)
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        try:
+            with open(path, "a", encoding="utf-8") as f:
+                f.write("**%s**\n\n%s\n\n" % (title, msg))
+        except Exception as e:
+            print("step summary failed (%s)" % type(e).__name__)
     return True
 
 
