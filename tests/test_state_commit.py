@@ -296,8 +296,13 @@ class ConcurrencyTests(unittest.TestCase):
                 continue
             groups[name] = doc["concurrency"]["group"]
         self.assertTrue(groups, "مفيش workflow فيه concurrency")
-        self.assertEqual(len(set(groups.values())), 1, groups)
-        self.assertEqual(set(groups.values()), {"autovideo-state"})
+        # apply-patch بقى يقدر يشتغل على فرع تاني، فطابوره بيبقى خاص بالفرع
+        # ده؛ على main لازم يفضل على نفس طابور الحالة عشان ما يتزاحمش مع
+        # تشغيلات الفيديو اللي بتكتب state.json.
+        ap = groups.pop("apply-patch.yml", "")
+        self.assertIn("autovideo-state", ap)
+        self.assertIn("inputs.branch", ap)
+        self.assertEqual(set(groups.values()), {"autovideo-state"}, groups)
 
 
 class MidJobGuardTests(unittest.TestCase):
