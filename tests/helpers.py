@@ -1,7 +1,12 @@
 """أدوات مشتركة للاختبارات: استيراد الحزمة، وردود HTTP وهمية."""
+import os
 import sys
 import tempfile
 from pathlib import Path
+
+# قفل السلوت اليومي بيتقري من history.json الحقيقي. الاختبارات بتشغّل المسارات
+# بمخرجات وهمية، فبتقفل القفل ده عشان سجل الإنتاج مايوقفش تشغيل وهمي.
+os.environ.setdefault("AV_NO_SLOT_GUARD", "1")
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:

@@ -315,6 +315,8 @@ def build(s, a1, a2, rec, flags=(), out="", cfg=None, runner=subprocess.run,
                 "instagram": {"caption": igcap},
                 "tiktok": {"text": tdesc}},
             "saved": out if os.path.exists(out) else None, "quran": True,
+            "kind": ((os.environ.get("AV_SLOT_KEY") or _slot_key("quran"))
+                     if any(results) else None),
             "q": {"surah": s, "from": a1, "to": a2, "reciter": rec},
         })
     except Exception as e:
@@ -346,6 +348,12 @@ def build(s, a1, a2, rec, flags=(), out="", cfg=None, runner=subprocess.run,
         notify.notify("✅ فيديو القرآن جاهز: %s (آية %d-%d)" % (title, a1, a2), "")
     log("DONE")
     return {"out": out, "results": results, "failed": failed, "exit": 0}
+
+
+def _slot_key(kind="quran"):
+    """مفتاح السلوت اللي الفيديو ده بيتحسب عليه في السجل (kind@HH:MM)."""
+    from autovideo import history
+    return history.slot_key(kind)
 
 
 def _record_history(rec, path=None):

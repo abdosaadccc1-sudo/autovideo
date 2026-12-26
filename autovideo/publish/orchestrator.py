@@ -5,6 +5,7 @@
 """
 import time
 
+from autovideo import history
 from autovideo.errors import PermanentError, QuotaStop
 from autovideo.notify import notify_upload_failure
 from autovideo.publish import facebook as facebook_platform
@@ -84,6 +85,11 @@ def upload_one(platform, job, path, st, save_cb, max_attempts=3):
 
 def upload_all(platforms, job, path, st, save_cb):
     """يرفع على كل المنصات. الفشل في واحدة مايوقفش الباقي."""
+    # حزام أمان: نفس النوع اتنشر النهاردة خلاص؟ مفيش نشر تاني النهاردة.
+    kind = job.get("kind")
+    if kind and history.published_today(kind):
+        print("already published today, skipped (%s)" % kind, flush=True)
+        return {p: "skipped" for p in platforms}
     results = {}
     for p in platforms:
         print("→ رفع على %s..." % p)

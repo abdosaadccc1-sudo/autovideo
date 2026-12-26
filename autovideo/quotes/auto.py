@@ -39,6 +39,11 @@ def main(cfg=None, http=None, runner=None, now=None, hist_path=None, work_dir=No
          lock_path=None):
     """بيرجع 0 لو نجح، 1 لو فشل النشر أو الرسم."""
     cfg = config.CFG if cfg is None else cfg
+    # حزام أمان على مستوى السلوت: نفس موعد الحكمة مايتنفذش مرتين في نفس اليوم.
+    slot_key = history.slot_key("quotes")
+    if history.published_today(slot_key, path=hist_path):
+        log("already published today, skipped (%s)" % slot_key)
+        return 0
     lock_path = lock_path or LOCK_FILE
     try:
         lock = open(lock_path, "w")
@@ -90,6 +95,7 @@ def main(cfg=None, http=None, runner=None, now=None, hist_path=None, work_dir=No
         "title": "حكمة: %s..." % quote[:30],
         "topic": "حكمة وأقوال",
         "type": "quote",
+        "kind": slot_key if (fb_ok or ig_ok) else None,
         "image_path": img_path,
         "fb": "ok" if fb_ok else None,
         "ig": "skipped" if ig_skip else ("ok" if ig_ok else None),

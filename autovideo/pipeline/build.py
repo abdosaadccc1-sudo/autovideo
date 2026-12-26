@@ -404,6 +404,13 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     """تشغيل واحد كامل. بيرجع "SUCCESS" أو "INCOMPLETE"، وبيرمي لو المهمة اتوقفت."""
     hooks = hooks or Hooks()
     cfg = config.CFG if cfg is None else cfg
+    # حزام أمان على مستوى السلوت: نفس الموعد ماينشرش مرتين. المفتاح بيتحسب
+    # مرة واحدة هنا لأن البناء بياخد وقت، ولو اتحسب في الآخر كان ممكن يقع في
+    # سلوت تاني والسجل مايمنعش التكرار.
+    slot_key = history.slot_key("video") if do_upload else None
+    if slot_key and history.published_today(slot_key):
+        print("already published today, skipped (%s)" % slot_key, flush=True)
+        return "SUCCESS"
     # تشغيل جديد: الكوتة مش معروفة إنها خلصت لحد ما نداء يقول كده
     errors.reset_quota()
     # ميزانية OpenRouter المجانية قبل أي شغل: عشان أي تدهور بعد كده يبقى مفهوم
@@ -745,6 +752,7 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     do_upload, unchecked = publish_gate(job, do_upload)
 
     if do_upload:
+        job["kind"] = slot_key or job.get("kind") or history.slot_key("video")
         _upload_all(job, required, final, st, cfg, hooks)
     else:
         print("Uploads skipped (do_upload=False)")
@@ -819,6 +827,9 @@ def publish_gate(job, do_upload):
 
 def _upload_all(job, required, final, st, cfg, hooks):
     """الرفع منصة منصة. فشل واحدة مايوقفش الباقي، والغلاف بعد يوتيوب."""
+    # مفتاح السلوت بيتحط هنا مش وقت إنشاء المهمة: السجل مايتحسبش "سلوت
+    # النهاردة" غير لما المهمة توصل لمرحلة النشر فعلاً.
+    job["kind"] = job.get("kind") or history.slot_key("video")
     try:
         resolve_uncertain(job, st, _save,
                           {"yt": lambda: _find_uploaded(job)})

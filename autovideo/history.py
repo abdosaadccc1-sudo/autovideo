@@ -12,7 +12,7 @@ from autovideo.publish.desc import build_desc
 
 HIST_FILE = os.path.join(config.BASE, "history.json")
 
-_JOB_KEEP = ("topic", "topic_en", "title", "thumb_text", "sources",
+_JOB_KEEP = ("kind", "topic", "topic_en", "title", "thumb_text", "sources",
              "style", "description", "tags", "hashtags", "chapters",
              "required_uploads", "save_local_required", "ig_caption")
 
@@ -27,6 +27,51 @@ def load(path=None):
     if not isinstance(data, list):
         raise ValueError("history.json ليس قائمة صالحة")
     return data
+
+
+def slot_of(when=None, size=30):
+    """الساعة اللي السلوت بيبدأ فيها: "HH:MM" مقرّبة لتحت لأقرب نص ساعة.
+
+    المواعيد كلها على :00 أو :30 أو :17، فالتقريب ده بيرجّع وقت الموعد نفسه
+    مهما اتأخر التشغيل دقايق. اللي بيتحسب هو سلوت التشغيل مش نوع المحتوى:
+    أذكار ٠٥:٣٠ وأذكار ١٧:٣٠ سلوتين مختلفين.
+    """
+    t = when if when is not None else time.localtime()
+    hour = int(getattr(t, "tm_hour", t[3]))
+    minute = int(getattr(t, "tm_min", t[4]))
+    return "%02d:%02d" % (hour, (minute // size) * size)
+
+
+def slot_key(kind, when=None):
+    """مفتاح السلوت اللي بيتحفظ في السجل: "kind@HH:MM" (مثال adhkar@17:30)."""
+    return "%s@%s" % (kind, slot_of(when))
+
+
+def published_today(kind, day=None, path=None):
+    """True لو السلوت ده اتنشر النهاردة.
+
+    المفتاح هو "kind@HH:MM" (شوف slot_key): نفس النوع في سلوت تاني في نفس
+    اليوم مسموح، ونفس السلوت مايتكررش. القفل ده هو اللي بيمنع الـWorker وجدولة
+    جيت هاب من إنهم ينشروا نفس الموعد مرتين. ملف تالف أو مفتاح فاضي بيرجع
+    False: الشك مش سبب لمنع النشر. الاختبارات بتقفله بـAV_NO_SLOT_GUARD عشان
+    سجل الإنتاج مايأثرش على تشغيل وهمي.
+    """
+    if not kind or os.environ.get("AV_NO_SLOT_GUARD") == "1":
+        return False
+    day = str(day or time.strftime("%Y-%m-%d"))[:10]
+    try:
+        h = load(path)
+    except Exception:
+        return False
+    for x in h:
+        if not isinstance(x, dict):
+            continue
+        nested = x.get("job") if isinstance(x.get("job"), dict) else {}
+        if (x.get("kind") or nested.get("kind")) != kind:
+            continue
+        if str(x.get("date") or "")[:10] == day:
+            return True
+    return False
 
 
 def add(job, saved=None, tt_file=None, build_desc_fn=None, want=None, custom=None,
@@ -80,7 +125,8 @@ def add(job, saved=None, tt_file=None, build_desc_fn=None, want=None, custom=Non
         except Exception as _e:
             print("platform_copy build failed:", repr(_e)[:100], flush=True)
         rec = {
-            "id": rid, "date": time.strftime("%Y-%m-%d %H:%M"),
+            "id": rid, "kind": job.get("kind"),
+            "date": time.strftime("%Y-%m-%d %H:%M"),
             "title": job.get("title", ""), "topic": job.get("topic", ""),
             "scenes": len(job.get("scenes", [])),
             "yt": job.get("video_id") or None,

@@ -22,10 +22,6 @@ on:
         description: "ذكر واحد بس (رقمه، اختياري)"
         type: string
         default: ""
-  schedule:
-    - cron: "30 3 * * *"    # الأذكار
-    - cron: "30 4 * * *"    # القرآن
-    - cron: "30 5 * * *"    # الاقتباسات
 
 permissions:
   contents: write
