@@ -246,6 +246,14 @@ def wiki_context(topic, http=requests, log=print):
     return out[:3]
 
 
+def _topic_strict(cfg):
+    """البوابة الصارمة اختيارية (topic_guard_strict، مقفولة افتراضيًا)."""
+    try:
+        return bool((cfg or {}).get("topic_guard_strict", False))
+    except Exception:
+        return False
+
+
 def topic_guard(topic, cfg=None, http=requests, log=print):
     """موضوع مالوش مقال ويكيبيديا مطابق مايتبنيش أصلاً.
 
@@ -262,14 +270,21 @@ def topic_guard(topic, cfg=None, http=requests, log=print):
     try:
         refs = wiki_context(topic, http=http, log=_log)
     except LookupUnavailable:
-        print("TOPIC GUARD: skipped - ويكيبيديا مش متاحة دلوقتي فما قدرناش نتحقق "
-              "من الموضوع %r (%s). البناء بيكمل، والنشر لسه موقوف على مراجعة حقيقية"
-              % (str(topic)[:80], " | ".join(seen[-2:]) or "مفيش بحث اتقال"), flush=True)
+        _log("TOPIC GUARD: skipped - ويكيبيديا مش متاحة دلوقتي فما قدرناش نتحقق "
+             "من الموضوع %r (%s). البناء بيكمل، والنشر لسه موقوف على مراجعة حقيقية"
+             % (str(topic)[:80], " | ".join(seen[-2:]) or "مفيش بحث اتقال"))
         return []
     if not refs:
-        raise PermanentError(
-            "TOPIC GUARD: مفيش مقال ويكيبيديا مطابق للموضوع %r. البحث: %s"
-            % (str(topic)[:120], " | ".join(seen[-4:]) or "مفيش"))
+        # قرار صاحب المشروع: موضوع من غير مقال مطابق مايوقفش البناء. فيديو
+        # أقل جودة بينشر أحسن من يوم فاضي، والتحذير بيفضل في اللوج عشان
+        # الموضوعات اللي بتفشل تتعرف وتتصحح من المصدر.
+        msg = ("TOPIC GUARD: warning - مفيش مقال ويكيبيديا مطابق للموضوع %r. "
+               "البناء بيكمل بتحذير (الموضوع غير موثّق). البحث: %s"
+               % (str(topic)[:120], " | ".join(seen[-4:]) or "مفيش"))
+        if _topic_strict(cfg):
+            raise PermanentError(msg)
+        _log(msg)
+        return []
     print("TOPIC GUARD: ok - %s" % " / ".join(r["title"] for r in refs), flush=True)
     return refs
 

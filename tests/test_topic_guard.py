@@ -1,11 +1,12 @@
-"""بوابة الموضوع: موضوع مالوش مقال ويكيبيديا مطابق مايتبنيش.
+"""بوابة الموضوع: موضوع من غير مقال ويكيبيديا مطابق مايوقفش البناء.
 
-الحالة الأولى: موضوع «الرحى اليدوية لصفية بنت حيي» رجّع مقالات مكة والطائف،
-فالتدقيق قال «مفيش دليل» على كل حاجة، والفيديو اتبنى برضه.
+قرار صاحب المشروع (ديسمبر ٢٠٢٦): الفشل الوحيد اللي يوقف البناء هو حاجة
+تخص الأمان الشرعي. موضوع مش موثّق بيتسجل تحذير في اللوج والبناء بيكمل،
+لأن فيديو أقل جودة بينشر أحسن من يوم فاضي. البوابة الصارمة اختيارية
+بمفتاح topic_guard_strict.
 
-الحالة التانية اللي كشفت الإصلاح الأول: «سر السفينة المجهولة في فتوحات
-الأندلس» عدّى على مقال «الدولة الأموية في الأندلس» لمجرد كلمة «الأندلس».
-البوابة بقت تطلب أول كلمة معنى في الموضوع، مش أي كلمة مشتركة.
+الحالة اللي كشفت مطابقة العنوان: «سر السفينة المجهولة في فتوحات الأندلس»
+عدّى على مقال «الدولة الأموية في الأندلس» لمجرد كلمة «الأندلس».
 """
 import unittest
 
@@ -21,6 +22,7 @@ RIGHT = [{"title": "سجود السهو",
 ANDALUS = [{"title": "الدولة الأموية في الأندلس",
             "extract": "الدولة الأموية في الأندلس قامت سنة 138 هـ واستمرت قرونا.",
             "fullurl": "u9"}]
+STRICT = {"topic_guard_strict": True}
 
 
 class _Resp:
@@ -45,16 +47,21 @@ class _Http:
 
 
 class TopicGuardTests(unittest.TestCase):
-    def test_a_topic_with_no_matching_article_is_refused(self):
+    def test_an_unverified_topic_warns_and_lets_the_build_continue(self):
         logs = []
+        out = factcheck.topic_guard(
+            TOPIC, http=_Http({("ar", "سجود السهو في الصلاة"): WRONG}),
+            log=logs.append)
+        self.assertEqual(out, [])
+        self.assertTrue(any("TOPIC GUARD: warning" in l for l in logs), logs)
+
+    def test_strict_mode_still_refuses(self):
         with self.assertRaises(PermanentError) as ctx:
             factcheck.topic_guard(
-                TOPIC,
+                TOPIC, cfg=STRICT,
                 http=_Http({("ar", "سجود السهو في الصلاة"): WRONG}),
-                log=logs.append)
+                log=lambda *a: None)
         self.assertIn("TOPIC GUARD", str(ctx.exception))
-        self.assertTrue(any("سجود السهو" in l for l in logs), logs)
-        self.assertTrue(any("مكة" in l for l in logs), logs)
 
     def test_a_matching_article_lets_the_topic_through(self):
         out = factcheck.topic_guard(
@@ -62,19 +69,29 @@ class TopicGuardTests(unittest.TestCase):
             log=lambda *a: None)
         self.assertEqual(out[0]["title"], "سجود السهو")
 
-    def test_the_refusal_names_what_it_searched(self):
-        with self.assertRaises(PermanentError) as ctx:
-            factcheck.topic_guard(TOPIC, http=_Http({}), log=lambda *a: None)
-        self.assertIn("TOPIC GUARD", str(ctx.exception))
-        self.assertIn("البحث", str(ctx.exception))
+    def test_the_warning_names_what_it_searched(self):
+        logs = []
+        factcheck.topic_guard(TOPIC, http=_Http({}), log=logs.append)
+        self.assertTrue(any("TOPIC GUARD: warning" in l and "البحث" in l
+                            for l in logs), logs)
 
-    def test_the_ship_topic_is_refused_even_though_the_article_shares_a_place(self):
-        # «الأندلس» في العنوانين، لكن المقال عن الدولة الأموية والموضوع عن سفينة
+    def test_a_lookup_that_never_answered_is_not_no_article(self):
+        # HTTPError على كل الاستعلامات = «مش قادر أسأل»، مش «مفيش مقال».
+        class _Boom:
+            def get(self, *a, **k):
+                raise OSError("HTTPError 503")
+        logs = []
+        out = factcheck.topic_guard(TOPIC, http=_Boom(), log=logs.append)
+        self.assertEqual(out, [])
+        self.assertTrue(any("TOPIC GUARD: skipped" in l for l in logs), logs)
+
+    def test_the_ship_topic_is_refused_in_strict_mode(self):
         table = {("ar", "سر السفينة المجهولة في فتوحات الأندلس"): ANDALUS,
                  ("ar", "سر السفينة المجهولة"): ANDALUS,
                  ("ar", "سر السفينة"): ANDALUS}
         with self.assertRaises(PermanentError) as ctx:
-            factcheck.topic_guard(SHIP, http=_Http(table), log=lambda *a: None)
+            factcheck.topic_guard(SHIP, cfg=STRICT, http=_Http(table),
+                                  log=lambda *a: None)
         self.assertIn("TOPIC GUARD", str(ctx.exception))
 
     def test_a_single_word_topic_still_passes(self):
