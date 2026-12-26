@@ -105,31 +105,8 @@ def _night_bg():
 
 def make_image(category, text, count, path, bg_fn=None, style=None,
                fonts_dir=None, stamp_fn=None, base_dir=None):
-    """يرسم صورة الذكر ويحفظها في path. بيرجع (عدد السطور, حجم الخط).
-
-    التصميم المعتمد الوحيد: صورة full-bleed، والنص فوقها بخط كبير في وسط
-    الكادر، وتعتيم ناعم ورا النص بس، وهامش ٨٠٪ من العرض. مفيش مسار قديم.
-    """
+    """يرسم صورة الذكر ويحفظها في path. بيرجع (عدد السطور, حجم الخط)."""
     brand.assert_no_old_name(category, text)
-    from . import card_full
-    base_dir = base_dir or config.BASE
-    bgs = [os.path.join(base_dir, "bg", "sq-desert.jpg"),
-           os.path.join(base_dir, "bg", "sq-arch.jpg")]
-    bgs = [b for b in bgs if os.path.isfile(b)]
-    if not bgs:
-        raise RuntimeError("مفيش خلفيات bg/sq-desert.jpg و bg/sq-arch.jpg")
-    idx = int(index or 0)
-    job = {
-        "kind": "vt",
-        "bg": bgs[idx % len(bgs)],
-        "out": path,
-        "page": ("%d من %d" % (idx + 1, total)) if total else "",
-        "kicker": ("%d · %s" % (idx + 1, category)) if total else category,
-        "title": category,
-        "text": text,
-    }
-    card_full.build(job)
-    return (0, 0)
     bg_fn = bg_fn or _default_bg
     stamp_fn = stamp_fn or brand.stamp
     base_dir = base_dir or config.BASE
