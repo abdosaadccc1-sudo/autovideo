@@ -57,6 +57,26 @@ def main():
                       % (label, probe.status_code, result, body.get("errors")))
             except Exception as e:
                 print("  %s: EXCEPTION %s" % (label, type(e).__name__))
+        # قبل الصورة: الصلاحية موجودة؟ الموديل موجود؟
+        try:
+            m = requests.get("%s/accounts/%s/ai/models/search?search=flux"
+                             % (API, account), headers={"Authorization": "Bearer " + token},
+                             timeout=60)
+            mb = m.json() if "json" in m.headers.get("content-type", "") else {}
+            ids = [x.get("name") for x in (mb.get("result") or [])][:4]
+            print("  models(flux): http %s ids=%s errors=%s"
+                  % (m.status_code, ids, mb.get("errors")))
+        except Exception as e:
+            print("  models: EXCEPTION %s" % type(e).__name__)
+        try:
+            t = requests.post("%s/accounts/%s/ai/run/@cf/meta/llama-3.1-8b-instruct"
+                              % (API, account), headers={"Authorization": "Bearer " + token},
+                              json={"prompt": "say ok", "max_tokens": 4}, timeout=60)
+            tb = t.json() if "json" in t.headers.get("content-type", "") else {}
+            print("  text-gen: http %s keys=%s errors=%s"
+                  % (t.status_code, list((tb.get("result") or {}).keys()), tb.get("errors")))
+        except Exception as e:
+            print("  text-gen: EXCEPTION %s" % type(e).__name__)
         started = time.time()
         try:
             r = requests.post(URL % (account, model),
