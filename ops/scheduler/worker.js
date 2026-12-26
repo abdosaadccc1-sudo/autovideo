@@ -20,6 +20,15 @@ const SCHEDULE = [
   // فيديو ٠٨:١٧ متوقّف مؤقتًا: الصوت محتاج تصليح قبل النشر، والتشغيل ١١٤
   // نزّل فيديو كان صاحبه مسحه. مفيش نشر تلقائي لحد ما الصوت يتعتمد.
   // { cron: "17 6 * * *", cairo: "08:17", workflow: "main.yml", inputs: { publish: "true", stage: "full" } },
+
+  // بناء فيديو ١٠:١٧ مساءً (publish=false): بيجهّز الـartifact قبل معاد ٨:١٧
+  // الصبح، ومابينشرش حاجة.
+  { cron: "17 20 * * *", cairo: "22:17", workflow: "main.yml", inputs: { publish: "false", stage: "full" } },
+
+  // فحص بعد المعاد بـ٢٠ و٤٠ دقيقة: لو مفيش run ناجح عنده artifact، بيعيد
+  // الإطلاق مرة تانية، ولو برضه فشل بيفتح issue ويقول إن المعاد فات.
+  { cron: "37 20 * * *", cairo: "22:37", verify: { workflow: "main.yml", attempt: 1, label: "22:17" } },
+  { cron: "57 20 * * *", cairo: "22:57", verify: { workflow: "main.yml", attempt: 2, label: "22:17" } },
 ];
 
 async function dispatch(entry, env) {
@@ -40,6 +49,70 @@ async function dispatch(entry, env) {
   return res.status;
 }
 
+
+async function gh(path, env, init) {
+  const res = await fetch(`https://api.github.com${path}`, {
+    method: (init && init.method) || "GET",
+    headers: {
+      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "autovideo-scheduler",
+      "Content-Type": "application/json",
+    },
+    body: init && init.body ? JSON.stringify(init.body) : undefined,
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch (e) {
+    data = null;
+  }
+  return { status: res.status, data };
+}
+
+// فحص ما بعد المعاد: run ناجح عنده artifact، وإلا إعادة إطلاق، وإلا تنبيه.
+async function verifyAndRetry(entry, env) {
+  const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const list = await gh(
+    `/repos/${OWNER}/${REPO}/actions/workflows/${entry.verify.workflow}/runs?per_page=20`,
+    env,
+  );
+  const runs = ((list.data || {}).workflow_runs || []).filter(
+    (r) => r.created_at >= since,
+  );
+  for (const run of runs) {
+    if (run.status !== "completed" || run.conclusion !== "success") continue;
+    const arts = await gh(
+      `/repos/${OWNER}/${REPO}/actions/runs/${run.id}/artifacts`,
+      env,
+    );
+    if (((arts.data || {}).total_count || 0) > 0) {
+      console.log(`VERIFY ${entry.verify.label}: run ${run.id} ok with artifacts`);
+      return;
+    }
+  }
+  const target = SCHEDULE.find(
+    (e) => e.cairo === entry.verify.label && e.workflow === entry.verify.workflow,
+  );
+  if (entry.verify.attempt < 2 && target) {
+    const status = await dispatch(target, env);
+    console.log(`VERIFY ${entry.verify.label}: no good run, re-dispatched (${status})`);
+    return;
+  }
+  const body = [
+    `المعاد ${entry.verify.label} فات: مفيش تشغيل ناجح عنده artifact في آخر ساعة.`,
+    "",
+    `آخر تشغيلات ${entry.verify.workflow}:`,
+    ...runs.slice(0, 5).map((r) => `- #${r.run_number} ${r.status} ${r.conclusion || ""}`),
+  ].join("\n");
+  const issue = await gh(`/repos/${OWNER}/${REPO}/issues`, env, {
+    method: "POST",
+    body: { title: `المعاد ${entry.verify.label} فات بدون فيديو`, body },
+  });
+  console.log(`VERIFY ${entry.verify.label}: opened issue ${issue.status}`);
+}
+
 export default {
   async scheduled(event, env, ctx) {
     const entry = SCHEDULE.find((e) => e.cron === event.cron);
@@ -47,7 +120,7 @@ export default {
       console.log(`no entry for cron ${event.cron}`);
       return;
     }
-    ctx.waitUntil(dispatch(entry, env));
+    ctx.waitUntil(entry.verify ? verifyAndRetry(entry, env) : dispatch(entry, env));
   },
 
   async fetch(request) {
