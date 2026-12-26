@@ -1,0 +1,50 @@
+name: deploy-scheduler
+
+# ينشر مجدول المواعيد (Cloudflare Worker) اللي بيعمل workflow_dispatch في المعاد
+# بالظبط، لأن cron بتاع جيت هاب بيتأخر ساعات.
+# مابيشتغلش لوحده على أي دفعة عادية: dispatch يدوي أو دفعة على ops/scheduler.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ops/scheduler/**"
+      - ".github/workflows/deploy-scheduler.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cloudflare credentials from the config secret
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          printf '%s' "$CONFIG_JSON" > /tmp/config.json
+          TOK=$(jq -r '.cf_token // empty' /tmp/config.json)
+          ACC=$(jq -r '.cf_account // empty' /tmp/config.json)
+          if [ -z "$TOK" ] || [ -z "$ACC" ]; then
+            echo "::error::cf_token or cf_account is missing from CONFIG_JSON"
+            exit 1
+          fi
+          echo "::add-mask::$TOK"
+          echo "credentials read from the secret: token ${#TOK} chars, account ${#ACC} chars"
+          {
+            echo "CLOUDFLARE_API_TOKEN=$TOK"
+            echo "CLOUDFLARE_ACCOUNT_ID=$ACC"
+          } >> "$GITHUB_ENV"
+
+      - name: Deploy the Worker
+        working-directory: ops/scheduler
+        run: npx --yes wrangler@4 deploy
+
+      - name: Set the GitHub token on the Worker
+        if: ${{ secrets.SCHEDULER_GH_TOKEN != '' }}
+        working-directory: ops/scheduler
+        env:
+          SCHEDULER_GH_TOKEN: ${{ secrets.SCHEDULER_GH_TOKEN }}
+        run: printf '%s' "$SCHEDULER_GH_TOKEN" | npx --yes wrangler@4 secret put GITHUB_TOKEN
