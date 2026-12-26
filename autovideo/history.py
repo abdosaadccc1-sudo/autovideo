@@ -12,7 +12,7 @@ from autovideo.publish.desc import build_desc
 
 HIST_FILE = os.path.join(config.BASE, "history.json")
 
-_JOB_KEEP = ("topic", "topic_en", "title", "thumb_text", "sources",
+_JOB_KEEP = ("kind", "topic", "topic_en", "title", "thumb_text", "sources",
              "style", "description", "tags", "hashtags", "chapters",
              "required_uploads", "save_local_required", "ig_caption")
 
@@ -27,6 +27,32 @@ def load(path=None):
     if not isinstance(data, list):
         raise ValueError("history.json ليس قائمة صالحة")
     return data
+
+
+def published_today(kind, day=None, path=None):
+    """True لو النوع ده (quran/adhkar/quotes/video) اتنشر النهاردة.
+
+    القفل اللي بيمنع نشر نفس النوع مرتين في نفس اليوم: أكتر من مجدول (الـWorker
+    وجدولة جيت هاب) كانوا بيضربوا نفس الموعد فينشر مرتين. ملف تالف أو نوع فاضي
+    بيرجع False: الشك مش سبب لمنع النشر. الاختبارات بتقفله بـAV_NO_SLOT_GUARD
+    عشان سجل الإنتاج مايأثرش على تشغيل وهمي.
+    """
+    if not kind or os.environ.get("AV_NO_SLOT_GUARD") == "1":
+        return False
+    day = str(day or time.strftime("%Y-%m-%d"))[:10]
+    try:
+        h = load(path)
+    except Exception:
+        return False
+    for x in h:
+        if not isinstance(x, dict):
+            continue
+        nested = x.get("job") if isinstance(x.get("job"), dict) else {}
+        if (x.get("kind") or nested.get("kind")) != kind:
+            continue
+        if str(x.get("date") or "")[:10] == day:
+            return True
+    return False
 
 
 def add(job, saved=None, tt_file=None, build_desc_fn=None, want=None, custom=None,
@@ -80,7 +106,8 @@ def add(job, saved=None, tt_file=None, build_desc_fn=None, want=None, custom=Non
         except Exception as _e:
             print("platform_copy build failed:", repr(_e)[:100], flush=True)
         rec = {
-            "id": rid, "date": time.strftime("%Y-%m-%d %H:%M"),
+            "id": rid, "kind": job.get("kind"),
+            "date": time.strftime("%Y-%m-%d %H:%M"),
             "title": job.get("title", ""), "topic": job.get("topic", ""),
             "scenes": len(job.get("scenes", [])),
             "yt": job.get("video_id") or None,
