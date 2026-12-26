@@ -49,4 +49,4 @@ jobs:
         run: python -m autovideo.ci_config
 
       - name: key check
-        run: python -m autovideo.keys_check --no-images
+        run: python -m autovideo.keys_check --no-images --summary "$GITHUB_STEP_SUMMARY"
