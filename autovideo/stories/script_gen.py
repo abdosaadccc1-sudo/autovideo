@@ -27,6 +27,9 @@ PROMPT = """أنت كاتب حلقات لقناة «حكايات النور» ع
 
 قواعد المحتوى الإلزامية:
 {rules}
+- ممنوع أي حديث مش مسجّل في قايمة الأحاديث المقبولة. لو الحديث مش فيها، اروِ القصة من غير لفظ الحديث.
+- أي آية تُكتب **حرفيًا من نص المصحف** زي ما هو، من غير أي تصريف ولا مرادف ولا تغيير في كلمة.
+- لو مش لاقي نص آية مطابق، أو مش متأكد من حديث صحيح مسجّل: **اختار قصة تانية** بدل ما تكتب من الذاكرة.
 
 أعد JSON فقط، بدون أي كلام قبله أو بعده، بالشكل ده:
 {{"title": "عنوان الحلقة", "meta": ["المصدر: ...", "ملاحظة للرسم: ..."],
@@ -74,11 +77,45 @@ def prompt(topic, cfg=None):
     return PROMPT.format(topic=topic.strip() or "قصة صحيحة مشهورة من قصص القرآن أو السنة", rules=rules)
 
 
+FIX_NOTE = """
+
+المحاولة السابقة اترفضت من الحارس الشرعي للأسباب دي:
+{bad}
+
+اكتب الحلقة من جديد والتزم حرفيًا:
+- الاقتباس القرآني: انسخ نص المصحف كلمة بكلمة، مفيش أي تصرف.
+- أي حديث مش في القايمة المقبولة: اشيله خالص.
+- لو مش قادر تلتزم، اختار قصة تانية من القرآن أو من قصة مشهورة موثوقة.
+"""
+
+
 def generate(topic, cfg=None, log=print):
-    """بيرجع scriptdoc.Doc جاهز، أو بيرفع StoryBlocked."""
+    """بيرجع scriptdoc.Doc جاهز، أو بيرفع StoryBlocked.
+
+    لو الحارس رفض المحاولة الأولى، بيعيد التوليد مرة واحدة وبيلفّت نظر الموديل
+    للمخالفات نفسها، وبعدها بيسيب الحارس في episode يوقف الحلقة لو لسه مكسورة.
+    """
     cfg = config.CFG if cfg is None else cfg
     raw = writer.gemini(prompt(topic, cfg), cfg=cfg, role="script")
     doc = scriptdoc.from_json(_json_from(raw, log=log))
+    bad = issues(doc, cfg)
+    if bad:
+        log("GUARD: %d مخالفة في المحاولة الأولى - إعادة توليد" % len(bad))
+        for b in bad[:6]:
+            log("  - %s" % b)
+        fix = prompt(topic, cfg) + FIX_NOTE.format(
+            bad="\n".join("- %s" % b for b in bad[:6]))
+        try:
+            raw2 = writer.gemini(fix, cfg=cfg, role="script")
+            doc2 = scriptdoc.from_json(_json_from(raw2, log=log))
+        except Exception as e:            # المحاولة التانية مش بتكسر التشغيل
+            log("GUARD: إعادة التوليد فشلت (%r) - الحلقة هتتوقف عند الحارس" % e)
+        else:
+            if not issues(doc2, cfg):
+                log("GUARD: المحاولة التانية عدّت")
+                doc = doc2
+            else:
+                log("GUARD: المحاولة التانية لسه فيها مخالفات - الحلقة هتتوقف")
     if len(doc.sections) > MAX_SECTIONS:
         raise scriptdoc.StoryBlocked("أقسام أكتر من الحد: %d" % len(doc.sections))
     log("SCRIPT: %d قسم، %d سطر، %d كلمة" % (
