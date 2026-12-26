@@ -126,6 +126,10 @@ def make_segment(bg, kind, mp3, ass, seg, dur, fontdir, runner=subprocess.run):
 
 
 def fb_upload(path, title, desc, cfg=None, log=print):
+    """True نجح، "skipped" لو فيسبوك مقفول بالإعداد، False فشل حقيقي."""
+    if not facebook.enabled_for("quran"):
+        log(facebook.route_skip_line("quran"))
+        return "skipped"
     try:
         job = {"title": title, "description": desc, "fb_upload_uncertain": False}
         return bool(facebook.upload_facebook(job, path, st=None, cfg=cfg, route="quran"))
@@ -286,7 +290,10 @@ def build(s, a1, a2, rec, flags=(), out="", cfg=None, runner=subprocess.run,
 
     names = [n for k, n in (("fb", "فيسبوك"), ("yt", "يوتيوب"), ("tt", "تيك توك"),
                             ("ig", "إنستجرام")) if "--" + k in flags]
-    failed = [n for n, ok in zip(names, results) if not ok]
+    # التخطي مش فشل: منصة مقفولة بالإعداد بتتسجل SKIPPED، والفشل الحقيقي بس
+    # هو اللي بيتسجل FAILED وبيبعت إشعار.
+    skipped = [n for n, ok in zip(names, results) if ok == "skipped"]
+    failed = [n for n, ok in zip(names, results) if not ok and ok != "skipped"]
 
     if failed and "--nosave" in flags and os.path.exists(out):
         d = save_dir or os.path.expanduser("~/storage/movies")
@@ -305,7 +312,9 @@ def build(s, a1, a2, rec, flags=(), out="", cfg=None, runner=subprocess.run,
         _record_history({
             "id": int(time.time()), "date": time.strftime("%Y-%m-%d %H:%M"),
             "title": ptitle, "topic": ptitle, "scenes": a2 - a1 + 1,
-            "yt": "ok" if res.get("yt") else None, "fb": "ok" if res.get("fb") else None,
+            "yt": "ok" if res.get("yt") else None,
+            "fb": ("skipped" if res.get("fb") == "skipped"
+                   else ("ok" if res.get("fb") else None)),
             "tt": bool(res.get("tt")), "ig": bool(res.get("ig")),
             "want": {"yt": "yt" in order, "fb": "fb" in order,
                      "tt": "tt" in order, "ig": "ig" in order},
@@ -340,11 +349,13 @@ def build(s, a1, a2, rec, flags=(), out="", cfg=None, runner=subprocess.run,
     except Exception as e:
         log("Media ledger finalize failed; pending recovery: %s" % repr(e)[:120])
 
+    if skipped:
+        log("UPLOAD SKIPPED: %s | مقفول بالإعداد، مش فشل" % "، ".join(skipped))
     if failed:
         log("UPLOAD FAILED: %s | الفيديو: %s" % ("، ".join(failed), out))
         notify.notify("⚠️ فيديو القرآن: فشل الرفع على " + "، ".join(failed)
                       + " - ارفعه يدوي من Movies", "", level="error")
-    else:
+    elif any(ok for ok in results if ok != "skipped"):
         notify.notify("✅ فيديو القرآن جاهز: %s (آية %d-%d)" % (title, a1, a2), "")
     log("DONE")
     return {"out": out, "results": results, "failed": failed, "exit": 0}
