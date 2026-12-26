@@ -286,8 +286,15 @@ class ConcurrencyTests(unittest.TestCase):
                 continue
             with open(os.path.join(base, name), encoding="utf-8") as f:
                 doc = yaml.safe_load(f) or {}
-            if isinstance(doc, dict) and "concurrency" in doc:
-                groups[name] = doc["concurrency"]["group"]
+            if not isinstance(doc, dict) or "concurrency" not in doc:
+                continue
+            # الـworkflow اللي بيقرا بس (contents: read) مابيكتبش حالة، فمجموعة
+            # الـconcurrency بتاعته مالهاش علاقة بقفل الحالة: tests-branch مثلًا
+            # بيلغي التشغيل القديم على نفس الفرع عشان يوفّر دقايق.
+            perms = doc.get("permissions")
+            if isinstance(perms, dict) and str(perms.get("contents", "")).strip().lower() == "read":
+                continue
+            groups[name] = doc["concurrency"]["group"]
         self.assertTrue(groups, "مفيش workflow فيه concurrency")
         self.assertEqual(len(set(groups.values())), 1, groups)
         self.assertEqual(set(groups.values()), {"autovideo-state"})
