@@ -14,13 +14,18 @@ on:
         description: "رسالة الـcommit"
         type: string
         default: "patch: apply"
+      branch:
+        description: "الفرع اللي الـpatch بيتطبق عليه (فاضي = main)"
+        type: string
+        default: "main"
 
 permissions:
   contents: write
 
-# نفس طابور أي حاجة بتكتب على main: مفيش تشغيلين في نفس الوقت
+# نفس طابور أي حاجة بتكتب على نفس الفرع: مفيش تشغيلين في نفس الوقت.
+# main بيفضل على اسم الطابور القديم عشان يفضل متسلسل مع تشغيلات الفيديو.
 concurrency:
-  group: autovideo-state
+  group: ${{ (inputs.branch || 'main') == 'main' && 'autovideo-state' || format('autovideo-state-{0}', inputs.branch) }}
   cancel-in-progress: false
 
 jobs:
@@ -28,10 +33,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Checkout main
+      - name: Checkout the branch
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ inputs.branch || 'main' }}
           fetch-depth: 0
 
       - name: Validate the patch input
@@ -59,6 +64,8 @@ jobs:
           head -5 /tmp/patch.diff
 
       - name: Apply the patch
+        env:
+          TARGET_BRANCH: ${{ inputs.branch || 'main' }}
         run: |
           if git apply --check /tmp/patch.diff 2>/tmp/check.err; then
             git apply --index /tmp/patch.diff
@@ -67,7 +74,7 @@ jobs:
             echo "clean apply failed, using 3-way"
             git apply -3 --index /tmp/patch.diff
           else
-            echo "::error::the patch does not apply to main"
+            echo "::error::the patch does not apply to $TARGET_BRANCH"
             echo "--- git apply --check ---"
             cat /tmp/check.err
             echo "--- git apply -3 --check ---"
@@ -79,6 +86,7 @@ jobs:
       - name: Commit and push
         env:
           MESSAGE: ${{ inputs.message }}
+          TARGET_BRANCH: ${{ inputs.branch || 'main' }}
         run: |
           set -eu
           git config user.name "autovideo-bot"
@@ -90,27 +98,28 @@ jobs:
           git commit -m "$MESSAGE"
           sha=$(git rev-parse HEAD)
           echo "commit $sha"
-          if git push origin HEAD:main; then
+          if git push origin "HEAD:$TARGET_BRANCH"; then
             echo "pushed on the first try"
           else
             # نفس منطق حفظ الحالة: خد الريموت، رجّع الـcommit فوقه، وجرب تاني
-            echo "push rejected - fetching main and rebasing"
-            git fetch origin main
-            if git rebase origin/main; then
-              git push origin HEAD:main
+            echo "push rejected - fetching $TARGET_BRANCH and rebasing"
+            git fetch origin "$TARGET_BRANCH"
+            if git rebase "origin/$TARGET_BRANCH"; then
+              git push origin "HEAD:$TARGET_BRANCH"
             else
               git rebase --abort || true
               echo "rebase conflicted - re-applying the patch on top of the remote"
-              git reset --hard origin/main
+              git reset --hard "origin/$TARGET_BRANCH"
               git apply --index /tmp/patch.diff
               git commit -m "$MESSAGE"
-              git push origin HEAD:main
+              git push origin "HEAD:$TARGET_BRANCH"
             fi
           fi
           sha=$(git rev-parse HEAD)
           {
             echo "### Applied patch"
             echo ""
+            echo "- branch: $TARGET_BRANCH"
             echo "- commit: $sha"
             echo "- message: $MESSAGE"
             echo ""
