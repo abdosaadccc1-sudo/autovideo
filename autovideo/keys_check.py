@@ -1,6 +1,7 @@
 """فحص صلاحية مفاتيح وتوكنات المنصات (شبكة فقط، بدون أي نشر)."""
 import json
 import os
+import re
 import sys
 import requests
 from datetime import datetime, timezone
@@ -21,6 +22,47 @@ def _date(value):
         ).astimezone().strftime("%Y-%m-%d %H:%M")
     except (TypeError, ValueError, OSError, OverflowError):
         return None
+
+
+def _graph_error(data, response):
+    """تفاصيل خطأ Meta: كود ورسالة فقط، ومن غير أي قيمة سرية.
+
+    الرسالة ممكن تكون فيها التوكن لو Meta حبّت تكرره، فبنخفي أي سلسلة
+    طويلة قبل ما تتكتب في اللوج.
+    """
+    err = (data or {}).get("error") or {}
+    bits = ["http=%s" % response.status_code]
+    for key in ("code", "error_subcode", "type"):
+        if err.get(key) is not None:
+            bits.append("%s=%s" % (key, err.get(key)))
+    msg = str(err.get("message") or "")
+    msg = re.sub(r"[A-Za-z0-9_\-]{20,}", "<hidden>", msg)[:160]
+    if msg:
+        bits.append(msg)
+    return " ".join(bits)
+
+
+def _token_probe(token, page_id):
+    """إيه نوع الرمز ده؟ توكن صفحتنا، ولا توكن مستخدم، ولا ميت؟
+
+    النداء على /me مالوش علاقة بسرّ التطبيق، فبيقول الحقيقة حتى لو السرّ قديم.
+    """
+    try:
+        response = requests.get(
+            "https://graph.facebook.com/%s/me" % GRAPH_VERSION,
+            params={"fields": "id,name", "access_token": token},
+            timeout=20,
+        )
+        data = response.json()
+    except requests.RequestException:
+        return "probe: تعذر الاتصال"
+    except (ValueError, TypeError):
+        return "probe: استجابة غير مفهومة"
+    if response.status_code == 200 and data.get("id"):
+        kind = "page" if str(data["id"]) == str(page_id) else "not-page"
+        return "probe: ok %s id=%s name=%s" % (
+            kind, data.get("id"), str(data.get("name") or "")[:40])
+    return "probe: " + _graph_error(data, response)
 
 
 def _meta_check(cfg):
@@ -62,7 +104,8 @@ def _meta_check(cfg):
 
         if response.status_code != 200 or data.get("error"):
             item["state"] = "bad"
-            item["msg"] = "تعذر التحقق من Meta"
+            item["msg"] = ("تعذر التحقق من Meta — " + _graph_error(data, response)
+                           + " (طول الرمز %d)" % len(str(token)))
             return item
 
         info = data.get("data") or {}
@@ -470,7 +513,8 @@ def _facebook_check(cfg):
             return item
         item["state"] = ("bad" if response.status_code in (400, 401, 403, 404)
                          else "offline")
-        item["msg"] = ("معرّف الصفحة أو رمزها غير صالح"
+        item["msg"] = (("معرّف الصفحة أو رمزها غير صالح — " + _graph_error(data, response)
+                        + " | " + _token_probe(token, page_id))
                        if item["state"] == "bad" else "تعذر الاتصال بخوادم Meta")
         return item
     except requests.RequestException:
