@@ -33,6 +33,12 @@ OVERRIDES = (
     ("YT_ANALYTICS_REFRESH_TOKEN", "yt_analytics_refresh_token"),
     # مزوّد النص البديل: من غيره Gemini لوحده زي الأول
     ("OPENROUTER_API_KEY", "openrouter_key"),
+    # كلاودفلير: التوكن ورقم الحساب كانوا جوّه CONFIG_JSON بس، وقيمة السرّ
+    # مابتتقريش تاني من جيت هاب، فتبديل التوكن كان معناه إعادة كتابة الـJSON
+    # كله. السرّين دول بيغطوا cf_token/cf_account لما يتحددوا بس، وفاضيين
+    # معناه config.json زي ما هو.
+    ("CF_API_TOKEN", "cf_token"),
+    ("CF_ACCOUNT_ID", "cf_account"),
 )
 
 
