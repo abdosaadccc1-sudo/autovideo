@@ -28,6 +28,7 @@ import re
 
 from autovideo import config, errors
 from autovideo.errors import PermanentError
+from autovideo.script import corpus
 from autovideo.script import quran_corpus
 
 RULES = (
@@ -218,7 +219,10 @@ def verse_wording_ok(sentence):
 
 def hadith_ok(sentence):
     """الحديث ده من النصوص اللي قبلناها، ومعاه مصدره؟"""
-    accepted = _load_json(HADITH_FILE)
+    # corpus.load_hadith بيتحقق من كل مدخل (مجموعة، رقم، نص، عبارة، مصدر)
+    # وبيرمي الناقص. ملف hadith_ok.json مكتوب فيه إنه بيتقرا من هنا،
+    # فالقراءة القديمة كانت بتقبل مدخل ناقص من غير ما تتحقق.
+    accepted = corpus.load_hadith(HADITH_FILE)
     if not accepted:
         return False, "no accepted-hadith list bundled"
     norm = _norm(sentence)
