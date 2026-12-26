@@ -25,6 +25,21 @@ on:
         description: "فريمات في الثانية"
         type: string
         default: "24"
+      tashkeel:
+        description: "تشكيل نص القصة قبل الصوت: light = كامل من غير حركات الإعراب، full = بالإعراب، none = من غير تشكيل"
+        type: choice
+        options: [light, full, none]
+        default: light
+      publish:
+        description: "true = ارفع الحلقة على يوتيوب، false = رندر بس (artifact)"
+        type: choice
+        options: ["true", "false"]
+        default: "false"
+      privacy:
+        description: "ظهور الحلقة على يوتيوب (يشتغل بس لو publish=true)"
+        type: choice
+        options: [public, unlisted, private]
+        default: public
 
 # trigger: data-driven scenes (compose library)
 # guard v2: strict full-quote matching
@@ -47,6 +62,9 @@ jobs:
       STORIES_SCRIPTS: "samples/stories/nesit-man-kont.md samples/stories/khod-ma-sheet.md"
       STORIES_DRAFT: "0"
       STORIES_TITLE_CARD: "1"
+      STORIES_TASHKEEL: ${{ inputs.tashkeel || 'light' }}
+      STORIES_PUBLISH: ${{ inputs.publish || 'false' }}
+      STORIES_PRIVACY: ${{ inputs.privacy || 'public' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -91,18 +109,29 @@ jobs:
           if [ "${STORIES_DRAFT:-1}" = "0" ]; then DRAFT_FLAG="--no-draft"; fi
           TITLE_FLAG=""
           if [ "${STORIES_TITLE_CARD:-0}" = "1" ]; then TITLE_FLAG="--title-card"; fi
+          TASH_FLAG=""
+          if [ "${STORIES_TASHKEEL:-none}" != "none" ]; then TASH_FLAG="--tashkeel $STORIES_TASHKEEL"; fi
+          PUB_FLAG=""
+          if [ "${STORIES_PUBLISH:-false}" = "true" ]; then PUB_FLAG="--publish --privacy ${STORIES_PRIVACY:-public}"; fi
           LIST="${STORIES_SCRIPTS:-}"
+          # حلقة جديدة من جيميني: مرة واحدة، مش مرة لكل سكربت عينة
+          if [ "${STORIES_MODE:-sample}" = "gemini" ]; then LIST="samples/stories/episode.md"; fi
           if [ -z "$LIST" ]; then LIST="samples/stories/ashab-alghar.md"; fi
           for SCRIPT in $LIST; do
             NAME=$(basename "$SCRIPT" .md)
             echo "::group::render $NAME"
             python -m autovideo.stories.episode \
               --mode "$STORIES_MODE" --topic "$STORIES_TOPIC" --fps "$STORIES_FPS" \
-              $DRIVE_FLAG $SCRIPT_ONLY $DRAFT_FLAG $TITLE_FLAG --script "$SCRIPT" \
+              $DRIVE_FLAG $SCRIPT_ONLY $DRAFT_FLAG $TITLE_FLAG $TASH_FLAG $PUB_FLAG --script "$SCRIPT" \
               --out "work/stories/$NAME.mp4" --work "work/stories/build-$NAME"
             echo "::endgroup::"
           done
           ls -l work/stories/
+
+      - name: print the youtube links
+        if: always()
+        run: |
+          grep -h -o '"youtube_url": "[^"]*"' work/stories/*.json 2>/dev/null || echo "no youtube_url in the manifests"
 
       - name: upload the episode
         if: always()
