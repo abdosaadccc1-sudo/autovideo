@@ -17,14 +17,26 @@ class ApplyPatchWorkflowTests(unittest.TestCase):
             self.text = f.read()
         self.doc = yaml.safe_load(self.text)
 
-    def test_it_is_dispatch_only_with_the_two_inputs(self):
+    def test_it_is_dispatch_only_with_the_three_inputs(self):
         trigger = self.doc[True]["workflow_dispatch"]
-        self.assertEqual(set(trigger["inputs"]), {"patch_b64", "message"})
+        self.assertEqual(set(trigger["inputs"]), {"patch_b64", "message", "branch"})
         self.assertTrue(trigger["inputs"]["patch_b64"]["required"])
+        # فاضي = main، فالتشغيل العادي مالوش مدخلات إجبارية زيادة
+        self.assertEqual(trigger["inputs"]["branch"]["default"], "main")
 
     def test_it_can_write_to_main_and_shares_the_state_queue(self):
         self.assertEqual(self.doc["permissions"], {"contents": "write"})
-        self.assertEqual(self.doc["concurrency"]["group"], "autovideo-state")
+        group = self.doc["concurrency"]["group"]
+        # main بيفضل على نفس طابور الحالة عشان ما يتزاحمش مع تشغيلات الفيديو
+        self.assertIn("autovideo-state", group)
+        self.assertIn("inputs.branch", group)
+
+    def test_it_checks_out_and_pushes_the_requested_branch(self):
+        steps = {s.get("name"): s for s in self.doc["jobs"]["apply"]["steps"]}
+        checkout = steps["Checkout the branch"]["with"]
+        self.assertIn("inputs.branch", str(checkout["ref"]))
+        push = steps["Commit and push"]["run"]
+        self.assertIn('"HEAD:$TARGET_BRANCH"', push)
 
     def test_it_applies_index_then_falls_back_to_three_way(self):
         self.assertIn("git apply --index", self.text)
@@ -46,10 +58,10 @@ class ApplyPatchWorkflowTests(unittest.TestCase):
         self.assertIn("over the 60000 limit", validate)
 
     def test_it_pushes_by_branch_and_retries_like_the_state_commit(self):
-        self.assertIn("git push origin HEAD:main", self.text)
-        self.assertIn("git fetch origin main", self.text)
-        self.assertIn("git rebase origin/main", self.text)
-        self.assertIn("git reset --hard origin/main", self.text)
+        self.assertIn('git push origin "HEAD:$TARGET_BRANCH"', self.text)
+        self.assertIn('git fetch origin "$TARGET_BRANCH"', self.text)
+        self.assertIn('git rebase "origin/$TARGET_BRANCH"', self.text)
+        self.assertIn('git reset --hard "origin/$TARGET_BRANCH"', self.text)
 
     def test_the_summary_carries_the_commit_sha(self):
         self.assertIn("GITHUB_STEP_SUMMARY", self.text)
