@@ -135,6 +135,11 @@ jobs:
           fi
 
 
+      # تصميم الأذكار المعتمد (غلاف + كرتين + تلاوة الروم ١٧–٢٠) هو المسار
+      # الوحيد: ADHKAR_SHORT=1 لكل تشغيل أذكار، مجدول أو يدوي.
+      - name: Adhkar design
+        run: echo "ADHKAR_SHORT=1" >> "$GITHUB_ENV"
+
       # مفتاح واحد يتغيّر بسرّ واحد: الأسرار الفاضية مابتغيّرش حاجة
       - name: Credential overrides
         env:
