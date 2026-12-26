@@ -112,6 +112,17 @@ jobs:
           print("gemini_key: from the secret (%d chars)" % len(key))
           PY
 
+      # نفس اللي في main.yml: السرّين بيتنسخوا على config.json قبل أي رفع،
+      # وإلا الرفع بيروح للتوكن القديم المرفوض.
+      - name: Credential overrides
+        env:
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+          YT_ANALYTICS_REFRESH_TOKEN: ${{ secrets.YT_ANALYTICS_REFRESH_TOKEN }}
+        run: python -m autovideo.ci_config
+
       - name: Quran text for the religious guard
         continue-on-error: true
         run: python -c "from autovideo.script import quran_corpus; quran_corpus.load()"
