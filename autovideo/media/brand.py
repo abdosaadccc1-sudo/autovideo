@@ -56,7 +56,7 @@ def overlay(name=None, width=1080, height=1920, font_path=None, cfg=None):
     name = name or brand_name(cfg)
     assert_no_old_name(name)
     font_path = font_path or FONT
-    size = max(24, int(height * 0.021))
+    size = max(28, int(height * 0.021))
     font = ImageFont.truetype(font_path, size)
     im = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)

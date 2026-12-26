@@ -531,10 +531,11 @@ def enforce_length(data, minutes, scenes_count, words, gemini_fn=None, cfg=None,
             floor = DEFAULT_QUOTA_FILL
         need = int(round(for_duration * floor))
         if got < need:
-            raise PermanentError(
-                "الكوتة خلصت والسكربت قصير جدا: %d كلمة، والمدة المطلوبة (%d) محتاجة "
-                "%d على الأقل (الحد الأدنى %.0f%%) - البناء وقف بدل ما يعمل فيديو ناقص"
-                % (got, for_duration, need, floor * 100))
+            # قرار صاحب المشروع: السكربت القصير بيكمّل، وأرضية المدة في VERIFY
+            # هي اللي بتحكم في الآخر. وقف البناء هنا كان بيسيب المعاد من غير فيديو.
+            log("SCRIPT LENGTH: short and the quota is gone (%d of %d words, %.0f%%) - "
+                "continuing; the duration floor decides the final call"
+                % (got, need, got * 100.0 / max(1, need)))
         log("QUOTA: continuing with the short script - %d words fill %.0f%% of the "
             "%d words the duration needs (floor %.0f%%)"
             % (got, got * 100.0 / max(1, for_duration), for_duration, floor * 100))

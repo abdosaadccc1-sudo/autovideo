@@ -150,13 +150,22 @@ def check_duration(path, job, cfg):
         print("VERIFY duration: %.1fs (no target set) OK" % d, flush=True)
         return True
     ratio = d / target if target else 0.0
-    ok = 0.90 <= ratio <= 1.30
+    # الأرضية ٧٠٪ (duration_accept_share): فيديو أقصر من هدفه بينشر ويقول
+    # الفرق، بدل ما البناء يوقف ويفضل المعاد من غير فيديو خالص.
+    try:
+        floor = float((cfg or {}).get("duration_accept_share", 0.70))
+    except (TypeError, ValueError):
+        floor = 0.70
+    ok = floor <= ratio <= 1.30
     residual = d - target
     # المدة النهائية مقابل الهدف = نسبة مئوية زي ما كانت دايمًا: فيديو 113%
     # من هدفه طويل شوية مش عيب، والفرق بالثواني لوحده مش حكم.
     print("VERIFY duration: %.1fs vs target %.0fs (%+.1f%%, %+.1fs residual) %s"
           % (d, target, (ratio - 1) * 100, residual, "OK" if ok else "FAIL"),
           flush=True)
+    if ok and ratio < 1.0:
+        print("VERIFY duration: short of the target by %.1fs (%.0f%%, floor %.0f%%) - "
+              "publishing anyway" % (target - d, ratio * 100, floor * 100), flush=True)
     # الحكم الخمس ثواني بتاع موديل السرعة: تنبؤ التعليق مقابل التعليق اللي
     # اتقاس، مش الفيديو مقابل هدفه. بيتطبع هنا وبيوقف إعادة ضبط الهدف،
     # ومابيسقطش الفيديو نفسه.

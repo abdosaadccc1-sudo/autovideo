@@ -65,13 +65,14 @@ class ExpansionQuotaTests(unittest.TestCase):
         self.assertTrue(any(m.startswith("QUOTA: continuing with the short script")
                             for m in logs), logs)
 
-    def test_quota_below_the_floor_fails_loudly(self):
+    def test_quota_below_the_floor_continues_and_says_so(self):
+        # قرار صاحب المشروع: السكربت القصير بيكمّل، وأرضية المدة هي اللي بتحكم
         d = script(words_each=80, n=2)           # 160 كلمة من 300 = 53%
-        with self.assertRaises(PermanentError) as ctx:
-            writer.enforce_length(d, 3, 2, 80, gemini_fn=quota_boom, cfg=dict(FIXED),
-                                  log=lambda m: None)
-        self.assertIn("الكوتة خلصت", str(ctx.exception))
-        self.assertIn("160", str(ctx.exception))
+        logs = []
+        out = writer.enforce_length(d, 3, 2, 80, gemini_fn=quota_boom,
+                                    cfg=dict(FIXED), log=logs.append)
+        self.assertIs(out, d)
+        self.assertTrue(any("continuing" in m or "بيكمّل" in m for m in logs), logs)
 
     def test_floor_is_the_existing_min_fill_knob(self):
         d = script(words_each=80, n=2)           # 160 من 300، والحد هنا 50%

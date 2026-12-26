@@ -466,7 +466,7 @@ def _watermark_filter():
         print("Watermark skipped (no Arabic font on this device)")
         return None
     return ("drawtext=fontfile=%s:text='%s':"
-            "fontcolor=white@0.75:fontsize=h*0.021:"
+            "fontcolor=white@0.75:fontsize=32:"
             "box=1:boxcolor=black@0.35:boxborderw=8:"
             # مسافة أمان حقيقية: ٨٪ من تحت و٨٪ من اليمين. drawtext بيقيس عرض
             # النص العربي (tw) أقل من اللي بيترسم فعلًا، فالهامش الواسع هو
