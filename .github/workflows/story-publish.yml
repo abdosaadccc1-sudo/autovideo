@@ -1,0 +1,176 @@
+name: story-publish
+
+# يرندر حلقة «حكايات النور» كاملة ويرفعها artifact. مفيش أي نشر هنا:
+# لا يوتيوب ولا فيسبوك ولا انستجرام ولا تيك توك. الفرع: claude/stories فقط.
+on:
+  # الدفع على الفرع هو اللي بيشغّله: GitHub مايعرضش ووركفلو موجود على فرع
+  # مش main في قايمة Actions، فزر Run workflow مش هيظهر.
+  push:
+    branches: [claude/stories]
+    # تعديل الوركفلو نفسه مش بيشغّل حلقة: الشغل بيبدأ لما كود القصص يتغيّر،
+    # أو بتشغيل يدوي بمدخلات صريحة.
+    paths:
+      - 'autovideo/stories/**'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "sample = حلقة العينة من samples/ep01، gemini = حلقة جديدة بسكربت من جيميني"
+        type: choice
+        options: [sample, gemini]
+        default: sample
+      topic:
+        description: "موضوع الحلقة (فاضي = الموديل يختار قصة صحيحة مشهورة)"
+        type: string
+        default: ""
+      fps:
+        description: "فريمات في الثانية"
+        type: string
+        default: "24"
+      tashkeel:
+        description: "تشكيل نص القصة قبل الصوت: light = كامل من غير حركات الإعراب، full = بالإعراب، none = من غير تشكيل"
+        type: choice
+        options: [light, full, none]
+        default: light
+      publish:
+        description: "true = ارفع الحلقة على يوتيوب، false = رندر بس (artifact)"
+        type: choice
+        options: ["true", "false"]
+        default: "false"
+      privacy:
+        description: "ظهور الحلقة على يوتيوب (يشتغل بس لو publish=true)"
+        type: choice
+        options: [public, unlisted, private]
+        default: public
+
+# trigger: data-driven scenes (compose library)
+# guard v2: strict full-quote matching
+# guard v3: unreferenced Quran quotes named
+# short v2: beat variety
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUNBUFFERED: "1"
+      STORIES_MODE: ${{ inputs.mode || 'gemini' }}
+      STORIES_TOPIC: ${{ inputs.topic || '' }}
+      STORIES_FPS: ${{ inputs.fps || '30' }}
+      STORIES_SCRIPT_ONLY: "0"
+      # قايمة سكربتات مفصولة بمسافة: كل واحد بيطلع mp4 لوحده في نفس التشغيل
+      STORIES_SCRIPTS: "samples/stories/nesit-man-kont.md samples/stories/khod-ma-sheet.md"
+      STORIES_DRAFT: "0"
+      STORIES_TITLE_CARD: "1"
+      STORIES_TASHKEEL: ${{ inputs.tashkeel || 'light' }}
+      STORIES_PUBLISH: ${{ inputs.publish || 'true' }}
+      STORIES_PRIVACY: ${{ inputs.privacy || 'public' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/stories
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: install python deps
+        # edge-tts: مسار الصوت في المشروع بينده الـCLI بتاعه، فلازم يبقى متسطّب
+        run: pip install requests playwright edge-tts && playwright install --with-deps chromium
+
+      - name: config.json from secrets (like main.yml does)
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          if [ -z "$CONFIG_JSON" ]; then
+            echo "::warning::CONFIG_JSON مش موجود - حلقة العينة تشتغل، وحلقة جيميني لأ"
+            exit 0
+          fi
+          printf '%s' "$CONFIG_JSON" > config.json
+          echo "config.json: $(wc -c < config.json) بايت"
+
+      # مفتاح Gemini: السرّ المفرد بتاع المشروع (نفس اللي keys-check بيفحصه
+      # وبينجح) بيغلب اللي جوه CONFIG_JSON، لأن اللي جواه بيرجع 401.
+      - name: Gemini key from the single secret
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
+        run: |
+          python - <<'PY'
+          import json, os
+          key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GEMINIAPIKEY") or "").strip()
+          if not key:
+              print("no GEMINI_API_KEY secret - leaving config.json as it is")
+              raise SystemExit(0)
+          cfg = json.load(open("config.json", encoding="utf-8"))
+          cfg["gemini_key"] = key
+          json.dump(cfg, open("config.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+          print("gemini_key: from the secret (%d chars)" % len(key))
+          PY
+
+      # نفس اللي في main.yml: السرّين بيتنسخوا على config.json قبل أي رفع،
+      # وإلا الرفع بيروح للتوكن القديم المرفوض.
+      - name: Credential overrides
+        env:
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+          YT_ANALYTICS_REFRESH_TOKEN: ${{ secrets.YT_ANALYTICS_REFRESH_TOKEN }}
+        run: python -m autovideo.ci_config
+
+      - name: Quran text for the religious guard
+        continue-on-error: true
+        run: python -c "from autovideo.script import quran_corpus; quran_corpus.load()"
+
+      - name: tests
+        run: python -m unittest discover -s tests -p 'test_stories*.py' -v
+
+      - name: render the episode
+        run: |
+          DRIVE_FLAG=""
+          if [ -f config.json ]; then DRIVE_FLAG="--drive"; fi
+          SCRIPT_ONLY=""
+          if [ "${STORIES_SCRIPT_ONLY:-}" = "1" ]; then SCRIPT_ONLY="--script-only"; fi
+          DRAFT_FLAG=""
+          if [ "${STORIES_DRAFT:-1}" = "0" ]; then DRAFT_FLAG="--no-draft"; fi
+          TITLE_FLAG=""
+          if [ "${STORIES_TITLE_CARD:-0}" = "1" ]; then TITLE_FLAG="--title-card"; fi
+          TASH_FLAG=""
+          if [ "${STORIES_TASHKEEL:-none}" != "none" ]; then TASH_FLAG="--tashkeel $STORIES_TASHKEEL"; fi
+          PUB_FLAG=""
+          if [ "${STORIES_PUBLISH:-false}" = "true" ]; then PUB_FLAG="--publish --privacy ${STORIES_PRIVACY:-public}"; fi
+          LIST="${STORIES_SCRIPTS:-}"
+          # حلقة جديدة من جيميني: مرة واحدة، مش مرة لكل سكربت عينة
+          if [ "${STORIES_MODE:-sample}" = "gemini" ]; then LIST="samples/stories/episode.md"; fi
+          if [ -z "$LIST" ]; then LIST="samples/stories/ashab-alghar.md"; fi
+          for SCRIPT in $LIST; do
+            NAME=$(basename "$SCRIPT" .md)
+            echo "::group::render $NAME"
+            python -m autovideo.stories.episode \
+              --mode "$STORIES_MODE" --topic "$STORIES_TOPIC" --fps "$STORIES_FPS" \
+              $DRIVE_FLAG $SCRIPT_ONLY $DRAFT_FLAG $TITLE_FLAG $TASH_FLAG $PUB_FLAG --script "$SCRIPT" \
+              --out "work/stories/$NAME.mp4" --work "work/stories/build-$NAME"
+            echo "::endgroup::"
+          done
+          ls -l work/stories/
+
+      - name: print the youtube links
+        if: always()
+        run: |
+          grep -h -o '"youtube_url": "[^"]*"' work/stories/*.json 2>/dev/null || echo "no youtube_url in the manifests"
+
+      - name: upload the episode
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stories-episode
+          path: |
+            work/stories/*.mp4
+            work/stories/*.json
+            work/stories/*.md
+          if-no-files-found: warn
