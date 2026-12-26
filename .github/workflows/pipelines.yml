@@ -145,6 +145,8 @@ jobs:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
         run: python -m autovideo.ci_config
 
       # النشر مقفول إلا لو الطلب قال publish. الأذكار والحكم بيقروا أعلام
