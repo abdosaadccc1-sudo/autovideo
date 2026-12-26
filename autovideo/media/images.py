@@ -23,7 +23,7 @@ from io import BytesIO
 import requests
 
 from autovideo import config
-from autovideo.media import depiction
+from autovideo.media import depiction, pending_images
 from autovideo.media.video import duration_or_zero, video_size
 
 IMAGE_STYLES = [
@@ -840,6 +840,7 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
     work = work or config.WORK
     cfg = config.CFG if cfg is None else cfg
     providers = providers or {}
+    log = lambda m: print(m, flush=True)
     from autovideo.media import stock_pick
     cf = providers.get("cf_image")
     anchor = providers.get("anchor")
@@ -892,6 +893,9 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
         try:
             ai_image(i, scene, work, cfg, style, cf, anchor=anchor)
         except Exception:
+            # Cloudflare وPollinations وقعوا: صور جاهزة من المجلد الثابت
+            if pending_images.use(i, work, cfg, log=log):
+                return _still("ready image from the pending folder")
             # آخر حل مش مزود: ميديا مشهد جار بقص/حركة مختلفة
             if not reuse_neighbour(i, work, cfg):
                 raise
@@ -920,9 +924,11 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
             if not vid and reuse_neighbour(i, work, cfg):
                 return _still("reused a neighbour's media")
             if not vid:
-                # ستوك مرفوض + AI واقع: صورة محايدة للمكان بدل نتيجة عشوائية
+                # ستوك مرفوض + AI واقع: صور جاهزة، وبعدها صورة محايدة
                 print("Scene %d: no matching stock and no AI image (%s)"
                       % (i + 1, repr(e)[:60]), flush=True)
+                if pending_images.use(i, work, cfg, log=log):
+                    return _still("ready image from the pending folder")
                 if neutral_image(i, scene, work, cfg, style, cf,
                                  log=lambda m: print(m, flush=True)):
                     return _still("neutral image")

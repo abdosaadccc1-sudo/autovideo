@@ -12,7 +12,7 @@ from autovideo import history
 from autovideo.errors import PermanentError, QuotaStop
 from autovideo.media.images import style_for as image_style
 from autovideo.pipeline import length
-from autovideo.script import factcheck, religious, topics, writer
+from autovideo.script import factcheck, pending, religious, topics, writer
 
 
 def delivery_policy(job, custom=None):
@@ -246,7 +246,7 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
             [{"narration": s["narration"], "tts": s.get("tts", "")}
              for s in (d.get("scenes") or [])], cfg)
 
-    def _write_script():
+    def _write_script_from_models():
         """محاولة كتابة كاملة: توليد، فرض طول، تدقيق حقائق، تدقيق لغوي، تشكيل."""
         d = writer.generate(head, topic_line, scenes_count, words, fmt,
                             gemini_fn=gemini_fn, on_repeat=_repeat, cfg=cfg)
@@ -277,6 +277,41 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
             # النسخة المشكّلة هي اللي بتتقرا بصوت، فبتتفحص كمان
             religious.guard_edit({"scenes": before_tash}, d, cfg=cfg, where="Tashkeel")
         return d
+
+    def _write_script():
+        """محاولة كتابة كاملة، وبعد فشل كل الموديلات: سكربت جاهز من ملف ثابت.
+
+        الموديل الأول زي ما هو. الملف الثابت (scripts/pending_script.json)
+        مايتقريش غير لما الموديلات كلها ترمي QuotaStop، ولو مش موجود أو مش
+        على الشكل الخطأ بيطلع زي الأول والتشغيل بيوقف.
+        """
+        nonlocal requested
+        try:
+            return _write_script_from_models()
+        except QuotaStop:
+            d = pending.load(cfg=cfg, log=lambda m: print(m, flush=True))
+            if d is None:
+                raise
+            print("PENDING SCRIPT: all models are out of quota - continuing with the "
+                  "ready script, no model calls from here", flush=True)
+            # السكربت الجاهز مكتوب ومخلص: مفيش توسيع ولا تدقيق ولا تشكيل، عشان
+            # التشغيل مايقعش تاني على نفس الكوتة اللي خلصت.
+            ach = length.achievable_secs(
+                [{"narration": s.get("narration", ""), "tts": s.get("tts", "")}
+                 for s in (d.get("scenes") or [])], cfg)
+            if requested > 0 and ach > 0 and ach < requested:
+                print("PENDING SCRIPT: the ready script fills %.0fs of the %.0fs "
+                      "requested - building it at its own length"
+                      % (ach, requested), flush=True)
+                requested = float(round(ach))
+            # سكربت جاهز ومكتوب بإيد حد: مفيش تدقيق حقائق ولا لغوي عليه
+            d["fact_check_skipped"] = True
+            topics.record_attempt(state, d.get("topic"))
+            try:
+                save(state)
+            except Exception:
+                pass
+            return d
 
     # إنتاج الكاتب بيتفاوت كتير من تشغيل لتشغيل (409 كلمة مرة، 245 مرة)،
     # فكتابة واحدة سيئة كانت بتوقف البناء كله عند بوابة الحد الأدنى. بنعيد

@@ -1,0 +1,28 @@
+{
+  "topic": "اسم الموضوع بالعربية (English name)",
+  "title": "عنوان الفيديو",
+  "thumb_text": "نص الغلاف",
+  "description": "وصف الفيديو: أول جملة قوية، وبعدها سطرين تلخيص، وفي الآخر سؤال للمشاهد.",
+  "tags": ["كلمة مفتاحية", "كلمة تانية"],
+  "hashtags": ["#هاشتاج", "#هاشتاج2"],
+  "scenes": [
+    {
+      "chapter": "المقدمة",
+      "narration": "نص التعليق الصوتي للمشهد الأول، مكتوب بالفصحى.",
+      "search_query": "stone well desert",
+      "image_prompt": "old stone well in a desert plain, late afternoon light"
+    },
+    {
+      "chapter": "المشهد التاني",
+      "narration": "نص التعليق الصوتي للمشهد التاني.",
+      "search_query": "ancient stone carvings",
+      "image_prompt": "ancient stone carvings on a rock wall, no people"
+    },
+    {
+      "chapter": "الخاتمة",
+      "narration": "نص التعليق الصوتي لآخر مشهد، ويختم بجملة الاشتراك.",
+      "search_query": "starry night sky over dunes",
+      "image_prompt": "starry night sky over sand dunes"
+    }
+  ]
+}
