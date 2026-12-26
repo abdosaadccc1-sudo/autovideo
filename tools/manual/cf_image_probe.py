@@ -23,7 +23,10 @@ from autovideo.media import cf_image  # noqa: E402
 
 PROMPT = ("Cinematic wide shot of the Great Pyramid of Giza at golden hour, "
           "dramatic lighting, photorealistic, no text")
-URL = "https://api.cloudflare.com/client/v4/accounts/%s/ai/run/%s"
+API = "https://api.cloudflare.com/client/v4"
+URL = API + "/accounts/%s/ai/run/%s"
+VERIFY = API + "/user/tokens/verify"
+ACCOUNTS = API + "/accounts"
 
 
 def main():
@@ -37,6 +40,23 @@ def main():
         return 1
     ok = 0
     for i, (token, account) in enumerate(pairs):
+        # الأول: التوكن نفسه سليم؟ وبعدها: التوكن شايف أنهي حسابات؟
+        # (من غير طباعة التوكن - الطول بس، ومعرّفات الحسابات مش سرّية)
+        print("token %d: length %d" % (i, len(token)))
+        for label, url in (("verify", VERIFY), ("accounts", ACCOUNTS)):
+            try:
+                probe = requests.get(url,
+                                     headers={"Authorization": "Bearer " + token},
+                                     timeout=60)
+                body = (probe.json()
+                        if "json" in probe.headers.get("content-type", "") else {})
+                result = body.get("result")
+                if label == "accounts" and isinstance(result, list):
+                    result = [a.get("id") for a in result[:5]]
+                print("  %s: http %s result=%s errors=%s"
+                      % (label, probe.status_code, result, body.get("errors")))
+            except Exception as e:
+                print("  %s: EXCEPTION %s" % (label, type(e).__name__))
         started = time.time()
         try:
             r = requests.post(URL % (account, model),
