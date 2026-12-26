@@ -134,6 +134,12 @@ jobs:
       - name: state precedence
         run: |
           mkdir -p .state-cache
+          # توكن تيك توك بيتحفظ في الكاش مش في الريبو (سر): نرجّعه لمكانه
+          # قبل ما الكاش يتمسح في آخر الخطوة دي.
+          if [ -s ".state-cache/tiktok_token.json" ]; then
+            cp -f ".state-cache/tiktok_token.json" tiktok_token.json
+            chmod 600 tiktok_token.json || true
+          fi
           for f in state.json history.json; do
             repo_bytes=0
             cache_bytes=0
@@ -203,6 +209,8 @@ jobs:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
         run: python -m autovideo.ci_config
 
       - name: tests
@@ -291,7 +299,7 @@ jobs:
         if: always()
         run: |
           mkdir -p .state-cache
-          for f in state.json history.json; do
+          for f in state.json history.json tiktok_token.json; do
             if [ -s "$f" ]; then cp -f "$f" ".state-cache/$f"; fi
           done
           ls -l .state-cache || true
