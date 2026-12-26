@@ -73,9 +73,41 @@ def upload_drive(path, cfg=None, log=print):
     return res
 
 
+def _gemini_json(prompt):
+    """نفس مسار جيميني اللي السكربت بيستخدمه، بس بيرجع JSON متفسّر."""
+    from autovideo.script import writer
+    from autovideo.stories import script_gen
+    return script_gen._json_from(writer.gemini(prompt, cfg=config.CFG, role="script"))
+
+
+def _tashkeel_doc(doc, mode, log=print):
+    """تشكيل سطور الحلقة قبل الصوت.
+
+    المحرك بيخمّن الحركات لما النص يبقى من غير تشكيل، وده مصدر معظم أخطاء
+    النطق. أي سطر اتغيّرت كلماته (تشابه أقل من الحد) بيرجع لصورته الأصلية
+    جوه add_tashkeel نفسه، فالحارس اللي عدّى قبل كده بيفضل سليم.
+    """
+    from autovideo.media import text as media_text
+    flat = list(doc.lines)
+    data = {"scenes": [{"narration": line} for line in flat]}
+    media_text.add_tashkeel(data, _gemini_json, mode=mode, cfg=config.CFG)
+    spoken = [sc.get("tts") or sc.get("narration") for sc in data["scenes"]]
+    changed = sum(1 for a, b in zip(flat, spoken) if a != b)
+    log("TASHKEEL: %d/%d سطر (%s)" % (changed, len(flat), mode))
+    k = 0
+    sections = []
+    for head, lines in doc.sections:
+        new = []
+        for line in lines:
+            new.append(spoken[k] if k < len(spoken) else line)
+            k += 1
+        sections.append((head, new))
+    return scriptdoc.Doc(doc.title, doc.meta, sections)
+
+
 def build(mode="sample", topic="", script_path="", out="", work="", fps=render.FPS,
           gap=render.GAP, budget=None, drive_upload=False, script_only=False, draft=True,
-          title_card=False, log=print):
+          title_card=False, tashkeel="", publish=False, privacy="public", log=print):
     out = pathlib.Path(out or os.path.join(config.BASE, "work", "stories", "episode.mp4"))
     work = pathlib.Path(work or (out.parent / "build"))
     work.mkdir(parents=True, exist_ok=True)
@@ -95,6 +127,11 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
         issues += list(script_gen.issues(doc, config.CFG))
     assert_guard_clean(doc, issues, log=log)
     log("GUARD: %.1fs" % (time.time() - t0))
+
+    if tashkeel and tashkeel != "none":
+        t0 = time.time()
+        doc = _tashkeel_doc(doc, tashkeel, log=log)
+        log("TASHKEEL: %.1fs" % (time.time() - t0))
 
     if script_only:
         log("STORIES SCRIPT-ONLY: الحلقة اتكتبت وعدّت الحارس، مفيش صوت ولا رندر")
@@ -122,6 +159,13 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
 
     link = upload_drive(out, config.CFG, log=log) if drive_upload else None
 
+    yt_id = ""
+    if publish:
+        from autovideo.stories import publish as publish_mod
+        yt_id = publish_mod.publish_episode(out, doc.title, topic=topic,
+                                           privacy=privacy, cfg=config.CFG,
+                                           log=log) or ""
+
     manifest = {
         "mode": mode, "topic": topic, "engine": engine,
         "sections": len(doc.sections), "lines": doc.count_lines(),
@@ -135,6 +179,10 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
         "total_seconds": round(time.time() - started, 1),
         "out": str(out),
         "drive": str(link) if link else "",
+        "youtube": yt_id,
+        "youtube_url": ("https://youtu.be/" + yt_id) if yt_id else "",
+        "tashkeel": tashkeel or "",
+        "privacy": privacy if publish else "",
     }
     (out.parent / (out.stem + ".json")).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
                                              encoding="utf-8")
@@ -157,10 +205,16 @@ def main(argv=None):
     ap.add_argument("--script-only", action="store_true")
     ap.add_argument("--no-draft", action="store_true")
     ap.add_argument("--title-card", action="store_true")
+    ap.add_argument("--tashkeel", default="",
+                    choices=["", "none", "minimal", "light", "full"])
+    ap.add_argument("--publish", action="store_true")
+    ap.add_argument("--privacy", default="public",
+                    choices=["public", "unlisted", "private"])
     a = ap.parse_args(argv)
     build(mode=a.mode, topic=a.topic, script_path=a.script, out=a.out, work=a.work,
           fps=a.fps, gap=a.gap, budget=a.budget, drive_upload=a.drive,
-          script_only=a.script_only, draft=not a.no_draft, title_card=a.title_card)
+          script_only=a.script_only, draft=not a.no_draft, title_card=a.title_card,
+          tashkeel=a.tashkeel, publish=a.publish, privacy=a.privacy)
 
 
 if __name__ == "__main__":
