@@ -1,0 +1,330 @@
+{
+  "_note": "المصدر الوحيد للمواعيد. الملفات القديمة (adhkar_schedule.json و quote_schedule.json و quran_schedule.json و schedule.json) بقت نسخ مولّدة من هنا: python -m autovideo.schedules --write-legacy، والاختبار بيفشل لو حاجة فيهم اختلفت. النقل حرفي: مفيش معاد اتغير. الـWorker على كلاودفلير لسه بيضرب مواعيد تانية (تحت executor) وده تعارض مفتوح محتاج قرار صاحب المشروع.",
+  "timezone": "Africa/Cairo",
+  "legacy_files": {
+    "adhkar": "adhkar_schedule.json",
+    "quotes": "quote_schedule.json",
+    "quran": "quran_schedule.json",
+    "video": "schedule.json"
+  },
+  "executor": {
+    "_note": "cron بتاع الـWorker على كلاودفلير (UTC) — ده اللي بينفّذ فعلاً دلوقتي",
+    "worker_crons_utc": [
+      "30 3 * * *",
+      "30 4 * * *",
+      "30 5 * * *",
+      "17 6 * * *"
+    ]
+  },
+  "slots": {
+    "adhkar": {
+      "days": {
+        "0": [
+          {
+            "t": "08:00",
+            "c": 1,
+            "on": true
+          },
+          {
+            "t": "14:00",
+            "c": 1,
+            "on": true
+          },
+          {
+            "t": "20:00",
+            "c": 1,
+            "on": true
+          }
+        ],
+        "1": [
+          {
+            "t": "08:00",
+            "c": 1,
+            "on": true
+          },
+          {
+            "t": "14:00",
+            "c": 1,
+            "on": true
+          },
+          {
+            "t": "20:00",
+            "c": 1,
+            "on": true
+          }
+        ],
+        "2": [
+          {
+            "t": "08:00",
+            "c": 1,
+            "on": true
+          },
+          {
+            "t": "14:00",
+            "c": 1,
+            "on": true
+          },
+          {
+            "t": "20:00",
+            "c": 1,
+            "on": true
+          }
+        ],
+        "3": [
+          {
+            "t": "08:00",
+            "c": 1,
+            "on": true
+          },
+          {
+            "t": "14:00",
+            "c": 1,
+            "on": true
+          }
+        ],
+        "4": [
+          {
+            "t": "08:00",
+            "c": 1,
+            "on": true
+          },
+          {
+            "t": "14:00",
+            "c": 1,
+            "on": true
+          },
+          {
+            "t": "20:00",
+            "c": 1,
+            "on": true
+          }
+        ],
+        "5": [
+          {
+            "t": "08:00",
+            "c": 1,
+            "on": true
+          },
+          {
+            "t": "14:00",
+            "c": 1,
+            "on": true
+          },
+          {
+            "t": "20:00",
+            "c": 1,
+            "on": true
+          }
+        ],
+        "6": [
+          {
+            "t": "08:00",
+            "c": 1,
+            "on": true
+          },
+          {
+            "t": "14:00",
+            "c": 1,
+            "on": true
+          },
+          {
+            "t": "20:00",
+            "c": 1,
+            "on": true
+          }
+        ]
+      },
+      "fb": true,
+      "save": true
+    },
+    "quotes": {
+      "days": {
+        "0": {
+          "on": true,
+          "h": 10,
+          "m": 0
+        },
+        "1": {
+          "on": true,
+          "h": 10,
+          "m": 0
+        },
+        "2": {
+          "on": true,
+          "h": 10,
+          "m": 0
+        },
+        "3": {
+          "on": true,
+          "h": 10,
+          "m": 0
+        },
+        "4": {
+          "on": true,
+          "h": 10,
+          "m": 0
+        },
+        "5": {
+          "on": true,
+          "h": 10,
+          "m": 0
+        },
+        "6": {
+          "on": true,
+          "h": 10,
+          "m": 0
+        }
+      }
+    },
+    "quran": {
+      "surah": 1,
+      "ayah": 1,
+      "count": 5,
+      "reciter": "Abdul_Basit_Murattal_192kbps",
+      "days": {
+        "0": {
+          "on": true,
+          "h": 18,
+          "m": 0,
+          "mins": 2.0,
+          "save": false,
+          "fb": true,
+          "yt": true,
+          "tt": true
+        },
+        "1": {
+          "on": true,
+          "h": 18,
+          "m": 6,
+          "mins": 2.0,
+          "save": false,
+          "fb": true,
+          "yt": true,
+          "tt": true
+        },
+        "2": {
+          "on": true,
+          "h": 18,
+          "m": 0,
+          "mins": 2.0,
+          "save": false,
+          "fb": true,
+          "yt": true,
+          "tt": true
+        },
+        "3": {
+          "on": true,
+          "h": 18,
+          "m": 0,
+          "mins": 2.0,
+          "save": false,
+          "fb": true,
+          "yt": true,
+          "tt": true
+        },
+        "4": {
+          "on": true,
+          "h": 18,
+          "m": 0,
+          "mins": 2.0,
+          "save": false,
+          "fb": true,
+          "yt": true,
+          "tt": true
+        },
+        "5": {
+          "on": true,
+          "h": 18,
+          "m": 0,
+          "mins": 2.0,
+          "save": false,
+          "fb": true,
+          "yt": true,
+          "tt": true
+        },
+        "6": {
+          "on": true,
+          "h": 18,
+          "m": 0,
+          "mins": 2.0,
+          "save": false,
+          "fb": true,
+          "yt": true,
+          "tt": true
+        }
+      },
+      "save": false,
+      "fb": true,
+      "yt": true,
+      "tt": true,
+      "random": true
+    },
+    "video": {
+      "days": {
+        "0": {
+          "on": true,
+          "h": 22,
+          "m": 30,
+          "mins": 3.0,
+          "yt": true,
+          "fb": true,
+          "tt": true
+        },
+        "1": {
+          "on": true,
+          "h": 22,
+          "m": 30,
+          "mins": 3.0,
+          "yt": true,
+          "fb": true,
+          "tt": true
+        },
+        "2": {
+          "on": true,
+          "h": 22,
+          "m": 30,
+          "mins": 3.0,
+          "yt": true,
+          "fb": true,
+          "tt": true
+        },
+        "3": {
+          "on": true,
+          "h": 22,
+          "m": 30,
+          "mins": 3.0,
+          "yt": true,
+          "fb": true,
+          "tt": true
+        },
+        "4": {
+          "on": true,
+          "h": 22,
+          "m": 30,
+          "mins": 3.0,
+          "yt": true,
+          "fb": true,
+          "tt": true
+        },
+        "5": {
+          "on": true,
+          "h": 22,
+          "m": 30,
+          "mins": 3.0,
+          "yt": true,
+          "fb": true,
+          "tt": true
+        },
+        "6": {
+          "on": true,
+          "h": 22,
+          "m": 30,
+          "mins": 3.0,
+          "yt": true,
+          "fb": true,
+          "tt": true
+        }
+      }
+    }
+  }
+}
