@@ -17,6 +17,8 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      SCHEDULER_GH_TOKEN: ${{ secrets.SCHEDULER_GH_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -43,8 +45,5 @@ jobs:
         run: npx --yes wrangler@4 deploy
 
       - name: Set the GitHub token on the Worker
-        if: ${{ secrets.SCHEDULER_GH_TOKEN != '' }}
         working-directory: ops/scheduler
-        env:
-          SCHEDULER_GH_TOKEN: ${{ secrets.SCHEDULER_GH_TOKEN }}
         run: printf '%s' "$SCHEDULER_GH_TOKEN" | npx --yes wrangler@4 secret put GITHUB_TOKEN
