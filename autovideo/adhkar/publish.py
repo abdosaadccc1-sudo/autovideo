@@ -50,7 +50,10 @@ def publish_youtube(path, title, desc, log=print, cfg=None):
 
 
 def publish_facebook(path, title, desc, log=print, cfg=None):
-    """بيرجع id الفيديو أو None. الفشل بيتكتب في اللوج ومش بيرمي استثناء."""
+    """بيرجع id الفيديو، أو "skipped" لو فيسبوك مقفول بالإعداد، أو None لو فشل."""
+    if not facebook.enabled_for("adhkar"):
+        log(facebook.route_skip_line("adhkar"))
+        return "skipped"
     job = _job(title, desc)
     try:
         vid = facebook.upload_facebook(job, path, st=None, save_callback=None,
