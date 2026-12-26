@@ -88,25 +88,26 @@ def keys():
     return True
 
 
-def commit_token():
-    """يرجّع التوكن الجديد للريبو بنفس طريقة state.json (add -f + push)."""
-    from autovideo import state_commit as sc
-    ok, out = sc._git(["add", "-f", "tiktok_token.json"], ROOT)
-    if not ok:
-        say("git add للتوكن فشل: %s" % out)
+# مجلد الكاش اللي الـworkflow بيحفظه ويستعيده بين التشغيلات (.state-cache).
+# التوكن بيتحفظ هنا مش في الريبو: الريبو بقى عام، وأي توكن متدفوع فيه معناه
+# إن أي حد يقراه. الـworkflow بينسخ الملف من الكاش لمكانه قبل ما الكاش يتمسح.
+CACHE_DIR = os.path.join(ROOT, ".state-cache")
+
+
+def persist_token():
+    """يحفظ التوكن المتجدد في كاش التشغيل بدل ما يدفعه للريبو."""
+    try:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        dest = os.path.join(CACHE_DIR, "tiktok_token.json")
+        with open(TOKEN, encoding="utf-8") as src:
+            data = src.read()
+        fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            out.write(data)
+    except OSError as e:
+        say("حفظ التوكن في الكاش فشل: %s" % e)
         return False
-    ok, out = sc._git(["diff", "--cached", "--quiet"], ROOT)
-    if ok:
-        return True
-    ok, out = sc._git(IDENT + ["commit", "-m", MSG], ROOT)
-    if not ok:
-        say("git commit للتوكن فشل: %s" % out)
-        return False
-    ok, out = sc._git(["push", "origin", "HEAD:main"], ROOT)
-    if ok:
-        return True
-    say("push فشل، بحاول تاني بعد ما آخد الريموت")
-    return sc._push_after_fetch(ROOT, ["tiktok_token.json"], IDENT, MSG, "main", say)
+    return True
 
 
 def refresh():
@@ -140,11 +141,11 @@ def refresh():
         say("refresh وقع: %r" % (e,))
         result(stage="refresh", ok=False, reason="refresh error")
         return 1
-    if not commit_token():
-        say("التوكن اتجدد بس ترجيعه للريبو فشل - التشغيل الجاي هيلاقي توكن ميت")
-        result(stage="refresh", ok=False, reason="commit back failed")
+    if not persist_token():
+        say("التوكن اتجدد بس حفظه في الكاش فشل - التشغيل الجاي هيلاقي توكن ميت")
+        result(stage="refresh", ok=False, reason="cache write failed")
         return 1
-    say("التوكن اتجدد واتحفظ في الريبو")
+    say("التوكن اتجدد واتحفظ في كاش التشغيل (مش في الريبو)")
     result(stage="refresh", ok=True)
     return 0
 

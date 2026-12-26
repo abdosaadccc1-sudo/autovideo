@@ -81,7 +81,9 @@ class Base(unittest.TestCase):
     def setUp(self):
         writer.reset_stats()
         errors.reset_quota()
+        providers.reset_down()
         self.addCleanup(errors.reset_quota)
+        self.addCleanup(providers.reset_down)
 
     def call(self, http, cfg=None, sleeps=None):
         sleeps = [] if sleeps is None else sleeps
@@ -111,6 +113,41 @@ class GeminiFirstTests(Base):
         http = Routed(gemini=[Resp(400, text="bad request")])
         with self.assertRaises(PermanentError):
             self.call(http)
+        self.assertEqual(http.urls("openrouter"), [])
+
+    def test_an_invalid_gemini_key_rotates_instead_of_stopping(self):
+        # المفتاح الباطل كان بيقتل التشغيل قبل ما يوصل لـOpenRouter أصلاً.
+        http = Routed(gemini=[Resp(400, text='{"error": {"status": "API_KEY_INVALID"}}')],
+                      openrouter=[or_ok()])
+        result, out, _sleeps = self.call(http)
+        self.assertEqual(result["topic"], "موضوع")
+        self.assertIn("rejected the key", out)
+        self.assertIn("rotating to openrouter", out)
+        self.assertEqual(len(http.urls("openrouter")), 1)
+
+    def test_a_401_from_gemini_also_rotates(self):
+        http = Routed(gemini=[Resp(401, text="unauthenticated")],
+                      openrouter=[or_ok()])
+        result, _out, _sleeps = self.call(http)
+        self.assertEqual(result["topic"], "موضوع")
+        self.assertEqual(len(http.urls("openrouter")), 1)
+
+    def test_after_a_rejected_key_the_next_call_skips_gemini(self):
+        # المفتاح مش هيرجع سليم في نص التشغيل: كل نداء بعده بيروح على
+        # OpenRouter على طول بدل ما يحرق محاولة فاشلة في كل مرحلة.
+        first = Routed(gemini=[Resp(401, text="unauthenticated")],
+                       openrouter=[or_ok()])
+        self.call(first)
+        second = Routed(gemini=[gemini_ok()], openrouter=[or_ok()])
+        self.call(second)
+        self.assertEqual(second.urls("gemini"), [])
+        self.assertEqual(len(second.urls("openrouter")), 1)
+
+    def test_an_invalid_key_without_openrouter_still_stops(self):
+        # مفيش مزوّد بديل: السلوك القديم، الخطأ بيطلع زي ما هو.
+        http = Routed(gemini=[Resp(401, text="unauthenticated")])
+        with self.assertRaises(PermanentError):
+            self.call(http, NO_KEY)
         self.assertEqual(http.urls("openrouter"), [])
 
 

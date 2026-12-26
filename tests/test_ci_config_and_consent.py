@@ -34,6 +34,22 @@ class OverrideTests(unittest.TestCase):
         self.assertEqual(out, cfg)
         self.assertEqual(applied, [])
 
+    def test_the_gemini_key_has_two_secret_names_in_order(self):
+        # الاسم القياسي الأول، وبعده الاسم اللي اتكتب فعلًا في جيت هاب مرة.
+        names = [n for n, k in ci_config.OVERRIDES if k == "gemini_key"]
+        self.assertEqual(names, ["GEMINI_API_KEY", "GEMINIAPIKEY"])
+        cfg = {"gemini_key": "from-config"}
+        out, applied = ci_config.merge(cfg, env={"GEMINIAPIKEY": SECRET},
+                                       log=lambda m: None)
+        self.assertEqual(out["gemini_key"], SECRET)
+        self.assertEqual(applied, ["GEMINIAPIKEY"])
+
+    def test_the_standard_name_wins_over_the_typo_one(self):
+        cfg = {}
+        env = {"GEMINI_API_KEY": "good-name", "GEMINIAPIKEY": "typo-name"}
+        out, _applied = ci_config.merge(cfg, env=env, log=lambda m: None)
+        self.assertEqual(out["gemini_key"], "good-name")
+
     def test_every_expected_key_has_a_secret_name(self):
         keys = {k for _, k in ci_config.OVERRIDES}
         for key in ("yt_refresh_token", "yt_client_id", "yt_client_secret",

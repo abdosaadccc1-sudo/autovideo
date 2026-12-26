@@ -167,10 +167,40 @@ def role_provider(role, cfg=None):
 # بنروح على Gemini على طول بدل ما نحرق طلب فاشل مع كل نداء.
 _DOWN = set()
 
+# مفتاح Gemini اترفض في التشغيل ده (401/403): نفس الفكرة بالعكس. المفتاح
+# الباطل مش هيرجع سليم في نص التشغيل، فكل نداء بعده بيروح على OpenRouter على
+# طول بدل ما يحرق محاولة فاشلة في كل مرحلة. الرفض اللي مش مصادقة (محتوى
+# مرفوض، بيانات تالفة) بيفضل PermanentError زي ما هو.
+_GEMINI_DOWN = {"seen": False, "why": ""}
+
+# علامات رفض المفتاح في رسالة الخطأ: Gemini بيرجّع HTTP 400/401/403 مع
+# API_KEY_INVALID أو UNAUTHENTICATED، والرسالة العربية لما المفتاح مش موجود.
+AUTH_MARKERS = ("HTTP 401", "HTTP 403", "UNAUTHENTICATED", "PERMISSION_DENIED",
+                "API_KEY_INVALID", "API key not valid",
+                "مفتاح Gemini غير موجود")
+
+
+def gemini_down():
+    """هل مفتاح Gemini اترفض في التشغيل ده؟"""
+    return bool(_GEMINI_DOWN["seen"])
+
+
+def _is_auth_error(exc):
+    """هل الخطأ رفض مفتاح (يتعالج بالتبديل) ولا رفض نهائي للتشغيل؟"""
+    msg = str(exc or "")
+    return any(marker in msg for marker in AUTH_MARKERS)
+
+
+def _mark_gemini_down(why=""):
+    _GEMINI_DOWN["seen"] = True
+    _GEMINI_DOWN["why"] = str(why or "")[:160]
+
 
 def reset_down():
-    """بداية تشغيل جديد: OpenRouter يبدأ من الأول."""
+    """بداية تشغيل جديد: OpenRouter وGemini يبدأوا من الأول."""
     _DOWN.clear()
+    _GEMINI_DOWN["seen"] = False
+    _GEMINI_DOWN["why"] = ""
 
 
 def down_roles():
@@ -738,10 +768,12 @@ def review_backups(cfg=None):
 def text(prompt, cfg=None, http=requests, sleep_fn=None, log=print, role=None):
     """نداء النص من المزوّدين: Gemini الأول، وOpenRouter بديل لما كوتة Gemini تخلص.
 
-    الدوران بس على QuotaStop: أي غلط تاني (مفتاح غلط، خطأ مؤقت، رد مش على
-    الشكل) بيمشي زي النهارده ومش بيدوّر على OpenRouter. ولو OpenRouter نفسه
-    فشل بأي شكل بعد ما Gemini خلص، بنرجع QuotaStop برضه - يعني نكمل بالسكربت
-    اللي معانا زي السلوك القديم - بدل ما التشغيل يموت بسبب المزوّد البديل.
+    الدوران على حاجتين: كوتة Gemini خلصت (QuotaStop)، أو مفتاحه اترفض
+    (401/403/UNAUTHENTICATED). الاتنين عطل مزوّد، ومش منطقي إن تشغيل يموت عشانه
+    وفيه مزوّد تاني شغال. أي غلط تاني (رد مش على الشكل، محتوى مرفوض) بيمشي زي
+    الأول من غير دوران. ولو OpenRouter نفسه فشل بعد الكوتة، بنرجع QuotaStop -
+    يعني نكمل بالسكربت اللي معانا زي السلوك القديم. ولو فشل بعد رفض المفتاح،
+    بنرمي PermanentError بتقول السببين، لأن مفيش سكربت نكمل بيه.
     """
     cfg = config.CFG if cfg is None else cfg
     sleep_fn = sleep_fn or time.sleep
@@ -750,7 +782,14 @@ def text(prompt, cfg=None, http=requests, sleep_fn=None, log=print, role=None):
     where = " for role %s" % role if role else ""
 
     def _gemini():
-        return writer.gemini_only(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn)
+        try:
+            return writer.gemini_only(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn)
+        except PermanentError as e:
+            # مفتاح مرفوض = عطل مزوّد، مش نهاية التشغيل: نسجله عشان باقي
+            # المراحل تروح على OpenRouter مباشرة، وبعدين نرميه للي فوق يقرر.
+            if _is_auth_error(e):
+                _mark_gemini_down(e)
+            raise
 
     def _openrouter():
         return openrouter(prompt, cfg=cfg, http=http, sleep_fn=sleep_fn, log=log,
@@ -791,7 +830,36 @@ def text(prompt, cfg=None, http=requests, sleep_fn=None, log=print, role=None):
         log("TEXT: role %s is marked down for this run - using gemini directly"
             % role, flush=True)
 
+    def _rotate(reason, gem_error):
+        """Gemini مقدرش يرد (كوتة أو مفتاح مرفوض): OpenRouter هو الخطة."""
+        try:
+            rotated = _openrouter()
+        except QuotaStop as e2:
+            _mark_down(role)
+            log("TEXT: both providers out of quota (%s / %s) - continuing short"
+                % (str(gem_error)[:80], str(e2)[:80]), flush=True)
+            raise
+        except Exception as e2:
+            _mark_down(role, permanent=isinstance(e2, PermanentError))
+            log("TEXT: openrouter failed (%s: %s) - continuing short"
+                % (type(e2).__name__, str(e2)[:120]), flush=True)
+            if reason == "quota":
+                raise QuotaStop("OpenRouter failed after Gemini quota: %s"
+                                % str(e2)[:150])
+            raise PermanentError(
+                "Gemini مرفوض (%s) وOpenRouter فشل: %s"
+                % (str(gem_error)[:100], str(e2)[:120]))
+        # OpenRouter رد، فالمشكلة مش آخر الكلام: الخطوات اللي بعدها مش لازم تقف
+        errors.reset_quota()
+        _answered("openrouter")
+        return rotated
+
     t_gem = time.monotonic()
+    if key and gemini_down():
+        log("TEXT: the Gemini key was rejected earlier in this run (%s) - "
+            "using openrouter directly" % (_GEMINI_DOWN["why"] or "auth error"),
+            flush=True)
+        return _rotate("auth", PermanentError(_GEMINI_DOWN["why"] or "auth error"))
     try:
         result = _gemini()
     except QuotaStop as e:
@@ -799,21 +867,15 @@ def text(prompt, cfg=None, http=requests, sleep_fn=None, log=print, role=None):
             raise
         log("TEXT: gemini out of quota (%s) - rotating to openrouter (after %.1fs)"
             % (str(e)[:120], time.monotonic() - t_gem), flush=True)
-        try:
-            result = _openrouter()
-        except QuotaStop as e2:
-            _mark_down(role)
-            log("TEXT: both providers out of quota (%s / %s) - continuing short"
-                % (str(e)[:80], str(e2)[:80]), flush=True)
+        return _rotate("quota", e)
+    except PermanentError as e:
+        # المفتاح الباطل مش نهاية التشغيل: ده عطل مزوّد زي الكوتة بالظبط،
+        # وOpenRouter موجود يغطيه. رفض المحتوى بيفضل يوقف زي الأول.
+        if not (key and _is_auth_error(e)):
             raise
-        except Exception as e2:
-            _mark_down(role, permanent=isinstance(e2, PermanentError))
-            log("TEXT: openrouter failed (%s: %s) - continuing short"
-                % (type(e2).__name__, str(e2)[:120]), flush=True)
-            raise QuotaStop("OpenRouter failed after Gemini quota: %s" % str(e2)[:150])
-        # OpenRouter رد، فالكوتة مش آخر الكلام: الخطوات اللي بعدها مش لازم تقف
-        errors.reset_quota()
-        _answered("openrouter")
-        return result
+        log("TEXT: gemini rejected the key (%s) - rotating to openrouter instead "
+            "of stopping (after %.1fs)"
+            % (str(e)[:120], time.monotonic() - t_gem), flush=True)
+        return _rotate("auth", e)
     _answered("gemini")
     return result

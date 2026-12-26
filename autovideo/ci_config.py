@@ -11,6 +11,13 @@ import sys
 from autovideo import config
 
 OVERRIDES = (
+    # مفتاح Gemini: خانة لوحده عشان صاحب المشروع ينسخ مفتاح واحد قصير من
+    # AI Studio بدل ما يعدّل CONFIG_JSON كله على الموبايل. فاضي = config.json
+    # زي ما هو.
+    ("GEMINI_API_KEY", "gemini_key"),
+    # نفس السر بالاسم اللي اتكتب فعلًا في جيت هاب مرة (من غير شرطات سفلية).
+    # الترتيب مهم: الاسم القياسي الأول، وبعده ده، وبعده config.json.
+    ("GEMINIAPIKEY", "gemini_key"),
     ("YT_REFRESH_TOKEN", "yt_refresh_token"),
     ("YT_CLIENT_ID", "yt_client_id"),
     ("YT_CLIENT_SECRET", "yt_client_secret"),
@@ -34,11 +41,17 @@ def merge(cfg, env=None, log=print):
     env = os.environ if env is None else env
     out = dict(cfg or {})
     applied = []
+    seen = set()
     for secret, key in OVERRIDES:
         value = str(env.get(secret) or "").strip()
         if not value:
             continue
+        # نفس المفتاح ممكن يبقى له أكتر من سرّ (اسم قياسي واسم متداول):
+        # الأول في القايمة هو اللي بيكسب، عشان الاسم الصح مايتغطاش بالغلط.
+        if key in seen:
+            continue
         out[key] = value
+        seen.add(key)
         applied.append(secret)
     if applied:
         log("CONFIG OVERRIDES: applied " + ", ".join(applied)

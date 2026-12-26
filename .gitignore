@@ -6,3 +6,7 @@ tiktok_token.json
 # أسرار وملفات لوج: الـGoogle client secret وملفات اللوج اللي فيها توكنات
 new_secret.json
 *.log
+
+# ملفات البايثون المترجمة: مالهاش لازمة في الريبو
+__pycache__/
+*.pyc

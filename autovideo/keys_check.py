@@ -185,6 +185,48 @@ def _youtube_check(cfg):
         return item
 
 
+GEMINI_PROBE_PROMPT = "اكتب كلمة: تمام"
+GEMINI_PROBE_TOKENS = 8
+
+
+def _gemini_generate_probe(cfg, key):
+    """نداء توليد صغير: المفتاح بيولّد فعلًا ولا لأ؟
+
+    200 = شغال. 429 = المفتاح سليم بس الحصة مشغولة (مش سبب فشل الفحص).
+    400/401/403 = مفتاح غلط أو ناقص. أي حاجة تانية = تعذر الاتصال.
+    """
+    model = str(cfg.get("gemini_model") or "gemini-3.5-flash-lite").strip()
+    url = ("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent"
+           % model)
+    body = {"contents": [{"parts": [{"text": GEMINI_PROBE_PROMPT}]}],
+            "generationConfig": {"maxOutputTokens": GEMINI_PROBE_TOKENS}}
+    try:
+        r = requests.post(url, headers={"x-goog-api-key": key}, json=body,
+                          timeout=40)
+    except requests.RequestException:
+        return {"state": "offline", "msg": "تعذر الاتصال بخوادم Gemini",
+                "model": model}
+    code = getattr(r, "status_code", 0)
+    if code == 200:
+        try:
+            cands = (r.json() or {}).get("candidates") or []
+        except (ValueError, TypeError):
+            cands = []
+        if cands:
+            return {"state": "ok", "msg": "الاتصال ناجح — المفتاح يولّد رد فعلًا",
+                    "model": model}
+        return {"state": "offline", "msg": "Gemini رد 200 من غير نص",
+                "model": model}
+    if code == 429:
+        return {"state": "ok", "msg": "المفتاح سليم — الحصة مشغولة دلوقتي (429)",
+                "model": model}
+    if code in (400, 401, 403):
+        return {"state": "bad", "msg": "مفتاح Gemini مرفوض (HTTP %s): %s"
+                % (code, str(getattr(r, "text", ""))[:120]), "model": model}
+    return {"state": "offline", "msg": "تعذر الاتصال بخدمة Gemini (HTTP %s)" % code,
+            "model": model}
+
+
 def _gemini_check(cfg):
     item = {
         "id": "gemini",
@@ -207,9 +249,15 @@ def _gemini_check(cfg):
 
         if response.status_code == 200:
             data = response.json()
-            item["state"] = "ok"
-            item["msg"] = "الاتصال ناجح — Gemini API يعمل"
             item["models_count"] = len(data.get("models", []))
+            # قائمة الموديلات بتعدّي حتى لما المفتاح يكون ناقص الصلاحية على
+            # التوليد، والمفتاح المتنسخ ناقص بيرجع 400 API_KEY_INVALID. فبنولّد
+            # فعلاً ٨ توكينز: الفحص يقول المفتاح شغال، مش بس مقبول في القائمة.
+            probe = _gemini_generate_probe(cfg, key)
+            item["state"] = probe["state"]
+            item["msg"] = probe["msg"]
+            if probe.get("model"):
+                item["model"] = probe["model"]
             return item
 
         try:
@@ -810,6 +858,14 @@ def main(argv=None):
                     f.write("\n" + images_markdown(images))
         except OSError as e:
             print("KEY CHECK: could not write summary: %s" % (e,), flush=True)
+
+    # الفحص لازم يقول الحقيقة في كود الخروج كمان: قبل كده كان بيطبع "bad"
+    # ويرجع 0، فالـworkflow يعدّي أخضر ومفتاح ميت ومحدش واخد باله.
+    bad = [p for p in PLATFORMS if _platform_state(result, p) == "bad"]
+    if bad:
+        print("::error::KEY CHECK: مفتاح أو توكن مرفوض: " + ", ".join(bad),
+              flush=True)
+        return 1
     return 0
 
 

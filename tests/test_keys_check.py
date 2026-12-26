@@ -101,6 +101,23 @@ class MainTests(unittest.TestCase):
         self.assertIn("facebook: no", body)
         self.assertNotIn(SECRET, body)
 
+    def test_a_rejected_key_fails_the_check(self):
+        # الفحص كان بيطبع "bad" ويرجع 0، فالـworkflow يعدّي أخضر ومفتاح ميت.
+        cfg = {"gemini_key": SECRET}
+        code, text = self._run(cfg, {"youtube": ("ok", "تمام"),
+                                     "gemini": ("bad", "مفتاح Gemini غير صالح")})
+        self.assertEqual(code, 1)
+        self.assertIn("KEY CHECK SUMMARY:", text)
+        self.assertIn("gemini=bad", text)
+        self.assertIn("::error::", text)
+
+    def test_an_offline_platform_does_not_fail_the_check(self):
+        # الشبكة بتقع: مش سبب لتحويل الفحص الأسبوعي لأحمر.
+        cfg = {"gemini_key": SECRET}
+        code, _text = self._run(cfg, {"youtube": ("ok", "تمام"),
+                                      "gemini": ("offline", "تعذر الاتصال")})
+        self.assertEqual(code, 0)
+
     def test_an_unreadable_config_is_a_clear_failure(self):
         out = io.StringIO()
         with mock.patch.object(keys_check, "_read_config",
