@@ -231,6 +231,7 @@ jobs:
         env:
           TIKTOK_TOKEN: ${{ secrets.TIKTOK_TOKEN }}
           TIKTOK_KEYS: ${{ secrets.TIKTOK_KEYS }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
         run: python -m autovideo.publish.tiktok_ci refresh
 
       - name: build video
