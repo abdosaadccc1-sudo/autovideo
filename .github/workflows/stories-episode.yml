@@ -7,16 +7,17 @@ on:
   # مش main في قايمة Actions، فزر Run workflow مش هيظهر.
   push:
     branches: [claude/stories]
+    # تعديل الوركفلو نفسه مش بيشغّل حلقة: الشغل بيبدأ لما كود القصص يتغيّر،
+    # أو بتشغيل يدوي بمدخلات صريحة.
     paths:
       - 'autovideo/stories/**'
-      - '.github/workflows/stories-episode.yml'
   workflow_dispatch:
     inputs:
       mode:
         description: "sample = حلقة العينة من samples/ep01، gemini = حلقة جديدة بسكربت من جيميني"
         type: choice
         options: [sample, gemini]
-        default: gemini
+        default: sample
       topic:
         description: "موضوع الحلقة (فاضي = الموديل يختار قصة صحيحة مشهورة)"
         type: string
@@ -34,7 +35,7 @@ on:
         description: "true = ارفع الحلقة على يوتيوب، false = رندر بس (artifact)"
         type: choice
         options: ["true", "false"]
-        default: "true"
+        default: "false"
       privacy:
         description: "ظهور الحلقة على يوتيوب (يشتغل بس لو publish=true)"
         type: choice
