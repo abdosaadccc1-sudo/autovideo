@@ -27,9 +27,9 @@ def _mp3(path, secs):
                    check=True)
 
 
-def _mp4(path, secs, audio=None):
+def _mp4(path, secs, audio=None, size="64x64"):
     cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi",
-           "-i", "color=c=black:s=64x64:r=10"]
+           "-i", "color=c=black:s=%s:r=10" % size]
     if audio:
         cmd += ["-i", audio, "-map", "0:v", "-map", "1:a", "-c:a", "aac"]
     cmd += ["-t", "%.2f" % secs, path]
@@ -122,6 +122,46 @@ class ModelLineTests(unittest.TestCase):
                 length.measured_target(job, d, 60.0, {})
             self.assertIn("240 chars", before.getvalue())
             self.assertIn("480 chars", after.getvalue())
+
+@unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
+class ReuseMediaLengthTests(unittest.TestCase):
+    """الميديا البديلة لازم تغطي صوت المشهد، مش طول المشهد المانح.
+
+    التشغيل #108: مشهد من غير صورة (مزود الصور خلص) خد ميديا مشهد 9.64s وصوته
+    هو 11.06s، و-shortest قص المقطع على طول المانح، فوقف البناء عند فحص
+    المقاطع قبل الدمج بدل ما يعمل فيديو من غير تعليق.
+    """
+
+    AUDIO = 11.06
+    DONOR = 9.64
+
+    def setUp(self):
+        self.work = tempfile.mkdtemp()
+        _mp3(os.path.join(self.work, "0.mp3"), self.DONOR)
+        _mp3(os.path.join(self.work, "1.mp3"), self.AUDIO)
+        _mp4(os.path.join(self.work, "0.mp4"), self.DONOR,
+             os.path.join(self.work, "0.mp3"), size="320x180")
+
+    def tearDown(self):
+        shutil.rmtree(self.work, ignore_errors=True)
+
+    def test_the_reused_clip_covers_the_scene_audio(self):
+        job = {"scenes": [{"clip": True}, {}]}
+        with contextlib.redirect_stdout(io.StringIO()):
+            reused = build._reuse_missing_media(job, self.work,
+                                                {"video_res": "160x90"})
+        self.assertEqual(reused, 1)
+        clip = os.path.join(self.work, "1.mp4")
+        self.assertTrue(os.path.exists(clip))
+        d = build.media_video.duration_or_zero(clip)
+        self.assertGreaterEqual(
+            d + 0.05, self.AUDIO,
+            "المقطع المعاد استخدامه %.2fs وصوت مشهده %.2fs" % (d, self.AUDIO))
+        self.assertLessEqual(
+            d, self.AUDIO + 0.6,
+            "المقطع أطول من صوته بكتير: %.2fs لصوت %.2fs" % (d, self.AUDIO))
+        with contextlib.redirect_stdout(io.StringIO()):
+            build._assert_clips(job, self.work)
 
 
 if __name__ == "__main__":

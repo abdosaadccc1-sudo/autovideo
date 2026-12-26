@@ -71,11 +71,21 @@ def _reuse_missing_media(job, work, cfg):
         # و-an بتفضل للحالة اللي الصوت فيها مش موجود أصلاً.
         mp3 = os.path.join(work, "%d.mp3" % i)
         if os.path.exists(mp3):
-            cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", srcp,
+            # المقطع المانح ممكن يكون أقصر من صوت المشهد: التشغيل #108 خد ميديا
+            # مشهد 9.64s لمشهد صوته 11.06s، و-shortest قص المقطع على طول
+            # المانح، فوقف البناء عند فحص المقاطع قبل الدمج. -stream_loop
+            # بيكرر المانح لحد ما الصوت يخلص، والطول بيقف على طول الصوت نفسه.
+            d_audio = media_video.duration_or_zero(mp3)
+            cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+                   "-stream_loop", "-1", "-i", srcp,
                    "-i", mp3, "-vf", vf, "-map", "0:v:0", "-map", "1:a:0",
                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-                   "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
-                   "-shortest", dst]
+                   "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k"]
+            if d_audio > 0:
+                cmd += ["-t", "%.3f" % d_audio]
+            else:
+                cmd += ["-shortest"]
+            cmd.append(dst)
         else:
             cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", srcp,
                    "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
