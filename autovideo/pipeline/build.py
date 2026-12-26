@@ -404,6 +404,11 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     """تشغيل واحد كامل. بيرجع "SUCCESS" أو "INCOMPLETE"، وبيرمي لو المهمة اتوقفت."""
     hooks = hooks or Hooks()
     cfg = config.CFG if cfg is None else cfg
+    # حزام أمان: فيديو اتنشر النهاردة؟ مفيش فيديو تاني النهاردة. الـWorker
+    # وجدولة جيت هاب كانوا بيضربوا نفس الموعد فينشر مرتين.
+    if do_upload and history.published_today("video"):
+        print("already published today, skipped (video)", flush=True)
+        return "SUCCESS"
     # تشغيل جديد: الكوتة مش معروفة إنها خلصت لحد ما نداء يقول كده
     errors.reset_quota()
     # ميزانية OpenRouter المجانية قبل أي شغل: عشان أي تدهور بعد كده يبقى مفهوم
@@ -819,6 +824,9 @@ def publish_gate(job, do_upload):
 
 def _upload_all(job, required, final, st, cfg, hooks):
     """الرفع منصة منصة. فشل واحدة مايوقفش الباقي، والغلاف بعد يوتيوب."""
+    # النوع بيتحط هنا مش وقت إنشاء المهمة: السجل مايتحسبش "فيديو النهاردة"
+    # غير لما المهمة توصل لمرحلة النشر فعلاً.
+    job["kind"] = "video"
     try:
         resolve_uncertain(job, st, _save,
                           {"yt": lambda: _find_uploaded(job)})
