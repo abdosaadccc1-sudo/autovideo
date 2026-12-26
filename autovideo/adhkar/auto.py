@@ -13,8 +13,9 @@ import json
 import os
 import subprocess
 import sys
+import time
 
-from autovideo import childlog, config, notify
+from autovideo import childlog, config, history, notify
 from autovideo.pipeline import dryrun
 from autovideo.adhkar import library, publish as adhkar_publish
 from autovideo.publish import instagram
@@ -143,6 +144,10 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
     المستخدم يقرر، وساعتها يتصلحوا في تغيير منفصل.
     """
     cfg = config.CFG if cfg is None else cfg
+    # حزام أمان: الأذكار اتنشرت النهاردة؟ مفيش موعد تاني النهاردة.
+    if history.published_today("adhkar"):
+        log("already published today, skipped (adhkar)")
+        return
     category = category_name(cat, raw_path)
     # الإعدادات بتغلب الثابت، والثابت بيتحسب من config.adhkar_dir عند التحميل
     out_dir = out_dir or str((cfg or {}).get("adhkar_dir") or "").strip() or OUT_DIR
@@ -154,6 +159,7 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
     if dhikr is None:
         log("ADHKAR: cat %d -> dhikrs %s" % (cat, ", ".join(str(d) for d in dhikr_list)))
 
+    published = 0
     for dhikr in dhikr_list:
         print("\n▶️ جاري تجهيز الذكر رقم %s..." % dhikr)
         # الخرج محبوس (capture_output)، فلو العملية فشلت لازم يتطبع هنا،
@@ -172,7 +178,8 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
         desc = "%s\n\n🎧 تلاوة عطرة | أذكار المسلم\n#أذكار #إسلام #قرآن #Shorts" % title
 
         if cfg.get("upload_youtube"):
-            adhkar_publish.publish_youtube(latest_video, title, desc, log=log)
+            if adhkar_publish.publish_youtube(latest_video, title, desc, log=log):
+                published += 1
 
         if cfg.get("upload_instagram"):
             try:
@@ -188,7 +195,8 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
                 log("❌ إنستجرام فشل (%s): %s" % (type(e).__name__, str(e)[:200]))
 
         if cfg.get("upload_facebook"):
-            adhkar_publish.publish_facebook(latest_video, title, desc, log=log)
+            if adhkar_publish.publish_facebook(latest_video, title, desc, log=log):
+                published += 1
             try:
                 adhkar_publish.upload_facebook_story(latest_video, cfg, log=log)
             except Exception as e:
@@ -201,6 +209,15 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
 
     if last_dhikr is not None:
         save_state(last_dhikr, state_path)
+    # سجل kind=adhkar: هو اللي بيخلي حزام الأمان يعرف إن النهاردة اتنشر.
+    # بيتكتب بس لو حاجة اتنشرت فعلاً، عشان التشغيل اللي مابينشرش مايقفلش اليوم.
+    if published:
+        try:
+            history.add({"kind": "adhkar", "title": "%s - %s" % (category, last_dhikr),
+                         "topic": category,
+                         "hist_id": int(time.time() * 1000)}, custom={})
+        except Exception as e:
+            log("⚠️ فشل تسجيل الأذكار في السجل: %s" % str(e)[:120])
     print("🎉 تم الانتهاء من نشر 3 أذكار بنجاح!")
 
 
