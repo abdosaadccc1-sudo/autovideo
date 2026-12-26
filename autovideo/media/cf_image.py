@@ -57,6 +57,12 @@ _stats = {"images": 0, "neurons": 0.0, "tokens": {}}
 
 
 def pool(cfg):
+    # توكن مخصص لـWorkers AI لوحده (cf_ai_token): لو موجود بيبقى هو الوحيد
+    # اللي بيتجرّب، عشان توكن النشر اللي مالوش صلاحية AI مايسقّطش الصور.
+    t = str(cfg.get("cf_ai_token") or "").strip()
+    a = str(cfg.get("cf_account") or "").strip()
+    if t and a:
+        return [(t, a)]
     out = []
     for e in cfg.get("cf_pool") or []:
         t = str(e.get("token") or "").strip()

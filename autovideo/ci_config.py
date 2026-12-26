@@ -45,6 +45,9 @@ OVERRIDES = (
     # معناه config.json زي ما هو.
     ("CF_API_TOKEN", "cf_token"),
     ("CF_ACCOUNT_ID", "cf_account"),
+    # توكن مخصص لنداءات Workers AI بس (الصور). لو موجود بياخد أولوية على
+    # cf_token في cf_image.pool، وتوكن النشر يفضل مكانه. فاضي = زي الأول.
+    ("CF_AI_TOKEN", "cf_ai_token"),
 )
 
 
