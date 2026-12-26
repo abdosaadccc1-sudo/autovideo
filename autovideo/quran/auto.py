@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 
-from autovideo import config, notify
+from autovideo import config, history, notify
 from autovideo.quran import pick, schedule
 
 LOCK_FILE = os.path.join(config.BASE, ".quran_lock")
@@ -21,6 +21,12 @@ def main(cfg_path=None, runner=subprocess.run, log=print, env=None, now=None,
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         log("فيه فيديو قرآن مجدول شغال بالفعل")
+        return 0
+
+    # حزام أمان: القرآن اتنشر النهاردة؟ مفيش تاني النهاردة. من غير السطر ده
+    # الـWorker وجدولة جيت هاب بينشروا نفس الموعد مرتين.
+    if not dry_run and history.published_today("quran"):
+        log("already published today, skipped (quran)")
         return 0
 
     c = schedule.load(cfg_path)
