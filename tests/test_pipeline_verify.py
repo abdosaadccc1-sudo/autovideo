@@ -170,14 +170,21 @@ class VerifyRealVideoTests(unittest.TestCase):
 
     def test_a_faint_watermark_still_passes(self):
         faint = os.path.join(self.work, "faint.mp4")
-        # 0.55 على صندوق 0.25: أضعف من الحقيقي (0.7 على 0.4) وبيفضل باين
+        # 0.65 على صندوق 0.35: أضعف من الحقيقي (0.7 على 0.4) وبيفضل باين.
+        # 0.55/0.25 كانت بتعدي محليًا وتفشل على ffmpeg بتاع CI: نسخة x264
+        # التانية بتدوّب الحروف أكتر، فالفحص ما بيلاقيش الصفوف الكفاية. الفرق
+        # في الإنكودر مش في العلامة، فالحالة الباهتة اترفعت شوية وبقت مستقرة
+        # على الاتنين، والفحص نفسه ما اتليّنش.
         wm = (V._watermark_filter()
-              .replace("fontcolor=white@0.7", "fontcolor=white@0.55")
-              .replace("boxcolor=black@0.4", "boxcolor=black@0.25"))
+              .replace("fontcolor=white@0.7", "fontcolor=white@0.65")
+              .replace("boxcolor=black@0.4", "boxcolor=black@0.35"))
         subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", self.clip,
                         "-vf", wm, "-c:v", "libx264", "-preset", "ultrafast",
                         "-crf", "20", "-c:a", "copy", faint], check=True)
-        self.assertTrue(verify.check_watermark(faint, self.job, CFG))
+        ok = verify.check_watermark(faint, self.job, CFG)
+        self.assertTrue(ok, "العلامة الباهتة مش باينة على ffmpeg: %s" % (
+            subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True)
+            .stdout.splitlines()[0][:80]))
 
     def test_watermark_sampling_covers_the_timeline(self):
         seen = []
