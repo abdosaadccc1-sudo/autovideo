@@ -17,9 +17,9 @@ const SCHEDULE = [
   // { cron: "30 3 * * *", cairo: "05:30", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", publish: "true" } },
   { cron: "30 4 * * *", cairo: "06:30", workflow: "pipelines.yml", inputs: { pipeline: "quran", publish: "true" } },
   { cron: "30 5 * * *", cairo: "07:30", workflow: "pipelines.yml", inputs: { pipeline: "quotes", publish: "true" } },
-  // فيديو ٠٨:١٧ متوقّف مؤقتًا: الصوت محتاج تصليح قبل النشر، والتشغيل ١١٤
-  // نزّل فيديو كان صاحبه مسحه. مفيش نشر تلقائي لحد ما الصوت يتعتمد.
-  // { cron: "17 6 * * *", cairo: "08:17", workflow: "main.yml", inputs: { publish: "true", stage: "full" } },
+  // فيديو ٠٨:١٧: النشر اليومي. الصوت اتصلح (التراك المرخّص بيتنزّل ويتحقق
+  // من بصمته)، فالسطر رجع شغّال.
+  { cron: "17 6 * * *", cairo: "08:17", workflow: "main.yml", inputs: { publish: "true", stage: "full" } },
 
   // بناء فيديو ١٠:١٧ مساءً (publish=false): بيجهّز الـartifact قبل معاد ٨:١٧
   // الصبح، ومابينشرش حاجة.
@@ -27,8 +27,9 @@ const SCHEDULE = [
 
   // فحص بعد المعاد بـ٢٠ و٤٠ دقيقة: لو مفيش run ناجح عنده artifact، بيعيد
   // الإطلاق مرة تانية، ولو برضه فشل بيفتح issue ويقول إن المعاد فات.
+  // فحص واحد بس (الحد ٥ crons على الخطة المجانية): بعد البناء بـ٢٠ دقيقة،
+  // ولو مفيش artifact بيعيد الإطلاق ويفتح issue.
   { cron: "37 20 * * *", cairo: "22:37", verify: { workflow: "main.yml", attempt: 1, label: "22:17" } },
-  { cron: "57 20 * * *", cairo: "22:57", verify: { workflow: "main.yml", attempt: 2, label: "22:17" } },
 ];
 
 async function dispatch(entry, env) {
