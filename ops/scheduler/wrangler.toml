@@ -2,6 +2,10 @@ name = "autovideo-scheduler"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 
+# مفيش مسار HTTP ولا subdomain: الـWorker شغال على الـcron triggers بس،
+# فالطلب ده بيخلي wrangler ينشر من غير ما يطلب تسجيل workers.dev subdomain.
+workers_dev = false
+
 # المواعيد بتوقيت UTC (القاهرة = UTC+2).
 [triggers]
 crons = [
