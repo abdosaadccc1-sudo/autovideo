@@ -25,9 +25,10 @@ jobs:
       - name: Cloudflare credentials from the config secret
         env:
           CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
           printf '%s' "$CONFIG_JSON" > /tmp/config.json
-          TOK=$(jq -r '.cf_token // empty' /tmp/config.json)
+          TOK="${CF_API_TOKEN:-$(jq -r '.cf_token // empty' /tmp/config.json)}"
           ACC=$(jq -r '.cf_account // empty' /tmp/config.json)
           if [ -z "$TOK" ] || [ -z "$ACC" ]; then
             echo "::error::cf_token or cf_account is missing from CONFIG_JSON"
