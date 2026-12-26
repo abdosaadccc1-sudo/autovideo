@@ -32,5 +32,14 @@ class BrandTests(unittest.TestCase):
             self.assertNotEqual(os.path.getsize(p), before)
 
 
+    def test_new_name_and_old_name_blocked(self):
+        self.assertEqual(brand.DEFAULT_NAME, "حكايات النور")
+        self.assertEqual(brand.brand_name({"brand_name": "تعلم واكتشف"}),
+                         "حكايات النور")
+        with self.assertRaises(ValueError):
+            brand.assert_no_old_name("قناة تعلم واكتشف")
+        self.assertTrue(brand.assert_no_old_name("حكايات النور"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

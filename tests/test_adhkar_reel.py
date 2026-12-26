@@ -76,7 +76,8 @@ class ImageTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             reel.make_image("x", "y", 1, os.path.join(self.tmp.name, "o.png"),
                             bg_fn=lambda: (None, None), fonts_dir=self.fonts,
-                            stamp_fn=lambda p: None, base_dir=self.tmp.name)
+                            stamp_fn=lambda p: None, base_dir=self.tmp.name,
+                            style={"night": False})
 
     def test_style_merges_defaults(self):
         s = dict(reel.DEFAULT_STYLE)
@@ -178,6 +179,30 @@ class BuildReelTests(unittest.TestCase):
             reel_video.build_reel(2, raw_path=self.raw,
                                   outdir=os.path.join(self.tmp.name, "out"),
                                   work_dir=os.path.join(self.tmp.name, "work"))
+
+
+class DesignTests(unittest.TestCase):
+    def test_approved_design_defaults(self):
+        self.assertTrue(reel.DEFAULT_STYLE["night"])
+        self.assertTrue(reel.DEFAULT_STYLE["box"])
+        self.assertEqual(reel.DEFAULT_STYLE["color"], "#ffffff")
+        self.assertIn("وَاذْكُر رَّبَّكَ", reel.VERSE)
+        self.assertEqual(reel.VERSE_REF, "الأعراف 205")
+
+    @unittest.skipUnless(os.path.exists(DEJAVU), "no local font")
+    def test_night_fallback_and_old_name_guard(self):
+        with tempfile.TemporaryDirectory() as d:
+            fonts = _fonts(os.path.join(d, "fonts"))
+            out = os.path.join(d, "o.png")
+            lines, size = reel.make_image(
+                "أذكار النوم", "اللهم أسلمت نفسي إليك", 1, out,
+                bg_fn=lambda: (None, None), fonts_dir=fonts,
+                stamp_fn=lambda p: None, base_dir=d)
+            self.assertTrue(os.path.getsize(out) > 1000)
+            with self.assertRaises(ValueError):
+                reel.make_image("تعلم واكتشف", "ذكر", 1, out,
+                                bg_fn=lambda: (None, None), fonts_dir=fonts,
+                                stamp_fn=lambda p: None, base_dir=d)
 
 
 if __name__ == "__main__":
