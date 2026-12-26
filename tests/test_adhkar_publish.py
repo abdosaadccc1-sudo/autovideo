@@ -57,12 +57,22 @@ class PublishTests(unittest.TestCase):
             self.assertEqual(publish.publish_facebook("/v.mp4", "t", "d", log=lambda m: None), "fb-1")
         self.assertFalse(seen["attach_thumb"])
 
-    def test_the_story_is_skipped_by_configuration(self):
-        # المسارات الجانبية مقفولة بالإعداد لحد ما الفيديو الرئيسي ينشر: الستوري
-        # مابيتحاولش أصلاً، وبيقول السبب في سطر واحد.
+    def test_every_route_is_open_on_facebook_now(self):
+        # قرار المالك ٢٦ ديسمبر ٢٠٢٦: كل المسارات ترفع على فيسبوك، فالأذكار
+        # والقرآن مابقوش مقفولين بالإعداد.
+        for route in ("video", "quotes", "adhkar", "quran"):
+            self.assertTrue(publish.facebook.enabled_for(route), route)
+
+    def test_a_route_outside_the_list_is_still_skipped(self):
+        # مسار مش في القايمة لسه بيتخطى بسبب واحد واضح، مش بيحاول.
+        orig = publish.facebook.FACEBOOK_ENABLED_ROUTES
+        publish.facebook.FACEBOOK_ENABLED_ROUTES = ("video",)
         msgs = []
-        self.assertFalse(publish.upload_facebook_story(
-            "/v.mp4", {"fb_page_id": "1", "fb_page_token": "t"}, log=msgs.append))
+        try:
+            self.assertFalse(publish.upload_facebook_story(
+                "/v.mp4", {"fb_page_id": "1", "fb_page_token": "t"}, log=msgs.append))
+        finally:
+            publish.facebook.FACEBOOK_ENABLED_ROUTES = orig
         self.assertIn("SKIPPED by configuration", msgs[0])
 
     def test_story_without_credentials_is_skipped(self):
