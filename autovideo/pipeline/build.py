@@ -709,7 +709,12 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
             from autovideo.clips import build as clips_build
             clips_build(job, work, final, cfg)
         except Exception as e:
-            print("CLIPS: stage skipped - %r" % (e,), flush=True)
+            # السطر ده هو المكان الوحيد اللي بيقول إن المرحلة اتخطت، فلازم
+            # يقول السبب كامل: النوع + الرسالة + هل الفيديو النهائي موجود.
+            print("CLIPS: stage skipped - %s: %s (final exists=%s size=%s)"
+                  % (type(e).__name__, str(e)[:300], os.path.exists(final),
+                     (os.path.getsize(final) if os.path.exists(final) else 0)),
+                  flush=True)
         _save(st)
         scenes.stage_end("clips", t0)
 
