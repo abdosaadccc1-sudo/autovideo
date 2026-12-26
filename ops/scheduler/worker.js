@@ -11,7 +11,10 @@ const REF = "main";
 
 // بتوقيت UTC. القاهرة = UTC+2.
 const SCHEDULE = [
-  { cron: "30 3 * * *", cairo: "05:30", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", publish: "true" } },
+  // أذكار ٠٥:٣٠ متوقّف مؤقتًا: الشكل القديم (خلفية باهتة ونص بلا تباين) طالع
+  // رخيص، وصاحب المشروع طلب وقفه لحد ما الشكل الجديد يتوافق عليه. السطر
+  // متساب معلّق مش متمسوح، عشان الرجوع يبقى سطر واحد.
+  // { cron: "30 3 * * *", cairo: "05:30", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", publish: "true" } },
   { cron: "30 4 * * *", cairo: "06:30", workflow: "pipelines.yml", inputs: { pipeline: "quran", publish: "true" } },
   { cron: "30 5 * * *", cairo: "07:30", workflow: "pipelines.yml", inputs: { pipeline: "quotes", publish: "true" } },
   { cron: "17 6 * * *", cairo: "08:17", workflow: "main.yml", inputs: { publish: "true", stage: "full" } },
