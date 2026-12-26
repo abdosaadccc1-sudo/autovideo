@@ -44,13 +44,10 @@ def disabled():
     return bool(FACEBOOK_DISABLED)
 
 
-# المسار الرئيسي بس هو اللي بينشر على فيسبوك دلوقتي. المسارات الجانبية
-# (أذكار/اقتباسات/قرآن) بتفضل مقفولة بالإعداد لحد ما الفيديو الرئيسي ينشر
-# فيديو واحد بنجاح، وبعدها بتتفتح بقرار مش بالتخمين.
-# الصور مش محتاجة رابط عام: بتترفع multipart على /photos بالتوكن الموجود،
-# فمسار الحِكم بيتفتح على فيسبوك من غير أي استضافة. إنستجرام لسه مقفول
-# لأنه بيحتاج رابط عام فعلاً.
-FACEBOOK_ENABLED_ROUTES = ("video", "quotes")
+# كل المسارات بتفتح على فيسبوك: الفيديو الرئيسي والحكم والأذكار والقرآن.
+# القرار للمالك (٢٦ ديسمبر ٢٠٢٦: عايز كل المسارات ترفع على فيسبوك)، مش
+# للتخمين. المسار الغلط (اسم مش في القايمة) لسه مابينشرش.
+FACEBOOK_ENABLED_ROUTES = ("video", "quotes", "adhkar", "quran")
 
 
 def enabled_for(route):
@@ -59,8 +56,8 @@ def enabled_for(route):
 
 
 def route_skip_line(route):
-    return ("FACEBOOK: SKIPPED by configuration - the %s path stays off until the main "
-            "video path has posted one video" % route)
+    return ("FACEBOOK: SKIPPED by configuration - the %s path is not in "
+            "FACEBOOK_ENABLED_ROUTES" % route)
 
 
 def _blocked(log=print):
