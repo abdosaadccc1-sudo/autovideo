@@ -226,7 +226,10 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
                                       _int(cfg.get("words_per_scene"), 60)), cfg=cfg)
 
     if manual:
-        topic_line = "الموضوع المطلوب: " + topic
+        topic_line = ("الموضوع المطلوب: " + topic +
+                      "\nاكتب في خانة topic في الرد الاسم ده نفسه زي ما هو، "
+                      "من غير إعادة صياغة: بوابة المصدر بتدور على مقال ويكيبيديا "
+                      "بنفس الاسم، والاسم المتغيّر بيوقف البناء.")
     else:
         topic_line = ("المجال المقترح هذه المرة: " + topics.pick_area(state) + "\n"
                       "مواضيع سبق استخدامها (ممنوع تكرارها أو اختيار موضوع قريب منها): "
