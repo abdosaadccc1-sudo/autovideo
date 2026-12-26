@@ -1,3 +1,149 @@
 {
- "job": null
+ "job": {
+  "topic": "نخل بيشة في أشراط الساعة (Bisha Palm Trees in Portents of the Hour)",
+  "topic_en": "Bisha Palm Trees in Portents of the Hour",
+  "title": "علامة كبرى في نخل بيشة لم تحدث بعد",
+  "thumb_text": "نخل بيشة والفرات",
+  "sources": [],
+  "style": "documentary photograph, cinematic natural light, muted warm palette, consistent color grade, 35mm lens",
+  "description": "نخل بيشة في أشراط الساعة هو موضوعنا الوثائقي اليوم الذي يتناول إحدى العلامات الغيبية الثابتة. هل تدرك متى تقع هذه العلامة الكبرى؟",
+  "tags": [
+   "أشراط الساعة",
+   "نخل بيشة",
+   "علامات الساعة الكبرى",
+   "الغيبيات في الإسلام",
+   "أحاديث صحيحة"
+  ],
+  "hashtags": [
+   "#أشراط_الساعة",
+   "#نخل_بيشة",
+   "#الغيبيات",
+   "#علامات_الساعة",
+   "#السيرة_والسنّة"
+  ],
+  "chapters": [
+   "المحطة الأولى",
+   "المحطة الثانية",
+   "المحطة الثالثة",
+   "المحطة الرابعة",
+   "المحطة الخامسة",
+   "المحطة السادسة",
+   "المحطة السابعة",
+   "المحطة الثامنة",
+   "المحطة التاسعة"
+  ],
+  "scenes": [
+   {
+    "narration": "هَلْ تَعْلَمُ أَنَّ نَخْلَ بِيشَةَ سَيَأْتِي عَلَيْهِ زَمَانٌ لَا يُوعِرُ حَتَّى يَأْتِيَ الْفُرَاتُ بِكَنْزٍ؟",
+    "tts": "هَلْ تَعْلَمُ أَنَّ نَخْلَ بَيْشَةَ، سَيَأْتِي عَلَيْهِ زَمَانٌ، لَا يُوعِرُ حَتَّى يَأْتِيَ الْفُرَاتُ بِكَنْزٍ؟",
+    "image_prompt": "An ancient date palm tree grove in a desert oasis under a clear sky",
+    "search_query": "Bisha palm tree oasis",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "فِي عَهْدِ النُّبُوَّةِ، نَظَرَ الصَّحَابَةُ إِلَى هَذِهِ النَّخِيلِ فِي تِلْكَ الصَّحْرَاءِ بِاسْتِغْرَابٍ شَدِيدٍ تَمَاماً.",
+    "tts": "فِي عَهْدِ النُّبُوَّةِ، نَظَرَ الصَّحَابَةُ إِلَى هَذِهِ النَّخِيلِ، فِي تِلْكَ الصَّحْرَاءِ، بِاسْتِغْرَابٍ شَدِيدٍ تَمَاماً.",
+    "image_prompt": "A vast sandy desert landscape with distant palm trees under afternoon sunlight",
+    "search_query": "ancient Bisha desert landscape",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "رَوَى الْإِمَامُ مُسْلِمٌ فِي صَحِيحِهِ ذَلِكَ الْحَدِيثَ النَّبَوِيَّ الدَّقِيقَ عَنْ مِثْلِ هَذِهِ الْأُمُورِ الْمُغَيَّبَةِ.",
+    "tts": "رَوَى الْإِمَامُ مُسْلِمٌ فِي صَحِيحِهِ، ذَلِكَ الْحَدِيثَ النَّبَوِيَّ الدَّقِيقَ، عَنْ مِثْلِ هَذِهِ الْأُمُورِ الْمُغَيَّبَةِ.",
+    "image_prompt": "An ancient leather bound Arabic manuscript book resting on a wooden table",
+    "search_query": "antique Islamic manuscript book",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "خِلَالَ الْقُرُونِ الْوُسْطَى، فَهِمَ بَعْضُ الْعُلَمَاءِ أَنَّ تِلْكَ النَّخِيلَ سَتَبْقَى شَاهِدَةً عَلَى تَغَيُّرَاتِ الزَّمَانِ الْكُبْرَى.",
+    "tts": "خِلَالَ الْقُرُونِ الْوُسْطَى، فَهِمَ بَعْضُ الْعُلَمَاءِ، أَنَّ تِلْكَ النَّخِيلَ سَتَبْقَى شَاهِدَةً، عَلَى تَغَيُّرَاتِ الزَّمَانِ الْكُبْرَى.",
+    "image_prompt": "Ruins of an ancient mud brick house in a desert settlement",
+    "search_query": "old clay house ruins",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "فِي الْعُصُورِ الْحَدِيثَةِ، ظَلَّتْ بِيشَةُ مَكَانًا زِرَاعِيًّا بَارِزًا يَحْفَظُ هَذَا الْإِرْثَ النَّبَوِيَّ الْعَظِيمَ حَقًّا.",
+    "tts": "فِي الْعُصُورِ الْحَدِيثَةِ، ظَلَّتْ بَيْشَةُ مَكَانًا زِرَاعِيًّا بَارِزًا، يَحْفَظُ هَذَا الْإِرْثَ النَّبَوِيَّ الْعَظِيمَ حَقًّا.",
+    "image_prompt": "A modern date palm plantation with irrigation pipes in the Saudi desert",
+    "search_query": "modern Bisha palm plantation",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "يُشِيرُ الْحَدِيثُ النَّبَوِيُّ إِلَى أَنَّ ارْتِفَاعَ الْمَاءِ وَانْحِسَارَهُ يَسْبِقُ ظُهُورَ الْكَنْزِ الْمَفْقُودِ فِي النَّهْرِ.",
+    "tts": "يُشِيرُ الْحَدِيثُ النَّبَوِيُّ إِلَى أَنَّ ارْتِفَاعَ الْمَاءِ، وَانْحِسَارَهُ، يَسْبِقُ ظُهُورَ الْكَنْزِ الْمَفْقُودِ فِي النَّهْرِ.",
+    "image_prompt": "A dry cracked mud bank along a slow flowing river water channel",
+    "search_query": "Euphrates river bank dry",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "هَذِهِ الْعَلَامَةُ تَرْبِطُ بَيْنَ الشَّرْقِ وَالْجَزِيرَةِ الْعَرَبِيَّةِ فِي سِلْسِلَةٍ مُتَّصِلَةٍ مِنْ أَشْرَاطِ السَّاعَةِ الْكَبِيرَةِ.",
+    "tts": "هَذِهِ الْعَلَامَةُ تَرْبِطُ بَيْنَ الشَّرْقِ، وَالْجَزِيرَةِ الْعَرَبِيَّةِ، فِي سِلْسِلَةٍ مُتَّصِلَةٍ مِنْ أَشْرَاطِ السَّاعَةِ الْكَبِيرَةِ.",
+    "image_prompt": "An old stone water well structure located in a barren valley",
+    "search_query": "traditional Arabic stone well",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "بَقِيَ نَخْلُ بِيشَةَ صَامِدًا فِي مَوْقِعِهِ الْجُغْرَافِيِّ يَنْتَظِرُ تَمَامَ الْوَعْدِ النَّبَوِيِّ الثَّابِتِ بِدِقَّةٍ تَامَّةٍ.",
+    "tts": "بَقِيَ نَخْلُ بَيْشَةَ صَامِدًا فِي مَوْقِعِهِ الْجُغْرَافِيِّ، يَنْتَظِرُ تَمَامَ الْوَعْدِ النَّبَوِيِّ الثَّابِتِ، بِدِقَّةٍ تَامَّةٍ.",
+    "image_prompt": "A single tall date palm tree standing alone in a rocky desert",
+    "search_query": "single date palm tree",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "هَلْ تَظُنُّ أَنَّ تِلْكَ الْعَلَامَاتِ اقْتَرَبَ وُقُوعُهَا فِعْلًا فِي زَمَنِنَا الْحَالِيِّ هَذَا؟ لَوْ عَجَبَكَ الْمُحْتَوَى، لَا تَنْسَى الِاشْتِرَاكَ وَتَفْعِيلَ زِرِّ الْجَرَسِ.",
+    "tts": "هَلْ تَظُنُّ أَنَّ تِلْكَ الْعَلَامَاتِ، اقْتَرَبَ وُقُوعُهَا فِعْلًا فِي زَمَنِنَا الْحَالِيِّ هَذَا؟ لَوْ عَجَبَكَ الْمُحْتَوَى، لَا تَنْسَى الِاشْتِرَاكَ وَتَفْعِيلَ زِرِّ الْجَرَسِ.",
+    "image_prompt": "An antique brass bell hanging from a wooden beam near a wall",
+    "search_query": "antique brass bell",
+    "image": false,
+    "audio": false,
+    "clip": false
+   }
+  ],
+  "final": false,
+  "uploaded": false,
+  "target_secs": 84.0,
+  "requested_secs": 84.0,
+  "fact_check_shrink": -0.0075,
+  "fact_check_skipped": false,
+  "required_uploads": {
+   "yt": false,
+   "fb": false,
+   "tt": false,
+   "ig": false
+  },
+  "save_local_required": false,
+  "history_pending": false,
+  "thumb_done": false,
+  "quote_done": false,
+  "last_result": "FAILED"
+ },
+ "run": {
+  "id": "51996846001",
+  "started": "2026-12-26T19:29:18",
+  "finished": true,
+  "ended": "2026-12-26T19:30:21"
+ },
+ "last_fmt": "رحلة زمنية: يتتبع الموضوع عبر محطات زمنية مع شرح كيف تغيّر الفهم",
+ "recent_areas": [
+  "أشراط الساعة والغيبيات"
+ ],
+ "attempted_topics": [
+  "نخل بيشة في أشراط الساعة (Bisha Palm Trees in Portents of the Hour)"
+ ]
 }
