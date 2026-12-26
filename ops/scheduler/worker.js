@@ -11,10 +11,8 @@ const REF = "main";
 
 // بتوقيت UTC. القاهرة = UTC+2.
 const SCHEDULE = [
-  // أذكار ٠٥:٣٠ متوقّف مؤقتًا: الشكل القديم (خلفية باهتة ونص بلا تباين) طالع
-  // رخيص، وصاحب المشروع طلب وقفه لحد ما الشكل الجديد يتوافق عليه. السطر
-  // متساب معلّق مش متمسوح، عشان الرجوع يبقى سطر واحد.
-  // { cron: "30 3 * * *", cairo: "05:30", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", publish: "true" } },
+  // أذكار ٠٥:٣٠: رجعت شغالة بعد ما الشكل الجديد (ADHKAR_SHORT=1) اتوافق عليه.
+  { cron: "30 3 * * *", cairo: "05:30", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", publish: "true" } },
   { cron: "30 4 * * *", cairo: "06:30", workflow: "pipelines.yml", inputs: { pipeline: "quran", publish: "true" } },
   { cron: "30 5 * * *", cairo: "07:30", workflow: "pipelines.yml", inputs: { pipeline: "quotes", publish: "true" } },
   // فيديو ٠٨:١٧: النشر اليومي. الصوت اتصلح (التراك المرخّص بيتنزّل ويتحقق
@@ -27,9 +25,6 @@ const SCHEDULE = [
 
   // فحص بعد المعاد بـ٢٠ و٤٠ دقيقة: لو مفيش run ناجح عنده artifact، بيعيد
   // الإطلاق مرة تانية، ولو برضه فشل بيفتح issue ويقول إن المعاد فات.
-  // فحص واحد بس (الحد ٥ crons على الخطة المجانية): بعد البناء بـ٢٠ دقيقة،
-  // ولو مفيش artifact بيعيد الإطلاق ويفتح issue.
-  { cron: "37 20 * * *", cairo: "22:37", verify: { workflow: "main.yml", attempt: 1, label: "22:17" } },
 ];
 
 async function dispatch(entry, env) {
