@@ -1,223 +1,246 @@
 {
  "job": {
-  "topic": "خلوة النبي في غار حراء (Prophet Seclusion in Cave Hira)",
-  "topic_en": "Prophet Seclusion in Cave Hira",
-  "title": "كيف عاش النبي خلوة غار حراء؟ السر الخفي بعيداً عن أعين الناس",
-  "thumb_text": "سر غار حراء",
-  "sources": [
-   {
-    "title": "الصلوات على النبي محمد",
-    "url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%B5%D9%84%D9%88%D8%A7%D8%AA_%D8%B9%D9%84%D9%89_%D8%A7%D9%84%D9%86%D8%A8%D9%8A_%D9%85%D8%AD%D9%85%D8%AF"
-   }
-  ],
+  "topic": "ميزان السوق وحق التردد (Market Scale and the Right of Recalling)",
+  "topic_en": "Market Scale and the Right of Recalling",
+  "title": "لماذا وضع التجار حق الرد في سوق المدينة؟",
+  "thumb_text": "قانون الرد في السوق",
+  "sources": [],
   "style": "documentary photograph, cinematic natural light, muted warm palette, consistent color grade, 35mm lens",
-  "description": "خلوة النبي محمد ﷺ في غار حراء هي اللحظة الأعظم في تاريخ البشرية قبل نزول الوحي. كيف كانت طبيعة هذا المكان الصخري المعزول، وماذا حدث في تلك اللحظات الفريدة بعيداً عن ضجيج مكة؟ شاركنا برأيك في التعليقات حول أثر هذه الخلوة.",
+  "description": "قانون الرد في السوق النبوي يضمن حقوق المشتري ويمنع الغش في المعاملات اليومية. تعرف على تفاصيل أحكام المعاملات المالية وكيف نظم السوق الإسلامي القديم حركة البيع والشراء بإنصاف تام. هل تعتقد أن الأسواق الحديثة تحتاجه اليوم؟",
   "tags": [
-   "خلوة النبي",
-   "غار حراء",
-   "سيرة النبي",
-   "أخلاق النبي",
-   "بداية الوحي"
+   "أحكام المعاملات اليومية",
+   "فقه المعاملات المالية",
+   "حق الرد في البيع",
+   "أحكام السوق الإسلامي",
+   "المعاملات النبوية"
   ],
   "hashtags": [
-   "#السيرة_النبوية",
-   "#غار_حراء",
-   "#تاريخ_اسلامي",
-   "#أخلاق_النبي",
-   "#السيرة"
+   "#فقه_المعاملات",
+   "#أحكام_يومية",
+   "#التجارة_في_الإسلام",
+   "#حق_الرد",
+   "#السوق_النبوي"
   ],
   "chapters": [
-   "المقدمة",
-   "الكواليس",
-   "المكان",
-   "الاستعداد",
-   "الطريق",
-   "العزلة",
-   "اللباس",
-   "الليل",
-   "التأمل",
-   "الهدوء",
-   "الصباح",
-   "التدبر",
-   "التحمل",
-   "التحضير",
-   "الحكمة",
-   "الأثر",
-   "التساؤل",
+   "البداية",
+   "الحبكة",
+   "الحبكة",
+   "الحبكة",
+   "الحبكة",
+   "الحبكة",
+   "الحبكة",
+   "الحبكة",
+   "الحبكة",
+   "الحبكة",
+   "الحبكة",
+   "الحبكة",
+   "الحبكة",
+   "الحبكة",
+   "الذروة",
+   "الحل",
+   "الحل",
+   "الحل",
+   "الحل",
+   "الخاتمة",
    "الخاتمة"
   ],
   "scenes": [
    {
-    "narration": "هل تعلم أي سر عظيم يخفيه ذلك الصخر الصامت والثابت في جبل النور العالي بمكة المكرمة؟",
-    "tts": "هل تعلم أي سر عظيم يخفيه ذلك الصخر الصامت والثابت في جبل النور العالي بمكة المكرمة؟",
-    "image_prompt": "A rocky mountain peak under the bright sun in Makkah",
-    "search_query": "Jabal al-Nour mountain peak",
+    "narration": "شهد سوق المدينة المنورة العريق أول نظام قانوني راسخ لحماية المشتري المخدوع وتأمين حقوقه كاملة.",
+    "tts": "شَهِدَ سُوقُ المَدِينَةِ المُنَوَّرَةِ العَرِيقُ، أَوَّلَ نِظَامٍ قَانُونِيٍّ رَاسِخٍ، لِحِمَايَةِ المُشْتَرِي المَخْدُوعِ، وَتَأْمِينِ حُقُوقِهِ كَامِلَةً.",
+    "image_prompt": "Ancient stone market gate in Medina during daylight, wide architectural shot, no people",
+    "search_query": "Medina historic market gate",
     "image": false,
-    "audio": true,
-    "clip": true
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "نأخذك خلف كواليس الحياة النبوية لتعرف كيف كانت تفاصيل خلوة النبي محمد صلى الله عليه وسلم.",
-    "tts": "",
-    "image_prompt": "A narrow stone cave entrance on a dark mountainside",
-    "search_query": "Cave Hira entrance stone",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "في الأعلى تماماً، يرتفع جبل حراء شامخاً فوق الرمال، وتحيط به صخور حادة وقاحلة كأنها قلاع من حجر.",
-    "tts": "فِي الْأَعْلَى تَمَاماً، يَرْتَفِعُ جَبَلُ حِرَاءَ شَامِخاً فَوْقَ الرِّمَالِ، وَتُحِيطُ بِهِ صُخُورٌ حَادَّةٌ وَقَاحِلَةٌ كَأَنَّهَا قِلَاعٌ مِنْ حَجَرٍ.",
-    "image_prompt": "Steep barren rocky mountain slope under a blue sky",
-    "search_query": "Jabal Hira rocky slope",
+    "narration": "في عصر النبوة المبارك، وقف رجل في زحام السوق الصاخب ممسكاً بصاع تمر معيب بوضوح.",
+    "tts": "فِي عَصْرِ النُّبُوَّةِ المُبَارَكِ، وَقَفَ رَجُلٌ فِي زِحَامِ السُّوقِ الصَّاخِبِ، مُمْسِكاً بِصَاعِ تَمْرٍ مَعِيبٍ بِوُضُوحٍ.",
+    "image_prompt": "Ancient clay date measuring bowl on a wooden merchant table, close up, no people",
+    "search_query": "ancient clay date measure bowl",
     "image": false,
-    "audio": true,
-    "clip": true
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "كان النبي صلى الله عليه وسلم يحمل ما يطيل به مكثه من طعام وماء صعد به المنحدرات الطويلة.",
-    "tts": "",
-    "image_prompt": "An old clay water pitcher resting on barren ground",
-    "search_query": "clay water pitcher",
+    "narration": "كان المشتري يدقق في بضاعته بدقة بالغة بجوار جدار حجري منيع قائم في وسط السوق.",
+    "tts": "كَانَ المُشْتَرِي يُدَقِّقُ فِي بِضَاعَتِهِ بِدِقَّةٍ بَالِغَةٍ، بِجِوَارِ جِدَارٍ حَجَرِيٍّ مَنِيعٍ، قَائِمٍ فِي وَسَطِ السُّوقِ.",
+    "image_prompt": "Rough ancient stone wall in a traditional marketplace, daytime lighting, no people",
+    "search_query": "rough stone wall Medina market",
     "image": false,
-    "audio": true,
-    "clip": true
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "تخطو القدمان بخطوات ثابتة فوق حجارة الحرة الوعرة، متوجهة نحو فتحة ضيقة بالكاد تتسع لرجل واحد.",
-    "tts": "تَخْطُو الْقَدَمَانِ بِخُطُوَاتٍ ثَابِتَةٍ فَوْقَ حِجَارَةِ الْحَرَّةِ الْوَعِرَةِ، مُتَوَجِّهَةً نَحْوَ فُتْحَةٍ ضَيِّقَةٍ بِالْكَادِ تَتَسَعُ لِرَجُلٍ وَاحِدٍ.",
-    "image_prompt": "A narrow rocky mountain path winding upward",
-    "search_query": "narrow rocky path",
-    "image": true,
-    "audio": true,
-    "clip": true,
-    "fallback_image": "crop"
-   },
-   {
-    "narration": "بعيداً عن أصوات سوق مكة التجاري، تفرغ القلب للتفكر في ملكوت الخالق العظيم وحده في سكينة تامة.",
-    "tts": "بَعِيداً عَنْ أَصْوَاتِ سُوقِ مَكَّةَ التِّجَارِيِّ، تَفَرَّغَ الْقَلْبُ لِلتَّفَكُّرِ فِي مَلَكُوتِ الْخَالِقِ الْعَظِيمِ وَحْدَهُ فِي سَكِينَةٍ تَامَّةٍ.",
-    "image_prompt": "A distant view of desert valley from a mountain height",
-    "search_query": "distant Makkah view",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "ثوب بسيط كان يرتديه، تحرك نسيم الصحراء الخفيف أطرافه وسط السكون العميق والليل البهيم.",
-    "tts": "ثَوْبٌ بَسِيطٌ كَانَ يَرْتَدِيهِ، تُحَرِّكُ نَسِيمَ الصَّحْرَاءِ الْخَفِيفُ أَطْرَافَهُ وَسْطَ السُّكُونِ الْعَمِيقِ وَاللَّيْلِ الْبَهِيمِ.",
-    "image_prompt": "A folded white cotton fabric on a flat rock",
-    "search_query": "white cotton fabric",
-    "image": true,
-    "audio": true,
-    "clip": true,
-    "fallback_image": "crop"
-   },
-   {
-    "narration": "حين يرتخي الظلام فوق الجبل، تضيء النجوم صفحة السماء الصافية فوق صخرة المغارة كأنها مصابيح معلقة.",
-    "tts": "حِينَ يَرْتَخِي الظَّلَامُ فَوْقَ الْجَبَلِ، تُضِيءُ النُّجُومُ صَفْحَةَ السَّمَاءِ الصَّافِيَةِ فَوْقَ صَخْرَةِ الْمَغَارَةِ كَأَنَّهَا مَصَابِيحُ مُعَلَّقَةٌ.",
-    "image_prompt": "A dark starry night sky over a jagged mountain",
-    "search_query": "night sky stars mountain",
-    "image": true,
-    "audio": true,
-    "clip": true
-   },
-   {
-    "narration": "كان الفكر النبوي يبحث عن الحقيقة الخالصة، متحرراً من أوحال الوثنية وطقوس الجاهلية المنتشرة في كل مكان.",
-    "tts": "كَانَ الْفِكْرُ النَّبَوِيُّ يَبْحَثُ عَنِ الْحَقِيقَةِ الْخَالِصَةِ، مُتَحَرِّراً مِنْ أَوْحَالِ الْوَثَنِيَّةِ وَطُقُوسِ الْجَاهِلِيَّةِ الْمُنْتَشِرَةِ فِي كُلِّ مَكَانٍ.",
-    "image_prompt": "A flat weathered sandstone rock surface in daylight",
-    "search_query": "flat sandstone rock",
+    "narration": "أخرج الرجل كيس نقود صغيراً مصنوعاً من صوف أسود خشن ليدفع ثمن البضاعة المعروضة بالفعل.",
+    "tts": "أَخْرَجَ الرَّجُلُ كِيسَ نُقُودٍ صَغِيراً، مَصْنُوعاً مِنْ صُوفٍ أَسْوَدَ خَشِنٍ، لِيَدْفَعَ ثَمَنَ البِضَاعَةِ المَعْرُوضَةِ بِالفِعْلِ.",
+    "image_prompt": "Small black wool money pouch resting on a wooden bench, close up, no people",
+    "search_query": "black wool money pouch",
     "image": false,
-    "audio": true,
-    "clip": true
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "لا شيء هنا يقطع سكون الليل الطويل سوى هبوب الرياح الباردة بين الصخور القاسية والكهوف العميقة المهجورة تماماً من الأنيس والبشر.",
-    "tts": "لا شيء هنا يقطع سكون الليل الطويل سوى هبوب الرياح الباردة بين الصخور القاسية والكهوف العميقة المهجورة تماماً من الأنيس والبشر.",
-    "image_prompt": "A deep dark crevice between two massive boulders",
-    "search_query": "rocky mountain crevice",
-    "image": true,
-    "audio": true,
-    "clip": true
+    "narration": "لكنه اكتشف فجأة عيباً خفياً مستقراً تحت طبقات التمر الرطب داخل الوعاء الفخاري العتيق.",
+    "tts": "لَكِنَّهُ اكْتَشَفَ فَجْأَةً عَيْباً خَفِيّاً، مُسْتَقِرّاً تَحْتَ طَبَقَاتِ التَّمْرِ الرَّطْبِ، دَاخِلَ الوِعَاءِ الفَخَّارِيِّ العَتِيقِ.",
+    "image_prompt": "Broken traditional pottery bowl filled with dried dates, macro shot, no people",
+    "search_query": "broken pottery bowl dates",
+    "image": false,
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "مع خيوط الفجر الأولى، يتدفق ضوء ذهبي ناعم ليلامس عتبة الغار الحجرية الباردة بهدوء وسلام.",
-    "tts": "مَعَ خُيُوطِ الْفَجْرِ الْأُولَى، يَتَدَفَّقُ ضَوْءٌ ذَهَبِيٌّ نَاعِمٌ لِيُلَامِسَ عَتَبَةَ الْغَارِ الْحَجَرِيَّةِ الْبَارِدَةَ بِهُدُوءٍ وَسَلَامٍ.",
-    "image_prompt": "Golden sunrise light touching a rough stone cave wall",
-    "search_query": "sunrise mountain rock",
-    "image": true,
-    "audio": true,
-    "clip": true
+    "narration": "أسرع التاجر نحو ميزان حديدي ثقيل معلق في سقف دكان صغير مغطى بسعف النخل الأخضر.",
+    "tts": "أَسْرَعَ التَّاجِرُ نَحْوَ مِيزَانٍ حَدِيدِيٍّ ثَقِيلٍ، مُعَلَّقٍ فِي سَقْفِ دُكَّانٍ صَغِيرٍ، مُغَطَّى بِسَعْفِ النَّخْلِ الأَخْضَرِ.",
+    "image_prompt": "Old iron market scale hanging from a palm frond roof, rustic style, no people",
+    "search_query": "iron market scale hanging",
+    "image": false,
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "ساعات طويلة يقضيها النبي في مراقبة الأفق الفسيح الممتد حتى حدود مكة البعيدة جداً تحت السماء الواسعة.",
-    "tts": "سَاعَاتٌ طَوِيلَةٌ يَقْضِيهَا النَّبِيُّ فِي مُرَاقَبَةِ الْأُفُقِ الْفَسِيحِ الْمُمْتَدِ حَتَّى حُدُودِ مَكَّةَ الْبَعِيدَةِ جِدّاً تَحْتَ السَّمَاءِ الْوَاسِعَةِ.",
-    "image_prompt": "A wide desert horizon under a pale morning sky",
-    "search_query": "horizon desert valley",
-    "image": true,
-    "audio": true,
-    "clip": true
+    "narration": "استند المشتري إلى عمود خشبي متين أمام دكان البيع يطالب بصوت ثابت بحقه المشروع تماماً.",
+    "tts": "اسْتَنَدَ المُشْتَرِي إِلَى عَمُودٍ خَشَبِيٍّ مَتِينٍ، أَمَامَ دُكَّانِ البَيْعِ، يُطَالِبُ بِصَوْتٍ ثَابِتٍ بِحَقِّهِ المَشْرُوعِ تَمَاماً.",
+    "image_prompt": "Sturdy wooden support pillar of an ancient market shop, detailed texture, no people",
+    "search_query": "wooden support pillar shop",
+    "image": false,
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "مشقة الصعود المتكرر عبر المنحدرات لم تمنع عزيمة صادقة كانت تتبلور بصمت هادئ وعميق للغاية.",
-    "tts": "مَشَقَّةُ الصُّعُودِ الْمُتَكَرِّرِ عَبْرَ الْمُنْحَدَرَاتِ لَمْ تَمْنَعْ عَزِيمَةً صَادِقَةً كَانَتْ تَتَبَلْوَرُ بِصَمْتٍ هَادِئٍ وَعَمِيقٍ لِلْغَايَةِ.",
-    "image_prompt": "A steep vertical cliff face of brown stone",
-    "search_query": "steep mountain cliff",
-    "image": true,
-    "audio": true,
-    "clip": true
+    "narration": "تناثرت حبات التمر على الأرض الترابية الناعمة وسط صيحات التبرم والاحتجاج المرتفعة بين الحاضرين هنا.",
+    "tts": "تَنَاثَرَتْ حَبَّاتُ التَّمْرِ عَلَى الأَرْضِ التُّرَابِيَّةِ النَّاعِمَةِ، وَسْطَ صيحَاتِ التَّبَرُّمِ وَالِاحْتِجَاجِ المُرْتَفِعَةِ، بَيْنَ الحَاضِرِينَ هُنَا.",
+    "image_prompt": "Scattered dates on dry sandy ground in an open marketplace, close up, no people",
+    "search_query": "scattered dates on sand",
+    "image": false,
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "تلك الليالي الطويلة كانت تمهيداً إلهياً لحمل أثقل رسالة عرفتها البشرية على مر تاريخها الطويل.",
-    "tts": "تِلْكَ اللَّيَالِي الطَّوِيلَةُ كَانَتْ تَمْهِيداً إِلَهِيّاً لِحَمْلِ أَثْقَلِ رِسَالَةٍ عَرَفَهْتِهَا الْبَشَرِيَّةُ عَلَى مَرِّ تَارِيخِهَا الطَّوِيلِ.",
-    "image_prompt": "An old blank parchment scroll resting on stone",
-    "search_query": "ancient parchment scroll",
-    "image": true,
-    "audio": true,
-    "clip": true
+    "narration": "تدخل حكماء السوق لفض النزاع السائد بجوار بئر ماء قديمة متجذرة في قلب الساحة الواسعة.",
+    "tts": "تَدَخَّلَ حُكَمَاءُ السُّوقِ لِفَضِّ النِّزَاعِ السَّائِدِ، بِجِوَارِ بِئْرِ مَاءٍ قَدِيمَةٍ، مُتَجَذِّرَةٍ فِي قَلْبِ السَّاحَةِ الوَاسِعَةِ.",
+    "image_prompt": "Ancient stone water well in an open market courtyard, sunny day, no people",
+    "search_query": "stone water well courtyard",
+    "image": false,
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "من قلب تلك العزلة الصخرية الضيقة، ولدت أنوار الهداية لتغمر الأرض كلها بالعدل والرحمة واليقين.",
-    "tts": "مِنْ قَلْبِ تِلْكَ الْعُزْلَةِ الصَّخْرِيَّةِ الضَّيِّقَةِ، وُلِدَتْ أَنْوَارُ الْهِدَايَةِ لِتَغْمُرَ الْأَرْضَ كُلَّهَا بِالْعَدْلِ وَالرَّحْمَةِ وَالْيَقِينِ.",
-    "image_prompt": "A bright sunlight beam piercing into a dark cave",
-    "search_query": "sunlight beam cave",
-    "image": true,
-    "audio": true,
-    "clip": true
+    "narration": "رفع التاجر لافتة جلدية صغيرة نقشت عليها قواعد البيع والشراء بوضوح تام لا لبس فيه.",
+    "tts": "رَفَعَ التَّاجِرُ لَافِتَةً جِلْدِيَّةً صَغِيرَةً، نُقِشَتْ عَلَيْهَا قَوَاعِدُ البَيْعِ وَالشِّرَاءِ، بِوُضُوحِ تَامٍّ لَا لَبْسَ فِيهِ.",
+    "image_prompt": "Small leather sign board hanging on a wooden wall with carved letters, no people",
+    "search_query": "leather trade sign board",
+    "image": false,
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "بقيت جدران غار حراء الصخري شاهدة على أعظم خلوة روحية عرفها نبي كريم قبل بدء نزول القرآن الكريم.",
-    "tts": "بقيت جدران غار حراء الصخري شاهدة على أعظم خلوة روحية عرفها نبي كريم قبل بدء نزول القرآن الكريم.",
-    "image_prompt": "A wide shot of the exterior stone opening of Cave Hira",
-    "search_query": "Cave Hira exterior",
-    "image": true,
-    "audio": true,
-    "clip": true
+    "narration": "تجمع الحضور بكثافة حول منضدة خشبية استقرت عليها دراهم معدنية لامعة تستخدم للتبادل التجاري المعتاد.",
+    "tts": "تَجَمَّعَ الحُضُورُ بِكَثَافَةٍ حَوْلَ مِنْضَدَةٍ خَشَبِيَّةٍ، اسْتَقَرَّتْ عَلَيْهَا دَرَاهِمُ مَعْدِنِيَّةٌ لَامِعَةٌ، تُسْتَخْدَمُ لِلتَّبَادُلِ التِّجَارِيِّ المُعْتَادِ.",
+    "image_prompt": "Ancient silver coins scattered on a wooden merchant table, macro shot, no people",
+    "search_query": "silver coins wooden table",
+    "image": false,
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "فما هي أعظم درس بليغ تستخلصه بنفسك من صبر النبي في تلك العزلة الطويلة، وذلك الجبل الوعر والشاق؟",
-    "tts": "فما هي أعظم درس بليغ تستخلصه بنفسك من صبر النبي في تلك العزلة الطويلة، وذلك الجبل الوعر والشاق؟",
-    "image_prompt": "A lone mountain summit under a dramatic cloudscape",
-    "search_query": "lonely mountain summit",
-    "image": true,
-    "audio": true,
-    "clip": true
+    "narration": "أخرج شيخ السوق سجلاً مصنوعاً من رق الغزال لتسجيل قيمة السلع المردودة بدقة شديدة ووضوح.",
+    "tts": "أَخْرَجَ شَيْخُ السُّوقِ سِجِلّاً مَصْنُوعاً مِنْ رَقِّ الغَزَالِ، لِتَسْجِيلِ قِيمَةِ السِّلَعِ المَرْدُودَةِ، بِدِقَّةٍ شَدِيدَةٍ وَوُضُوحٍ.",
+    "image_prompt": "Rolled parchment scroll ledger on a stone desk, vintage lighting, no people",
+    "search_query": "parchment scroll ledger",
+    "image": false,
+    "audio": false,
+    "clip": false
    },
    {
-    "narration": "لو أعجبك هذا المحتوى المميز، فلا تنس أبداً الاشتراك وتفعيل زر الجرس لتوصلك كل جديد.",
-    "tts": "لو أعجبك هذا المحتوى المميز، فلا تنس أبداً الاشتراك وتفعيل زر الجرس لتوصلك كل جديد.",
-    "image_prompt": "A simple modern notification bell icon on dark background",
-    "search_query": "notification bell icon",
-    "image": true,
-    "audio": true,
-    "clip": true
+    "narration": "استقر الرأي الفقهي على إثبات حق الرد الحتمي للمشتري عند ظهور عيب خفي بالسلعة مباشرة.",
+    "tts": "اسْتَقَرَّ الرَّأْيُ الفِقْهِيُّ عَلَى إِثْبَاتِ حَقِّ الرَّدِّ الحَتْمِيِّ لِلْمُشْتَرِي، عِنْدَ ظُهُورِ عَيْبٍ خَفِيٍّ بِالسِّلْعَةِ مُبَاشَرَةً.",
+    "image_prompt": "Open ancient manuscript on Islamic law with Arabic calligraphy, close up, no people",
+    "search_query": "open Islamic law manuscript",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "وضع القانون المالي حداً قاطعاً وصارماً للغش التجاري داخل الأسواق الشعبية القديمة في المدينة.",
+    "tts": "وَضَعَ القَانُونُ المَالِيُّ حَدّاً قَاطِعاً وَصَارِماً، لِلْغِشِّ التِّجَارِيِّ دَاخِلَ الأَسْوَاقِ الشَّعْبِيَّةِ القَدِيمَةِ فِي المَدِينَةِ.",
+    "image_prompt": "Narrow ancient market cobblestone alleyway between mudbrick walls, no people",
+    "search_query": "ancient market cobblestone alley",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "أعلن قاضي السوق بطلان البيع المعيب وإعادة الحق كاملاً ومؤزراً لصاحبه المظلوم هنا بلا تردد.",
+    "tts": "أَعْلَنَ قَاضِي السُّوقِ بُطْلَانَ البَيْعِ المَعِيبِ، وَإِعَادَةَ الحَقِّ كَامِلاً وَمُؤَزَّراً لِصَاحِبِهِ المَظْلُومِ هُنَا بِلَا تَرَدُّدٍ.",
+    "image_prompt": "Traditional wooden judge gavel resting on a stone desk in a courtyard, no people",
+    "search_query": "wooden judges gavel desk",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "استلم المشتري دراهمه كاملة غير منقوصة عند عتبة باب دكان التاجر بكل هدوء ورضا تام.",
+    "tts": "اسْتَلَمَ المُشْتَرِي دَرَاهِمَهُ كَامِلَةً غَيْرَ مَنْقُوصَةٍ، عِنْدَ عَتَبَةِ بَابِ دُكَّانِ التَّاجِرِ، بِكُلِّ هُدُوءٍ وَرِضاً تَامٍّ.",
+    "image_prompt": "Raised wooden threshold of an ancient shop door, weathered wood texture, no people",
+    "search_query": "wooden shop threshold door",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "عادت الطمأنينة العميقة إلى صفوف التجار والمشترين تحت ضوء الشمس الدافئة بعد التوصل للتسوية النهائية.",
+    "tts": "عَادَتِ الطُّمَأْنِينَةُ العَمِيقَةُ إِلَى صُفُوفِ التُّجَّارِ وَالمُشْتَرِينَ، تَحْتَ ضَوْءِ الشَّمْسِ الدَّافِئَةِ، بَعْدَ التَّوَصُّلِ لِلتَّسْوِيَةِ النهَائِيَّةِ.",
+    "image_prompt": "Sunny ancient market square with long shadows on dusty ground, wide shot, no people",
+    "search_query": "sunny ancient market square",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "استمرت قواعد المعاملات التجارية الواضحة تنظم حياة الناس في هذا السوق العريق قروناً طويلة متعاقبة.",
+    "tts": "اسْتَمَرَّتْ قَوَاعِدُ المُعَامَلَاتِ التِّجَارِيَّةِ الوَاضِحَةِ، تُنَظِّمُ حَيَاةَ النَّاسِ فِي هَذَا السُّوقِ العَرِيقِ، قُرُوناً طَوِيلَةً مُتَعَاقِبَةً.",
+    "image_prompt": "Large ancient stone market archway framing a distant empty street, no people",
+    "search_query": "ancient stone market archway",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "توارث الأبناء أحكام البيع والشراء جنباً إلى جنب مع آداب الأمانة والصدق الراسخة والثابتة.",
+    "tts": "تَوَارَثَ الأَبْنَاءُ أَحْكَامَ البَيْعِ وَالشِّرَاءِ، جَنْباً إِلَى جَنْبٍ، مَعَ آدَابِ الأَمَانَةِ وَالصِّدْقِ الرَّاسِخَةِ وَالثَّابِتَةِ.",
+    "image_prompt": "Old wooden merchant chest with brass locks in a dim room, close up, no people",
+    "search_query": "old wooden merchant chest",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "هكذا رسخ الفقه الإسلامي القويم قواعد العدالة المالية ومنع بدقة كل أشكال الضرر والتدليس المستبيح.",
+    "tts": "هَكَذَا رَسَخَ الفِقْهُ الإِسْلَامِيُّ القَوِيمُ قَوَاعِدَ العَدَالَةِ المَالِيَّةِ، وَمَنَعَ بِدِقَّةٍ كُلَّ أَشْكَالِ الضَّرَرِ وَالتَّدْلِيسِ المُسْتَبِيحِ.",
+    "image_prompt": "Open traditional law book on a wooden reading stand, soft indoor light, no people",
+    "search_query": "open law book on stand",
+    "image": false,
+    "audio": false,
+    "clip": false
+   },
+   {
+    "narration": "هل تظن أن القوانين المعاصرة للأسواق تكفي وحدها لضمان حقوق المشترين اليوم؟ لو عجبك المحتوى، لا تنسَ الاشتراك وتفعيل زر الجرس.",
+    "tts": "هَلْ تَظُنُّ أَنَّ القَوَانِينَ المُعَاصِرَةَ لِلأَسْوَاقِ تَكْفِي وَحْدَهَا لِضَمَانِ حُقُوقِ المُشْتَرِينَ اليَوْمَ؟ لَوْ عَجَبَكَ المُحْتَوَى، لَا تَنْسَ الِاشْتِرَاكَ وَتَفْعِيزَ زِرِّ الجَرَسِ.",
+    "image_prompt": "Digital tablet showing market charts on a wooden desk, clean minimalist setup, no people",
+    "search_query": "modern digital marketplace screen",
+    "image": false,
+    "audio": false,
+    "clip": false
    }
   ],
   "final": false,
   "uploaded": false,
-  "target_secs": 171,
+  "target_secs": 210.0,
   "requested_secs": 210.0,
-  "fact_check_shrink": 0.1455,
-  "fact_check_skipped": false,
+  "fact_check_shrink": 0.0,
+  "fact_check_skipped": true,
   "required_uploads": {
    "yt": false,
    "fb": false,
@@ -229,38 +252,21 @@
   "thumb_done": false,
   "quote_done": false,
   "attempts": 1,
-  "started_at": 1798245782.4157228,
-  "notified_start": true,
-  "used_stock": [
-   "204199",
-   "328745",
-   "76099",
-   "134252",
-   "161623",
-   "137006",
-   "145114",
-   "176990",
-   "170121"
-  ],
-  "phase_errors": {
-   "image": "scene 4: RuntimeError: فشل توليد الصور",
-   "clip": "scene 9: FileNotFoundError: no media for scene 9"
-  },
-  "model_residual": 0.6,
-  "measured_wpm": 101.3,
-  "last_result": "FAILED"
+  "started_at": 1798247971.2563448,
+  "script_only": true,
+  "last_result": "SCRIPT_ONLY"
  },
  "run": {
-  "id": "51871904518",
-  "started": "2026-12-26T00:40:58",
+  "id": "51875775119",
+  "started": "2026-12-26T01:17:11",
   "finished": true,
-  "ended": "2026-12-26T00:45:46"
+  "ended": "2026-12-26T01:19:31"
  },
- "last_fmt": "خلف الكواليس: ما لا يعرفه الناس عن كيف حدث الشيء ولماذا",
+ "last_fmt": "قصة سردية متسلسلة بحبكة وذروة",
  "recent_areas": [
-  "أخلاق النبي ﷺ وسلوكه"
+  "أحكام ومعاملات يومية"
  ],
  "attempted_topics": [
-  "خلوة النبي في غار حراء (Prophet Seclusion in Cave Hira)"
+  "ميزان السوق وحق التردد (Market Scale and the Right of Recalling)"
  ]
 }
