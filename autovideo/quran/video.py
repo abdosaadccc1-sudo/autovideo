@@ -315,6 +315,7 @@ def build(s, a1, a2, rec, flags=(), out="", cfg=None, runner=subprocess.run,
                 "instagram": {"caption": igcap},
                 "tiktok": {"text": tdesc}},
             "saved": out if os.path.exists(out) else None, "quran": True,
+            "kind": "quran" if any(results) else None,
             "q": {"surah": s, "from": a1, "to": a2, "reciter": rec},
         })
     except Exception as e:
