@@ -16,6 +16,9 @@ from autovideo.clips.timeline import parse_vtt
 WHITE = (255, 252, 245)
 MAX_WIDTH_RATIO = 0.78
 MAX_LINES = 2
+MAX_SIZE_PX = 110      # أقصى مقاس على كادر 1080 (بيتناسب مع العرض)
+GROW_CAP_RATIO = 0.115  # سقف التكبير: السطر يوصل ٧٨٪ من العرض، ومش أكتر من كده ارتفاعًا
+MIN_SIZE_PX = 64
 FONT_CANDIDATES = (
     os.path.join(config.BASE, "fonts", "Amiri-Bold.ttf"),
     os.path.join(config.BASE, "font.ttf"),
@@ -63,6 +66,23 @@ def _wrap(draw, text, font, max_w, max_lines=MAX_LINES):
     return lines
 
 
+def _balance(draw, text, font, max_w, lines):
+    """يوازن سطرين: يقسّم عند أقرب نقطة لنص الطول بدل ما يسيب كلمة يتيمة."""
+    words = str(text).split()
+    if len(lines) != 2 or len(words) < 3:
+        return lines
+    best = None
+    for k in range(1, len(words)):
+        a, b = " ".join(words[:k]), " ".join(words[k:])
+        wa = draw.textlength(a, font=font)
+        wb = draw.textlength(b, font=font)
+        if wa <= max_w and wb <= max_w:
+            score = max(wa, wb)
+            if best is None or score < best[0]:
+                best = (score, [a, b])
+    return best[1] if best else lines
+
+
 def render(text, width=1080, height=1920, cfg=None):
     """صورة RGBA بحجم الكادر فيها الكابشن، أو None لو مفيش خط/نص."""
     text = (text or "").strip()
@@ -72,20 +92,32 @@ def render(text, width=1080, height=1920, cfg=None):
         return None
     im = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     max_w = int(width * MAX_WIDTH_RATIO)
-    # أكبر حجم خط يقدر يحط النص في سطرين جوه ٧٨٪ من العرض
-    size = int(height * 0.034)
+    # السطر بياخد ٧٨٪ من العرض: نبدأ بأكبر مقاس مسموح، ننزل لحد ما النص يدخل
+    # في سطرين، وبعدها نكبّر تاني لو السطر (أو أطول سطر) لسه أقصر من ٧٨٪.
+    max_px = max(1, int(height * GROW_CAP_RATIO))
+    min_px = max(1, int(width * MIN_SIZE_PX / 1080.0))
     lines = font = None
     probe = ImageDraw.Draw(im)
-    while size >= int(height * 0.016):
+    size = max_px
+    while size >= min_px:
         font = _font(size)
         if font is None:
             return None
         lines = _wrap(probe, text, font, max_w)
         if lines:
             break
-        size = int(size * 0.9)
+        size = int(size * 0.92)
     if not lines:
         return None
+    lines = _balance(probe, text, font, max_w, lines)
+    longest = max(probe.textlength(l, font=font) for l in lines)
+    if longest > 0 and longest < max_w:
+        grown = min(max_px, int(size * (max_w / longest)))
+        if grown > size:
+            f2 = _font(grown)
+            l2 = _wrap(probe, text, f2, max_w) if f2 else None
+            if l2:
+                size, font, lines = grown, f2, l2
 
     line_h = int(size * 1.45)
     block_h = line_h * len(lines)
