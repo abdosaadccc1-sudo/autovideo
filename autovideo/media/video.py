@@ -12,6 +12,7 @@ import time
 
 from autovideo import config
 from autovideo.errors import PermanentError
+from autovideo.media import captions
 
 
 # ---------- قياس ----------
@@ -176,6 +177,18 @@ def ken_burns(i, frames):
     return name, z, x.replace("{n}", n), y.replace("{n}", n)
 
 
+def _overlay_chain(caps, base="b"):
+    """سلسلة overlay لكيوبات الكابشن، وبترجع (الفلاتر, آخر ليبل)."""
+    parts = []
+    cur = base
+    for n, (_png, start, end) in enumerate(caps, start=1):
+        out = "o%d" % n
+        parts.append("[%s][%d:v]overlay=0:0:enable='between(t,%.3f,%.3f)'[%s];"
+                     % (cur, n, start, end, out))
+        cur = out
+    return "".join(parts), cur
+
+
 def _render_from_media(work, i, d, subf, vw, vh, rate, cfg=None, force_loop=False):
     """مشهد من فيديو ستوك (لو موجود) أو من صورة بحركة Ken Burns."""
     cfg = config.CFG if cfg is None else cfg
@@ -194,8 +207,9 @@ def _render_from_media(work, i, d, subf, vw, vh, rate, cfg=None, force_loop=Fals
     if use_video:
         print("🎬 Scene %d: using stock video" % (i + 1))
         src_d = duration_or_zero(src_video)
-        vf = ("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,fps=%d,"
-              "setsar=1,format=yuv420p%s" % (vw, vh, vw, vh, rate, subf))
+        base = ("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,fps=%d,"
+                "setsar=1,format=yuv420p" % (vw, vh, vw, vh, rate))
+        caps = captions.overlays(work, i, vw, vh, cfg) if cfg.get("subs", True) else []
         cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error"]
         # لو الستوك أقصر من الصوت نعمل لوب، لو أطول نقص منه
         if force_loop or src_d < d:
@@ -204,9 +218,18 @@ def _render_from_media(work, i, d, subf, vw, vh, rate, cfg=None, force_loop=Fals
             cmd += ["-stream_loop", "-1", "-i", src_video]
         else:
             cmd += ["-i", src_video]
-        cmd += ["-i", mp3, "-t", "%.3f" % d, "-vf", vf,
-                "-map", "0:v:0", "-map", "1:a:0",
-                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20",
+        if caps:
+            for png, _s, _e in caps:
+                cmd += ["-i", png]
+            cmd += ["-i", mp3]
+            chain, last = _overlay_chain(caps)
+            fc = "[0:v]%s[b];%s" % (base, chain)
+            cmd += ["-t", "%.3f" % d, "-filter_complex", fc,
+                    "-map", "[%s]" % last, "-map", "%d:a:0" % (len(caps) + 1)]
+        else:
+            cmd += ["-i", mp3, "-t", "%.3f" % d, "-vf", base + subf,
+                    "-map", "0:v:0", "-map", "1:a:0"]
+        cmd += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20",
                 "-pix_fmt", "yuv420p", "-r", str(rate),
                 "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", out]
         subprocess.run(cmd, check=True)
@@ -220,14 +243,25 @@ def _render_from_media(work, i, d, subf, vw, vh, rate, cfg=None, force_loop=Fals
         if cfg.get("ken_burns", True):
             name, z, x, y = ken_burns(i, frames)
             print("   حركة: %s" % name)
-            vf = (head + "zoompan=z='%s':x='%s':y='%s':d=%d:s=%dx%d:fps=%d,"
-                  "setsar=1,format=yuv420p%s[v]" % (z, x, y, frames, vw, vh, rate, subf))
+            base = (head + "zoompan=z='%s':x='%s':y='%s':d=%d:s=%dx%d:fps=%d,"
+                    "setsar=1,format=yuv420p" % (z, x, y, frames, vw, vh, rate))
         else:
-            vf = head + "setsar=1,format=yuv420p%s[v]" % subf
+            base = head + "setsar=1,format=yuv420p"
+        caps = captions.overlays(work, i, vw, vh, cfg) if cfg.get("subs", True) else []
         cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
-               "-loop", "1", "-i", imgs[0], "-i", mp3,
-               "-t", "%.3f" % d,
-               "-filter_complex", vf, "-map", "[v]", "-map", "1:a:0",
+               "-loop", "1", "-i", imgs[0]]
+        for png, _s, _e in caps:
+            cmd += ["-i", png]
+        cmd += ["-i", mp3, "-t", "%.3f" % d]
+        if caps:
+            chain, last = _overlay_chain(caps)
+            cmd += ["-filter_complex", "%s[b];%s" % (base, chain),
+                    "-map", "[%s]" % last,
+                    "-map", "%d:a:0" % (len(caps) + 1)]
+        else:
+            cmd += ["-filter_complex", base + subf + "[v]", "-map", "[v]",
+                    "-map", "1:a:0"]
+        cmd += [
                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20",
                "-pix_fmt", "yuv420p", "-r", str(rate),
                "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", out]

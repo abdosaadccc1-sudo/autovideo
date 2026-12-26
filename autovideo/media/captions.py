@@ -1,0 +1,149 @@
+"""كابشن الفيديو: بيتطبع PNG بـPIL بدل ما ffmpeg يحبكه.
+
+ليه؟ libass (subtitles filter) بيعمل شكل عربي صحيح، بس مابيديش تحكم في
+الظل الناعم ولا في الباند المتدرّج ورا النص. PIL مع libraqm (direction=rtl,
+language=ar) بيشكّل الحروف ويوصّلها ويحافظ على التشكيل، فبنرسم النص مرة
+واحدة لكل كيوب ونركّبه على المشهد بـoverlay في وقته.
+"""
+import os
+import re
+
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+from autovideo import config
+from autovideo.clips.timeline import parse_vtt
+
+WHITE = (255, 252, 245)
+MAX_WIDTH_RATIO = 0.78
+MAX_LINES = 2
+FONT_CANDIDATES = (
+    os.path.join(config.BASE, "fonts", "Amiri-Bold.ttf"),
+    os.path.join(config.BASE, "font.ttf"),
+    "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf",
+    "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Regular.ttf",
+)
+
+
+def font_path():
+    for p in FONT_CANDIDATES:
+        if p and os.path.exists(p):
+            return p
+    return None
+
+
+def _font(size):
+    path = font_path()
+    if not path:
+        return None
+    try:
+        return ImageFont.truetype(path, size)
+    except Exception:
+        return None
+
+
+def _wrap(draw, text, font, max_w, max_lines=MAX_LINES):
+    """يقسّم النص لأسطر بعرض أقصى، وبيرجع None لو مش ممكن في max_lines."""
+    words = [w for w in str(text).split() if w]
+    if not words:
+        return None
+    lines, cur = [], []
+    for w in words:
+        trial = " ".join(cur + [w])
+        if cur and draw.textlength(trial, font=font) > max_w:
+            lines.append(" ".join(cur))
+            cur = [w]
+            if len(lines) >= max_lines:
+                return None
+        else:
+            cur.append(w)
+    if cur:
+        lines.append(" ".join(cur))
+    if len(lines) > max_lines:
+        return None
+    return lines
+
+
+def render(text, width=1080, height=1920, cfg=None):
+    """صورة RGBA بحجم الكادر فيها الكابشن، أو None لو مفيش خط/نص."""
+    text = (text or "").strip()
+    if not text:
+        return None
+    if _font(24) is None:
+        return None
+    im = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    max_w = int(width * MAX_WIDTH_RATIO)
+    # أكبر حجم خط يقدر يحط النص في سطرين جوه ٧٨٪ من العرض
+    size = int(height * 0.034)
+    lines = font = None
+    probe = ImageDraw.Draw(im)
+    while size >= int(height * 0.016):
+        font = _font(size)
+        if font is None:
+            return None
+        lines = _wrap(probe, text, font, max_w)
+        if lines:
+            break
+        size = int(size * 0.9)
+    if not lines:
+        return None
+
+    line_h = int(size * 1.45)
+    block_h = line_h * len(lines)
+    center_y = int(height * 0.76)
+    top = center_y - block_h // 2
+    widths = [probe.textlength(l, font=font) for l in lines]
+    text_w = max(widths)
+
+    # باند ناعم ورا النص: مستطيل داكن بـalpha 170 ثم blur 20 (تدرّج، مش حرف)
+    pad_x, pad_y = int(size * 0.7), int(size * 0.45)
+    band = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    bd = ImageDraw.Draw(band)
+    x0 = (width - text_w) // 2 - pad_x
+    x1 = (width + text_w) // 2 + pad_x
+    y0 = top - pad_y
+    y1 = top + block_h + pad_y
+    bd.rounded_rectangle([x0, y0, x1, y1], radius=int(size * 0.5),
+                         fill=(0, 0, 0, 170))
+    band = band.filter(ImageFilter.GaussianBlur(20))
+    im = Image.alpha_composite(im, band)
+
+    # ظل ناعم تحت النص
+    shadow = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shadow)
+    for n, line in enumerate(lines):
+        y = top + n * line_h + line_h // 2
+        sd.text((width // 2, y + max(4, size // 8)), line, font=font,
+                fill=(0, 0, 0, 210), anchor="mm", direction="rtl",
+                language="ar", align="center")
+    shadow = shadow.filter(ImageFilter.GaussianBlur(10))
+    im = Image.alpha_composite(im, shadow)
+
+    d = ImageDraw.Draw(im)
+    for n, line in enumerate(lines):
+        y = top + n * line_h + line_h // 2
+        d.text((width // 2, y), line, font=font, fill=WHITE, anchor="mm",
+               direction="rtl", language="ar", align="center")
+    return im
+
+
+def overlays(work, i, width=1080, height=1920, cfg=None):
+    """[(png, start, end)] لكيوبات المشهد i. فاضية لو مفيش vtt أو خط."""
+    vtt = os.path.join(work, "%d.vtt" % i)
+    if not os.path.exists(vtt):
+        return []
+    try:
+        with open(vtt, encoding="utf-8") as f:
+            cues = parse_vtt(f.read())
+    except OSError:
+        return []
+    out = []
+    for k, (start, end, text) in enumerate(cues):
+        if end <= start:
+            continue
+        im = render(text, width, height, cfg)
+        if im is None:
+            return []
+        path = os.path.join(work, "cap_%d_%d.png" % (i, k))
+        im.save(path)
+        out.append((path, start, end))
+    return out
