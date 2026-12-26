@@ -23,10 +23,12 @@ def main(cfg_path=None, runner=subprocess.run, log=print, env=None, now=None,
         log("فيه فيديو قرآن مجدول شغال بالفعل")
         return 0
 
-    # حزام أمان: القرآن اتنشر النهاردة؟ مفيش تاني النهاردة. من غير السطر ده
-    # الـWorker وجدولة جيت هاب بينشروا نفس الموعد مرتين.
-    if not dry_run and history.published_today("quran"):
-        log("already published today, skipped (quran)")
+    # حزام أمان: السلوت ده اتنشر النهاردة؟ مفيش تاني. من غير السطر ده الـWorker
+    # وجدولة جيت هاب بينشروا نفس الموعد مرتين. المفتاح بيتحسب هنا مرة واحدة
+    # وبيسافر للعملية اللي بتبني الفيديو عشان السجل يتكتب بنفس السلوت.
+    slot_key = history.slot_key("quran")
+    if not dry_run and history.published_today(slot_key):
+        log("already published today, skipped (%s)" % slot_key)
         return 0
 
     c = schedule.load(cfg_path)
@@ -71,6 +73,9 @@ def main(cfg_path=None, runner=subprocess.run, log=print, env=None, now=None,
         cmd = ([x for x in cmd if x not in ("--fb", "--yt", "--tt", "--ig", "--nosave")]
                + ["--fb", "--yt", "--tt", "--ig", "--note", "--nosave"])
 
+    # العملية اللي بتبني الفيديو هي اللي بتكتب السجل، فبتاخد مفتاح السلوت
+    # من هنا بدل ما تحسبه بعد البناء (البناء ممكن ياخد نص ساعة ويقع في سلوت تاني).
+    os.environ["AV_SLOT_KEY"] = slot_key
     rc = runner(cmd, cwd=config.BASE).returncode
     if rc != 0:
         log("فشل (كود %d)، هيعيد نفس الآيات المرة الجاية" % rc)
