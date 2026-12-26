@@ -17,6 +17,7 @@ import helpers  # noqa: F401
 from autovideo import config, history, state
 from autovideo.errors import PermanentError
 from autovideo.pipeline import build
+from autovideo.script import factcheck
 
 SCRIPT = {"topic": "موضوع تجريبي (Test topic)", "title": "عنوان",
           "thumb_text": "غلاف", "description": "وصف", "tags": ["t"],
@@ -120,6 +121,14 @@ class BuildWiringTests(unittest.TestCase):
         # الفحص النهائي بيقرا فيديو حقيقي؛ هنا الدمج نفسه بديل، فبنعدّيه.
         orig = build.verify.verify_final
         build.verify.verify_final = lambda *a, **k: True
+        # بوابة الموضوع بتسأل ويكيبيديا. الاختبار ده عن الترتيب مش عن البحث،
+        # وموضوعه الوهمي «موضوع تجريبي» مابيلاقيش مقال مطابق، فبنحط المقال
+        # بنفسه: الحارس بقى بيلزم أول كلمة معنى تكون في عنوان المقال.
+        orig_wiki = factcheck.wiki_context
+        factcheck.wiki_context = lambda topic, http=None, log=print: [
+            {"title": "موضوع تجريبي", "text": "موضوع تجريبي للاختبار",
+             "extract": "موضوع تجريبي للاختبار",
+             "url": "https://ar.wikipedia.org/wiki/x"}]
         try:
             # الميديا هنا بايتات وهمية، فمدة التعليق بتتقاس صفر: بوابة القِصر
             # ليها اختبارها الحقيقي في test_gates
@@ -130,6 +139,7 @@ class BuildWiringTests(unittest.TestCase):
                               do_upload=do_upload), st
         finally:
             build.verify.verify_final = orig
+            factcheck.wiki_context = orig_wiki
             os.environ.pop("AV_STAGE", None)
 
     def test_a_mixed_voice_video_does_not_publish(self):

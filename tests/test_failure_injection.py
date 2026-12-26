@@ -21,6 +21,7 @@ from autovideo import config, errors, history, state, uncertain
 from autovideo.errors import PermanentError
 from autovideo.pipeline import build
 from autovideo.publish import orchestrator
+from autovideo.script import factcheck
 from autovideo.script import writer
 
 SCRIPT = {"topic": "موضوع تجريبي (Test topic)", "title": "عنوان",
@@ -63,6 +64,15 @@ class Harness(unittest.TestCase):
             lambda platform, job, status, kind, msg="": self.upload_errors.append(
                 (platform, kind, msg)))
         build.verify.verify_final = lambda *a, **k: True
+        # بوابة الموضوع بتسأل ويكيبيديا الحقيقية، والموضوع الوهمي
+        # «موضوع تجريبي» مابيلاقيش مقال مطابق (والحارس بقى بيلزم أول كلمة
+        # معنى تكون في عنوان المقال). الاختبارات دي عن الأعطال، فبنحط
+        # المقال بنفسه عشان البوابة تعدّي.
+        self._orig_wiki = factcheck.wiki_context
+        factcheck.wiki_context = lambda topic, http=None, log=print: [
+            {"title": "موضوع تجريبي", "text": "موضوع تجريبي للاختبار",
+             "extract": "موضوع تجريبي للاختبار",
+             "url": "https://ar.wikipedia.org/wiki/x"}]
         self.fail_image = None      # رقم المشهد اللي صورته تفشل
         self.fail_audio = None      # رقم المشهد اللي صوته يفشل
         self.fail_clip = None       # استثناء يرميه make_clip
@@ -109,6 +119,7 @@ class Harness(unittest.TestCase):
          orchestrator.FUNCS, orchestrator.time.sleep,
          orchestrator.notify_upload_failure, orchestrator.log_upload_error,
          build.notify, build.verify.verify_final) = self._orig
+        factcheck.wiki_context = self._orig_wiki
         self.tmp.cleanup()
 
     # ---- أدوات ----
