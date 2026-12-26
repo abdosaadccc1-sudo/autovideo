@@ -8,12 +8,18 @@ autovideo/media/cf_image.py، وبيدّي لكل توكن سطر واحد: نج
 """
 import base64
 import json
+import os
 import sys
 import time
 
 import requests
 
-from autovideo.media import cf_image
+# السكربت بيتشغل من جذر الريبو، فـsys.path فيه tools/manual مش الجذر:
+# من غيره autovideo مش بتتلاقى (ModuleNotFoundError في Actions).
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__)))))
+
+from autovideo.media import cf_image  # noqa: E402
 
 PROMPT = ("Cinematic wide shot of the Great Pyramid of Giza at golden hour, "
           "dramatic lighting, photorealistic, no text")
