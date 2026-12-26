@@ -138,38 +138,39 @@ def render(text, width=1080, height=1920, cfg=None):
     block_h = line_h * len(lines)
     center_y = int(height * 0.76)
     top = center_y - block_h // 2
-    widths = [probe.textlength(l, font=font) for l in lines]
-    text_w = max(widths)
 
-    # باند ناعم ورا النص: مستطيل داكن بـalpha 170 ثم blur 20 (تدرّج، مش حرف)
+    # النص بيتطبع في طبقة لوحده، والباند والظل بيتحسبوا من حدود الحبر الفعلية
+    # (getbbox) مش من width/2: العربي RTL، ومركز الصندوق مش مركز الحروف،
+    # فالحساب بالعرض كان بيزحّ الباند ويطلّع آخر حرف برّه.
+    text_layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    td = ImageDraw.Draw(text_layer)
+    for n, line in enumerate(lines):
+        y = top + n * line_h + line_h // 2
+        td.text((width // 2, y), line, font=font, fill=WHITE, anchor="mm",
+                direction="rtl", language="ar", align="center")
+    ink = text_layer.getbbox()
+    if not ink:
+        return None
+
     pad_x, pad_y = int(size * 0.7), int(size * 0.45)
     band = Image.new("RGBA", im.size, (0, 0, 0, 0))
     bd = ImageDraw.Draw(band)
-    x0 = (width - text_w) // 2 - pad_x
-    x1 = (width + text_w) // 2 + pad_x
-    y0 = top - pad_y
-    y1 = top + block_h + pad_y
-    bd.rounded_rectangle([x0, y0, x1, y1], radius=int(size * 0.5),
-                         fill=(0, 0, 0, 170))
+    bd.rounded_rectangle([ink[0] - pad_x, ink[1] - pad_y,
+                          ink[2] + pad_x, ink[3] + pad_y],
+                         radius=int(size * 0.5), fill=(0, 0, 0, 170))
     band = band.filter(ImageFilter.GaussianBlur(20))
     im = Image.alpha_composite(im, band)
 
-    # ظل ناعم تحت النص
+    # ظل ناعم: نفس شكل الحبر، مزحوط لتحت ومبلور
+    dy = max(4, size // 8)
+    mask = Image.new("L", im.size, 0)
+    mask.paste(text_layer.split()[3], (0, dy))
+    mask = mask.filter(ImageFilter.GaussianBlur(10))
     shadow = Image.new("RGBA", im.size, (0, 0, 0, 0))
-    sd = ImageDraw.Draw(shadow)
-    for n, line in enumerate(lines):
-        y = top + n * line_h + line_h // 2
-        sd.text((width // 2, y + max(4, size // 8)), line, font=font,
-                fill=(0, 0, 0, 210), anchor="mm", direction="rtl",
-                language="ar", align="center")
-    shadow = shadow.filter(ImageFilter.GaussianBlur(10))
+    shadow.paste((0, 0, 0, 210), (0, 0), mask)
     im = Image.alpha_composite(im, shadow)
 
-    d = ImageDraw.Draw(im)
-    for n, line in enumerate(lines):
-        y = top + n * line_h + line_h // 2
-        d.text((width // 2, y), line, font=font, fill=WHITE, anchor="mm",
-               direction="rtl", language="ar", align="center")
+    im = Image.alpha_composite(im, text_layer)
     return im
 
 
