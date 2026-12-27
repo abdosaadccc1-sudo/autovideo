@@ -16,6 +16,7 @@ from autovideo.carousel import publish_dupe
 from autovideo.carousel import render as render_mod
 from autovideo.carousel.build import build as build_slides
 from autovideo.carousel.cairo import cairo_tz
+from autovideo.carousel import adhkar_split
 
 DEFAULT_SLIDES = 5
 
@@ -308,10 +309,16 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
         from autovideo.carousel import explain, html_render
         cat = int(adhkar_cat)
         got = library.items(cat)
-        items = (got.get("items") or [])[:max(1, int(adhkar_count))]
-        if not items:
+        raw_items = got.get("items") or []
+        if not raw_items:
             raise SystemExit("CAROUSEL: مفيش أذكار في التصنيف %s (%s)"
                              % (cat, got.get("error")))
+        # الصبح والمساء من نفس التصنيف: نفصل الصيغة والترتيب بالساعة.
+        items = adhkar_split.for_slot(raw_items, _cairo_hour())
+        if not items:
+            raise SystemExit("CAROUSEL: مفيش أذكار مناسبة للساعة دي في التصنيف %s"
+                             % cat)
+        items = items[:max(1, int(adhkar_count))]
         texts = [x["text"] for x in items]
         def _ar(n):
             return str(n).translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
