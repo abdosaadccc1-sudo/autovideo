@@ -29,6 +29,31 @@ FUNCS = {
 }
 
 
+def _dump_upload_traceback(platform, job, exc):
+    """يسجل الـtraceback الكامل لفشل الرفع في upload_errors.jsonl.
+
+    الملف بيتدفع مع الحالة، فالسبب بيفضل في الريبو بدل ما يتوه في لوج رنر
+    مش بيتقري. نفس شكل السجلات القديمة + سطر traceback زيادة.
+    """
+    import json as _json
+    import time as _time
+    import traceback as _tb
+    rec = {"ts": _time.strftime("%Y-%m-%d %H:%M:%S"),
+           "platform": platform,
+           "video_id": None,
+           "title": str((job or {}).get("title") or "")[:120],
+           "http_code": None,
+           "reason": type(exc).__name__,
+           "body": repr(exc)[:300],
+           "traceback": _tb.format_exc()[-4000:]}
+    try:
+        with open("upload_errors.jsonl", "a", encoding="utf-8") as f:
+            f.write(_json.dumps(rec, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+    return rec
+
+
 def upload_one(platform, job, path, st, save_cb, max_attempts=3):
     """رفع على منصة واحدة فقط. ما يرميش استثناء للـ caller."""
     fn = FUNCS.get(platform)
@@ -61,6 +86,7 @@ def upload_one(platform, job, path, st, save_cb, max_attempts=3):
         except Exception as e:
             last_err = "%s: %s" % (type(e).__name__, str(e)[:200])
             log_upload_error(platform, job, None, "exception", last_err)
+            _dump_upload_traceback(platform, job, e)
 
         # لو الرفع بقى "غير مؤكد"، إعادة المحاولة ممكن تنشر الفيديو مرتين.
         flags = uncertain_flags(platform, job)
