@@ -408,9 +408,12 @@ def gate(slot, publish_at, base=None, now=None, video_path=None):
         if now < dt - EARLY_TOLERANCE:
             return False, ("بدري على المعاد: فاضل %.1f ساعة"
                            % ((dt - now).total_seconds() / 3600.0)), rec
+        # catch-up: قرار المستخدم (٢٧ ديسمبر ٢٠٢٦) «أي حاجة عدّى معادها تتنشر».
+        # الموعد الفايت بيتنشر حالًا لما البوابة تشتغل، بدل ما يضيع اليوم كله.
         if now > dt + LATE_TOLERANCE:
-            return False, ("فات المعاد بـ%.1f ساعة"
-                           % ((now - dt).total_seconds() / 3600.0)), rec
+            late_h = (now - dt).total_seconds() / 3600.0
+            rec = dict(rec)
+            rec["catch_up"] = {"at": _stamp(now), "late_hours": round(late_h, 2)}
     if video_path and not os.path.isfile(video_path):
         return False, "الفيديو مش موجود في الـartifact: %s" % video_path, rec
     return True, "", rec
@@ -519,13 +522,19 @@ def publish_prepared(rec, video_path, base=None, cfg=None, log=print):
         raise Refused("; ".join(problems))
 
     slot_key = history_mod.slot_key("video")
-    if history_mod.published_today(slot_key):
+    prev = (rec or {}).get("published") or {}
+    really_published = bool(prev.get("video_id") or prev.get("fb_video_id")
+                            or prev.get("ig_media_id"))
+    if history_mod.published_today(slot_key) and really_published:
         raise Refused("السلوت %s اتنشر النهاردة خلاص" % slot_key)
 
     do_upload, unchecked = build_mod.publish_gate(job, True)
     if not do_upload:
         raise Refused("بوابة النشر قافلة: فحص الحقائق اتخطى")
 
+    # مهمة التجهيز بتتسجل فيها required_uploads كلها false (prep = مفيش رفع)،
+    # ولو سيبناها النشر بيعدّي من غير أي رفع ويسجّل published بمعرّفات فاضية.
+    job.pop("required_uploads", None)
     _ig_by_duration(job, log)
     required = job_mod.delivery_policy(job, config.CUSTOM_CFG)
     hooks = build_mod.Hooks()
@@ -535,6 +544,9 @@ def publish_prepared(rec, video_path, base=None, cfg=None, log=print):
     build_mod._upload_all(job, required, video_path, st, cfg, hooks)
     build_mod.skip_disabled(required)
 
+    if not (job.get("video_id") or job.get("fb_video_id")
+            or job.get("ig_media_id")):
+        raise Refused("مفيش أي منصة اترفع عليها الفيديو - مش هيتسجل published")
     platforms_ok = state_mod.platform_complete(job, required)
     uncertain = state_mod.has_uncertain_upload(job)
     if not platforms_ok or uncertain:
