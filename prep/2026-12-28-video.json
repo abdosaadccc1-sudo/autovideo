@@ -2,20 +2,21 @@
   "drive_link": "",
   "duration_secs": null,
   "edit_note": "",
-  "lead_hours": 26.09,
-  "prep_at": "2026-12-27T06:24:22+0200",
+  "lead_hours": 25.91,
+  "prep_at": "2026-12-27T06:35:10+0200",
   "problems": [
-    "مفيش مهمة في الحالة - البناء ماسابش job"
+    "مفيش مهمة في الحالة - البناء ماسابش job",
+    "ملف الفيديو مش موجود: /home/runner/work/autovideo/autovideo/work/final.mp4"
   ],
   "publish_at": "2026-12-28 08:30",
   "publish_at_iso": "2026-12-28T08:30:00+02:00",
   "published": null,
   "revision": 1,
-  "run_id": "52056036233",
+  "run_id": "52057190649",
   "schema": 1,
   "slot": "video",
   "status": "failed",
   "title": "",
   "topic": "",
-  "video_bytes": 15377108
+  "video_bytes": 0
 }
