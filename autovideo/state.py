@@ -134,7 +134,7 @@ def is_incomplete(job):
 def has_uncertain_upload(job):
     return any(job.get(k) for k in (
         "yt_upload_uncertain", "fb_upload_uncertain", "tiktok_upload_uncertain",
-        "ig_publish_uncertain"))
+        "ig_upload_uncertain", "ig_publish_uncertain"))
 
 
 def platform_complete(job, required):
