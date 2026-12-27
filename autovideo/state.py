@@ -138,11 +138,15 @@ def has_uncertain_upload(job):
 
 
 def platform_complete(job, required):
-    """كل منصة مطلوبة ليها معرّف منشور؟"""
+    """كل منصة مطلوبة ليها معرّف منشور؟
+
+    تيك توك بيتقاس بـtiktok_id (معرّف نشر رجع من تيك توك نفسه)، مش بـ
+    tiktok_done: المسار الافتراضي بيرفع مسودة للإنبوكس، والمسودة مش نشر.
+    """
     return (
         (not required.get("yt") or bool(job.get("video_id"))) and
         (not required.get("fb") or bool(job.get("fb_video_id"))) and
-        (not required.get("tt") or bool(job.get("tiktok_done"))) and
+        (not required.get("tt") or bool(job.get("tiktok_id"))) and
         (not required.get("ig") or bool(job.get("ig_media_id")))
     )
 

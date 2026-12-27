@@ -579,7 +579,11 @@ def mark_published(rec, job, base=None, log=print):
         "at": _stamp(now_cairo()),
         "video_id": job.get("video_id") or "",
         "fb_video_id": job.get("fb_video_id") or "",
-        "tiktok": bool(job.get("tiktok_done")),
+        # تيك توك: المعرّف الحقيقي اللي رجع من تيك توك. tiktok_done لوحده
+        # بيقول "الخطوة خلصت" ومش دليل نشر (المسودة في الإنبوكس بتخليه True).
+        "tiktok": bool(job.get("tiktok_id")),
+        "tiktok_id": job.get("tiktok_id") or "",
+        "tiktok_draft_id": job.get("tiktok_draft_id") or "",
         "ig_media_id": job.get("ig_media_id") or "",
     }
     write_record(rec, base=base, log=log)

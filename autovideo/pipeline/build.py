@@ -1075,7 +1075,7 @@ def _find_uploaded(job):
 # أسماء المنصات ومفاتيح حالتها في state.json: من غير الجدول ده رسالة الفشل
 # بتقول "منصة مش مرفوعة" من غير اسمها ولا سببها.
 PLATFORM_LABEL = {"yt": "YouTube", "fb": "Facebook", "tt": "TikTok", "ig": "Instagram"}
-PLATFORM_ID = {"yt": "video_id", "fb": "fb_video_id", "tt": "tiktok_done",
+PLATFORM_ID = {"yt": "video_id", "fb": "fb_video_id", "tt": "tiktok_id",
                "ig": "ig_media_id"}
 PLATFORM_UNCERTAIN = {"yt": "yt_upload_uncertain", "fb": "fb_upload_uncertain",
                       "tt": "tiktok_upload_uncertain", "ig": "ig_publish_uncertain"}
