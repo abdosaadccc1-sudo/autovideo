@@ -127,24 +127,21 @@ class PipelineTests(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.dir, ignore_errors=True)
 
-    def _render(self, text, out=None, **kw):
+    def _render(self, text, out=None, bg=None, role="body", **kw):
         with open(out, "wb") as fh:
             fh.write(b"\xff\xd8x")
         return out
 
-    def test_run_builds_slides_and_skips_publish_on_dry_run(self):
+    def test_run_builds_cover_bodies_and_cta(self):
         http = FakeHttp()
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             res = carousel_auto.run(dry_run=True, slides=3, lines=["أ", "ب", "ج"],
                                     work=self.dir, cfg=CFG, render=self._render,
                                     http=http, log=print)
-        self.assertEqual(len(res["slides"]), 3)
+        self.assertEqual(len(res["slides"]), 5)
         self.assertTrue(res["publish"]["dry_run"])
         self.assertEqual(http.posts, [])
-        self.assertEqual(len(json.load(open(os.path.join(self.dir, "carousel",
-                                                         "manifest.json"),
-                                            encoding="utf-8"))["slides"]), 3)
 
     def test_run_publishes_when_not_dry(self):
         http = FakeHttp()
@@ -163,3 +160,77 @@ class PipelineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+ALLOW = ["a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg", "f.jpg"]
+
+
+class CardsTests(unittest.TestCase):
+    """ستايل الكاروسيل: غلاف + نصوص + CTA، ستايل واحد، وخلفية فريدة لكل شريحة."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.bgs = os.path.join(self.dir, "bgs")
+        os.makedirs(self.bgs)
+        # أنماط مختلفة فعلًا (ضوضاء ببذرة ثابتة): الصور السادة كلها بتطلع نفس
+        # الهاش، فمش هتفرّق في اختبار التفرّد.
+        import random
+        from PIL import Image
+        for i, name in enumerate(["a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg", "f.jpg"]):
+            rnd = random.Random(1000 + i)
+            im = Image.new("RGB", (64, 64))
+            im.putdata([(rnd.randrange(256), rnd.randrange(256), rnd.randrange(256))
+                        for _ in range(64 * 64)])
+            im.save(os.path.join(self.bgs, name))
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_cover_and_cta_are_included(self):
+        calls = []
+
+        def fake_render(text, out, bg, role="body"):
+            calls.append((role, text, os.path.basename(bg)))
+            with open(out, "wb") as fh:
+                fh.write(b"x")
+            return out
+
+        out = carousel_auto.build_cards(["أ", "ب", "ج"], self.dir, bg_dir=self.bgs,
+                                        render_fn=fake_render, log=lambda *a: None,
+                                        allow=ALLOW)
+        roles = [c[0] for c in calls]
+        self.assertEqual(roles[0], "cover")
+        self.assertEqual(roles[-1], "cta")
+        self.assertEqual(roles.count("body"), 3)
+        self.assertEqual(len(out), 5)
+
+    def test_backgrounds_are_unique(self):
+        used = []
+
+        def fake_render(text, out, bg, role="body"):
+            used.append(bg)
+            with open(out, "wb") as fh:
+                fh.write(b"x")
+            return out
+
+        carousel_auto.build_cards(["أ", "ب", "ج"], self.dir, bg_dir=self.bgs,
+                                  render_fn=fake_render, log=lambda *a: None,
+                                  allow=ALLOW)
+        self.assertEqual(len(used), len(set(used)), "نفس الخلفية اتستخدمت مرتين")
+
+    def test_rejected_backgrounds_are_never_used(self):
+        from autovideo.carousel import backgrounds as bgs_mod
+        self.assertIn("photo_494950.jpg", bgs_mod.REJECTED)
+        self.assertIn("مترو", bgs_mod.REJECTED["photo_494950.jpg"])
+        self.assertNotIn("photo_494950.jpg", bgs_mod.APPROVED)
+
+    def test_similar_backgrounds_are_filtered_by_hash(self):
+        from autovideo.carousel import backgrounds as bgs_mod
+        from PIL import Image
+        src = os.path.join(self.bgs, "a.jpg")
+        dup = os.path.join(self.bgs, "a_copy.jpg")
+        Image.open(src).save(dup)
+        picked, _ = bgs_mod.pick_unique(6, self.bgs, allow=ALLOW + ["a_copy.jpg"])
+        names = [os.path.basename(p) for p in picked]
+        self.assertFalse("a.jpg" in names and "a_copy.jpg" in names,
+                         "خلفيتين شبه متطابقتين اتاخدوا مع بعض")

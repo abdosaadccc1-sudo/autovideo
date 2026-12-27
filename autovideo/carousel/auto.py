@@ -5,10 +5,13 @@
 `autovideo.quotes.lib.render_pil`، فالمسار ده مابيحرقش كوتة.
 """
 import argparse
+import os
 import tempfile
 
 from autovideo import config
+from autovideo.carousel import backgrounds as bgs
 from autovideo.carousel import publish as publish_mod
+from autovideo.carousel import render as render_mod
 from autovideo.carousel.build import build as build_slides
 
 DEFAULT_SLIDES = 5
@@ -28,8 +31,45 @@ def lines_from_quotes(count, cfg=None):
     return out
 
 
+def build_cards(texts, out_dir, bg_dir=None, render_fn=None, log=print, title="",
+                allow=None):
+    """غلاف + النصوص + CTA، بخلفية فريدة لكل شريحة وستايل واحد.
+
+    الستايل الموحّد هو المطلوب: الكاروسيل لازم يبان مجموعة واحدة، والخلفية
+    مابتتكررش (تحقق آلي بمسافة هامنج في backgrounds.pick_unique).
+    """
+    bg_dir = bg_dir or os.path.join(config.BASE, "quote_bgs")
+    render_fn = render_fn or (lambda text, out, bg, role="body":
+                              render_mod.render_slide(text, out, bg, role=role))
+    texts = [str(t).strip() for t in (texts or []) if str(t).strip()]
+    if not texts:
+        return []
+    need = len(texts) + 2                     # غلاف + نصوص + CTA
+    bg_paths, _hashes = bgs.pick_unique(need, bg_dir, allow=allow)
+    if len(bg_paths) < need:
+        log("CAROUSEL: خلفيات مسموحة %d من %d مطلوبة - هيتكرر أقل قدر ممكن"
+            % (len(bg_paths), need))
+    while bg_paths and len(bg_paths) < need:
+        bg_paths.append(bg_paths[len(bg_paths) % len(bg_paths)])
+    os.makedirs(out_dir, exist_ok=True)
+    out = []
+    cover = os.path.join(out_dir, "slide_01.jpg")
+    render_fn(texts[0], cover, bg_paths[0], role="cover")
+    out.append(cover)
+    for i, text in enumerate(texts, start=2):
+        path = os.path.join(out_dir, "slide_%02d.jpg" % i)
+        render_fn(text, path, bg_paths[i - 1], role="body")
+        out.append(path)
+    cta = os.path.join(out_dir, "slide_%02d.jpg" % (len(texts) + 2))
+    render_fn("تابعونا للمزيد", cta, bg_paths[-1], role="cta")
+    out.append(cta)
+    log("CAROUSEL: %d شريحة (غلاف + %d نص + CTA) في %s"
+        % (len(out), len(texts), out_dir))
+    return out
+
+
 def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
-        cfg=None, render=None, log=print, http=None):
+        cfg=None, render=None, log=print, http=None, style="cards", bg_dir=None):
     """يبني الكاروسيل وينشره (فيسبوك). بيرجع تقرير {slides, publish}."""
     cfg = dict(config.CFG if cfg is None else cfg or {})
     cfg["carousel_enabled"] = True
@@ -40,7 +80,12 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
         raise SystemExit("CAROUSEL: مفيش نص يتعمل منه شرائح")
     job = {"title": title or texts[0], "quote_text": title or texts[0],
            "scenes": [{"narration": t} for t in texts]}
-    paths = build_slides(job, work, cfg, render=render, log=log)
+    if style == "cards":
+        paths = build_cards(texts, os.path.join(work, "carousel"), bg_dir=bg_dir,
+                            render_fn=render, log=log, title=title)
+        job["carousel"] = {"slides": paths, "count": len(paths), "style": "cards"}
+    else:
+        paths = build_slides(job, work, cfg, render=render, log=log)
     if not paths:
         raise SystemExit("CAROUSEL: مفيش شرائح اتعملت")
     kw = {"http": http} if http is not None else {}
