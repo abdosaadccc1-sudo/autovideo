@@ -146,6 +146,26 @@ def latest(slot, publish_at, base=None):
 
 # ---------- الجاهزية ----------
 
+# بادئة مشكلة فحص الحقائق في problems. الحالة بتتسمى unchecked لما دي تكون
+# المشكلة الوحيدة: الفيديو اتبني كامل، بس النص مااتدققش. البوابة تفضل قافلة
+# (gate بيقبل ready بس)، والسجل بيقول الحقيقة بدل ما يقول failed.
+UNCHECKED_PREFIX = "فحص الحقائق اتخطى"
+
+
+def _is_unchecked(problem):
+    return str(problem or "").startswith(UNCHECKED_PREFIX)
+
+
+def status_for(problems):
+    """ready / unchecked / failed من قايمة المشاكل."""
+    problems = list(problems or [])
+    if not problems:
+        return "ready"
+    if all(_is_unchecked(p) for p in problems):
+        return "unchecked"
+    return "failed"
+
+
 def readiness(job, video_path, cfg=None):
     """قايمة الأسباب اللي تمنع النشر. فاضية = الفيديو جاهز ويتنشر.
 
@@ -192,6 +212,40 @@ def readiness(job, video_path, cfg=None):
     return problems
 
 
+def retry_fact_check(job, cfg=None, log=print):
+    """محاولة واحدة رخيصة لإعادة فحص الحقائق وقت التجهيز.
+
+    الكوتة لما بتخلص، البناء بيكمّل بسكربت جاهز وبيسجل fact_check_skipped،
+    والتجهيز بيتقفل. هنا بنحاول مرة واحدة بس (مفيش لوب انتظار): لو الكوتة
+    رجعت والفحص عدّى، العلامة تتشال والسجل يبقى ready؛ لو لسه خلصانة،
+    السجل يمشي unchecked على طول. بيرجع True لو العلامة اتشالت.
+    """
+    if not (job or {}).get("fact_check_skipped"):
+        return False
+    try:
+        from autovideo.script import factcheck as fc
+        from autovideo.script import writer as writer_mod
+    except Exception as e:                      # استيراد ناقص = من غير محاولة
+        log("PREP fact-check retry: unavailable (%r)" % (e,))
+        return False
+    data = {"title": job.get("title") or "", "topic": job.get("topic") or "",
+            "scenes": [dict(sc) for sc in (job.get("scenes") or [])
+                       if isinstance(sc, dict)]}
+    try:
+        fc.fact_check2(data, writer_mod.gemini, cfg=cfg or config.CFG)
+    except Exception as e:                      # كوتة أو أي عطل: مفيش انتظار
+        log("PREP fact-check retry: skipped (%s: %s)"
+            % (type(e).__name__, str(e)[:160]))
+        return False
+    if data.get("fact_check_skipped"):
+        log("PREP fact-check retry: still unchecked - %s"
+            % str(data.get("fact_check_skipped"))[:160])
+        return False
+    job.pop("fact_check_skipped", None)
+    log("PREP fact-check retry: passed on one attempt - the record can be ready")
+    return True
+
+
 def build_record(slot, publish_at, revision=1, run_id="", job=None,
                  video_path=None, base=None, edit_note="", log=print):
     """يبني السجل من الحالة الحالية. status = ready أو failed + الأسباب."""
@@ -211,7 +265,9 @@ def build_record(slot, publish_at, revision=1, run_id="", job=None,
         "video_bytes": (os.path.getsize(video_path)
                         if video_path and os.path.isfile(video_path) else 0),
         "drive_link": str(job.get("drive_file") or ""),
-        "status": "failed" if problems else "ready",
+        # سبب فشل الرفع على درايف بالنص، عشان السجل مايقولش failed من غير تفسير
+        "drive_error": str(job.get("drive_error") or ""),
+        "status": status_for(problems),
         "problems": problems,
         "edit_note": str(edit_note or ""),
         "published": None,
@@ -434,6 +490,8 @@ def _record_cmd(args, log=print):
         log("PREP: الحالة مقروش (%r)" % (e,))
     job = (st or {}).get("job") or {}
     video = args.video or os.path.join(base, "work", "final.mp4")
+    if job.get("fact_check_skipped"):
+        retry_fact_check(job, log=log)
     rec = build_record(args.slot, args.publish_at, revision=args.revision,
                        run_id=args.run_id, job=job, video_path=video,
                        base=base, edit_note=args.edit_note, log=log)
@@ -450,6 +508,11 @@ def _record_cmd(args, log=print):
             print("PREP LINK: %s" % rec["drive_link"], flush=True)
         print("::notice::الفيديو جاهز للمعاد %s - %s"
               % (rec["publish_at"], str(rec.get("title"))[:120]), flush=True)
+    elif rec["status"] == "unchecked":
+        why = "; ".join(rec.get("problems") or [])
+        print("PREP UNCHECKED: %s" % why[:600], flush=True)
+        print("::warning::التجهيز اتبنى بس فحص الحقائق متخطي - الموعد مش هينشر "
+              "تلقائي: %s" % why[:400], flush=True)
     else:
         why = "; ".join(rec.get("problems") or [])
         print("PREP FAILED: %s" % why[:600], flush=True)

@@ -1,0 +1,58 @@
+"""جدول السلوتات في ops/scheduler/worker.js: المحتوى الصح لكل موعد.
+
+باگ محتوى مؤكد: سلوت 05:30 كان بيبعت adhkar من غير adhkar_category، والافتراضي
+في pipelines.yml هو "2"، ورقم 2 في adhkar/auto.py هو «أذكار الاستيقاظ من النوم» —
+يعني أذكار الصبح كانت بتنشر أذكار الاستيقاظ. الاختبارات دي بتثبّت الجدول.
+"""
+import os
+import re
+import unittest
+
+WORKER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                      "ops", "scheduler", "worker.js")
+
+
+def _slots():
+    src = open(WORKER, encoding="utf-8").read()
+    out = {}
+    for m in re.finditer(r'\{\s*utc:\s*"([\d:]+)",\s*cairo:\s*"([\d:]+)"[^\n]*\},', src):
+        line = m.group(0)
+        out[m.group(2)] = {
+            "utc": m.group(1),
+            "line": line,
+            "workflow": re.search(r'workflow:\s*(null|"[^"]+")', line).group(1),
+            "inputs": line,
+        }
+    return src, out
+
+
+class SlotContentTests(unittest.TestCase):
+    def setUp(self):
+        self.src, self.slots = _slots()
+
+    def test_morning_adhkar_is_not_the_wake_up_category(self):
+        slot = self.slots["05:30"]
+        self.assertIn('pipeline: "adhkar"', slot["inputs"])
+        self.assertIn('adhkar_category: "0"', slot["inputs"],
+                      "05:30 لازم يبعت adhkar_category: 0 (الصباح والمساء)")
+
+    def test_bedtime_dua_is_the_sleep_category(self):
+        slot = self.slots["22:00"]
+        self.assertIn('pipeline: "adhkar"', slot["inputs"])
+        self.assertIn('adhkar_category: "1"', slot["inputs"],
+                      "22:00 دعاء قبل النوم لازم adhkar_category: 1")
+
+    def test_0730_is_quotes(self):
+        self.assertIn('pipeline: "quotes"', self.slots["07:30"]["inputs"])
+
+    def test_unbuilt_slots_stay_null_with_a_reason(self):
+        for cairo in ("10:00", "15:00", "20:00", "21:00"):
+            self.assertEqual(self.slots[cairo]["workflow"], "null", cairo)
+        src = self.src
+        for needle in ("أسماء الله: مفيش مولّد", "كاروسيل: carousel/build.py",
+                       "قصة: المسار موجود بس", "كليب: المقاطع بتتعمل"):
+            self.assertIn(needle, src, "كل سلوت فاضي محتاج سطر سبب")
+
+
+if __name__ == "__main__":
+    unittest.main()

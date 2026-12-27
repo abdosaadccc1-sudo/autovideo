@@ -740,3 +740,217 @@ def upload_instagram_photo(job, image_path, st=None, save_callback=None, cfg=Non
     except Exception as e:
         print("❌ Instagram photo upload error:", repr(e)[:100])
     return None
+
+
+# ---------- حذف ميديا بتقرير كامل ----------
+# الخطوة القديمة (حادثة الفيديو اللي اتنشر بالغلط) فشلت من غير أي دليل في اللوج:
+# لا كود الخطأ ولا نوعه ولا نتيجة كل فيديو. الدالة دي بتسجّل كل ده، ومابتلمسش
+# أي حاجة غير لما تتطلب منها صريح (dry_run=False).
+
+def _iso(ts=None):
+    """وقت مقروء بالثواني، بتوقيت UTC."""
+    ts = time.time() if ts is None else ts
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts))
+
+
+def _graph_base(cfg):
+    return "https://graph.facebook.com/" + config.ig_api_version(cfg)
+
+
+def _error_fields(data):
+    """حقول الخطأ الكاملة من جسم رد Graph: code/type/message/subcode + رسائل المستخدم."""
+    err = (data or {}).get("error") or {}
+    return {
+        "code": err.get("code"),
+        "error_type": err.get("type"),
+        "message": err.get("message"),
+        "subcode": err.get("error_subcode"),
+        "user_title": err.get("error_user_title"),
+        "user_msg": err.get("error_user_msg"),
+        "fbtrace_id": err.get("fbtrace_id"),
+    }
+
+
+def delete_media(media_ids, cfg=None, http=requests, dry_run=True, log=print, now=None):
+    """يحذف media ids على إنستجرام ويسجّل نتيجة كل واحد كاملة.
+
+    dry_run افتراضي: مفيش DELETE حقيقي غير لما dry_run=False صراحة.
+    التقرير: {"dry_run", "started", "finished", "results": [...]}، وكل نتيجة فيها
+    media_id، ok، dry_run، status_code، code، error_type، message، subcode،
+    user_title، user_msg، fbtrace_id، at.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    now = now or time.time
+    ids = [str(i).strip() for i in (media_ids or []) if str(i).strip()]
+    token = str(config.page_token(cfg) or "").strip()
+    started = _iso(now())
+    results = []
+    for media_id in ids:
+        rec = {"media_id": media_id, "dry_run": bool(dry_run), "ok": False,
+               "status_code": None, "code": None, "error_type": None, "message": None,
+               "subcode": None, "user_title": None, "user_msg": None,
+               "fbtrace_id": None, "at": _iso(now())}
+        if dry_run:
+            rec["ok"] = True
+            rec["message"] = "dry run - not deleted"
+            log("IG DELETE dry-run: %s - would be deleted, nothing sent" % media_id)
+            results.append(rec)
+            continue
+        if not token:
+            rec["message"] = "no page token in config"
+            log("IG DELETE %s: FAILED - %s" % (media_id, rec["message"]))
+            results.append(rec)
+            continue
+        try:
+            r = http.delete(_graph_base(cfg) + "/" + quote(media_id, safe=""),
+                            params={"access_token": token}, timeout=(15, 45))
+            rec["status_code"] = getattr(r, "status_code", None)
+            try:
+                data = r.json() or {}
+            except Exception:
+                data = {}
+            if 200 <= int(rec["status_code"] or 0) < 300:
+                rec["ok"] = True
+                log("IG DELETE %s: OK (status %s)" % (media_id, rec["status_code"]))
+            else:
+                rec.update(_error_fields(data))
+                log("IG DELETE %s: FAILED status=%s code=%s type=%s subcode=%s "
+                    "message=%s" % (media_id, rec["status_code"], rec["code"],
+                                    rec["error_type"], rec["subcode"], rec["message"]))
+                if rec["user_msg"] or rec["user_title"]:
+                    log("IG DELETE %s: user_title=%s user_msg=%s"
+                        % (media_id, rec["user_title"], rec["user_msg"]))
+        except Exception as e:
+            rec["message"] = repr(e)[:300]
+            log("IG DELETE %s: FAILED exception %s" % (media_id, rec["message"]))
+        results.append(rec)
+    return {"dry_run": bool(dry_run), "started": started,
+            "finished": _iso(now()), "results": results}
+
+
+def _since_epoch(value):
+    if not value:
+        return 0
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            return time.mktime(time.strptime(str(value), fmt)) - time.timezone
+        except ValueError:
+            continue
+    return 0
+
+
+def _epoch_from_iso(value):
+    try:
+        return time.mktime(time.strptime(str(value)[:19], "%Y-%m-%dT%H:%M:%S")) - time.timezone
+    except Exception:
+        return 0
+
+
+def _plays(account, media_id, cfg, http):
+    """(عدد المشاهدات، سبب الرفض) لمنشور واحد."""
+    token = str(config.page_token(cfg) or "").strip()
+    try:
+        r = http.get(_graph_base(cfg) + "/" + quote(str(media_id), safe="") + "/insights",
+                     params={"metric": "plays", "access_token": token}, timeout=(15, 45))
+        data = r.json() or {}
+        if getattr(r, "status_code", 200) >= 400:
+            return None, str(_error_fields(data).get("message") or r.status_code)[:200]
+        for row in data.get("data") or []:
+            values = row.get("values") or []
+            if values:
+                return values[0].get("value"), None
+        return None, "no plays value in the insights response"
+    except Exception as e:
+        return None, repr(e)[:200]
+
+
+def list_media(cfg=None, since=None, http=requests, log=print, limit=50, max_pages=5):
+    """ميديا الحساب (أحدث الأول) مع عدد المشاهدات لو متاح.
+
+    since = "YYYY-MM-DD" أو "YYYY-MM-DD HH:MM"؛ الأقدم منه بيتشال. plays بييجي
+    من insights؛ ولو إنستجرام رفض، plays=None وسبب الرفض في plays_error بدل ما
+    الفيديو يتشال من غير تفسير.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    token = str(config.page_token(cfg) or "").strip()
+    if not token:
+        raise InstagramUploadError("no page token in config")
+    account, _src = resolve_ig_user_id(cfg, http=http, log=log)
+    if not account:
+        raise InstagramUploadError("no Instagram account linked to the page")
+    base = _graph_base(cfg)
+    since_ts = _since_epoch(since)
+    out, url, pages = [], base + "/" + quote(account, safe="") + "/media", 0
+    params = {"fields": "id,media_type,media_product_type,timestamp,permalink",
+              "limit": str(limit), "access_token": token}
+    while url and pages < max_pages:
+        r = http.get(url, params=params, timeout=(15, 45))
+        data = r.json() or {}
+        if getattr(r, "status_code", 200) >= 400:
+            raise InstagramUploadError("media list failed: %s"
+                                       % (_error_fields(data).get("message"),))
+        for item in data.get("data") or []:
+            ts = _epoch_from_iso(item.get("timestamp"))
+            if since_ts and ts and ts < since_ts:
+                continue
+            item = dict(item)
+            item["plays"], item["plays_error"] = _plays(account, item.get("id"), cfg, http)
+            out.append(item)
+        url = (data.get("paging") or {}).get("next")
+        params = None
+        pages += 1
+    log("IG MEDIA: %d item(s) since %s" % (len(out), since or "the beginning"))
+    return out
+
+
+def write_report(report, path):
+    """يكتب تقرير الحذف JSON على المسار، ويرجّع المسار."""
+    import json as _json
+    directory = os.path.dirname(str(path) or "")
+    if directory:
+        os.makedirs(directory, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        _json.dump(report, fh, ensure_ascii=False, indent=2)
+    return path
+
+
+def main(argv=None):
+    """CLI: تقرير حذف/معاينة. dry-run افتراضي، والحذف الحقيقي محتاج --yes."""
+    import argparse
+    import json as _json
+    ap = argparse.ArgumentParser(description="Instagram media delete report (dry-run by default)")
+    ap.add_argument("--ids", default="", help="media ids مفصولة بفواصل")
+    ap.add_argument("--ids-file", default="", help="ملف فيه id في كل سطر")
+    ap.add_argument("--zero-views", action="store_true", help="اختار المنشورات اللي مشاهداتها صفر")
+    ap.add_argument("--since", default="", help="أقدم تاريخ مقبول: YYYY-MM-DD أو YYYY-MM-DD HH:MM")
+    ap.add_argument("--report", default="work/ig-delete-report.json", help="مسار تقرير JSON")
+    ap.add_argument("--yes", action="store_true", help="حذف حقيقي (من غير كده dry-run)")
+    ap.add_argument("--json", action="store_true", help="اطبع التقرير كامل على stdout")
+    args = ap.parse_args(argv)
+    ids = [x.strip() for x in str(args.ids or "").split(",") if x.strip()]
+    if args.ids_file and os.path.isfile(args.ids_file):
+        with open(args.ids_file, encoding="utf-8") as fh:
+            ids += [line.strip() for line in fh if line.strip() and not line.startswith("#")]
+    if args.zero_views:
+        for item in list_media(since=args.since):
+            if item.get("plays") is None:
+                print("IG PICK skip %s - plays unknown: %s"
+                      % (item.get("id"), item.get("plays_error")))
+                continue
+            if item.get("plays") == 0:
+                if item["id"] not in ids:
+                    ids.append(item["id"])
+                print("IG PICK %s - 0 plays - %s" % (item["id"], item.get("permalink") or ""))
+    report = delete_media(ids, dry_run=not args.yes)
+    report["selected_by"] = {"ids": args.ids or "", "ids_file": args.ids_file,
+                             "zero_views": bool(args.zero_views), "since": args.since}
+    write_report(report, args.report)
+    print("IG DELETE REPORT: %s (%d id(s), dry_run=%s)"
+          % (args.report, len(report["results"]), report["dry_run"]))
+    if args.json:
+        print(_json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if all(r.get("ok") for r in report["results"]) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

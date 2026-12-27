@@ -769,9 +769,14 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         try:
             link = drive_upload.upload_final(final, cfg)
             job["drive_file"] = link
+            job.pop("drive_error", None)
             _save(st)
             print("DRIVE: %s" % link, flush=True)
         except Exception as e:
+            # السبب بيتسجل في الحالة كمان، مش في اللوج بس: سجل التجهيز بيقراه
+            # ويكتبه في drive_error، عشان السجل مايقولش failed من غير تفسير.
+            job["drive_error"] = (str(e) or repr(e))[:300]
+            _save(st)
             print("DRIVE upload failed: %r" % (e,), flush=True)
 
     # الحفظ المحلي مستقل عن الرفع، ومابيتسجلش نجاحه غير بعد النسخ الفعلي

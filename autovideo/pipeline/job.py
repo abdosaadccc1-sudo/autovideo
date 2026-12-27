@@ -305,7 +305,9 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
                       % (ach, requested), flush=True)
                 requested = float(round(ach))
             # سكربت جاهز ومكتوب بإيد حد: مفيش تدقيق حقائق ولا لغوي عليه
-            d["fact_check_skipped"] = True
+            # السبب نص مش True: السجل كان بيقول «فحص الحقائق اتخطى: True» ومايقولش ليه.
+            d["fact_check_skipped"] = ("all models are out of quota - the ready script "
+                                       "was used without fact-check")
             topics.record_attempt(state, d.get("topic"))
             try:
                 save(state)
