@@ -73,20 +73,17 @@ def _base_desc(job, plat=None):
     out = job.get("description") or ""
     if len(lines) >= 3:
         out += "\n\n⏱ الفصول:\n" + "\n".join(lines)
-    # job["sources"] ممكن يجي قايمة روابط نصية (زي اللي بيكتبها الكاتب) أو
-    # قايمة {"title","url"} (زي اللي بيكتبها فحص الحقائق). الشكلين بيتقروا،
-    # وإلا الرفع كله بيقع بـAttributeError قبل ما يبدأ.
-    srcs = []
-    for x in job.get("sources") or []:
-        if isinstance(x, dict):
-            if x.get("url"):
-                srcs.append({"title": str(x.get("title") or ""), "url": x["url"]})
-        elif isinstance(x, str) and x.strip():
-            srcs.append({"title": "", "url": x.strip()})
-    if srcs:
-        out += "\n\n📚 مراجع للاستزادة:\n" + "\n".join(
-            ("- %s: %s" % (x["title"], x["url"])) if x.get("title")
-            else ("- %s" % x["url"]) for x in srcs[:3])
+    # المصادر بتيجي بشكلين: dict فيه title/url من فحص الحقائق، أو نص جاهز
+    # (زي "سورة الكهف: الآيات ٩ إلى ٢٦" من مسار القرآن). الشكل التاني كان
+    # بيوقّع الرفع كله بـ 'str' object has no attribute 'get' قبل أي طلب،
+    # فبنقبل الاتنين.
+    _sources = [x for x in (job.get("sources") or []) if x]
+    srcs = [x for x in _sources if isinstance(x, dict) and x.get("url")]
+    src_lines = ["- %s: %s" % (x.get("title") or x["url"], x["url"]) for x in srcs[:3]]
+    src_lines += ["- %s" % str(x).strip() for x in _sources
+                  if not isinstance(x, dict) and str(x).strip()][:3]
+    if src_lines:
+        out += "\n\n📚 مراجع للاستزادة:\n" + "\n".join(src_lines)
     try:
         cr = json.load(open(f"{config.WORK}/credits.json", encoding="utf-8"))
         clips = [c for c in (cr or []) if str(c.get("kind")) == "video"]
