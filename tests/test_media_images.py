@@ -220,8 +220,12 @@ class ReuseTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.work = self.tmp.name
         # الاستدانة من مشهد جار اختيار صريح، فالاختبارات دي بتفتحه
+        # مجلد بديل فاضي: الاختبارات دي عن الاستدانة من مشهد جار، ومش عايزينها
+        # تتأثر بصور الاحتياطي الحقيقية في assets/pending_images (9202621).
+        self.pending = os.path.join(self.tmp.name, "pending")
+        os.makedirs(self.pending, exist_ok=True)
         self.cfg = {"ai_first": True, "image_fallback": "none", "image_reuse_wait": 0,
-                    "allow_media_reuse": True}
+                    "allow_media_reuse": True, "pending_images_dir": self.pending}
         self.scene = {"image_prompt": "a desert", "search_query": "desert"}
 
     def tearDown(self):
@@ -235,7 +239,8 @@ class ReuseTests(unittest.TestCase):
         return kind, buf.getvalue()
 
     def test_reuse_is_off_by_default(self):
-        self.cfg = {"ai_first": True, "image_fallback": "none", "image_reuse_wait": 0}
+        self.cfg = {"ai_first": True, "image_fallback": "none", "image_reuse_wait": 0,
+                    "pending_images_dir": self.pending}
         make_jpg(os.path.join(self.work, "0.jpg"), size=(1280, 720))
         with self.assertRaises(Exception):
             self._run(1)
