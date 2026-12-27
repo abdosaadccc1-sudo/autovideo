@@ -9,7 +9,7 @@ on:
       publish:
         description: "true = انشر الفيديو، false = اعمله بس من غير نشر"
         required: true
-        default: "true"
+        default: "false"
       privacy:
         description: "ظهور الفيديو على يوتيوب"
         type: choice
