@@ -37,7 +37,9 @@ jobs:
       - name: preview zero-view reels (dry run - no --yes anywhere)
         run: |
           mkdir -p work
-          python -m autovideo.publish.instagram --zero-views \
+          # --list: قايمة id/وقت/كابشن/نوع لكل منشور، من غير أي محاولة قراءة
+          # مشاهدات (الـinsights محتاجة instagram_manage_insights ومرفوضة حاليًا).
+          python -m autovideo.publish.instagram --list \
             --since "${{ inputs.since }}" --report work/ig-preview.json --json
       - name: upload the preview
         if: always()
