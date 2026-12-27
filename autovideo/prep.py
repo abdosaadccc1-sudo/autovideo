@@ -411,7 +411,7 @@ def gate(slot, publish_at, base=None, now=None, video_path=None):
         if now > dt + LATE_TOLERANCE:
             return False, ("فات المعاد بـ%.1f ساعة"
                            % ((now - dt).total_seconds() / 3600.0)), rec
-    if video_path is not None and not os.path.isfile(video_path):
+    if video_path and not os.path.isfile(video_path):
         return False, "الفيديو مش موجود في الـartifact: %s" % video_path, rec
     return True, "", rec
 
@@ -472,6 +472,34 @@ def restore_job(sha, base=None, log=print):
 
 # ---------- النشر ----------
 
+IG_MAX_SECS = 60          # إنستجرام عند المستخدم مابينشرش فيديو أطول من ٦٠ ثانية
+
+
+def _ig_by_duration(job, log=print):
+    """إنستجرام حسب المدة: ≤ ٦٠ ثانية ينشر، أطول يتخطى بسطر واضح في السجل.
+
+    قرار المستخدم (١٤ ديسمبر ٢٠٢٦): الفيديو الطويل يتخطى إنستجرام، مش يتقص.
+    """
+    try:
+        dur = float((job or {}).get("duration") or 0)
+    except (TypeError, ValueError):
+        dur = 0.0
+    allow = bool(dur and dur <= IG_MAX_SECS)
+    try:
+        from autovideo import config as _cfg
+        cs = getattr(_cfg, "CUSTOM_CFG", None)
+        if isinstance(cs, dict):
+            cs["upload_instagram"] = allow
+    except Exception as e:
+        log("PREP PUBLISH: مش قادر أظبط إنستجرام (%r)" % (e,))
+    if allow:
+        log("PREP PUBLISH: إنستجرام مفتوح (المدة %.0fs ≤ %ds)" % (dur, IG_MAX_SECS))
+    else:
+        log("PREP PUBLISH: Instagram skipped - المدة %.0fs أطول من %ds"
+            % (dur, IG_MAX_SECS))
+    return allow
+
+
 def publish_prepared(rec, video_path, base=None, cfg=None, log=print):
     """ينشر الفيديو الجاهز على المنصات المطلوبة. بيرجع job بعد النشر.
 
@@ -498,6 +526,7 @@ def publish_prepared(rec, video_path, base=None, cfg=None, log=print):
     if not do_upload:
         raise Refused("بوابة النشر قافلة: فحص الحقائق اتخطى")
 
+    _ig_by_duration(job, log)
     required = job_mod.delivery_policy(job, config.CUSTOM_CFG)
     hooks = build_mod.Hooks()
     job["kind"] = slot_key
@@ -630,8 +659,10 @@ def _gate_cmd(args, log=print):
     rec0 = latest(args.slot, args.publish_at, base=base)
     if rec0 is not None:
         retry_check(rec0, base=base, log=log)
+    # مسار فاضي = البوابة بتقرر من السجل، والملف بيتأكد بعد التنزيل. قبل كده
+    # كانت البوابة ترفض دايمًا لأن --video مش بيتبعت ليها في مسار المواعيد.
     ok, reason, rec = gate(args.slot, args.publish_at, base=base,
-                           video_path=args.video)
+                           video_path=(args.video or None))
     sha = state_sha_for_run((rec or {}).get("run_id"), base=base) if ok else ""
     if ok and not sha:
         ok, reason = False, "مش لاقي commit الحالة لتشغيل %s" % rec.get("run_id")
