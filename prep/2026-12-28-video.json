@@ -2,21 +2,22 @@
   "drive_link": "",
   "duration_secs": null,
   "edit_note": "",
-  "lead_hours": 25.91,
-  "prep_at": "2026-12-27T06:35:10+0200",
+  "lead_hours": 25.55,
+  "prep_at": "2026-12-27T06:56:51+0200",
   "problems": [
-    "مفيش مهمة في الحالة - البناء ماسابش job",
+    "الفيديو ما اكتملش (final مش متسجل في الحالة)",
+    "فحص الحقائق اتخطى: True",
     "ملف الفيديو مش موجود: /home/runner/work/autovideo/autovideo/work/final.mp4"
   ],
   "publish_at": "2026-12-28 08:30",
   "publish_at_iso": "2026-12-28T08:30:00+02:00",
   "published": null,
   "revision": 1,
-  "run_id": "52057190649",
+  "run_id": "52058318568",
   "schema": 1,
   "slot": "video",
   "status": "failed",
-  "title": "",
-  "topic": "",
+  "title": "فتية ناموا ٣٠٩ سنين.. ودرس في القدرة الإلهية",
+  "topic": "أصحاب الكهف: فتية آمنوا بربهم",
   "video_bytes": 0
 }
