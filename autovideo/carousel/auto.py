@@ -161,6 +161,11 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
     kw = {"http": http} if http is not None else {}
     out = {"slides": paths, "publish": None, "instagram": [],
            "already_published": None}
+    if dry_run and os.environ.get("CAROUSEL_IG_PROBE", "1") != "0":
+        try:
+            out["instagram_probe"] = publish_mod.instagram_probe(cfg=cfg, log=log)
+        except Exception as e:
+            log("IG PROBE: %s" % (repr(e)[:120],))
     force = bool(force_republish or job.get("force_republish"))
     if not dry_run:
         # idempotency: لو بوست كاروسيل النهاردة موجود، منعملش واحد تاني
