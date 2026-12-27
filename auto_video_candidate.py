@@ -1304,29 +1304,8 @@ def _concat_parts(job):
     return out
 
 def add_music(path):
-    mus = os.path.join(BASE, "music.mp3")
-    if not CFG.get("music", True) or not os.path.exists(mus):
-        print("Music skipped (no music.mp3)")
-        return
-    vol = CFG.get("music_vol", 0.3)
-    tmp = f"{WORK}/final_m.mp4"
-    # تحسين الـ Ducking: بنخلي الموسيقى توطى بسرعة (attack=10) وترجع بالراحة (release=800)
-    # وبنستخدم threshold أعلى شوية عشان متتأثرش بأي صوت خفيف
-    fc = (f"[0:a]asplit=2[sc][vo];[1:a]volume={vol}[m];"
-          "[m][sc]sidechaincompress=threshold=0.05:ratio=10:attack=10:release=800[duck];"
-          "[vo][duck]amix=inputs=2:duration=first:normalize=0[a]")
-    try:
-        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
-                        "-i", path, "-stream_loop", "-1", "-i", mus,
-                        "-filter_complex", fc, "-map", "0:v", "-map", "[a]",
-                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-                        "-shortest", tmp], check=True)
-        os.replace(tmp, path)
-        print("Music added (enhanced ducking)")
-    except Exception as e:
-        print("Music failed, keeping original:", repr(e)[:80])
-        if os.path.exists(tmp):
-            os.remove(tmp)
+    """Compatibility no-op: background music is disabled for all videos."""
+    print("Background music disabled")
 
 
 
