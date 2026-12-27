@@ -150,7 +150,13 @@ def stage(cfg=None):
     """
     cfg = config.CFG if cfg is None else cfg
     v = str(os.environ.get(STAGE_ENV) or cfg.get("stage") or "full").strip().lower()
-    return "script" if v == "script" else "full"
+    if v == "script":
+        return "script"
+    # prep: الفيديو يتعمل ويتفحص ويتحفظ في الـartifact، ومفيش أي رفع. النشر
+    # بيحصل في تشغيل تاني في المعاد (autovideo/prep.py).
+    if v == "prep":
+        return "prep"
+    return "full"
 
 
 # علامات معناها "مش عارفين نتيجة الرفع": المهمة اللي فيها واحدة منهم هي السجل
@@ -776,6 +782,15 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     # غلاف فيسبوك بيوصل من هنا مرة واحدة، عشان رفع فيسبوك يلاقيه.
     facebook_publish.DEFAULT_THUMB_FN = hooks.make_thumb_fb
 
+    # مرحلة التجهيز: الفيديو اتعمل واتفحص واتحفظ (درايف لو مطلوب)، وبنقف هنا
+    # قبل أي رفع. الـworkflow بيسجل سجل التجهيز من state.json، والنشر في المعاد
+    # بياخد الـartifact ويكمّل. مابنوصلش لـhistory.add هنا: الفيديو ده لسه
+    # ماتنشرش، وتسجيله كإنه اتنشر بيمنع السلوت الحقيقي إنه ينشر.
+    if stage(cfg) == "prep":
+        print("RESULT: PREP READY - the video is built and checked; nothing uploaded",
+              flush=True)
+        return _finish(st, "PREP_READY")
+
     if cfg.get("hold_before_upload"):
         print("HOLD: stopping before upload for manual review")
         raise PermanentError("hold_before_upload")
@@ -1117,6 +1132,9 @@ def cli():
 
     # تشغيل أخضر اللي بيخلّي منصة مطلوبة من غير نشر هو بالظبط اللي مينفعش
     # يعدّي: منصة مش مطلوبة بتتخطى وبتفضل خضرا، والمطلوبة بتفشل التشغيل.
+    if result == "PREP_READY":
+        # تجهيز ناجح: مفيش رفع عن قصد، وده مش فشل ولا نشر ناقص.
+        return 0
     if result == "SCRIPT":
         # تشغيل مجدول واقف على بوابة نصوص: مايمرّش أخضر عشان محدش يفتكره نجح
         if os.environ.get("GITHUB_EVENT_NAME") == "schedule":

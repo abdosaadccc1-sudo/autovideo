@@ -1,0 +1,562 @@
+"""مرحلتين لكل موعد مجدول: تجهيز قبل النشر بعشر ساعات، ونشر في المعاد.
+
+المستخدم طلب الشكل ده بنفسه (٢٧ ديسمبر ٢٠٢٦):
+
+1. كل موعد مجدول الفيديو بتاعه يتجهّز ويتعمل قبل المعاد بـ١٠ ساعات.
+2. وقت التجهيز بيوصل له إشعار إن الفيديو جاهز + لينك يتفرج عليه.
+3. لو قال «عدّل» قبل المعاد، التعديل بيتنفذ وتتعمل نسخة جديدة (revision أعلى)
+   وتتنشر هي.
+4. لو ما قالش حاجة، بينشر تلقائي في المعاد من غير أي انتظار لموافقة.
+5. لو التجهيز فشل، الموعد ماينشرش نسخة ناقصة، ويتبعت تنبيه قبل المعاد.
+
+السجل: ملف JSON لكل موعد في prep/<تاريخ النشر>-<السلوت>.json، بيتكتب في
+تشغيل التجهيز وبيتقرا في تشغيل النشر. أعلى revision هو اللي يحكم: نسخة تانية
+فشلت مابترجعش للنسخة الأولى اللي المستخدم رفضها.
+
+الملف ده مابيولّدش فيديو ومابيعدّلش حاجة في البناء: بيقرا الحالة اللي البناء
+سابها، ويقرر «جاهز» أو «مش جاهز» بأساب معروفة، والنشر بيستخدم نفس مسار الرفع
+اللي البناء بيستخدمه (_upload_all) عشان المنصات تفضل هي هي.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+
+from autovideo import config
+
+SCHEMA = 1
+RECORDS_DIR = "prep"
+MIN_BYTES = 100 * 1024          # أقل من كده مش فيديو
+EARLY_TOLERANCE = timedelta(hours=1)   # نشر قبل المعاد بساعة مسموح (تشغيل بدري)
+LATE_TOLERANCE = timedelta(hours=6)    # بعده بـ٦ ساعات لسه معاد النهاردة
+CAIRO = timezone(timedelta(hours=2))   # القاهرة في الشتاء (EET). الصيف +3.
+
+
+class Refused(Exception):
+    """الرفع اترفض قبل ما يبدأ: السجل أو الحالة أو الملف مش مطابقين."""
+
+
+# ---------- المواعيد ----------
+
+def parse_publish_at(value):
+    """"2026-12-28 08:30" أو ISO -> datetime بتوقيت القاهرة. فاضي = None."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    text = text.replace(" ", "T")
+    try:
+        dt = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=CAIRO)
+    return dt
+
+
+def publish_at_iso(value):
+    dt = parse_publish_at(value)
+    return dt.isoformat() if dt else ""
+
+
+def now_cairo():
+    """الوقت الحالي بتوقيت القاهرة، من غير الاعتماد على tz للرنر (UTC)."""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("Africa/Cairo"))
+    except Exception:
+        return datetime.now(CAIRO)
+
+
+def _stamp(dt):
+    return dt.strftime("%Y-%m-%dT%H:%M:%S%z")
+
+
+# ---------- السجل ----------
+
+def records_dir(base=None):
+    return os.path.join(base or config.BASE, RECORDS_DIR)
+
+
+def record_path(slot, publish_at, base=None):
+    dt = parse_publish_at(publish_at)
+    day = dt.strftime("%Y-%m-%d") if dt else "no-date"
+    safe = "".join(c for c in str(slot or "slot") if c.isalnum() or c in "-_") or "slot"
+    return os.path.join(records_dir(base), "%s-%s.json" % (day, safe))
+
+
+def write_record(rec, base=None, log=print):
+    """يكتب السجل ذريًا ويرجعه. المسار جوّه الريبو عشان يتدفع مع الحالة."""
+    path = record_path(rec.get("slot"), rec.get("publish_at"), base)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(rec, f, ensure_ascii=False, indent=2, sort_keys=True)
+        f.write("\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    log("PREP: السجل %s (%s)" % (os.path.relpath(path, base or config.BASE),
+                                 rec.get("status")))
+    return path
+
+
+def load_record(path):
+    with open(path, encoding="utf-8") as f:
+        rec = json.load(f)
+    if not isinstance(rec, dict):
+        raise Refused("سجل التجهيز مش object: %s" % path)
+    return rec
+
+
+def all_records(slot, publish_at, base=None):
+    """كل سجلات نفس السلوت ونفس المعاد، الأحدث revision الأول."""
+    dt = parse_publish_at(publish_at)
+    day = dt.strftime("%Y-%m-%d") if dt else None
+    folder = records_dir(base)
+    out = []
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return []
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        if day and not name.startswith(day + "-"):
+            continue
+        try:
+            rec = load_record(os.path.join(folder, name))
+        except Exception:
+            continue
+        if str(rec.get("slot") or "") != str(slot):
+            continue
+        if publish_at_iso(rec.get("publish_at")) != publish_at_iso(publish_at):
+            continue
+        out.append(rec)
+    out.sort(key=lambda r: (int(r.get("revision") or 0), str(r.get("prep_at") or "")))
+    return out
+
+
+def latest(slot, publish_at, base=None):
+    recs = all_records(slot, publish_at, base)
+    return recs[-1] if recs else None
+
+
+# ---------- الجاهزية ----------
+
+def readiness(job, video_path, cfg=None):
+    """قايمة الأسباب اللي تمنع النشر. فاضية = الفيديو جاهز ويتنشر.
+
+    الشروط دي هي نفس بوابات البناء نفسها (final متسجل، فحص الحقائق ماعداش،
+    مفيش صوت بديل، مفيش رفع غير مؤكد)، مقروءة من الحالة بعد ما البناء يخلص.
+    """
+    from autovideo import state as state_mod
+    problems = []
+    job = job if isinstance(job, dict) else {}
+    if not job:
+        problems.append("مفيش مهمة في الحالة - البناء ماسابش job")
+    else:
+        if not str(job.get("title") or "").strip():
+            problems.append("المهمة من غير عنوان")
+        if not job.get("final"):
+            problems.append("الفيديو ما اكتملش (final مش متسجل في الحالة)")
+        for key, name in (("video_id", "يوتيوب"), ("fb_video_id", "فيسبوك"),
+                          ("ig_media_id", "إنستجرام")):
+            if job.get(key):
+                problems.append("اتنشر قبل كده على %s (%s)" % (name, job.get(key)))
+        if job.get("tiktok_done"):
+            problems.append("اترفع قبل كده على تيك توك")
+        if job.get("fact_check_skipped"):
+            problems.append("فحص الحقائق اتخطى: %s"
+                            % str(job.get("fact_check_skipped"))[:120])
+        if state_mod.has_uncertain_upload(job):
+            problems.append("فيه علامة رفع غير مؤكد من تشغيل سابق")
+        mixed = []
+        try:
+            from autovideo.pipeline import build as build_mod
+            mixed = build_mod.mixed_voice_scenes(job)
+        except Exception:
+            mixed = [i + 1 for i, sc in enumerate(job.get("scenes") or [])
+                     if isinstance(sc, dict) and sc.get("voice_fallback")]
+        if mixed:
+            problems.append("مشاهد بصوت بديل: %s"
+                            % ", ".join(str(i) for i in mixed))
+    if not video_path or not os.path.isfile(video_path):
+        problems.append("ملف الفيديو مش موجود: %s" % (video_path or "-"))
+    else:
+        size = os.path.getsize(video_path)
+        if size < MIN_BYTES:
+            problems.append("ملف الفيديو صغير أوي: %d bytes" % size)
+    return problems
+
+
+def build_record(slot, publish_at, revision=1, run_id="", job=None,
+                 video_path=None, base=None, edit_note="", log=print):
+    """يبني السجل من الحالة الحالية. status = ready أو failed + الأسباب."""
+    job = job if isinstance(job, dict) else {}
+    problems = readiness(job, video_path)
+    rec = {
+        "schema": SCHEMA,
+        "slot": str(slot),
+        "publish_at": str(publish_at),
+        "publish_at_iso": publish_at_iso(publish_at),
+        "revision": int(revision or 1),
+        "run_id": str(run_id or ""),
+        "prep_at": _stamp(now_cairo()),
+        "title": str(job.get("title") or ""),
+        "topic": str(job.get("topic") or ""),
+        "duration_secs": job.get("duration"),
+        "video_bytes": (os.path.getsize(video_path)
+                        if video_path and os.path.isfile(video_path) else 0),
+        "drive_link": str(job.get("drive_file") or ""),
+        "status": "failed" if problems else "ready",
+        "problems": problems,
+        "edit_note": str(edit_note or ""),
+        "published": None,
+    }
+    dt = parse_publish_at(publish_at)
+    if dt:
+        rec["lead_hours"] = round(
+            (dt - now_cairo()).total_seconds() / 3600.0, 2)
+    return rec
+
+
+# ---------- البوابة ----------
+
+def gate(slot, publish_at, base=None, now=None, video_path=None):
+    """(ننشر؟، السبب، السجل). البوابة دي هي كل شرط النشر في المعاد.
+
+    مفيش سجل = مفيش تجهيز = مفيش نشر. أعلى revision هو اللي بيحكم، ومابنرجعش
+    لنسخة أقدم لو الأعلى فشلت: المستخدم رفض الأقدم فعلاً.
+    """
+    rec = latest(slot, publish_at, base)
+    if rec is None:
+        return False, "مفيش سجل تجهيز للمعاد ده (%s)" % str(publish_at or "-"), None
+    rev = rec.get("revision")
+    if str(rec.get("status")) != "ready":
+        why = "; ".join(str(p) for p in (rec.get("problems") or [])) or "من غير سبب مسجل"
+        return False, "التجهيز نسخة %s فشل: %s" % (rev, why[:300]), rec
+    if rec.get("published"):
+        when = (rec.get("published") or {}).get("at") or ""
+        return False, "اتنشر خلاص (%s)" % when, rec
+    if not rec.get("run_id"):
+        return False, "السجل مالوش رقم تشغيل", rec
+    dt = parse_publish_at(publish_at)
+    if dt is not None:
+        now = now or now_cairo()
+        if now < dt - EARLY_TOLERANCE:
+            return False, ("بدري على المعاد: فاضل %.1f ساعة"
+                           % ((dt - now).total_seconds() / 3600.0)), rec
+        if now > dt + LATE_TOLERANCE:
+            return False, ("فات المعاد بـ%.1f ساعة"
+                           % ((now - dt).total_seconds() / 3600.0)), rec
+    if video_path is not None and not os.path.isfile(video_path):
+        return False, "الفيديو مش موجود في الـartifact: %s" % video_path, rec
+    return True, "", rec
+
+
+def state_sha_for_run(run_id, base=None):
+    """commit الحالة اللي اتعمل في تشغيل التجهيز (رسالته "state: run <id>")."""
+    base = base or config.BASE
+    if not run_id:
+        return ""
+    try:
+        r = subprocess.run(
+            ["git", "log", "--all", "-1", "--format=%H",
+             "--grep", "state: run %s" % run_id],
+            cwd=base, capture_output=True, text=True, timeout=60)
+    except Exception:
+        return ""
+    if r.returncode != 0:
+        return ""
+    return (r.stdout or "").strip().splitlines()[0] if r.stdout.strip() else ""
+
+
+# ---------- استرجاع الحالة ----------
+
+def restore_job(sha, base=None, log=print):
+    """يرجّع job الفيديو من commit التجهيز جوّه الحالة الحالية.
+
+    مابنستبدلش state.json كله: بين المعاد والتجهيز ممكن تشغيل تاني يكتب
+    attempted_topics أو سرعة القراءة، وضياعهم بيخلي الفيديو الجاي يكرر موضوع.
+    اللي بيتغير هو الـjob بس - وهو اللي بيتنشر.
+    """
+    from autovideo import state as state_mod
+    base = base or config.BASE
+    path = os.path.join(base, "state.json")
+    try:
+        r = subprocess.run(["git", "show", "%s:state.json" % sha], cwd=base,
+                           capture_output=True, text=True, timeout=60)
+    except Exception as e:
+        raise Refused("git show فشل: %r" % (e,))
+    if r.returncode != 0:
+        raise Refused("مفيش state.json في %s" % sha)
+    try:
+        prev = json.loads(r.stdout or "{}")
+    except ValueError:
+        raise Refused("state.json في %s مش JSON" % sha)
+    job = (prev or {}).get("job")
+    if not isinstance(job, dict) or not job:
+        raise Refused("مفيش job في حالة %s" % sha)
+    cur = state_mod.load(path)
+    old_title = str(((cur or {}).get("job") or {}).get("title") or "")
+    if old_title and old_title != str(job.get("title") or ""):
+        log("PREP RESTORE: بستبدل مهمة %r بمهمة التجهيز %r"
+            % (old_title[:40], str(job.get("title") or "")[:40]))
+    cur["job"] = job
+    state_mod.save(cur, path)
+    log("PREP RESTORE: job من %s - %s" % (sha[:10], str(job.get("title"))[:60]))
+    return job
+
+
+# ---------- النشر ----------
+
+def publish_prepared(rec, video_path, base=None, cfg=None, log=print):
+    """ينشر الفيديو الجاهز على المنصات المطلوبة. بيرجع job بعد النشر.
+
+    نفس مسار الرفع اللي البناء بيستخدمه، فالمعرّفات والعلامات والسجل هي هي.
+    """
+    from autovideo import state as state_mod
+    from autovideo.pipeline import build as build_mod
+    from autovideo.pipeline import job as job_mod
+    from autovideo import history as history_mod
+
+    base = base or config.BASE
+    cfg = config.CFG if cfg is None else cfg
+    st = state_mod.load(os.path.join(base, "state.json"))
+    job = st.get("job") or {}
+    problems = readiness(job, video_path, cfg)
+    if problems:
+        raise Refused("; ".join(problems))
+
+    slot_key = history_mod.slot_key("video")
+    if history_mod.published_today(slot_key):
+        raise Refused("السلوت %s اتنشر النهاردة خلاص" % slot_key)
+
+    do_upload, unchecked = build_mod.publish_gate(job, True)
+    if not do_upload:
+        raise Refused("بوابة النشر قافلة: فحص الحقائق اتخطى")
+
+    required = job_mod.delivery_policy(job, config.CUSTOM_CFG)
+    hooks = build_mod.Hooks()
+    job["kind"] = slot_key
+    log("PREP PUBLISH: %s (%d bytes) - %s"
+        % (video_path, os.path.getsize(video_path), str(job.get("title"))[:70]))
+    build_mod._upload_all(job, required, video_path, st, cfg, hooks)
+    build_mod.skip_disabled(required)
+
+    platforms_ok = state_mod.platform_complete(job, required)
+    uncertain = state_mod.has_uncertain_upload(job)
+    if not platforms_ok or uncertain:
+        job["uploaded"] = False
+        state_mod.save(st)
+        raise Refused("نشر ناقص: platforms_ok=%s uncertain=%s"
+                      % (platforms_ok, uncertain))
+
+    job["uploaded"] = True
+    job["history_pending"] = True
+    state_mod.save(st)
+    if not history_mod.add(job):
+        state_mod.save(st)
+        raise Refused("فشل حفظ history.json")
+    state_mod.save(st)
+    log("PREP PUBLISH: تم - yt=%s fb=%s tt=%s ig=%s"
+        % (job.get("video_id") or "skip", job.get("fb_video_id") or "skip",
+           bool(job.get("tiktok_done")), job.get("ig_media_id") or "skip"))
+    return job
+
+
+def mark_published(rec, job, base=None, log=print):
+    """يسجل النشر على السجل: المعاد، المعرّفات، ووقت النشر."""
+    rec = dict(rec or {})
+    job = job if isinstance(job, dict) else {}
+    rec["published"] = {
+        "at": _stamp(now_cairo()),
+        "video_id": job.get("video_id") or "",
+        "fb_video_id": job.get("fb_video_id") or "",
+        "tiktok": bool(job.get("tiktok_done")),
+        "ig_media_id": job.get("ig_media_id") or "",
+    }
+    write_record(rec, base=base, log=log)
+    return rec
+
+
+def mark_skipped(rec, reason, base=None, log=print):
+    """يسجل إن الموعد ده اتخطى والسبب - عشان يبان في الريبو مش في اللوج بس."""
+    rec = dict(rec or {})
+    rec["skipped"] = {"at": _stamp(now_cairo()), "reason": str(reason)[:500]}
+    write_record(rec, base=base, log=log)
+    return rec
+
+
+# ---------- git ----------
+
+def stage_record(path, base=None, log=print):
+    """يحط السجل في الـindex، و«Save state» بعديه بيعمل commit للكل مع بعض."""
+    base = base or config.BASE
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return False
+    try:
+        r = subprocess.run(["git", "add", "-f", path], cwd=base,
+                           capture_output=True, text=True, timeout=60)
+    except Exception as e:
+        log("PREP: git add فشل (%r)" % (e,))
+        return False
+    if r.returncode != 0:
+        log("PREP: git add فشل: %s" % ((r.stderr or "").strip()[:200],))
+        return False
+    return True
+
+
+# ---------- CLI ----------
+
+def _write_github_output(pairs, log=print):
+    path = os.environ.get("GITHUB_OUTPUT")
+    if not path:
+        return
+    try:
+        with open(path, "a", encoding="utf-8") as f:
+            for key, value in pairs.items():
+                f.write("%s=%s\n" % (key, str(value).replace("\n", " ")))
+    except Exception as e:
+        log("PREP: مش قدرت أكتب GITHUB_OUTPUT (%r)" % (e,))
+
+
+def _record_cmd(args, log=print):
+    base = args.base or config.BASE
+    st = {}
+    try:
+        from autovideo import state as state_mod
+        st = state_mod.load(os.path.join(base, "state.json"))
+    except Exception as e:
+        log("PREP: الحالة مقروش (%r)" % (e,))
+    job = (st or {}).get("job") or {}
+    video = args.video or os.path.join(base, "work", "final.mp4")
+    rec = build_record(args.slot, args.publish_at, revision=args.revision,
+                       run_id=args.run_id, job=job, video_path=video,
+                       base=base, edit_note=args.edit_note, log=log)
+    path = write_record(rec, base=base, log=log)
+    stage_record(path, base=base, log=log)
+    _write_github_output({"status": rec["status"],
+                          "problems": " | ".join(rec.get("problems") or []),
+                          "drive_link": rec.get("drive_link") or "",
+                          "title": rec.get("title") or ""}, log=log)
+    if rec["status"] == "ready":
+        print("PREP READY: %s - %s" % (rec["slot"], str(rec.get("title"))[:70]),
+              flush=True)
+        if rec.get("drive_link"):
+            print("PREP LINK: %s" % rec["drive_link"], flush=True)
+        print("::notice::الفيديو جاهز للمعاد %s - %s"
+              % (rec["publish_at"], str(rec.get("title"))[:120]), flush=True)
+    else:
+        why = "; ".join(rec.get("problems") or [])
+        print("PREP FAILED: %s" % why[:600], flush=True)
+        print("::error::التجهيز فشل - الموعد مش هينشر: %s" % why[:400], flush=True)
+    return 0
+
+
+def _gate_cmd(args, log=print):
+    base = args.base or config.BASE
+    ok, reason, rec = gate(args.slot, args.publish_at, base=base,
+                           video_path=args.video)
+    sha = state_sha_for_run((rec or {}).get("run_id"), base=base) if ok else ""
+    if ok and not sha:
+        ok, reason = False, "مش لاقي commit الحالة لتشغيل %s" % rec.get("run_id")
+    _write_github_output({"ok": "1" if ok else "0",
+                          "reason": reason,
+                          "run_id": (rec or {}).get("run_id") or "",
+                          "state_sha": sha,
+                          "revision": (rec or {}).get("revision") or "",
+                          "title": (rec or {}).get("title") or ""}, log=log)
+    if ok:
+        print("GATE OK: run %s rev %s - %s"
+              % (rec.get("run_id"), rec.get("revision"),
+                 str(rec.get("title"))[:70]), flush=True)
+        print("GATE STATE SHA: %s" % sha, flush=True)
+        return 0
+    print("GATE SKIP: %s" % reason, flush=True)
+    print("::error::الموعد %s مش هينشر: %s" % (args.publish_at, reason[:400]),
+          flush=True)
+    if rec is not None:
+        mark_skipped(rec, reason, base=base, log=log)
+        stage_record(record_path(args.slot, args.publish_at, base), base=base, log=log)
+    return 0
+
+
+def _publish_cmd(args, log=print):
+    base = args.base or config.BASE
+    ok, reason, rec = gate(args.slot, args.publish_at, base=base,
+                           video_path=args.video)
+    if not ok:
+        print("GATE SKIP: %s" % reason, flush=True)
+        print("::error::مفيش نشر: %s" % reason[:400], flush=True)
+        if rec is not None:
+            mark_skipped(rec, reason, base=base, log=log)
+            stage_record(record_path(args.slot, args.publish_at, base), base=base, log=log)
+        return 1
+    try:
+        job = publish_prepared(rec, args.video, base=base, log=log)
+    except Refused as e:
+        print("PUBLISH REFUSED: %s" % str(e)[:500], flush=True)
+        print("::error::النشر اترفض: %s" % str(e)[:400], flush=True)
+        mark_skipped(rec, "رفض النشر: %s" % e, base=base, log=log)
+        stage_record(record_path(args.slot, args.publish_at, base), base=base, log=log)
+        return 1
+    mark_published(rec, job, base=base, log=log)
+    stage_record(record_path(args.slot, args.publish_at, base), base=base, log=log)
+    return 0
+
+
+def _restore_cmd(args, log=print):
+    base = args.base or config.BASE
+    try:
+        job = restore_job(args.state_sha, base=base, log=log)
+    except Refused as e:
+        print("RESTORE REFUSED: %s" % str(e)[:400], flush=True)
+        print("::error::مش قادر أرجّع حالة التجهيز: %s" % str(e)[:300], flush=True)
+        return 1
+    print("RESTORE OK: %s" % str(job.get("title"))[:70], flush=True)
+    return 0
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="python -m autovideo.prep")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    rec = sub.add_parser("record", help="يسجل نتيجة تشغيل التجهيز")
+    rec.add_argument("--slot", required=True)
+    rec.add_argument("--publish-at", required=True)
+    rec.add_argument("--revision", default="1")
+    rec.add_argument("--run-id", default="")
+    rec.add_argument("--edit-note", default="")
+    rec.add_argument("--video", default="")
+    rec.add_argument("--base", default="")
+    rec.set_defaults(fn=_record_cmd)
+
+    gat = sub.add_parser("gate", help="يقرر ينشر ولا لأ، ويطلع رقم التشغيل والـsha")
+    gat.add_argument("--slot", required=True)
+    gat.add_argument("--publish-at", required=True)
+    gat.add_argument("--video", default="")
+    gat.add_argument("--base", default="")
+    gat.set_defaults(fn=_gate_cmd)
+
+    pub = sub.add_parser("publish", help="ينشر الفيديو الجاهز")
+    pub.add_argument("--slot", required=True)
+    pub.add_argument("--publish-at", required=True)
+    pub.add_argument("--video", required=True)
+    pub.add_argument("--base", default="")
+    pub.set_defaults(fn=_publish_cmd)
+
+    res = sub.add_parser("restore", help="يرجّع job الفيديو من commit التجهيز")
+    res.add_argument("--state-sha", required=True)
+    res.add_argument("--base", default="")
+    res.set_defaults(fn=_restore_cmd)
+
+    args = p.parse_args(argv)
+    return args.fn(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
