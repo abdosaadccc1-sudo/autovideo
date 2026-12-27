@@ -166,6 +166,12 @@ def render_cover_ai(doc, out, cfg=None, section=None, log=print):
         one.pop("cf_pool", None)
         one["cf_ai_token"] = tok
         one["cf_account"] = acct
+        # cf_image بيقفل كل التوكنات بعد أول فشل (`_off`)، فبنصفّر الحالة
+        # قبل كل اعتماد عشان كل واحد يتجرّب لوحده فعلاً.
+        try:
+            cf_image.reset()
+        except Exception:
+            pass
         said = []
 
         def _log(m):

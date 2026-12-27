@@ -12,8 +12,9 @@ from autovideo import config
 
 
 def _entries(cfg):
-    from autovideo.media import cf_image
-    return cf_image.pool(cfg)
+    """نفس ترتيب cover_ai: cf_pool الأول، وبعده التوكنات المفردة."""
+    from autovideo.stories.cover_ai import _candidates
+    return [(t, a) for t, a, _lbl in _candidates(cfg)]
 
 
 def probe(cfg=None, log=print):
@@ -22,7 +23,12 @@ def probe(cfg=None, log=print):
     rows = []
     entries = _entries(cfg)
     log("CF PROBE: %d entries, model=%s" % (len(entries), model))
+    from autovideo.media import cf_image
     for i, (tok, acc) in enumerate(entries, 1):
+        try:
+            cf_image.reset()
+        except Exception:
+            pass
         url = "https://api.cloudflare.com/client/v4/accounts/%s/ai/run/%s" % (acc, model)
         try:
             r = requests.post(url, headers={"Authorization": "Bearer %s" % tok},
