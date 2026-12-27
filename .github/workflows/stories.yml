@@ -129,6 +129,17 @@ jobs:
         run: |
           grep -h -o '"youtube_url": "[^"]*"' work/stories/*.json 2>/dev/null || echo "no youtube_url"
 
+      - name: cover report
+        if: always()
+        run: |
+          for f in work/stories/*.json; do
+            [ -f "$f" ] || continue
+            echo "### مانيفست الحلقة" >> "$GITHUB_STEP_SUMMARY"
+            echo '```json' >> "$GITHUB_STEP_SUMMARY"
+            cat "$f" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          done
+
       - name: upload the episode
         if: always()
         uses: actions/upload-artifact@v4
