@@ -82,7 +82,8 @@ def build_cards(texts, out_dir, bg_dir=None, render_fn=None, log=print, title=""
 
 
 def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
-        cfg=None, render=None, log=print, http=None, style="cards", bg_dir=None):
+        cfg=None, render=None, log=print, http=None, style="cards", bg_dir=None,
+        verse="", instagram=False, image_urls=None):
     """يبني الكاروسيل وينشره (فيسبوك). بيرجع تقرير {slides, publish}."""
     cfg = dict(config.CFG if cfg is None else cfg or {})
     cfg["carousel_enabled"] = True
@@ -92,8 +93,18 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
     if not texts:
         raise SystemExit("CAROUSEL: مفيش نص يتعمل منه شرائح")
     job = {"title": title or texts[0], "quote_text": title or texts[0],
-           "scenes": [{"narration": t} for t in texts]}
-    if style == "cards":
+           "scenes": [{"narration": t} for t in texts],
+           "verse_key": (verse or "").strip()}
+    if style == "e":
+        # ستايل e: آية + تفسير من الكاش، وخلفيات ميوز الأربع، رسم HTML/Chrome.
+        from autovideo.carousel import explain, html_render
+        verse_key = str(job.get("verse_key") or cfg.get("carousel_verse")
+                        or "94:5").strip()
+        paths = explain.build(verse_key, os.path.join(work, "carousel"), style="e",
+                              render_fn=html_render.render, log=log)
+        job["carousel"] = {"slides": paths, "count": len(paths), "style": "e",
+                           "verse": verse_key}
+    elif style == "cards":
         paths = build_cards(texts, os.path.join(work, "carousel"), bg_dir=bg_dir,
                             render_fn=render, log=log, title=title)
         job["carousel"] = {"slides": paths, "count": len(paths), "style": "cards"}
@@ -104,7 +115,15 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
     kw = {"http": http} if http is not None else {}
     report = publish_mod.facebook_album(job, paths, cfg=cfg, dry_run=dry_run,
                                         log=log, **kw)
-    return {"slides": paths, "publish": report}
+    out = {"slides": paths, "publish": report, "instagram": []}
+    if instagram:
+        urls = [str(u).strip() for u in (image_urls or [])]
+        ig = publish_mod.instagram_carousel(job, paths, cfg=cfg, dry_run=dry_run,
+                                            log=log, urls=urls, **kw)
+        out["instagram"] = [ig]
+        if not ig.get("ok"):
+            log("CAROUSEL: إنستجرام ما اتنشرش - %s" % (ig.get("error"),))
+    return out
 
 
 def main(argv=None):
@@ -114,9 +133,19 @@ def main(argv=None):
     ap.add_argument("--title", default="")
     ap.add_argument("--line", action="append", default=[], help="نص شريحة (يتكرر)")
     ap.add_argument("--work", default="")
+    ap.add_argument("--style", default="cards",
+                    help="cards (الحِكم) أو e (آية + تفسير بخلفيات ميوز)")
+    ap.add_argument("--verse", default="", help="الآية بستايل e، مثال 94:5")
+    ap.add_argument("--instagram", action="store_true",
+                    help="انشر كاروسيل إنستجرام كمان (محتاج --image-url لكل شريحة)")
+    ap.add_argument("--image-url", action="append", default=[],
+                    help="رابط عام لشريحة، بنفس ترتيب الشرائح (يتكرر)")
     args = ap.parse_args(argv)
     out = run(dry_run=args.dry_run, slides=args.slides, title=args.title,
-              lines=args.line, work=args.work or None)
+              lines=args.line, work=args.work or None, style=args.style,
+              verse=args.verse, instagram=args.instagram, image_urls=args.image_url)
+    for extra in out.get("instagram") or []:
+        pass
     rep = out["publish"]
     print("RESULT: CAROUSEL %s - %d شريحة%s"
           % ("DRY RUN" if rep.get("dry_run") else ("PUBLISHED" if rep.get("ok") else "FAILED"),
