@@ -64,11 +64,22 @@ def _save_frame(src, dst, cfg):
         im.crop((left, top, left + vw, top + vh)).save(dst, "JPEG", quality=92)
 
 
+_EMPTY_LOGGED = set()
+
+
 def use(i, work, cfg=None, log=print):
     """يستخدم صورة المشهد i من المجلد الثابت. True لو اتحطت مكان صورة المشهد."""
     cfg = config.CFG if cfg is None else cfg
     pool = images(cfg)
     if not pool:
+        # المجلد الفاضي كان بيعدّي في صمت: البناء يفشل ومفيش سطر يقول
+        # إن آخر حل في السلسلة مش موجود أصلًا (تشغيل 131).
+        d = folder(cfg)
+        if d not in _EMPTY_LOGGED:
+            _EMPTY_LOGGED.add(d)
+            log("PENDING IMAGES: no ready images in %s - the last fallback "
+                "is empty, so a scene whose providers both fail has nothing "
+                "left" % d)
         return False
     src = pool[i % len(pool)]
     dst = os.path.join(work, "%d.jpg" % i)

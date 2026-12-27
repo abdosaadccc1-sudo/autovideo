@@ -306,6 +306,9 @@ def note_cut_length(job, custom=None, cfg=None, kept=0, had=0):
     مشاهد، والفيديو طلع 120 ثانية. اللوج ماكانش بيقول غير "keeping the first
     10" - وده بالظبط اللي خلّى تشغيل قصير يعدّي على إنه SUCCESS.
     """
+    # القص نفسه بيتسجل على المهمة: مرحلة الطول بتستخدمه بعدين عشان
+    # تعرف إن الهدف جاي من عدد المشاهد مش من السكربت (تشغيل 131).
+    job["scene_cap"] = {"kept": kept, "had": had}
     try:
         texts = [str(sc.get("narration") or sc.get("tts") or "")
                  for sc in job.get("scenes") or []]
@@ -332,6 +335,37 @@ def note_cut_length(job, custom=None, cfg=None, kept=0, had=0):
         job["short_video"] = {"secs": round(speech, 1), "target": round(requested, 1),
                               "share": round(share, 3),
                               "cause": "scene cap %d of %d" % (kept, had)}
+
+
+def capped_target(job, work=None, cfg=None, target=0.0):
+    """هدف الطول في الوضع السريع: من اللي المشاهد الباقية بتنطقه فعلًا.
+
+    في الوضع السريع (scenes=N) الطلب الأصلي محسوب من عدد المشاهد
+    (N × 0.35 دقيقة) مش من السكربت. لو المشاهد الباقية أطول من الرقم
+    ده، الفيديو بيطلع أطول من هدف مش من السكربت أصلًا، وبوابة الطول
+    كانت بتوقف البناء على رقم ثابت (تشغيل 131: 111 ثانية مقابل 84).
+    هنا الهدف بيتحسب من الصوت اللي اتقاس فعلًا لنفس المشاهد - نفس
+    حساب هدف التحقق النهائي، مش رقم ثابت لكل مشهد.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    if not (job or {}).get("scene_cap"):
+        return target
+    try:
+        rebuilt = length.measured_target(job, work, 0.0, cfg)
+    except Exception as e:
+        print("QUICK MODE: target rebuild skipped: %r" % (e,), flush=True)
+        return target
+    if not rebuilt or rebuilt <= 0:
+        return target
+    if abs(float(rebuilt) - float(target)) <= 1.0:
+        return target
+    cap = job.get("scene_cap") or {}
+    print("QUICK MODE: target rebuilt from the kept scenes: %.0fs instead of "
+          "the %.0fs from the scene cap (%s of %s scenes)"
+          % (rebuilt, target, cap.get("kept"), cap.get("had")), flush=True)
+    job["requested_secs"] = round(float(rebuilt), 1)
+    job["target_secs"] = round(float(rebuilt), 1)
+    return float(rebuilt)
 
 
 def should_record_pace(job):
@@ -617,6 +651,7 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         # هدف المهمة محسوب من النص بعد التدقيق، مش من الدقايق المطلوبة بس
         target = float(job.get("target_secs")
                        or float(job_mod.minutes(custom, cfg) or 0) * 60.0)
+        target = capped_target(job, work, cfg, target)
         grew = length.enforce(
             job, work, target, cfg, gemini_fn=gemini_fn,
             audio_fn=lambda: scenes.parallel_phase(job, "audio", _audio, 3, st, _save))

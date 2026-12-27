@@ -142,8 +142,17 @@ FALLBACK_CROP = 0.10     # نسبة الشريط اللي بيتقص من تحت
 # Pollinations المجاني بيتظبط على IP: صورة واحدة كل 45 ثانية، وبعدها 402 مع
 # Retry-After. بنحترم الهيدر بدل الـ5 ثواني الثابتة، وبنسقّف مجموع الانتظار في
 # التشغيل كله عشان يوم صور وحش مايزودش ربع ساعة على البناء.
-POLL_WAIT_BUDGET = 60.0
+# تشغيل 131: أربع مشاهد طلبوا في نفس اللحظة. الـfree tier بيدي صورة كل
+# 45 ثانية للـIP، فمشهد واحد بياخد دوره والتلاتة التانية 402. الميزانية
+# كانت 60 ثانية فخلصت بعد أول انتظار، ومشهدين فشلوا والدور كان لسه جاي.
+# الميزانية بقت 15 دقيقة (زي ما التعليق فوق كان بيقصد) والطلبات بقت
+# بتتصفّ: اللي ياخد 402 بيسجّل المدة اللي المزود طلبها، واللي بعده
+# بيستنى دوره بنفس المدة بدل ما الكل يتخبط في نفس اللحظة.
+POLL_WAIT_BUDGET = 900.0
 _poll_wait_spent = 0.0
+_poll_last = 0.0
+_poll_slot = 0.0
+_poll_lock = threading.Lock()
 
 
 def _retry_after(resp, default):
@@ -167,6 +176,29 @@ def _poll_wait(secs, log):
     wait = min(secs, left)
     _poll_wait_spent += wait
     time.sleep(wait)
+    return True
+
+
+def _poll_hit(wait):
+    """المزود رد بحد (402/429/503): نسجّل المدة اللي طلبها."""
+    global _poll_last, _poll_slot
+    _poll_last = time.time()
+    try:
+        _poll_slot = max(_poll_slot, float(wait or 0))
+    except (TypeError, ValueError):
+        pass
+
+
+def _poll_slot_wait(log):
+    """دور المشهد في طابور Pollinations. False معناها الميزانية خلصت."""
+    global _poll_last
+    with _poll_lock:
+        if _poll_last <= 0 or _poll_slot <= 0:
+            return True
+        wait = _poll_last + _poll_slot - time.time()
+        if wait > 0 and not _poll_wait(wait, log):
+            return False
+        _poll_last = time.time()
     return True
 
 
@@ -728,6 +760,8 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
             print("Image scene %d: deadline %ds reached, giving up"
                   % (i + 1, IMAGE_DEADLINE), flush=True)
             break
+        if not _poll_slot_wait(lambda m: print(m, flush=True)):
+            break
         seed = random.randint(1, 9999999)
         ask = prompt if attempt == 1 else "%s, variation %d" % (prompt, attempt)
         url = ("https://image.pollinations.ai/prompt/%s?width=%d&height=%d&nologo=true&seed=%d"
@@ -736,6 +770,7 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
             r = requests.get(url, timeout=IMAGE_TIMEOUT)
             if r.status_code in (429, 402, 503):
                 wait = _retry_after(r, backoff)
+                _poll_hit(wait)
                 print("Pollinations attempt %d/%d (seed %d): limit %d%s"
                       % (attempt, attempts, seed, r.status_code,
                          ", retrying in %.0fs (Retry-After)" % wait
