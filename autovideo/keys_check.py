@@ -65,6 +65,29 @@ def _token_probe(token, page_id):
     return "probe: " + _graph_error(data, response)
 
 
+def _app_check(app_id, app_secret):
+    """هل سرّ التطبيق الحالي صح؟ نداء بتوكن التطبيق نفسه (app_id|secret).
+
+    مهم عشان debug_token بيرجّع نفس الخطأ لو الرمز اللي بنفحصه مش مفهوم،
+    فمن غير الفحص ده مش بنعرف إذا كان السرّ نفسه قديم ولا لأ.
+    """
+    try:
+        response = requests.get(
+            "https://graph.facebook.com/%s/%s" % (GRAPH_VERSION, app_id),
+            params={"fields": "id,name",
+                    "access_token": "%s|%s" % (app_id, app_secret)},
+            timeout=20,
+        )
+        data = response.json()
+    except requests.RequestException:
+        return "app: تعذر الاتصال"
+    except (ValueError, TypeError):
+        return "app: استجابة غير مفهومة"
+    if response.status_code == 200 and data.get("id"):
+        return "app: ok %s" % (str(data.get("name") or "")[:40],)
+    return "app: " + _graph_error(data, response)
+
+
 def _token_shape(token):
     """شكل الرمز من غير ما نطبع قيمته: الطول وأول/آخر حروف وعلامات الفساد."""
     t = str(token or "")
@@ -526,11 +549,19 @@ def _facebook_check(cfg):
                 "msg": "الاتصال ناجح — الصفحة: " + str(data.get("name") or data["id"]),
                 "page": str(data.get("name") or ""),
             })
+            app_id = str(cfg.get("fb_app_id") or "")
+            app_secret = str(cfg.get("fb_app_secret") or "")
+            if app_id and app_secret:
+                item["msg"] += " / " + _app_check(app_id, app_secret)
             return item
         item["state"] = ("bad" if response.status_code in (400, 401, 403, 404)
                          else "offline")
         item["msg"] = (("معرّف الصفحة أو رمزها غير صالح — " + _graph_error(data, response)
-                        + " / " + _token_shape(token) + " / " + _token_probe(token, page_id))
+                        + " / " + _token_shape(token) + " / " + _token_probe(token, page_id)
+                        + " / " + (_app_check(str(cfg.get("fb_app_id") or ""),
+                                              str(cfg.get("fb_app_secret") or ""))
+                                   if cfg.get("fb_app_id") and cfg.get("fb_app_secret")
+                                   else "app: معرّف أو سرّ ناقص"))
                        if item["state"] == "bad" else "تعذر الاتصال بخوادم Meta")
         return item
     except requests.RequestException:
