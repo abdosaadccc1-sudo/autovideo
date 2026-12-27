@@ -96,7 +96,12 @@ def facebook_album(job, image_paths, cfg=None, http=requests, log=print, dry_run
             log("CAROUSEL PUBLISH: فشل إنشاء البوست - %s" % report["error"])
             return report
         report["post_id"] = data["id"]
-        report["permalink"] = "https://www.facebook.com/" + str(data["id"])
+        pid = str(data["id"])
+        if "_" in pid:
+            page, post = pid.split("_", 1)
+            report["permalink"] = "https://www.facebook.com/%s/posts/%s" % (page, post)
+        else:
+            report["permalink"] = "https://www.facebook.com/" + pid
         report["ok"] = True
         log("CAROUSEL PUBLISH: ألبوم فيسبوك %s (%d صورة)"
             % (report["post_id"], len(report["photo_ids"])))
