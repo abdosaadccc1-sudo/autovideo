@@ -1,14 +1,18 @@
-"""صور الغلاف: العنوان، الشرائط، والخلفية، مع تصميم احتياطي.
+"""صور الغلاف: العنوان، والخلفية، وقالب ثابت لكل الفيديوهات.
 
-الرسم كله في thumb_pro.py (منقول حرفياً). الملف ده بيحوّل بيانات المهمة
-لشكل الرسم، وبيجرّب التصميم المولّد الأول وبعده التصميم الاحتياطي.
+الرسم كله في cover.py (قالب واحد: شارة القناة + نص كبير + ذهبي). الملف ده
+بيحوّل بيانات المهمة لشكل الرسم، وبيجرّب الصورة المولّدة الأول وبعدها أحلى
+صورة مشهد من الفيديو.
+
+قاعدة من ٢٧ ديسمبر ٢٠٢٦ (طلب المستخدم): الغلاف صورة متصممة منفصلة، مش فريم
+من الفيديو، والستايل ثابت في كل الفيديوهات.
 """
 import os
 import re
 import subprocess
 
 from autovideo import config
-from autovideo.media import thumb_pro
+from autovideo.media import cover, thumb_pro
 
 OUTFIT_TABLE = [
     (("space", "planet", "galaxy", "astronaut", "moon", "mars",
@@ -64,6 +68,15 @@ def thumb_title(job):
     return " ".join(t.split()[:9]) or str(job.get("topic", ""))
 
 
+def cover_lines(job):
+    """سطرين لنص الغلاف: أول جزء من العنوان قبل أي فاصل، وبحد أقصى ٤ كلمات."""
+    raw = str(job.get("thumb_text") or job.get("title") or job.get("topic", ""))
+    head = re.split(r"\.\.|…|\||:|—|–|،|,", raw)[0]
+    head = re.sub(r"[\(\[].*?[\)\]]", " ", head)
+    head = re.sub(r"[\"'«»]", " ", head)
+    return cover.split_lines(" ".join(head.split()), max_words=4)
+
+
 def scene_frames(n=4, work=None):
     """لقطات من مشاهد الفيديو الحالية (صور أو أول فريم من الفيديو)."""
     work = work or config.WORK
@@ -94,35 +107,54 @@ def scene_frames(n=4, work=None):
     return frames
 
 
+def best_scene(work=None):
+    """أحلى صورة مشهد عندنا: الأعلى إضاءة وتشبع. مفيش صور = None.
+
+    الفيديو بيبدأ بمشهد غامق، فاختيار أول صورة على العميان بيدي غلاف أسود.
+    """
+    from PIL import Image, ImageStat
+    work = work or config.WORK
+    cands = [os.path.join(work, "thumb_bg.jpg")]
+    for i in range(0, 80):
+        c = os.path.join(work, "%d.jpg" % i)
+        if os.path.exists(c) and os.path.getsize(c) > 5000:
+            cands.append(c)
+    best, best_score = None, -1.0
+    for c in cands:
+        if not os.path.exists(c) or os.path.getsize(c) < 5000:
+            continue
+        try:
+            im = Image.open(c).convert("RGB")
+            im.thumbnail((160, 160))
+            st = ImageStat.Stat(im.convert("HSV"))
+            score = st.mean[2] * 0.6 + st.mean[1] * 0.4
+        except Exception:
+            continue
+        if score > best_score:
+            best, best_score = c, score
+    return best
+
+
 def panel_thumbnail(job, platform="youtube", out_path=None, work=None):
-    """التصميم الاحتياطي: بانل + صناديق + شريط فيلم."""
+    """التصميم الاحتياطي: صورة مشهد من الفيديو + قالب الغلاف الثابت."""
     work = work or config.WORK
     out = out_path or os.path.join(
         work, "thumb.jpg" if platform == "youtube" else "thumb_fb.jpg")
-    title, hook = thumb_split(job)
-    frames = scene_frames(work=work)
-    scene = None
-    for c in (os.path.join(work, "thumb_bg.jpg"), os.path.join(work, "0.jpg")):
-        if os.path.exists(c) and os.path.getsize(c) > 5000:
-            scene = c
-            break
-    if scene is None and frames:
-        scene = frames[0]
-    thumb_pro.make_thumbnail(title, hook, None, out, frames=frames,
-                             platform=platform, owl_scene=scene)
+    scene = best_scene(work)
+    cover.make_cover(scene, cover_lines(job), out, platform=platform)
     if not os.path.isfile(out) or os.path.getsize(out) == 0:
-        raise RuntimeError("thumb_pro produced no file")
+        raise RuntimeError("cover produced no file")
     return out
 
 
 def art_thumbnail(job, art_path, platform="youtube", out_path=None, work=None):
-    """تصميم مبني على صورة مولّدة (الصورة بتيجي من برّه)."""
+    """تصميم مبني على صورة مولّدة (الصورة بتيجي من برّه) — نفس القالب."""
     work = work or config.WORK
     out = out_path or os.path.join(
         work, "thumb.jpg" if platform == "youtube" else "thumb_fb.jpg")
-    thumb_pro.art_thumbnail(art_path, thumb_title(job), out, platform=platform)
+    cover.make_cover(art_path, cover_lines(job), out, platform=platform)
     if not os.path.isfile(out) or os.path.getsize(out) == 0:
-        raise RuntimeError("thumb_pro produced no file")
+        raise RuntimeError("cover produced no file")
     return out
 
 
