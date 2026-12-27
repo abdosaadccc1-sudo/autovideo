@@ -191,14 +191,22 @@ class GateTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("بدري", reason)
 
-    def test_a_late_slot_is_published_now(self):
-        # قرار المستخدم (٢٧ ديسمبر ٢٠٢٦): «أي حاجة عدّى معادها تتنشر».
-        # الموعد الفايت بيتنشر لما البوابة تشتغل، ويتسجل catch_up في السجل.
+    def test_too_late_becomes_a_catch_up_publish(self):
+        # قرار المستخدم ٢٧ ديسمبر ٢٠٢٦: «أي حاجة عدّى معادها تتنشر».
+        # الموعد الفايت بيتنشر حالًا مع تسجيل catch_up، بدل ما يضيع اليوم.
         self._write()
         ok, reason, rec = self._gate(
             now=prep.parse_publish_at(PUBLISH_AT) + timedelta(hours=8))
         self.assertTrue(ok, reason)
-        self.assertEqual(rec["status"], "ready")
+        self.assertEqual(rec["catch_up"]["late_hours"], 8.0)
+
+    def test_the_catch_up_does_not_stamp_the_record_on_disk(self):
+        self._write()
+        ok, _reason, rec = self._gate(
+            now=prep.parse_publish_at(PUBLISH_AT) + timedelta(hours=8))
+        self.assertTrue(ok)
+        self.assertIn("catch_up", rec)
+        self.assertNotIn("catch_up", prep.latest("video", PUBLISH_AT, self.base) or {})
 
     def test_a_record_without_a_run_id_is_refused(self):
         self._write(run_id="")
@@ -269,17 +277,38 @@ class PublishGuardTests(unittest.TestCase):
         self.assertFalse(upload.called)
 
     def test_an_already_published_slot_is_refused(self):
+        # «اتنشر» معناها معرّف منصة حقيقي، مش مجرد علامة.
         from autovideo import history
         job = _job()
         st = {"job": job}
         with open(os.path.join(self.base, "state.json"), "w", encoding="utf-8") as f:
             json.dump(st, f)
+        rec = dict(self._rec())
+        rec["published"] = {"at": "2026-12-28T08:31:00+0200", "video_id": "yt1"}
         with mock.patch.object(history, "published_today", return_value=True), \
                 mock.patch("autovideo.pipeline.build._upload_all") as upload:
             with self.assertRaises(prep.Refused):
-                prep.publish_prepared(self._rec(), self.video, base=self.base,
+                prep.publish_prepared(rec, self.video, base=self.base,
                                       log=lambda *a: None)
         self.assertFalse(upload.called)
+
+    def test_a_publish_stamp_with_no_platform_id_does_not_block(self):
+        # ٢٧ ديسمبر: سجل published بمعرّفات فاضية (الوظيفة عدّت من غير رفع).
+        # ده مش نشر، والموعد لازم يرجع قابل للنشر بدل ما اليوم يضيع.
+        from autovideo import history
+        with open(os.path.join(self.base, "state.json"), "w", encoding="utf-8") as f:
+            json.dump({"job": _job()}, f)
+        rec = dict(self._rec())
+        rec["published"] = {"at": "2026-12-28T08:31:00+0200"}
+        with mock.patch.object(history, "published_today", return_value=True), \
+                mock.patch("autovideo.pipeline.build._upload_all") as upload:
+            with self.assertRaises(prep.Refused) as ctx:
+                prep.publish_prepared(rec, self.video, base=self.base,
+                                      log=lambda *a: None)
+        # اتخطى حارس «اتنشر النهاردة» ووصل للرفع فعلًا؛ الرفض اللي بعده
+        # سببه إن الموك مابيرجّعش معرّف منصة، مش إن الموعد متقفل.
+        self.assertTrue(upload.called)
+        self.assertIn("مفيش أي منصة", str(ctx.exception))
 
 
 if __name__ == "__main__":
