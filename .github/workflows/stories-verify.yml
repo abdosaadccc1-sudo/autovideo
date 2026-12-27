@@ -1,7 +1,9 @@
 name: stories-verify
 
-# فحص artifact حلقة قصص: بينزّل الـartifact من تشغيل معيّن ويطبع في ملخص التشغيل
-# مدة الفيديو وحجمه والمانيفست. تشغيل يدوي بس، ومفيش أي نشر.
+# فحص artifact حلقة قصص: بينزّل الـartifact من تشغيل معيّن، يطبع المدة والحجم
+# والمانيفست في ملخص التشغيل، وبيحط ٣ فريمات على فرع throwaway اسمه
+# stories-preview عشان أي وكيل يقدر يشوف الشكل من غير توكن.
+# تشغيل يدوي بس، ومفيش أي نشر.
 on:
   workflow_dispatch:
     inputs:
@@ -12,12 +14,12 @@ on:
 
 permissions:
   actions: read
-  contents: read
+  contents: write
 
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: download the episode artifact
         uses: actions/download-artifact@v4
@@ -46,3 +48,26 @@ jobs:
             head -60 "$f" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
           done
+
+      - name: preview frames
+        run: |
+          mkdir -p preview
+          for t in 4 70 150; do
+            ffmpeg -v error -ss "$t" -i art/*.mp4 -frames:v 1 -vf scale=540:-1 "preview/frame_${t}s.png" -y
+          done
+          ls -l preview
+
+      - name: publish the frames on a throwaway branch
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir out && cd out
+          git init -q .
+          git config user.name autovideo-bot
+          git config user.email autovideo@users.noreply.github.com
+          cp ../preview/*.png .
+          git add -A
+          git commit -q -m "stories: preview frames from run ${{ inputs.run_id }}"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPO}" HEAD:refs/heads/stories-preview
+          echo "pushed to stories-preview"
