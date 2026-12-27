@@ -1,8 +1,4 @@
-"""الفيديو: ffprobe، ترجمة، تركيب المشاهد، الدمج، الموسيقى، والتأكد النهائي.
-
-كل أوامر ffmpeg اللي كانت في auto_video_candidate.py و shots.py موجودة هنا،
-بنفس المعاملات بالظبط، بس مقسومة على دوال صغيرة واضحة.
-"""
+"""الفيديو: ffprobe، ترجمة، تركيب المشاهد، الدمج، والمؤثرات الصوتية."""
 import glob
 import os
 import random
@@ -12,7 +8,7 @@ import time
 
 from autovideo import config
 from autovideo.errors import PermanentError
-from autovideo.media import captions, music_source
+from autovideo.media import captions
 
 
 # ---------- قياس ----------
@@ -683,19 +679,6 @@ def make_title_clip(kind, job, work=None, cfg=None, image_fn=None):
     return out
 
 
-def _music_input(cfg):
-    """مسار الموسيقى لو مفعّلة وموجودة، وإلا None.
-
-    الأولوية للتراك المرخّص اللي بيتنزّل ويتحقق من بصمته، وبعده music.mp3
-    اللي في الريبو (مصدره مش معروف - بيستخدم كاحتياطي بس لو التنزيل فشل).
-    """
-    mus = music_source.ensure(config.WORK) or os.path.join(config.BASE, "music.mp3")
-    if not cfg.get("music", True) or not os.path.exists(mus):
-        print("Music skipped (no music.mp3)", flush=True)
-        return None
-    return mus
-
-
 def _sfx_files(cfg):
     """(boom, whoosh) لو المؤثرات مفعّلة وموجودة، وإلا (None, None)."""
     if not cfg.get("sfx", False):
@@ -725,9 +708,8 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
     """يدمج المشاهد (+ intro/outro) في work/final.mp4 في تمريرة ffmpeg واحدة.
 
     التمريرة الواحدة بتعمل كل حاجة: xfade بين المقاطع، النص على الفيديو،
-    المؤثرات، الموسيقى بالـducking، وتسوية الصوت، وكمان بتكتب
-    work/narration.m4a (صوت التعليق لوحده) عشان فحص ضياع التعليق يشتغل
-    قبل ما الموسيقى تتغطى عليه. قبل كده كان كل واحدة في أمر لوحدها، يعني
+    والمؤثرات وتسوية الصوت، وكمان بتكتب work/narration.m4a (صوت التعليق لوحده)
+    عشان فحص ضياع التعليق يشتغل. قبل كده كان كل واحدة في أمر لوحدها، يعني
     الفيديو كان بيتعاد ترميزه مرتين والأوديو تلات مرات.
     """
     work = work or config.WORK
@@ -775,7 +757,7 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
         wm_png = _watermark_png(work, _vw, _vh, cfg)
         if wm_png is None:
             wm = _watermark_filter()
-    music = _music_input(cfg)
+    # Background music is disabled. Keep only narration and optional SFX.
     boom, whoosh = _sfx_files(cfg)
 
     inputs = []
@@ -783,11 +765,6 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
     for p in parts:
         inputs.extend(["-i", p])
         idx += 1
-    music_idx = None
-    if music:
-        music_idx = idx
-        idx += 1
-        inputs += ["-stream_loop", "-1", "-i", music]
     wm_idx = None
     if wm_png:
         wm_idx = idx
@@ -850,7 +827,7 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
         filter_parts.append("[%s]%s[vout];" % (curr_v, wm))
         vlabel = "vout"
 
-    # الصوت: التعليق لوحده في ملف منفصل، وبعده المؤثرات فالموسيقى فالتسوية
+    # الصوت: التعليق لوحده في ملف منفصل، وبعده المؤثرات
     a = curr_a
     filter_parts.append("[%s]asplit=2[narr][am];" % a)
     a = "am"
@@ -882,13 +859,6 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
                                 % ("".join(mixes), len(mixes)))
             filter_parts.append("[%s][sfx_all]amix=inputs=2:duration=first:normalize=0[asfx];" % a)
             a = "asfx"
-    if music_idx is not None:
-        filter_parts.append("[%s]asplit=2[sc][vo];[%d:a]volume=%s[m];"
-                            "[m][sc]sidechaincompress=threshold=0.05:ratio=10:"
-                            "attack=10:release=800[duck];"
-                            "[vo][duck]amix=inputs=2:duration=first:normalize=0[amus];"
-                            % (a, music_idx, cfg.get("music_vol", 0.3)))
-        a = "amus"
     if cfg.get("loudnorm", True):
         filter_parts.append("[%s]loudnorm=I=-16:TP=-1.5:LRA=11[aout];" % a)
     else:
@@ -912,8 +882,6 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
         print("Watermark drawn in the same pass", flush=True)
     if boom_idx is not None:
         print("SFX added (booms + whoosh)", flush=True)
-    if music_idx is not None:
-        print("Music added (enhanced ducking)", flush=True)
     if cfg.get("loudnorm", True):
         print("Loudness normalized + faststart", flush=True)
     return out
@@ -922,31 +890,8 @@ def concat_parts(job, work=None, cfg=None, image_fn=None):
 # ---------- الصوت النهائي ----------
 
 def add_music(path, work=None, cfg=None):
-    """موسيقى خلفية بتوطى تحت الكلام (sidechain ducking)."""
-    work = work or config.WORK
-    cfg = config.CFG if cfg is None else cfg
-    mus = (music_source.ensure(work) if cfg.get("music", True) else None) \
-        or os.path.join(config.BASE, "music.mp3")
-    if not cfg.get("music", True) or not os.path.exists(mus):
-        print("Music skipped (no music.mp3)")
-        return
-    vol = cfg.get("music_vol", 0.3)
-    tmp = os.path.join(work, "final_m.mp4")
-    fc = ("[0:a]asplit=2[sc][vo];[1:a]volume=%s[m];"
-          "[m][sc]sidechaincompress=threshold=0.05:ratio=10:attack=10:release=800[duck];"
-          "[vo][duck]amix=inputs=2:duration=first:normalize=0[a]" % vol)
-    try:
-        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
-                        "-i", path, "-stream_loop", "-1", "-i", mus,
-                        "-filter_complex", fc, "-map", "0:v", "-map", "[a]",
-                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-                        "-shortest", tmp], check=True)
-        os.replace(tmp, path)
-        print("Music added (enhanced ducking)")
-    except Exception as e:
-        print("Music failed, keeping original:", repr(e)[:80])
-        if os.path.exists(tmp):
-            os.remove(tmp)
+    """Compatibility no-op: background music is disabled for all videos."""
+    print("Background music disabled", flush=True)
 
 
 def add_sfx(path, work=None, cfg=None):
@@ -1026,11 +971,11 @@ def finalize_audio(path, work=None, cfg=None):
 
 
 def concat(job, work=None, cfg=None, image_fn=None):
-    """الدمج الكامل: مقاطع، فحص صوت التعليق، مؤثرات، موسيقى، تسوية الصوت."""
+    """الدمج الكامل: مقاطع، فحص صوت التعليق، مؤثرات، وتسوية الصوت."""
     from autovideo.media.audio import silent_scenes
     work = work or config.WORK
     out = concat_parts(job, work, cfg, image_fn)
-    # صوت التعليق بس (من غير موسيقى ولا مؤثرات) هو اللي بيتقاس هنا
+    # صوت التعليق بس (من غير مؤثرات) هو اللي بيتقاس هنا
     narr = os.path.join(work, "narration.m4a")
     bad = silent_scenes(narr if os.path.exists(narr) else out, job, work)
     if bad:
