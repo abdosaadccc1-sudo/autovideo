@@ -46,11 +46,23 @@ def build_cards(texts, out_dir, bg_dir=None, render_fn=None, log=print, title=""
         return []
     need = len(texts) + 2                     # غلاف + نصوص + CTA
     bg_paths, _hashes = bgs.pick_unique(need, bg_dir, allow=allow)
+    if len(bg_paths) < need and len(texts) > 1:
+        # التفرّد مطلب صريح، فبدل ما نكرر خلفية بنقلل عدد النصوص.
+        keep = max(1, len(bg_paths) - 2)
+        if keep < len(texts):
+            log("CAROUSEL: خلفيات فريدة %d بس (محتاجين %d) - قللت النصوص من %d لـ%d"
+                % (len(bg_paths), need, len(texts), keep))
+            texts = texts[:keep]
+            need = len(texts) + 2
+            bg_paths, _hashes = bgs.pick_unique(need, bg_dir, allow=allow)
     if len(bg_paths) < need:
-        log("CAROUSEL: خلفيات مسموحة %d من %d مطلوبة - هيتكرر أقل قدر ممكن"
+        log("CAROUSEL: خلفيات مسموحة %d من %d مطلوبة - مفيش تفرّد كامل"
             % (len(bg_paths), need))
-    while bg_paths and len(bg_paths) < need:
-        bg_paths.append(bg_paths[len(bg_paths) % len(bg_paths)])
+    base = list(bg_paths)
+    i = 0
+    while base and len(bg_paths) < need:
+        bg_paths.append(base[i % len(base)])
+        i += 1
     os.makedirs(out_dir, exist_ok=True)
     out = []
     cover = os.path.join(out_dir, "slide_01.jpg")

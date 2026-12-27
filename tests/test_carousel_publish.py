@@ -218,6 +218,26 @@ class CardsTests(unittest.TestCase):
                                   allow=ALLOW)
         self.assertEqual(len(used), len(set(used)), "نفس الخلفية اتستخدمت مرتين")
 
+    def test_scarce_backgrounds_trim_texts_instead_of_repeating(self):
+        # ٣ خلفيات فريدة بس والمطلوب ٧: نقلل النصوص بدل ما نكرر خلفية.
+        few = os.path.join(self.dir, "few")
+        os.makedirs(few)
+        for name in ["a.jpg", "b.jpg", "c.jpg"]:
+            shutil.copy(os.path.join(self.bgs, name), os.path.join(few, name))
+        used = []
+
+        def fake_render(text, out, bg, role="body"):
+            used.append(bg)
+            with open(out, "wb") as fh:
+                fh.write(b"x")
+            return out
+
+        out = carousel_auto.build_cards(["أ", "ب", "ج", "د", "ه"], self.dir,
+                                        bg_dir=few, render_fn=fake_render,
+                                        log=lambda *a: None, allow=ALLOW)
+        self.assertEqual(len(out), 3, "لازم غلاف + نص + CTA")
+        self.assertEqual(len(used), len(set(used)), "خلفية اتكررت")
+
     def test_rejected_backgrounds_are_never_used(self):
         from autovideo.carousel import backgrounds as bgs_mod
         self.assertIn("photo_494950.jpg", bgs_mod.REJECTED)
