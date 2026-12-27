@@ -101,6 +101,7 @@ docs/                   SCHEDULE.md, prep-publish.md, short-clips.md, coordinati
 
 - `raw.githubusercontent.com` وصفحة الملف على جيت هاب بيسيبوا كاش قديم. اقرا من **sha الـcommit** مش من اسم الفرع.
 - **API بتاع Actions بيتأخر في حالة التشغيل** (`queued` / `in_progress` / `completed` بتظهر متأخرة). احكم بالـrun_id ولوج الـjob، مش بحقل الحالة.
+- **متستنتجش وقت تشغيل** من `prep_at` اللي في سجل التجهيز ولا من رقم الرن لوحده. افتح صفحة الرن نفسها واقرا الساعة (relative-time): `prep_at` مش وقت الرن.
 - **`apply-patch` بيرفض أي ملف تحت `.github/workflows/`:** الـ`GITHUB_TOKEN` معندوش صلاحية `workflows`، فالدفع بيفشل بـ`refusing to allow a GitHub App to create or update workflow`. الحل: محرر جيت هاب بالجلسة، وبعد الدفع **قارن الملف بالـraw بايت ببايت** (المحرر ممكن يقص الملفات الكبيرة).
 - رجوع `schedule:` لـ`main.yml` أو `pipelines.yml` = كرون متأخر + نشر مكرر.
 - `work/` مش في الكاش، فتشغيل فاشل بيسيب `work/final.mp4` قديم. عشان كده فيه `python -m autovideo.publish.fresh mark/check` — متشيلهاش.
@@ -116,7 +117,7 @@ docs/                   SCHEDULE.md, prep-publish.md, short-clips.md, coordinati
 - **إنستجرام:** ريل بس. كاروسيل إنستجرام لسه TODO (محتاج `instagram_content_publish` + استضافة صور عامة).
 - **YouTube Analytics API** مش مفعّل في مشروع Google Cloud بتاعه (خطوة `python -m autovideo.analytics --require-analytics` بتفشل).
 - **محرك القصص** مدموج على main من غير جدولة.
-- **ملاحظة اتأكدت منها الليلة:** آخر تشغيل في `main.yml` وآخر تشغيل في `pipelines.yml` أقدم من ٢١:٠٣ القاهرة، والمواعيد ٢٢:٠٠ و٢٢:٣٠ القاهرة عدّت من غير أي تشغيل جديد. يعني الإطلاق المجدول واقف حاليًا. السبب المسجل قبل كده (٢٧ ديسمبر ٠٩:٥٦) إن توكن الـWorker كان placeholder فكل dispatch بيرجع 401. راجع `deploy-scheduler` والـWorker قبل ما تعتمد على أي موعد مجدول.
+- **المجدول شغال:** سلوت ٢٢:٠٠ (كاروسيل) اتنشر، وسلوت ٢٢:٣٠ (تجهيز) نجح (run `52167268849`، ٣٤ دقيقة و٤٢ ثانية). موعد ٨:٣٠ عنده سجل `ready` وجاهز للنشر.
 
 ## ٩. إزاي تشتغل معانا
 
