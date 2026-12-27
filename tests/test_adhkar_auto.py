@@ -11,6 +11,7 @@ from unittest import mock
 
 import helpers  # noqa: F401
 
+from autovideo import history
 from autovideo.adhkar import auto, library
 
 DATA = [{"category": "أذكار الصباح", "audio": "/a.mp3",
@@ -32,9 +33,15 @@ class Base(unittest.TestCase):
         self.state = os.path.join(d, ".adhkar_state.json")
         self.out = os.path.join(d, "Adhkar")
         os.makedirs(self.out, exist_ok=True)
+        # سجل النشر الحقيقي كان بيتلمس من هنا: التشغيل اللي بينشر (وهمي في
+        # الاختبار) بيكتب سطر في history.json، وده كان بيزود سطرين في ريبو
+        # المشروع كل تشغيل بعنوان "... - None". الاختبار يكتب في ملف مؤقت.
+        self.hist = os.path.join(d, "history.json")
         self._orig = (library.RAW_FILE, library.SCHED_FILE, auto.STATE_FILE,
-                      auto.LEDGER_FILE, auto.LOG_FILE, auto.OUT_DIR, auto.LOCK_FILE)
+                      auto.LEDGER_FILE, auto.LOG_FILE, auto.OUT_DIR, auto.LOCK_FILE,
+                      history.HIST_FILE)
         library.RAW_FILE = self.raw
+        history.HIST_FILE = self.hist
         library.SCHED_FILE = self.sched
         auto.STATE_FILE = self.state
         auto.LEDGER_FILE = os.path.join(d, "adhkar_done.json")
@@ -44,7 +51,8 @@ class Base(unittest.TestCase):
 
     def tearDown(self):
         (library.RAW_FILE, library.SCHED_FILE, auto.STATE_FILE,
-         auto.LEDGER_FILE, auto.LOG_FILE, auto.OUT_DIR, auto.LOCK_FILE) = self._orig
+         auto.LEDGER_FILE, auto.LOG_FILE, auto.OUT_DIR, auto.LOCK_FILE,
+         history.HIST_FILE) = self._orig
         self.tmp.cleanup()
 
 
@@ -236,6 +244,47 @@ class RunTests(Base):
                      raw_path=self.raw, state_path=self.state)
         self.assertEqual(len(self.calls), 3)
         self.assertEqual(json.load(open(self.state))["last_id"], "13")
+
+    def test_the_history_row_names_the_dhikr_and_never_says_none(self):
+        with mock.patch.object(auto.adhkar_publish, "publish_youtube",
+                               lambda p, t, d, log=None: "yt-1"):
+            auto.run(1, fb=False, dhikr=12, cfg={"upload_youtube": True},
+                     runner=self._runner, out_dir=self.out, raw_path=self.raw,
+                     state_path=self.state)
+        rows = json.load(open(self.hist, encoding="utf-8"))
+        titles = [r.get("title") for r in rows]
+        self.assertEqual(titles, ["أذكار المساء - الذكر 12"])
+        self.assertFalse([t for t in titles if "None" in str(t)], titles)
+        self.assertEqual(rows[0].get("topic"), "أذكار المساء")
+
+    def test_a_real_run_advances_the_rotation_of_its_category(self):
+        # قفل السلوت بيتقفل هنا: الاختبار بيعيد نفس الموعد عمدًا.
+        with mock.patch.dict(os.environ, {"AV_NO_SLOT_GUARD": "1"}), \
+             mock.patch.object(auto.adhkar_publish, "publish_youtube",
+                               lambda p, t, d, log=None: "yt"):
+            auto.run(1, fb=False, cfg={"upload_youtube": True}, runner=self._runner,
+                     out_dir=self.out, raw_path=self.raw, state_path=self.state)
+            auto.run(1, fb=False, cfg={"upload_youtube": True}, runner=self._runner,
+                     out_dir=self.out, raw_path=self.raw, state_path=self.state)
+        picked = [cmd[cmd.index("--dhikr") + 1] for _kind, cmd in self.calls]
+        self.assertEqual(picked, ["11", "12", "13", "14", "11", "12"])
+        state = json.load(open(self.state, encoding="utf-8"))
+        # التصنيف فيه 4 أذكار: 11،12،13 ثم 14،11،12. المهم إنه مكمّل مش راجع.
+        self.assertEqual(state["by_cat"]["1"], "12")
+        self.assertEqual(state["last_id"], "12")
+        rows = json.load(open(self.hist, encoding="utf-8"))
+        self.assertEqual([r["title"] for r in rows],
+                         ["أذكار المساء - الذكر 13", "أذكار المساء - الذكر 12"])
+
+    def test_a_category_whose_name_is_none_falls_back_to_adhkar(self):
+        data = [{"category": None, "audio": "/a.mp3",
+                 "array": [{"id": 1, "text": "ذكر"}]},
+                {"category": "  ", "audio": "/b.mp3",
+                 "array": [{"id": 1, "text": "ذكر"}]}]
+        raw = os.path.join(self.tmp.name, "raw_none.json")
+        Path(raw).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        self.assertEqual(auto.category_name(0, raw), "أذكار")
+        self.assertEqual(auto.category_name(1, raw), "أذكار")
 
 
 class MainTests(Base):

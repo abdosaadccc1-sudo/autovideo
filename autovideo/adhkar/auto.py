@@ -85,15 +85,21 @@ def get_next_dhikr_ids(count=COUNT_PER_SLOT, raw_path=None, state_path=None,
 
 
 def save_state(last_id, state_path=None, category=None):
-    """يحفظ آخر ذكر لكل تصنيف على حدة، وبيسيب last_id القديم زي ما هو."""
+    """يحفظ آخر ذكر لكل تصنيف على حدة، وبيسيب last_id القديم زي ما هو.
+
+    last_id القديم كان بيتحفظ من غير تصنيف، فالدوران في أي تصنيف غير
+    الافتراضي كان بيرجع لأول ذكر كل مرة - وده سبب تكرار نفس الأذكار.
+    دلوقتي كل تصنيف ليه موضعه، وlast_id بيتحدّث للتصنيف الافتراضي بس عشان
+    اللوحة والنسخ القديمة تفضل شايفة نفس الموضع.
+    """
     path = state_path or STATE_FILE
     state = _read_state(path)
-    if category is None:
-        state["last_id"] = str(last_id)
-    else:
-        per_cat = state.get("by_cat") if isinstance(state.get("by_cat"), dict) else {}
+    per_cat = state.get("by_cat") if isinstance(state.get("by_cat"), dict) else {}
+    if category is not None:
         per_cat[str(category)] = str(last_id)
         state["by_cat"] = per_cat
+    if category is None or str(category) == "1":
+        state["last_id"] = str(last_id)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(state, f)
 
@@ -120,7 +126,9 @@ def category_name(cat, raw_path=None):
     """
     try:
         name = str(library.raw(raw_path)[cat]["category"]).strip()
-        if name:
+        # "None" نص حقيقي جاي من ملف فيه category فاضي، وكان بيطلع في عنوان
+        # الفيديو وفي سطر السجل. الشكل ده مش اسم تصنيف.
+        if name and name.lower() not in ("none", "null"):
             return name
     except Exception as e:
         log("⚠️ مش قادر أقرأ اسم التصنيف (%s): %s" % (type(e).__name__, str(e)[:120]))
@@ -164,6 +172,7 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
     # تخطي ≠ فشل: كل منصة بتتسجل بنتيجتها الحقيقية عشان الملخص مايكدبش.
     outcome = {"yt_ok": 0, "yt_fail": 0, "fb_ok": 0, "fb_fail": 0, "fb_skip": 0,
                "ig_ok": 0, "ig_fail": 0}
+    done_ids = []
     for dhikr in dhikr_list:
         print("\n▶️ جاري تجهيز الذكر رقم %s..." % dhikr)
         # الخرج محبوس (capture_output)، فلو العملية فشلت لازم يتطبع هنا،
@@ -177,6 +186,7 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
         latest_video = _latest_video(out_dir)
         if not latest_video:
             continue
+        done_ids.append(int(dhikr))
 
         title = "%s - الذكر %s" % (category, dhikr)
         desc = "%s\n\n🎧 تلاوة عطرة | أذكار المسلم\n#أذكار #إسلام #قرآن #Shorts" % title
@@ -219,14 +229,19 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
         if cfg.get("upload_tiktok"):
             log("⏭ تيك توك: الأذكار مش بترفع عليه (غير مدعوم هنا)")
 
-    if last_dhikr is not None:
-        save_state(last_dhikr, state_path)
+    # رقم الذكر اللي بيتحفظ ويتكتب في السجل: آخر ذكر اتعمل فعلاً. لو التشغيل
+    # كان لذكر واحد بالاسم (--dhikr) فـ last_dhikr فاضي، وده اللي كان بيخلي
+    # سطر السجل عنوانه "... - None".
+    record_id = done_ids[-1] if done_ids else last_dhikr
+    if record_id is not None:
+        save_state(record_id, state_path, category=cat)
     published = outcome["yt_ok"] + outcome["fb_ok"] + outcome["ig_ok"]
     # سجل السلوت: هو اللي بيخلي حزام الأمان يعرف إن الموعد ده اتنفذ النهاردة.
     # بيتكتب بس لو حاجة اتنشرت فعلاً، عشان التشغيل اللي مابينشرش مايقفلش السلوت.
     if published:
         try:
-            history.add({"kind": slot_key, "title": "%s - %s" % (category, last_dhikr),
+            history.add({"kind": slot_key,
+                         "title": "%s - الذكر %s" % (category, record_id),
                          "topic": category,
                          "hist_id": int(time.time() * 1000)}, custom={})
         except Exception as e:
