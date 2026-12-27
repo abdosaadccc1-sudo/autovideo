@@ -158,6 +158,7 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
     log("RENDER: %.1fs" % (time.time() - t0))
 
     cover = None
+    cover_source = ""
     t0 = time.time()
     # الغلاف: صورة سينمائية من الموديل الأول، والرسم المسطح خطة بديلة مقفولة.
     # الغلاف مايمنعش النشر: أي فشل هنا بيكمّل الحلقة عادي.
@@ -165,6 +166,7 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
         from autovideo.stories import cover_ai
         cover = cover_ai.render_cover_ai(doc_for_render, out.with_name("cover.jpg"), log=log)
         if cover:
+            cover_source = "ai"
             log("COVER-AI: %.1fs" % (time.time() - t0))
     except Exception as e:
         log("COVER-AI: فشل (%r) - بنرجع للرسم المسطح" % (e,))
@@ -174,6 +176,7 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
             t0 = time.time()
             cover = render.render_cover(doc_for_render, specs, out.with_name("cover.jpg"), work,
                                             section=None, log=log)
+            cover_source = "flat"
             log("COVER: %.1fs" % (time.time() - t0))
         except Exception as e:
             log("COVER: فشل (%r) - الحلقة كمّلت" % (e,))
@@ -200,6 +203,7 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
         "total_seconds": round(time.time() - started, 1),
         "out": str(out),
         "cover": str(cover) if cover else "",
+        "cover_source": cover_source,
         "drive": str(link) if link else "",
         "youtube": yt_id,
         "youtube_url": ("https://youtu.be/" + yt_id) if yt_id else "",
