@@ -7,6 +7,7 @@
 أو TTS، وبيتأكد إن الفرق بين الفيديو والتعليق صفر.
 """
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -15,6 +16,7 @@ from unittest import mock
 from autovideo.media import video
 
 
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg مش متاح — اختبارات الفيديو بتتخطى")
 class NarrationLengthTest(unittest.TestCase):
     def _part(self, path, video_len=2.4, audio_len=2.0):
         subprocess.run(
