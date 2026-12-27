@@ -66,3 +66,32 @@ def find_today_carousel(posts, today=None, photos=4):
     return None
 
 
+
+
+def delete_post(post_id, cfg=None, http=requests, log=print):
+    """يمسح بوست واحد بالـid. بيرجع {ok, status, error}."""
+    page_id, token = _page(cfg)
+    report = {"ok": False, "status": None, "error": None, "post_id": post_id}
+    if not page_id or not token:
+        report["error"] = "بيانات صفحة فيسبوك ناقصة"
+        log("CAROUSEL PUBLISH: %s" % report["error"])
+        return report
+    if not post_id:
+        report["error"] = "مفيش post id للمسح"
+        return report
+    try:
+        r = http.delete(GRAPH + "/" + str(post_id), params={"access_token": token},
+                        timeout=60)
+        data = r.json() if hasattr(r, "json") else {}
+    except Exception as e:
+        report["error"] = {"message": repr(e)[:300]}
+        log("CAROUSEL PUBLISH: فشل مسح %s - %r" % (post_id, e))
+        return report
+    report["status"] = getattr(r, "status_code", None)
+    if report["status"] and report["status"] >= 400:
+        report["error"] = _error_fields(data) or {"message": str(data)[:200]}
+        log("CAROUSEL PUBLISH: فشل مسح %s - %s" % (post_id, report["error"]))
+        return report
+    report["ok"] = True
+    log("CAROUSEL PUBLISH: اتمسح البوست %s" % post_id)
+    return report
