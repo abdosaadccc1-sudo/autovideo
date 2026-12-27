@@ -215,11 +215,11 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
 
         if cfg.get("upload_instagram"):
             try:
+                # إنستجرام: ريل بس (صيغة المستخدم). الستوري كانت بتتنشر هنا
+                # واتشالت بقراره — مش مطلوبة.
                 reel = bool(instagram.upload_instagram_reel({}, latest_video, cfg))
                 print("✅ Instagram Reel uploaded!" if reel else "❌ Instagram Reel FAILED.")
-                story = bool(instagram.publish_instagram_story({}, latest_video, cfg))
-                print("✅ Instagram Story uploaded!" if story else "❌ Instagram Story FAILED.")
-                if reel or story:
+                if reel:
                     outcome["ig_ok"] += 1
                 else:
                     outcome["ig_fail"] += 1
