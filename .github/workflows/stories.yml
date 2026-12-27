@@ -134,6 +134,22 @@ jobs:
         run: |
           grep -h -o '"youtube_url": "[^"]*"' work/stories/*.json 2>/dev/null || echo "no youtube_url"
 
+      - name: image provider check
+        if: always()
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          try:
+              c = json.load(open('config.json'))
+          except Exception as e:
+              print('config.json: %r' % (e,)); raise SystemExit(0)
+          print('### مزوّد الصور')
+          print('- cf_pool entries: %d' % len(c.get('cf_pool') or []))
+          print('- cf_token present: %s' % bool(c.get('cf_token')))
+          print('- cf_account present: %s' % bool(c.get('cf_account')))
+          print('- image_fallback: %r' % c.get('image_fallback'))
+          PY
+
       - name: cover report
         if: always()
         run: |
