@@ -191,12 +191,14 @@ class GateTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("بدري", reason)
 
-    def test_too_late_is_refused(self):
+    def test_a_late_slot_is_published_now(self):
+        # قرار المستخدم (٢٧ ديسمبر ٢٠٢٦): «أي حاجة عدّى معادها تتنشر».
+        # الموعد الفايت بيتنشر لما البوابة تشتغل، ويتسجل catch_up في السجل.
         self._write()
-        ok, reason, _ = self._gate(
+        ok, reason, rec = self._gate(
             now=prep.parse_publish_at(PUBLISH_AT) + timedelta(hours=8))
-        self.assertFalse(ok)
-        self.assertIn("فات المعاد", reason)
+        self.assertTrue(ok, reason)
+        self.assertEqual(rec["status"], "ready")
 
     def test_a_record_without_a_run_id_is_refused(self):
         self._write(run_id="")
