@@ -106,6 +106,12 @@ def write_result(out, path=None, log=print):
             rep.get("post_id"), rep.get("permalink") or "")
     else:
         line = "RESULT: CAROUSEL FAILED - %s" % (rep.get("error"),)
+    _igr = ((out or {}).get("instagram") or [])
+    if _igr:
+        _i = _igr[0] or {}
+        line += (" | IG ok=%s id=%s err=%s"
+                 % (_i.get("ok"), _i.get("media_id") or "-",
+                    _i.get("error") or "-"))
     _ig = (out or {}).get("instagram_probe")
     if _ig:
         line += (" | IG page=%s linked=%s pinned=%s sees=%s err=%s"
