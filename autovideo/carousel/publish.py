@@ -373,7 +373,7 @@ def _cairo_day(stamp):
 
 
 def instagram_find_today(cfg=None, marker="", date=None, log=print,
-                         http=requests, limit=25):
+                         http=requests, limit=25, base="", hour=None):
     """حارس إنستجرام المستقل: بوست النهاردة اللي فيه الماركر، لو موجود.
 
     الحارس بتاع فيسبوك بيرجع "منشور بالفعل" قبل ما نوصل لإنستجرام، فلو
@@ -407,9 +407,29 @@ def instagram_find_today(cfg=None, marker="", date=None, log=print,
     report["checked"] = len(rows)
     for row in rows:
         cap = str((row or {}).get("caption") or "")
-        if marker and marker not in cap:
-            continue
         if _cairo_day((row or {}).get("timestamp")) != date:
+            continue
+        ok_mark = bool(marker) and marker in cap
+        if not ok_mark and base and base in cap and hour is not None:
+            # بوست قديم بعلامة النوع بس: بنقبله لو ساعة القاهرة بتاعته هي ساعة السلوت
+            stamp = str((row or {}).get("timestamp") or "")
+            try:
+                from datetime import datetime, timezone
+                s2 = stamp.replace("Z", "+00:00")
+                if len(s2) >= 5 and s2[-5] in "+-" and s2[-3] != ":":
+                    s2 = s2[:-2] + ":" + s2[-2:]
+                dt = datetime.fromisoformat(s2)
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                try:
+                    from zoneinfo import ZoneInfo
+                    dt = dt.astimezone(ZoneInfo("Africa/Cairo"))
+                except Exception:
+                    pass
+                ok_mark = int(dt.hour) == int(hour)
+            except Exception:
+                ok_mark = False
+        if not ok_mark:
             continue
         report.update({"found": True, "id": str(row.get("id") or ""),
                        "permalink": row.get("permalink"),
