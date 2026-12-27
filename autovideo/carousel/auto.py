@@ -145,7 +145,7 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
         # ستايل e: آية + تفسير من الكاش، وخلفيات ميوز الأربع، رسم HTML/Chrome.
         from autovideo.carousel import explain, html_render
         verse_key = str(job.get("verse_key") or cfg.get("carousel_verse")
-                        or "94:5").strip()
+                        or explain.default_verse()).strip()
         paths = explain.build(verse_key, os.path.join(work, "carousel"), style="e",
                               render_fn=html_render.render, log=log)
         job["carousel"] = {"slides": paths, "count": len(paths), "style": "e",
