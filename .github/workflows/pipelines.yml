@@ -9,7 +9,7 @@ on:
         description: "المسار اللي يتشغل"
         type: choice
         default: adhkar
-        options: [adhkar, quotes, quran]
+        options: [adhkar, quotes, quran, carousel]
       publish:
         description: "انشر فعلاً (بدون كده الفيديو بيتعمل ومابينشرش)"
         type: boolean
@@ -210,6 +210,19 @@ jobs:
             python -m autovideo.quran.auto --dry-run
           else
             python -m autovideo.quran.auto
+          fi
+
+      # الكاروسيل: شرائح مرسومة محليًا + ألبوم فيسبوك. إنستجرام لسه TODO
+      # (محتاج instagram_content_publish واستضافة عامة للصور).
+      - name: Carousel
+        if: steps.pick.outputs.pipeline == 'carousel'
+        env:
+          PUBLISH: ${{ steps.pick.outputs.publish }}
+        run: |
+          if [ "${PUBLISH}" != "true" ]; then
+            python -m autovideo.carousel.auto --dry-run
+          else
+            python -m autovideo.carousel.auto
           fi
 
       # الحفظ بعد التشغيل في كل الأحوال، زي البناء
