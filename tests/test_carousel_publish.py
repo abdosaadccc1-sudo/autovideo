@@ -110,14 +110,13 @@ class FacebookAlbumTests(unittest.TestCase):
         self.assertFalse(rep["ok"])
         self.assertIn("fb_page", rep["error"])
 
-    def test_instagram_is_an_explicit_todo(self):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            rep = carousel_publish.instagram_carousel({"title": "x"}, self.paths,
-                                                      cfg=CFG, log=print)
+    def test_instagram_needs_a_public_url_per_slide(self):
+        """إنستجرام بيسحب من URL مش من ملف: من غير روابط مفيش نشر."""
+        rep = carousel_publish.instagram_carousel({"title": "x"}, self.paths,
+                                                  cfg=CFG, log=print)
         self.assertFalse(rep["ok"])
-        self.assertIn("instagram", rep["todo"])
-        self.assertIn("TODO", out.getvalue())
+        self.assertIn("URL", rep["error"])
+        self.assertIsNone(rep["media_id"])
 
 
 class PipelineTests(unittest.TestCase):
