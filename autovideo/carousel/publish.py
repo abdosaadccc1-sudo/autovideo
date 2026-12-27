@@ -11,6 +11,7 @@ import os
 import requests
 
 from autovideo import config
+from autovideo.carousel.cairo import cairo_tz
 
 GRAPH = "https://graph.facebook.com/v20.0"
 
@@ -363,11 +364,7 @@ def _cairo_day(stamp):
         dt = datetime.fromisoformat(s2)
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
-        try:
-            from zoneinfo import ZoneInfo
-            return dt.astimezone(ZoneInfo("Africa/Cairo")).date().isoformat()
-        except Exception:
-            return dt.date().isoformat()
+        return dt.astimezone(cairo_tz()).date().isoformat()
     except Exception:
         return s[:10]
 
