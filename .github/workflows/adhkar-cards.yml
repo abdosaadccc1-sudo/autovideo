@@ -1,3 +1,0 @@
-name: adhkar-cards
-on:
-  workflow_dispatch:
