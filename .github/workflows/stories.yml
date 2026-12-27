@@ -137,4 +137,5 @@ jobs:
           path: |
             work/stories/*.mp4
             work/stories/*.json
+            work/stories/*.jpg
           if-no-files-found: warn
