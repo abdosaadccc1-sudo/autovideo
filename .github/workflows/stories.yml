@@ -134,6 +134,11 @@ jobs:
         run: |
           grep -h -o '"youtube_url": "[^"]*"' work/stories/*.json 2>/dev/null || echo "no youtube_url"
 
+      - name: cloudflare probe
+        if: always()
+        continue-on-error: true
+        run: python -m autovideo.stories.cf_probe
+
       - name: image provider check
         if: always()
         run: |
