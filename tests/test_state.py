@@ -62,6 +62,17 @@ class IncompleteTests(unittest.TestCase):
     def test_uncertain_flag_is_incomplete(self):
         self.assertTrue(state.is_incomplete({"uploaded": True, "ig_upload_uncertain": True}))
 
+    def test_ig_upload_uncertain_is_detected(self):
+        job = {"uploaded": True, "ig_upload_uncertain": True}
+        self.assertTrue(state.has_uncertain_upload(job))
+        self.assertTrue(state.is_incomplete(job))
+
+    def test_mid_job_reason_blocks_ig_upload_uncertain(self):
+        st = {"run": {"id": "old-run", "finished": False, "stage": "instagram"},
+              "job": {"uploaded": True, "ig_upload_uncertain": True}}
+        reason = state.mid_job_reason(st, rid="new-run")
+        self.assertIn("رفع مش متأكد منه", reason)
+
     def test_no_job_is_complete(self):
         self.assertFalse(state.is_incomplete(None))
         self.assertFalse(state.is_incomplete({}))
