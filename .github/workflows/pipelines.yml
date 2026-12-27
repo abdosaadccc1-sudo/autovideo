@@ -13,7 +13,7 @@ on:
       publish:
         description: "انشر فعلاً (بدون كده الفيديو بيتعمل ومابينشرش)"
         type: boolean
-        default: true
+        default: false
       adhkar_category:
         description: "تصنيف الأذكار (رقم) - 2 بينزّل تسجيله، مش محتاج ملف محلي"
         type: string
