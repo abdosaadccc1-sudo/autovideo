@@ -262,6 +262,76 @@ def build(verse_key, out_dir, style="a", max_chunks=None, render_fn=None, log=pr
     return out
 
 
+ADHKAR_SOURCE = "مكتبة الأذكار"
+ADHKAR_TAGLINE = "أذكار"
+
+
+def hard_wrap(text, max_chars=110):
+    """يقسّم نص طويل لكلمات لحد max_chars للحتة (احتياطي لو مفيش ترقيم)."""
+    words = str(text).split()
+    out, cur = [], ""
+    for w in words:
+        if cur and len(cur) + 1 + len(w) > max_chars:
+            out.append(cur)
+            cur = w
+        else:
+            cur = (cur + " " + w).strip()
+    if cur:
+        out.append(cur)
+    return out
+
+
+def build_texts(texts, out_dir, style="e", title="", source=ADHKAR_SOURCE,
+                render_fn=None, log=print, bg_dir=None, cta="تابعونا للمزيد",
+                max_chars=110, max_chunks=3, subs=None, tagline=ADHKAR_TAGLINE,
+                max_slides=10):
+    """كاروسيل من نصوص جاهزة (أذكار) بنفس هوية ستايل e.
+
+    النص القرآني (بين قوسي آية) بيتفضل كامل على شريحة واحدة والخط يصغّر
+    لوحده - النص القرآني مايتقطعش. الدعاء العادي يتقسّم لو طويل.
+    """
+    from autovideo.carousel import html_render
+    render_fn = render_fn or html_render.render
+    if not texts:
+        raise PermanentError("مفيش نصوص يتعمل منها كاروسيل")
+    plan = [("cover", "", "")]
+    for i, text in enumerate(texts):
+        raw_text = str(text)
+        quranic = "\ufd3f" in raw_text
+        body_text = raw_text.replace("*", " ۞ ")
+        if quranic:
+            parts = [body_text]
+        else:
+            parts = []
+            for _p in split(body_text, max_chars=max_chars, max_chunks=max_chunks):
+                parts += hard_wrap(_p, max_chars) if len(_p) > max_chars else [_p]
+            parts = parts[:max_chunks] if parts else []
+        sub = ""
+        if subs and i < len(subs) and subs[i]:
+            sub = str(subs[i])
+        if len(plan) + len(parts) > max_slides - 1:
+            break
+        role = "verse" if quranic else "body"
+        for k, part in enumerate(parts):
+            plan.append((role, part, sub if k == 0 else ""))
+    plan.append(("cta", cta, ""))
+    bg_root = bg_dir or os.path.join(_DATA, "backgrounds")
+    files = sorted(glob.glob(os.path.join(bg_root, "golden-*")))
+    if not files:
+        raise PermanentError("مفيش خلفيات كاروسيل في %s" % bg_root)
+    bgs = [files[i % len(files)] for i in range(len(plan))]
+    os.makedirs(out_dir, exist_ok=True)
+    out = []
+    for i, (role, body, sub) in enumerate(plan, start=1):
+        path = os.path.join(out_dir, "style_%s_%02d.jpg" % (style, i))
+        render_fn(style, role, body, path, sub=sub, bg=bgs[i - 1],
+                  source=source, tagline=(title or tagline))
+        out.append(path)
+    log("CAROUSEL %s: %d شريحة أذكار (غلاف + %d نص + ختام) في %s"
+        % (style, len(out), len(out) - 2, out_dir))
+    return out
+
+
 def main(argv=None):
     args = list(argv if argv is not None else sys.argv[1:])
     if not args:
