@@ -22,7 +22,7 @@ def recent_posts(cfg=None, http=requests, limit=5, log=print):
         return report
     try:
         r = http.get(GRAPH + "/" + page_id + "/posts",
-                     params={"fields": "id,created_time,permalink_url,attachments",
+                     params={"fields": "id,created_time,permalink_url,message,attachments",
                              "limit": int(limit), "access_token": token},
                      timeout=60)
         data = r.json() if hasattr(r, "json") else {}
@@ -52,10 +52,10 @@ def is_carousel_post(post, photos=4):
 
 
 def find_today_carousel(posts, today=None, photos=4, marker=None):
-    """بوست كاروسيل بتاريخ اليوم لو موجود.
+    """بوست كاروسيل بتاريخ اليوم (UTC) لو موجود - عشان مفيش نشر مكرر.
 
-    marker: البوست لازم يكون فيه العلامة دي في نصه، عشان الحارس يبقى لكل
-    نوع (أذكار / آية) مش لكل يوم.
+    marker: لو موجود، البوست لازم يكون فيه العلامة دي في نصه، عشان الحارس
+    يبقى لكل نوع (أذكار / آية) مش لكل يوم.
     """
     from datetime import datetime, timezone
     today = today or datetime.now(timezone.utc).date()
