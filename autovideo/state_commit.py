@@ -244,6 +244,13 @@ def commit(base=None, log=print, push=True, trim=True, branch="main"):
     if not ok:
         log("STATE COMMIT: git add فشل: %s" % out)
         return "add-failed"
+    # أي ملف اتظبط في الفهرس قبل كده في نفس الـjob لازم يتحفظ مع الحالة. سجل
+    # التجهيز (prep/<date>-<slot>.json) بيعمله `prep record` بـgit add، وكان
+    # بيضيع في مسار إعادة المحاولة: reset --hard بيمسح الفهرس، وبعدين بنرجع
+    # ملفات FILES بس، فيفضل سجل قديم (failed) في الريبو والبوابة ترفض النشر.
+    ok, out = _git(["diff", "--cached", "--name-only"], base)
+    staged = [p for p in (out or "").splitlines() if p.strip()]
+    present = list(dict.fromkeys(present + staged))
     ok, out = _git(["diff", "--cached", "--quiet"], base)
     if ok:
         log("STATE COMMIT: مفيش تغيير في الحالة، مش هعمل commit")

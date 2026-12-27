@@ -1,22 +1,19 @@
 {
-  "drive_link": "",
+  "drive_link": "https://drive.google.com/file/d/19cEWqeClp0iLgnWFfQKj9QJEVQc25GU_/view?usp=drivesdk",
   "duration_secs": null,
   "edit_note": "",
-  "lead_hours": 25.0,
-  "prep_at": "2026-12-27T07:30:17+0200",
-  "problems": [
-    "مفيش مهمة في الحالة - البناء ماسابش job",
-    "ملف الفيديو مش موجود: /home/runner/work/autovideo/autovideo/work/final.mp4"
-  ],
+  "lead_hours": 11.45,
+  "prep_at": "2026-12-27T21:03:18+0200",
+  "problems": [],
   "publish_at": "2026-12-28 08:30",
   "publish_at_iso": "2026-12-28T08:30:00+02:00",
   "published": null,
   "revision": 1,
-  "run_id": "52062778657",
+  "run_id": "52167268849",
   "schema": 1,
   "slot": "video",
-  "status": "failed",
-  "title": "",
-  "topic": "",
-  "video_bytes": 0
+  "status": "ready",
+  "title": "كيف تُصلح صلاتك عند السهو؟ حقيقة السجود",
+  "topic": "فقه نسيان الركعات (Fiqh of Forgetting Rak'ahs)",
+  "video_bytes": 37364355
 }
