@@ -281,6 +281,40 @@ def hard_wrap(text, max_chars=110):
     return out
 
 
+def wrap_balanced(text, max_chars=110, min_part=40):
+    """يقسّم نص طويل بالتساوي على شرائح، مش بيملا الأول ويترك فتافيت.
+
+    `hard_wrap` كان بيملا الشريحة لـmax_chars وبعدها بيسيب الذيل شريحة لوحده
+    (ذكر «بسم الله الذي لا يضر...» طلع منه شريحة فيها «الْعَلِيمُ)) (ثلاث
+    مرَّات).» بس). هنا بنحسب عدد الشرائح من الطول، ونقسم على طول متوازن،
+    وأي جزء أقصر من min_part بيتدمج في اللي قبله.
+    """
+    text = str(text or "").strip()
+    if not text:
+        return []
+    if len(text) <= max_chars:
+        return [text]
+    words = text.split()
+    n = -(-len(text) // max_chars)          # عدد الشرائح المطلوبة
+    target = -(-len(text) // n)             # طول متوازن لكل شريحة
+    parts, cur = [], ""
+    for w in words:
+        if cur and len(cur) + 1 + len(w) > target:
+            parts.append(cur)
+            cur = w
+        else:
+            cur = (cur + " " + w).strip()
+    if cur:
+        parts.append(cur)
+    merged = []
+    for part in parts:
+        if merged and len(part) < min_part:
+            merged[-1] = merged[-1] + " " + part
+        else:
+            merged.append(part)
+    return merged
+
+
 def build_texts(texts, out_dir, style="e", title="", source=ADHKAR_SOURCE,
                 render_fn=None, log=print, bg_dir=None, cta="تابعونا للمزيد",
                 max_chars=110, max_chunks=3, subs=None, tagline=ADHKAR_TAGLINE,
@@ -304,7 +338,7 @@ def build_texts(texts, out_dir, style="e", title="", source=ADHKAR_SOURCE,
         else:
             parts = []
             for _p in split(body_text, max_chars=max_chars, max_chunks=max_chunks):
-                parts += hard_wrap(_p, max_chars) if len(_p) > max_chars else [_p]
+                parts += wrap_balanced(_p, max_chars)
             parts = parts[:max_chunks] if parts else []
         sub = ""
         if subs and i < len(subs) and subs[i]:
