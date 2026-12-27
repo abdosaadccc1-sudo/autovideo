@@ -244,11 +244,24 @@ def _cairo_stamp(dt=None):
     return "%04d-%02d-%02d-%02d%02d" % (d.year, d.month, d.day, d.hour, d.minute)
 
 
+# الـworkflow الوحيد اللي بينشر كاروسيل وبيحفظ حالة. الملف المؤقت بيتبعت من
+# خطوة Carousel جوه نفس الـjob، فلو الحفظ اشتغل في workflow تاني (أو في
+# الاختبارات) الملف اللي في /tmp ممكن يكون بقايا تشغيل قديم - وده بيزوّد سطر
+# كاروسيل على commit مالوش علاقة بيه. عشان كده بنقبل الملف في الـworkflow ده بس،
+# أو لما حد يحدد CAROUSEL_RESULT_FILE بنفسه.
+CAROUSEL_WORKFLOWS = ("pipelines",)
+
+
 def carousel_result_source():
-    """الملف المؤقت اللي الخطوة بتسيب فيه النتيجة (CAROUSEL_RESULT_FILE أو /tmp)."""
+    """الملف المؤقت اللي الخطوة بتسيب فيه النتيجة، أو None لو إحنا مش في مكانه."""
+    explicit = os.environ.get("CAROUSEL_RESULT_FILE")
+    if explicit:
+        return explicit
+    workflow = str(os.environ.get("GITHUB_WORKFLOW") or "").strip()
+    if workflow not in CAROUSEL_WORKFLOWS:
+        return None
     import tempfile
-    return (os.environ.get("CAROUSEL_RESULT_FILE")
-            or os.path.join(tempfile.gettempdir(), "carousel_result.json"))
+    return os.path.join(tempfile.gettempdir(), "carousel_result.json")
 
 
 def result_files(base):
@@ -264,7 +277,7 @@ def save_carousel_result(base=None, log=print):
     """
     base = base or config.BASE
     src = carousel_result_source()
-    if not os.path.exists(src):
+    if not src or not os.path.exists(src):
         return None
     try:
         with open(src, encoding="utf-8") as f:
