@@ -33,6 +33,17 @@ PHOTO_MIN_DISTANCE = 18
 
 USER_AGENT = "autovideo-carousel/1.0 (+https://github.com/abdosaadccc1-sudo/autovideo)"
 
+# آيات أقل شيوعًا من اللي الناس بتشوفها كل يوم. كلها لازم تكون في ملف
+# التفسير المثبت، وإلا build بيرمي PermanentError (fail-closed).
+PICK_KEYS = ["65:3", "103:1", "13:28", "3:139", "2:153", "51:56", "39:53", "2:286"]
+
+
+def default_verse(today=None):
+    """آية اليوم: دوران ثابت على PICK_KEYS بتاريخ اليوم (مفيش حالة محفوظة)."""
+    import datetime
+    d = today or datetime.date.today()
+    return PICK_KEYS[d.toordinal() % len(PICK_KEYS)]
+
 
 def _read(path):
     try:
@@ -140,7 +151,7 @@ def clean(text):
     return re.sub(r"\s+", " ", _TAGS.sub(" ", str(text or ""))).strip()
 
 
-def split(text, max_chars=185, max_chunks=3):
+def split(text, max_chars=130, max_chunks=6):
     """يقسّم التفسير على جمل، ويلف كل جزء في ≤max_chars حرف، بحد أقصى max_chunks.
 
     الزيادة بتتدمج في آخر جزء بدل ما تتقطع (مفيش كلام بيضيع).
@@ -149,7 +160,7 @@ def split(text, max_chars=185, max_chunks=3):
     if not text:
         return []
     pieces = [p.strip() for p in _SENTENCE.split(text) if p.strip()]
-    target = max(110, min(max_chars, -(-len(text) // max_chunks)))
+    target = max(85, min(max_chars, -(-len(text) // max_chunks)))
     parts, cur = [], ""
     for piece in pieces:
         if cur and len(cur) + 1 + len(piece) > target and len(parts) < max_chunks - 1:
@@ -181,7 +192,7 @@ def ref_label(key):
     return ("سورة %s: %s" % (name, a)) if name else ""
 
 
-def build(verse_key, out_dir, style="a", max_chunks=3, render_fn=None, log=print,
+def build(verse_key, out_dir, style="a", max_chunks=None, render_fn=None, log=print,
           bg_dir=None):
     """يبني شرائح الشرح: غلاف + الآية + التفسير موزّع + ختام.
 
@@ -191,23 +202,28 @@ def build(verse_key, out_dir, style="a", max_chunks=3, render_fn=None, log=print
     from autovideo import config
     from autovideo.carousel import backgrounds, islamic, photos
     render_fn = render_fn or islamic.render
+    if max_chunks is None:
+        # ستايل e: تفسير أكبر موزّع على شرائح أكتر (سقف إنستجرام ١٠ شرائح)
+        max_chunks = 5 if style == "e" else 3
+    verse_key = verse_key or default_verse()
     text = verse(verse_key)
     parts = split(tafsir_for(verse_key), max_chunks=max_chunks)
     if not parts:
         raise PermanentError("مفيش تفسير يتوزّع للآية %s" % verse_key)
     plan = [("cover", "", "")]
     plan.append(("verse", text, ref_label(verse_key)))
-    plan += [("body", part, "") for part in parts]
+    ref = ref_label(verse_key)
+    plan += [("body", part, ref) for part in parts]
     plan.append(("cta", "تابعونا للمزيد", ""))
     bgs = []
     if style == "e":
         # ستايل e: خلفيات ميوز الأربع المثبتة في الريبو، بترتيب الغلاف/الآية/التفسير/الختام
         bg_root = bg_dir or os.path.join(_DATA, "backgrounds")
         files = sorted(glob.glob(os.path.join(bg_root, "golden-*")))
-        if len(files) < len(plan):
-            raise PermanentError("خلفيات الكاروسيل مش مكتملة: %d من %d في %s"
-                                 % (len(files), len(plan), bg_root))
-        bgs = files[:len(plan)]
+        if not files:
+            raise PermanentError("مفيش خلفيات كاروسيل في %s" % bg_root)
+        # الخلفيات بتلف بالترتيب لو الشرائح أكتر من عددها (e بقى ٨-٩ شرائح)
+        bgs = [files[i % len(files)] for i in range(len(plan))]
         log("CAROUSEL e: %d خلفية من %s" % (len(bgs), bg_root))
     if style == "d":
         photo_dir = bg_dir or os.path.join(config.BASE, "assets", "carousel_bg")
