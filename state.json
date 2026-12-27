@@ -68,11 +68,10 @@
    }
   ],
   "final": true,
-  "uploaded": false,
+  "uploaded": true,
   "target_secs": 115.0,
   "requested_secs": 115.0,
   "fact_check_shrink": 0.0,
-  "fact_check_skipped": true,
   "required_uploads": {
    "yt": false,
    "fb": false,
@@ -160,7 +159,10 @@
    }
   ],
   "clips_done": true,
-  "last_result": "PREP_READY"
+  "last_result": "PREP_READY",
+  "kind": "video@16:30",
+  "uncertain_since": {},
+  "hist_id": 1798390152098
  },
  "run": {
   "id": "52073153023",

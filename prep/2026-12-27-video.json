@@ -11,7 +11,13 @@
   "problems": [],
   "publish_at": "2026-12-27 19:30",
   "publish_at_iso": "2026-12-27T19:30:00+02:00",
-  "published": null,
+  "published": {
+    "at": "2026-12-27T18:49:12+0200",
+    "fb_video_id": "",
+    "ig_media_id": "",
+    "tiktok": false,
+    "video_id": ""
+  },
   "revision": 1,
   "run_id": "52071909197",
   "schema": 1,
