@@ -157,6 +157,15 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
                   specs=specs, draft=draft)
     log("RENDER: %.1fs" % (time.time() - t0))
 
+    cover = None
+    try:
+        t0 = time.time()
+        cover = render.render_cover(doc_for_render, specs, out.with_name("cover.jpg"), work,
+                                        section=None, log=log)
+        log("COVER: %.1fs" % (time.time() - t0))
+    except Exception as e:
+        log("COVER: فشل (%r) - الحلقة كمّلت" % (e,))
+
     link = upload_drive(out, config.CFG, log=log) if drive_upload else None
 
     yt_id = ""
@@ -178,6 +187,7 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
         "size_mb": round(out.stat().st_size / 1048576.0, 2),
         "total_seconds": round(time.time() - started, 1),
         "out": str(out),
+        "cover": str(cover) if cover else "",
         "drive": str(link) if link else "",
         "youtube": yt_id,
         "youtube_url": ("https://youtu.be/" + yt_id) if yt_id else "",
