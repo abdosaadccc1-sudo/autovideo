@@ -204,6 +204,23 @@ class CardsTests(unittest.TestCase):
         self.assertEqual(roles.count("body"), 3)
         self.assertEqual(len(out), 5)
 
+    def test_cover_shows_account_not_first_quote(self):
+        calls = []
+
+        def fake_render(text, out, bg, role="body"):
+            calls.append((role, text))
+            with open(out, "wb") as fh:
+                fh.write(b"x")
+            return out
+
+        carousel_auto.build_cards(["أ", "ب", "ج"], self.dir, bg_dir=self.bgs,
+                                  render_fn=fake_render, log=lambda *a: None,
+                                  allow=ALLOW)
+        self.assertEqual(calls[0][0], "cover")
+        self.assertEqual(calls[0][1], "", "الغلاف مابيعرضش حكمة")
+        bodies = [t for role, t in calls if role == "body"]
+        self.assertEqual(bodies, ["أ", "ب", "ج"], "الحكم تبدأ من شريحة ٢")
+
     def test_backgrounds_are_unique(self):
         used = []
 

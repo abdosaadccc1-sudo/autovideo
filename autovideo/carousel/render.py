@@ -26,6 +26,8 @@ OVERLAY = 0.30                  # تعتيم موحّد فوق الخلفية
 BAND_ALPHA = 120                # شريط تحت النص
 WHITE = (255, 255, 255)
 ACCOUNT = "حكايات النور"
+# سطر الغلاف الثابت: الغلاف اسم الحساب بس، والحكم تبدأ من شريحة ٢.
+COVER_TAGLINE = "وقفة مع حكمة"
 
 FONT_CANDIDATES = ("NotoNaskhArabic.ttf", "Amiri-Bold.ttf")
 
@@ -139,7 +141,7 @@ def render_slide(text, out, bg_path, font_path=None, role="body"):
 
     if role == "cover":
         name = ACCOUNT
-        sub = str(text or "").strip()
+        sub = str(text or "").strip() or COVER_TAGLINE
         f_big = ImageFont.truetype(font_path, 104)
         f_sub = ImageFont.truetype(font_path, 46)
         lines_sub = _wrap(draw, sub, f_sub, MAX_TEXT_WIDTH, kw)[:2]

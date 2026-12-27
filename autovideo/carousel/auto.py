@@ -66,7 +66,8 @@ def build_cards(texts, out_dir, bg_dir=None, render_fn=None, log=print, title=""
     os.makedirs(out_dir, exist_ok=True)
     out = []
     cover = os.path.join(out_dir, "slide_01.jpg")
-    render_fn(texts[0], cover, bg_paths[0], role="cover")
+    # الغلاف اسم الحساب + سطر ثابت، مش أول حكمة (كانت بتتكرر مع شريحة ٢).
+    render_fn("", cover, bg_paths[0], role="cover")
     out.append(cover)
     for i, text in enumerate(texts, start=2):
         path = os.path.join(out_dir, "slide_%02d.jpg" % i)
