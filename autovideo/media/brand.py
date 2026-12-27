@@ -56,7 +56,10 @@ def overlay(name=None, width=1080, height=1920, font_path=None, cfg=None):
     name = name or brand_name(cfg)
     assert_no_old_name(name)
     font_path = font_path or FONT
-    size = max(28, int(height * 0.021))
+    # العلامة بتتقري على أي خلفية: كانت 0.021 (28px عند 720p) وصندوق أسود
+    # شفاف 90/255، فعلى خلفية فاتحة (سما/صحراء) النص الأبيض كان بيختفي،
+    # وفحص العلامة كان بيقع 4/12 في run 144.
+    size = max(34, int(height * 0.026))
     font = ImageFont.truetype(font_path, size)
     im = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
@@ -70,10 +73,10 @@ def overlay(name=None, width=1080, height=1920, font_path=None, cfg=None):
     pad = max(6, int(size * 0.35))
     d.rounded_rectangle([x + box[0] - pad, y + box[1] - pad,
                          x + box[0] + tw + pad, y + box[1] + th + pad],
-                        radius=max(6, size // 4), fill=(0, 0, 0, 90))
-    d.text((x, y), name, font=font, fill=(255, 255, 255, 235),
-           direction="rtl", language="ar", stroke_width=1,
-           stroke_fill=(0, 0, 0, 140))
+                        radius=max(6, size // 4), fill=(0, 0, 0, 165))
+    d.text((x, y), name, font=font, fill=(255, 255, 255, 245),
+           direction="rtl", language="ar", stroke_width=2,
+           stroke_fill=(0, 0, 0, 200))
     return im
 
 
