@@ -90,7 +90,8 @@ class SlotContentTests(unittest.TestCase):
         slot = self.slots["15:00"]
         self.assertEqual(slot["workflow"], '"pipelines.yml"')
         self.assertIn('pipeline: "carousel"', slot["inputs"])
-        self.assertIn('publish: "true"', slot["inputs"])
+        # publish:false لحد ما عبود يشوف أول كاروسيل (عيّنة قبل التعميم)
+        self.assertIn('publish: "false"', slot["inputs"])
 
     def test_unbuilt_slots_stay_null_with_a_reason(self):
         for cairo in ("10:00", "20:00", "21:00"):

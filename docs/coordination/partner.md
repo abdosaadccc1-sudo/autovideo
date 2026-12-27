@@ -1,8 +1,13 @@
 # ملف التنسيق — Instinct
 
 التاريخ: 2026-12-27
-الـcommit اللي قريت منه: `bc9a183` (main)
+الـcommit اللي قريت منه: `1312760` (main)
 
+## تحديث الحالة — 2026-12-27 11:14 Africa/Cairo
+
+- **كاروسيل 15:00 بـ`publish:false`:** قرار عبود «عيّنة قبل التعميم» — أول كاروسيل dry-run يتشاف قبل ما النشر التلقائي يتفتح.
+- **المسار:** `autovideo/carousel/auto.py` + `carousel/publish.py` (ألبوم فيسبوك: صور unpublished + بوست attached_media)، وإنستجرام TODO معلن.
+- **تقرير المعاينة:** فيه id/وقت/كابشن/نوع لكل منشور، و`--list` من غير أي قراءة مشاهدات.
 ## تحديث الحالة — 2026-12-27 11:07 Africa/Cairo
 
 - **الكاروسيل:** مسار جديد `autovideo/carousel/auto.py` بيبني الشرائح محليًا وينشرها كألبوم فيسبوك (`carousel/publish.py`: صور unpublished + بوست `attached_media`). إنستجرام TODO معلن.
