@@ -125,63 +125,60 @@ def _meta_check(cfg):
         item["msg"] = "رمز الصفحة غير موجود"
         return item
 
-    if not app_id or not app_secret:
-        item["state"] = "offline"
-        item["msg"] = "معرّف التطبيق أو سره غير موجود"
-        return item
+    # الرمز بيفحص نفسه: input_token = access_token = token. ده بيشتغل مع توكن
+    # صفحة صالح، وبيغني عن سرّ التطبيق — والسرّ بيتغيّر بالReset فيبطّل، فمش
+    # عايزين الفحص يعتمد عليه. لو فشل ولسه فيه سرّ، بنجرب بيه كاحتياطي.
+    attempts = [("self", str(token))]
+    if app_id and app_secret:
+        attempts.append(("app", "%s|%s" % (app_id, app_secret)))
 
-    try:
-        response = requests.get(
-            f"https://graph.facebook.com/{GRAPH_VERSION}/debug_token",
-            params={
-                "input_token": token,
-                "access_token": app_id + "|" + app_secret,
-            },
-            timeout=20,
-        )
-        data = response.json()
-
-        if response.status_code != 200 or data.get("error"):
+    last_error = ""
+    for method, auth in attempts:
+        try:
+            response = requests.get(
+                f"https://graph.facebook.com/{GRAPH_VERSION}/debug_token",
+                params={"input_token": token, "access_token": auth},
+                timeout=20,
+            )
+            data = response.json()
+        except requests.RequestException:
+            item["state"] = "offline"
+            item["msg"] = "تعذر الاتصال بخوادم Meta"
+            return item
+        except (ValueError, TypeError):
             item["state"] = "bad"
-            item["msg"] = ("تعذر التحقق من Meta — " + _graph_error(data, response)
-                           + " / " + _token_shape(token))
+            item["msg"] = "استجابة Meta غير مفهومة"
             return item
 
-        info = data.get("data") or {}
-        if not info.get("is_valid", False):
-            item["state"] = "bad"
-            item["msg"] = "رمز الوصول غير صالح"
+        if response.status_code == 200 and not data.get("error"):
+            info = data.get("data") or {}
+            if not info.get("is_valid", False):
+                item["state"] = "bad"
+                item["msg"] = "رمز الوصول غير صالح"
+                return item
+            token_expiry = _date(info.get("expires_at"))
+            data_expiry = _date(info.get("data_access_expires_at"))
+            item.update({
+                "state": "ok",
+                "msg": "رمز الوصول صالح لدى Meta (فحص %s)" % method,
+                "token_expires": token_expiry or "غير محدد",
+                "data_access_expires": data_expiry or "غير محدد",
+                "expires": data_expiry,
+                "token_type": info.get("type", ""),
+                "permissions": info.get("scopes") or [],
+            })
+            if data_expiry:
+                item["msg"] += " — انتهاء الوصول للبيانات: " + data_expiry
+            elif token_expiry:
+                item["msg"] += " — انتهاء الرمز: " + token_expiry
             return item
 
-        token_expiry = _date(info.get("expires_at"))
-        data_expiry = _date(info.get("data_access_expires_at"))
+        last_error = _graph_error(data, response)
 
-        item.update({
-            "state": "ok",
-            "msg": "رمز الوصول صالح لدى Meta",
-            "token_expires": token_expiry or "غير محدد",
-            "data_access_expires": data_expiry or "غير محدد",
-            "expires": data_expiry,
-            "token_type": info.get("type", ""),
-            "permissions": info.get("scopes") or [],
-        })
-
-        if data_expiry:
-            item["msg"] += " — انتهاء الوصول للبيانات: " + data_expiry
-        elif token_expiry:
-            item["msg"] += " — انتهاء الرمز: " + token_expiry
-
-        return item
-
-    except requests.RequestException:
-        item["state"] = "offline"
-        item["msg"] = "تعذر الاتصال بخوادم Meta"
-        return item
-    except (ValueError, TypeError):
-        item["state"] = "bad"
-        item["msg"] = "استجابة Meta غير مفهومة"
-        return item
-
+    item["state"] = "bad"
+    item["msg"] = ("تعذر التحقق من Meta — " + last_error
+                   + " / " + _token_shape(token))
+    return item
 
 
 def _youtube_check(cfg):
