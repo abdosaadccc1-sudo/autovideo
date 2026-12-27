@@ -152,6 +152,7 @@ POLL_WAIT_BUDGET = 900.0
 _poll_wait_spent = 0.0
 _poll_last = 0.0
 _poll_slot = 0.0
+_poll_parallel = False
 _poll_lock = threading.Lock()
 
 
@@ -179,6 +180,12 @@ def _poll_wait(secs, log):
     return True
 
 
+def poll_queue(on=True):
+    """الطابور بيتفتح في مرحلة الصور المتوازية بس (build.py)."""
+    global _poll_parallel
+    _poll_parallel = bool(on)
+
+
 def _poll_hit(wait):
     """المزود رد بحد (402/429/503): نسجّل المدة اللي طلبها."""
     global _poll_last, _poll_slot
@@ -190,8 +197,15 @@ def _poll_hit(wait):
 
 
 def _poll_slot_wait(log):
-    """دور المشهد في طابور Pollinations. False معناها الميزانية خلصت."""
+    """دور المشهد في طابور Pollinations. False معناها الميزانية خلصت.
+
+    الطابور شغال في مرحلة الصور المتوازية بس: مشهد واحد بيتكلم في
+    نفس الوقت، وده اللي بيمنع أربع مشاهد من إنهم ياخدوا 402 كلهم في
+    نفس اللحظة. النداء المفرد مابيستناش حد.
+    """
     global _poll_last
+    if not _poll_parallel:
+        return True
     with _poll_lock:
         if _poll_last <= 0 or _poll_slot <= 0:
             return True

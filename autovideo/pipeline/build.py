@@ -631,12 +631,16 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
 
     audio_thread = threading.Thread(target=_audio_phase, name="audio-phase", daemon=True)
     audio_thread.start()
+    # طابور Pollinations: المشاهد المتوازية بتستنى دورها بدل ما تاخد
+    # 402 كلها في نفس اللحظة (تشغيل 131). النداء المفرد مابيستناش.
+    media_images.poll_queue(True)
     try:
         scenes.parallel_phase(
             job, "image",
             lambda i: media_images.make_image(i, job["scenes"][i], work, cfg, style, providers),
             img_workers, st, _save)
     finally:
+        media_images.poll_queue(False)
         audio_thread.join()
     if audio_box.get("error") is not None:
         print(("Parallel phase audio failed: %r" % (audio_box["error"],))[:150], flush=True)
