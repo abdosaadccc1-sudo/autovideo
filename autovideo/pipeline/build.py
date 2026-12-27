@@ -889,6 +889,40 @@ def publish_gate(job, do_upload):
     return False, True
 
 
+UPLOAD_ERRORS_FILE = "upload_errors.jsonl"
+
+
+def _log_upload_error(platform, job, exc):
+    """يسجل فشل الرفع بالـtraceback في ملف الريبو وفي ملخص الرن.
+
+    لوج جيت هاب مش بيتقري دايمًا، وفشل زي AttributeError من غير سطر الكود
+    بيبقى تخمين. السطر هنا بيفضل في الريبو، ويبان في ملخص التشغيل.
+    """
+    import json as _json
+    import os as _os
+    import time as _time
+    import traceback as _tb
+    rec = {"at": _time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+           "platform": platform,
+           "title": str((job or {}).get("title") or "")[:120],
+           "error": repr(exc)[:300],
+           "traceback": _tb.format_exc()[-4000:]}
+    try:
+        with open(UPLOAD_ERRORS_FILE, "a", encoding="utf-8") as f:
+            f.write(_json.dumps(rec, ensure_ascii=False) + "\n")
+    except Exception as e:
+        print("upload_errors.jsonl write failed:", repr(e)[:120])
+    path = _os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        try:
+            with open(path, "a", encoding="utf-8") as f:
+                f.write("\n### فشل رفع %s\n\n```\n%s\n```\n"
+                        % (platform, rec["traceback"][-2500:]))
+        except Exception:
+            pass
+    return rec
+
+
 def _upload_all(job, required, final, st, cfg, hooks):
     """الرفع منصة منصة. فشل واحدة مايوقفش الباقي، والغلاف بعد يوتيوب."""
     # مفتاح السلوت بيتحط هنا مش وقت إنشاء المهمة: السجل مايتحسبش "سلوت
@@ -910,6 +944,7 @@ def _upload_all(job, required, final, st, cfg, hooks):
             except (QuotaStop, PermanentError):
                 raise
             except Exception as e:
+                _log_upload_error("youtube", job, e)
                 print("YouTube upload failed, continuing:", repr(e)[:150])
             _save(st)
             scenes.stage_end("youtube upload", t0)
@@ -930,6 +965,7 @@ def _upload_all(job, required, final, st, cfg, hooks):
             except (QuotaStop, PermanentError):
                 raise
             except Exception as e:
+                _log_upload_error("facebook", job, e)
                 print("Facebook upload failed, continuing:", repr(e)[:150])
             _save(st)
             scenes.stage_end("facebook upload", t0)
