@@ -1,0 +1,117 @@
+name: tiktok-upload-last
+
+# رفع فيديو واحد على تيك توك كمسودة في الإنبوكس (بدون نشر عام).
+# بيتشغل يدوي بأمر واحد: run_id بتاع الرن اللي فيه artifact الفيديو.
+# النتيجة بتتفتح كـissue عشان تبان من غير لوج الرنر.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "رقم الرن اللي فيه artifact الفيديو (final-video)"
+        type: string
+        required: true
+      artifact:
+        description: "اسم الـartifact"
+        type: string
+        default: "final-video"
+      title:
+        description: "عنوان الفيديو (لو فاضي بيتاخد من history.json)"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+  issues: write
+  actions: read
+
+concurrency:
+  group: autovideo-state
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: install deps
+        run: pip install requests
+
+      - name: restore the TikTok token from the cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .state-cache
+          key: autovideo-state-${{ github.run_id }}
+          restore-keys: autovideo-state-
+
+      - name: "TikTok token: seed and refresh"
+        env:
+          TIKTOK_TOKEN: ${{ secrets.TIKTOK_TOKEN }}
+          TIKTOK_KEYS: ${{ secrets.TIKTOK_KEYS }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+        run: |
+          mkdir -p .state-cache
+          if [ -s .state-cache/tiktok_token.json ]; then
+            cp -f .state-cache/tiktok_token.json tiktok_token.json
+            chmod 600 tiktok_token.json || true
+          fi
+          rm -rf .state-cache
+          python -m autovideo.publish.tiktok_ci refresh || true
+
+      - name: download the video
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ inputs.run_id }}
+          ART: ${{ inputs.artifact }}
+        run: |
+          mkdir -p /tmp/art
+          gh run download "$RUN_ID" -n "$ART" -D /tmp/art
+          f=$(find /tmp/art -name '*.mp4' | head -1)
+          test -n "$f"
+          echo "VIDEO=$f" >> "$GITHUB_ENV"
+          ls -l "$f"
+
+      - name: upload to TikTok as a draft
+        env:
+          TITLE: ${{ inputs.title }}
+        run: |
+          if [ -n "$TITLE" ]; then
+            TITLE="$TITLE" python -c "import json,os;p='history.json';h=json.load(open(p,encoding='utf-8')) if os.path.exists(p) else [];h.append({'title':os.environ['TITLE']});json.dump(h,open(p,'w',encoding='utf-8'),ensure_ascii=False);print('title set')"
+          fi
+          python -m autovideo.publish.fresh mark "$VIDEO"
+          python -m autovideo.publish.tiktok_ci publish "$VIDEO" || echo "::warning::TikTok upload failed"
+          python -m autovideo.publish.tiktok_ci summary || true
+
+      - name: persist the rotated token
+        if: always()
+        run: |
+          mkdir -p .state-cache
+          if [ -s tiktok_token.json ]; then cp -f tiktok_token.json .state-cache/tiktok_token.json; fi
+
+      - name: save the TikTok token cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .state-cache
+          key: autovideo-state-${{ github.run_id }}
+
+      - name: publish the result as an issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -s docs/tiktok-status.json ]; then
+            echo "no status file"
+            exit 0
+          fi
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "TikTok: رفع فيديو (run ${{ inputs.run_id }})" \
+            --body-file docs/tiktok-status.json || echo "::warning::could not open the issue"
