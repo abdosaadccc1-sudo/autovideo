@@ -133,9 +133,31 @@ def write_result(out, path=None, log=print):
     return line
 
 
+def _ig_wanted(instagram, cfg):
+    """إنستجرام بيتشغّل لو --instagram أو لو فيه حساب مربوط في الإعدادات."""
+    if instagram is not None:
+        return bool(instagram)
+    return bool(str(cfg.get("ig_user_id") or cfg.get("ig_business_id") or "").strip())
+
+
+def _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw):
+    """ينشر كاروسيل إنستجرام: يرفع الشرائح الأول لو مفيش روابط."""
+    from autovideo.carousel import host
+    urls = [str(u).strip() for u in (image_urls or [])]
+    if not urls and not dry_run:
+        urls, host_report = host.commit_slides(paths, log=log)
+        out["host"] = host_report
+    ig = publish_mod.instagram_carousel(job, paths, cfg=cfg, dry_run=dry_run,
+                                        log=log, urls=urls, **kw)
+    out["instagram"] = [ig]
+    if not ig.get("ok"):
+        log("CAROUSEL: إنستجرام ما اتنشرش - %s" % (ig.get("error"),))
+    return ig
+
+
 def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
         cfg=None, render=None, log=print, http=None, style="e", bg_dir=None,
-        verse="", instagram=False, image_urls=None, force_republish=False):
+        verse="", instagram=None, image_urls=None, force_republish=False):
     """يبني الكاروسيل وينشره (فيسبوك). بيرجع تقرير {slides, publish}."""
     cfg = dict(config.CFG if cfg is None else cfg or {})
     cfg["carousel_enabled"] = True
@@ -185,6 +207,8 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
                                   "post_id": dup.get("id"),
                                   "permalink": dup.get("permalink_url"),
                                   "error": None}
+                if _ig_wanted(instagram, cfg):
+                    _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw)
                 return out
             if dup and force:
                 # إعادة نشر مقصودة: نمسح بوست النهاردة (اللي الحارس لقاه) وبس
@@ -200,18 +224,8 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
     report = publish_mod.facebook_album(job, paths, cfg=cfg, dry_run=dry_run,
                                         log=log, **kw)
     out["publish"] = report
-    if instagram:
-        urls = [str(u).strip() for u in (image_urls or [])]
-        if not urls and not dry_run:
-            # إنستجرام بياخد روابط عامة: نرفع الشرائح على الريبو الأول
-            from autovideo.carousel import host
-            urls, host_report = host.commit_slides(paths, log=log)
-            out["host"] = host_report
-        ig = publish_mod.instagram_carousel(job, paths, cfg=cfg, dry_run=dry_run,
-                                            log=log, urls=urls, **kw)
-        out["instagram"] = [ig]
-        if not ig.get("ok"):
-            log("CAROUSEL: إنستجرام ما اتنشرش - %s" % (ig.get("error"),))
+    if _ig_wanted(instagram, cfg):
+        _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw)
     return out
 
 
