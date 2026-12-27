@@ -152,7 +152,7 @@ def slot_mode(now=None):
     try:
         from zoneinfo import ZoneInfo
         now = now or datetime.now(ZoneInfo("Africa/Cairo"))
-    except Exception:
+    except Exception:                              # مفيش zoneinfo؟ منعملش تخمين
         now = now or datetime.now()
     return SLOT_HOURS.get(int(now.hour), ("verse", None))
 
@@ -173,6 +173,23 @@ def _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw):
     """ينشر كاروسيل إنستجرام: يرفع الشرائح الأول لو مفيش روابط."""
     from autovideo.carousel import host
     urls = [str(u).strip() for u in (image_urls or [])]
+    if not dry_run:
+        # حارس إنستجرام المستقل: الحارس بتاع فيسبوك بيرجع قبل ما نوصل هنا،
+        # فبنسأل إنستجرام نفسه لو النهاردة اتنشر عليه نفس النوع.
+        try:
+            _seen = publish_mod.instagram_find_today(
+                cfg=cfg, marker=str((job or {}).get("marker") or ""), log=log, **kw)
+        except Exception as _e:
+            _seen = {"ok": False, "found": False, "error": repr(_e)[:120]}
+        out["instagram_guard"] = _seen
+        if _seen.get("found"):
+            ig = {"ok": True, "dry_run": False, "skipped": True,
+                  "media_id": _seen.get("id"),
+                  "permalink": _seen.get("permalink"), "error": None}
+            out["instagram"] = [ig]
+            log("IG CAROUSEL: النهاردة منشور بالفعل على إنستجرام - %s"
+                % (_seen.get("id"),))
+            return ig
     if not urls and not dry_run:
         urls, host_report = host.commit_slides(paths, log=log)
         out["host"] = host_report
@@ -209,14 +226,15 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
            "scenes": [{"narration": t} for t in texts],
            "verse_key": (verse or "").strip()}
     if style == "e" and adhkar_cat is not None:
-        # أذكار بنفس هوية ستايل e: النصوص من مكتبة الأذكار زي ما هي.
+        # أذكار بنفس هوية ستايل e: النصوص من مكتبة الأذكار زي ما هي، والتقسيم بس.
         from autovideo.adhkar import library
         from autovideo.carousel import explain, html_render
         cat = int(adhkar_cat)
         got = library.items(cat)
         items = (got.get("items") or [])[:max(1, int(adhkar_count))]
         if not items:
-            raise SystemExit("CAROUSEL: مفيش أذكار في التصنيف %s" % cat)
+            raise SystemExit("CAROUSEL: مفيش أذكار في التصنيف %s (%s)"
+                             % (cat, got.get("error")))
         texts = [x["text"] for x in items]
         def _ar(n):
             return str(n).translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
@@ -316,8 +334,6 @@ def main(argv=None):
                   verse=args.verse,
                   # False صريح كان بيمنع الافتراضي: None يعني قرر من الإعدادات
                   instagram=(True if args.instagram else None),
-                  adhkar_cat=(args.adhkar or None),
-                  adhkar_count=args.adhkar_count,
                   image_urls=args.image_url,
                   force_republish=(args.force_republish
                                    or os.environ.get("CAROUSEL_FORCE_REPUBLISH") == "1"))
