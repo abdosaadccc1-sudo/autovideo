@@ -303,45 +303,124 @@ def instagram_carousel(job, image_paths, cfg=None, http=requests, log=print, dry
 
 
 def instagram_probe(cfg=None, http=requests, log=print):
-    """فحص قراءة فقط: هل الصفحة مربوطة بحساب إنستجرام، وهل التوكن شايفه."""
+    """فحص قراءة فقط لقدرة إنستجرام: هل الصفحة مربوطة بحساب، وهل التوكن شايفه.
+
+    مابيكتبش ولا بينشر أي حاجة. بيرجع {page_id, linked_ig, token_sees, errors}.
+    الغرض: نعرف الناقص بالظبط (ربط الحساب / صلاحية النشر) من غير Graph Explorer.
+    """
     cfg = config.CFG if cfg is None else (cfg or {})
-    page = str(config.page_id(cfg) or "").strip()
+    page_id = str(config.page_id(cfg) or "").strip()
     token = str(config.page_token(cfg) or "").strip()
-    pinned = str(config.ig_user_id(cfg) or "").strip()
-    out = {"page_id": page, "pinned_ig": pinned, "linked_ig": "",
-           "token_sees": "", "errors": []}
-    if not (page and token):
-        out["errors"].append("مفيش page_id أو توكن صفحة")
-        log("IG PROBE: %s" % out["errors"][0])
+    out = {"page_id": page_id, "linked_ig": "", "token_sees": "",
+           "pinned_ig": "", "errors": []}
+    if not page_id or not token:
+        out["errors"].append("مفيش page_id أو توكن صفحة في الإعدادات")
+        log("IG PROBE: %s" % out["errors"][-1])
         return out
     graph = "https://graph.facebook.com/" + config.ig_api_version(cfg)
-
-    def _get(node, fields):
-        try:
-            r = http.get(graph + "/" + node,
-                         params={"fields": fields, "access_token": token},
-                         timeout=20)
-            d = r.json() if hasattr(r, "json") else {}
-            if getattr(r, "status_code", 0) >= 400:
-                return None, _error_fields(d)
-            return d, None
-        except Exception as e:
-            return None, {"message": repr(e)[:200]}
-
-    d, err = _get(page, "instagram_business_account")
-    if err:
-        out["errors"].append("page: %s" % (err,))
-    else:
-        out["linked_ig"] = str((d.get("instagram_business_account") or {}).get("id") or "")
-    target = out["linked_ig"] or pinned
-    if target:
-        d, err = _get(target, "username,followers_count")
-        if err:
-            out["errors"].append("ig: %s" % (err,))
+    try:
+        r = http.get(graph + "/" + page_id,
+                     params={"fields": "instagram_business_account,username",
+                             "access_token": token}, timeout=20)
+        data = r.json() if hasattr(r, "json") else {}
+        if getattr(r, "status_code", 0) >= 400:
+            out["errors"].append("page lookup: %s" % (_error_fields(data),))
         else:
-            out["token_sees"] = str(d.get("username") or "")
-            out["followers"] = d.get("followers_count")
-    log("IG PROBE: page=%s linked=%s pinned=%s sees=%s err=%s"
+            out["linked_ig"] = str((data.get("instagram_business_account") or {}).get("id") or "")
+            out["page_username"] = str(data.get("username") or "")
+    except Exception as e:
+        out["errors"].append("page lookup failed: %r" % (e,))
+    pinned = str(config.ig_user_id(cfg) or "").strip()
+    target = out["linked_ig"] or pinned
+    out["pinned_ig"] = pinned
+    if target:
+        try:
+            r = http.get(graph + "/" + target,
+                         params={"fields": "username,followers_count",
+                                 "access_token": token}, timeout=20)
+            data = r.json() if hasattr(r, "json") else {}
+            if getattr(r, "status_code", 0) >= 400:
+                out["errors"].append("ig lookup: %s" % (_error_fields(data),))
+            else:
+                out["token_sees"] = str(data.get("username") or "")
+                out["followers"] = data.get("followers_count")
+        except Exception as e:
+            out["errors"].append("ig lookup failed: %r" % (e,))
+    log("IG PROBE: page=%s linked_ig=%s pinned=%s token_sees=%s errors=%s"
         % (out["page_id"], out["linked_ig"] or "-", out["pinned_ig"] or "-",
            out["token_sees"] or "-", out["errors"] or "-"))
     return out
+
+
+def _cairo_day(stamp):
+    """تاريخ القاهرة من timestamp بتاع Graph (UTC) - عشان اليوم يتحسب صح."""
+    s = str(stamp or "").strip()
+    try:
+        from datetime import datetime, timezone
+        s2 = s.replace("Z", "+00:00")
+        if len(s2) >= 5 and s2[-5] in "+-" and s2[-3] != ":":
+            s2 = s2[:-2] + ":" + s2[-2:]
+        dt = datetime.fromisoformat(s2)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        try:
+            from zoneinfo import ZoneInfo
+            return dt.astimezone(ZoneInfo("Africa/Cairo")).date().isoformat()
+        except Exception:
+            return dt.date().isoformat()
+    except Exception:
+        return s[:10]
+
+
+def instagram_find_today(cfg=None, marker="", date=None, log=print,
+                         http=requests, limit=25):
+    """حارس إنستجرام المستقل: بوست النهاردة اللي فيه الماركر، لو موجود.
+
+    الحارس بتاع فيسبوك بيرجع "منشور بالفعل" قبل ما نوصل لإنستجرام، فلو
+    اعتمدنا عليه بس، إعادة تشغيل النهاردة عمرها ما هتحاول إنستجرام تاني.
+    ده بيسأل إنستجرام نفسه (Graph /media) فبيشتغل مهما كان حال فيسبوك.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    report = {"ok": False, "found": False, "id": None, "permalink": None,
+              "timestamp": None, "checked": 0, "error": None}
+    ig_id = str(config.ig_user_id(cfg) or "").strip()
+    token = str(config.page_token(cfg) or "").strip()
+    if not ig_id or not token:
+        report["error"] = "بيانات إنستجرام ناقصة (ig_user_id + توكن الصفحة)"
+        return report
+    if date is None:
+        date = _cairo_day(datetime_now_iso())
+    try:
+        r = http.get(GRAPH + "/" + ig_id + "/media",
+                     params={"fields": "id,caption,timestamp,permalink",
+                             "limit": int(limit), "access_token": token},
+                     timeout=60)
+        body = r.json() if hasattr(r, "json") else {}
+    except Exception as e:
+        report["error"] = repr(e)[:200]
+        return report
+    if getattr(r, "status_code", 0) >= 400:
+        report["error"] = _error_fields(body)
+        return report
+    rows = body.get("data") or []
+    report["ok"] = True
+    report["checked"] = len(rows)
+    for row in rows:
+        cap = str((row or {}).get("caption") or "")
+        if marker and marker not in cap:
+            continue
+        if _cairo_day((row or {}).get("timestamp")) != date:
+            continue
+        report.update({"found": True, "id": str(row.get("id") or ""),
+                       "permalink": row.get("permalink"),
+                       "timestamp": row.get("timestamp")})
+        log("IG GUARD: بوست النهاردة موجود بالفعل - %s" % report["id"])
+        return report
+    log("IG GUARD: مفيش بوست إنستجرام النهاردة (%d بوست اتفحص)" % len(rows))
+    return report
+
+
+def datetime_now_iso():
+    """الوقت الحالي UTC بشكل ISO - منفصل عشان الاختبارات تقدر تتحكم فيه."""
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).isoformat()
