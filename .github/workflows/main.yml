@@ -390,7 +390,7 @@ jobs:
             echo "TIKTOK: publish=false - مفيش رفع"
             exit 0
           fi
-          python -m autovideo.publish.tiktok_ci post work/final.mp4
+          python -m autovideo.publish.tiktok_ci publish work/final.mp4 || true
 
       # الكاش بيتحفظ من نفس المسار اللي بيتستعيد فيه (.state-cache): مسار
       # الأرشفة جزء من بصمة الكاش في actions/cache، فاختلاف المسار بين الحفظ
@@ -452,6 +452,32 @@ jobs:
       - name: install deps
         run: pip install requests pillow beautifulsoup4 lxml google-api-python-client google-auth-oauthlib edge-tts pyyaml
 
+      # توكن تيك توك بيدور: كل refresh بيلغي الـrefresh token القديم. الكاش هو
+      # اللي شايل النسخة الحية، والسرّ TIKTOK_TOKEN هو البذرة بس.
+      - name: restore the TikTok token from the cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .state-cache
+          key: autovideo-state-${{ github.run_id }}
+          restore-keys: autovideo-state-
+
+      - name: "TikTok token: seed and refresh"
+        id: tiktok_token
+        continue-on-error: true
+        env:
+          TIKTOK_TOKEN: ${{ secrets.TIKTOK_TOKEN }}
+          TIKTOK_KEYS: ${{ secrets.TIKTOK_KEYS }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+        run: |
+          mkdir -p .state-cache
+          if [ -s .state-cache/tiktok_token.json ]; then
+            cp -f .state-cache/tiktok_token.json tiktok_token.json
+            chmod 600 tiktok_token.json || true
+            echo "tiktok token: restored from the cache"
+          fi
+          rm -rf .state-cache
+          python -m autovideo.publish.tiktok_ci refresh || true
+
       # نفس إعدادات تشغيل النشر العادي: كل المنصات مفتوحة زي ما البناء بيعمل.
       - name: write config
         env:
@@ -510,10 +536,44 @@ jobs:
         run: python -m autovideo.prep restore --state-sha "$STATE_SHA"
 
       - name: Publish the prepared video
+        id: publish
         if: steps.gate.outputs.ok == '1'
         env:
           PUBLISH_AT: ${{ inputs.publish_at }}
         run: python -u -m autovideo.prep publish --slot video --publish-at "$PUBLISH_AT" --video "$VIDEO"
+
+      # تيك توك منصة لوحدها بعد النشر: فشلها مايوقفش يوتيوب وفيسبوك (اللي
+      # اتنشروا خلاص فوق)، ومايفشّلش التشغيل. النتيجة بتتسجل في
+      # docs/tiktok-status.json عشان تبان من غير ما حد يقرا لوج الرنر.
+      - name: TikTok post
+        id: tiktok_post
+        if: steps.gate.outputs.ok == '1' && steps.publish.outcome == 'success'
+        continue-on-error: true
+        env:
+          SLOT_DATE: ${{ inputs.publish_at }}
+        run: |
+          python -m autovideo.publish.fresh mark "$VIDEO"
+          python -m autovideo.publish.tiktok_ci publish "$VIDEO" || echo "::warning::TikTok post failed - YouTube and Facebook are unaffected"
+          python -m autovideo.publish.tiktok_ci summary || true
+          git config user.name autovideo-bot
+          git config user.email autovideo@users.noreply.github.com
+          git add -f docs/tiktok-status.json
+          git diff --cached --quiet || git commit -m "tiktok: post result $(date -u +%FT%TZ)"
+          git push origin HEAD:main || (git fetch origin main && git rebase origin/main && git push origin HEAD:main) || echo "::warning::could not push the TikTok status file"
+
+      # التوكن المتجدد بيتحفظ في الكاش، وإلا التشغيل الجاي بيلاقي توكن ميت.
+      - name: persist the rotated TikTok token
+        if: always()
+        run: |
+          mkdir -p .state-cache
+          if [ -s tiktok_token.json ]; then cp -f tiktok_token.json .state-cache/tiktok_token.json; fi
+
+      - name: save the TikTok token cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .state-cache
+          key: autovideo-state-${{ github.run_id }}
 
       - name: Save state
         if: always()
