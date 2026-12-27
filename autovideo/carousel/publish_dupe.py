@@ -51,11 +51,33 @@ def is_carousel_post(post, photos=4):
     return False
 
 
-def find_today_carousel(posts, today=None, photos=4, marker=None):
+def _cairo_hour(created):
+    """ساعة القاهرة من created_time بتاع Graph (UTC)."""
+    from datetime import datetime, timezone
+    s = str(created or "").strip()
+    try:
+        s2 = s.replace("Z", "+00:00")
+        if len(s2) >= 5 and s2[-5] in "+-" and s2[-3] != ":":
+            s2 = s2[:-2] + ":" + s2[-2:]
+        dt = datetime.fromisoformat(s2)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        try:
+            from zoneinfo import ZoneInfo
+            return dt.astimezone(ZoneInfo("Africa/Cairo")).hour
+        except Exception:
+            return dt.hour
+    except Exception:
+        return None
+
+
+def find_today_carousel(posts, today=None, photos=4, marker=None, base=None,
+                        hour=None):
     """بوست كاروسيل بتاريخ اليوم (UTC) لو موجود - عشان مفيش نشر مكرر.
 
-    marker: لو موجود، البوست لازم يكون فيه العلامة دي في نصه، عشان الحارس
-    يبقى لكل نوع (أذكار / آية) مش لكل يوم.
+    marker: علامة السلوت بالساعة (#أذكار_17). base + hour: علامة النوع
+    القديمة (#أذكار) لنفس الساعة - البوستات اللي اتنشرت قبل ما نضيف الساعة
+    للعلامة لسه بتمنع التكرار في نفس السلوت.
     """
     from datetime import datetime, timezone
     today = today or datetime.now(timezone.utc).date()
@@ -65,9 +87,14 @@ def find_today_carousel(posts, today=None, photos=4, marker=None):
             day = datetime.strptime(created[:10], "%Y-%m-%d").date()
         except ValueError:
             continue
-        if day == today and is_carousel_post(p, photos=photos):
-            if marker and marker not in str((p or {}).get("message") or ""):
-                continue
+        if day != today or not is_carousel_post(p, photos=photos):
+            continue
+        msg = str((p or {}).get("message") or "")
+        if marker and marker in msg:
+            return p
+        if base and base in msg and hour is not None and _cairo_hour(created) == hour:
+            return p
+        if not marker and not base:
             return p
     return None
 
