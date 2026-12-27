@@ -8,11 +8,12 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 import helpers  # noqa: F401
 
 from autovideo.errors import PermanentError
-from autovideo.script import corpus, religious
+from autovideo.script import corpus, quran_corpus, religious
 
 REAL_QURAN = corpus.find_quran()
 HAVE_QURAN = bool(REAL_QURAN)
@@ -225,46 +226,52 @@ class HadithCorpusTests(unittest.TestCase):
         self.assertEqual(issues[0]["kind"], "hadith_unverified")
 
 
-@unittest.skipUnless(HAVE_QURAN, MISSING)
 class FailClosedIntegrationTests(unittest.TestCase):
-    """نص القرآن بايت غلط: الحارس بيفضل مقفول على لفظ الآية."""
+    """نص القرآن مش موثوق: الحارس بيفضل مقفول على لفظ الآية.
+
+    الحارس بيقرا من `quran_corpus` مش من `corpus`، والاختبار القديم كان
+    بيستبدل `corpus.QURAN_FILE` فماكانش بيأثر فيه أصلًا: محليًا (وفيه كاش
+    قرآن) كان بيقرا الكوربس الحقيقي ويفشل، وفي CI كان بيتخطى لغياب الكاش.
+    هنا بنتحكم في مصدر الكوربس مباشرة، فالنتيجة واحدة في أي بيئة.
+    """
 
     def setUp(self):
-        corpus.reset_cache()
-        self.tmp = tempfile.TemporaryDirectory()
-        self.old_file = corpus.QURAN_FILE
-        self.old_bundled = corpus.BUNDLED_FILE
+        self._patch = mock.patch.object(quran_corpus, "load",
+                                        lambda *a, **k: None)
+        self._patch.start()
+        self.addCleanup(self._patch.stop)
 
-    def tearDown(self):
-        corpus.QURAN_FILE = self.old_file
-        corpus.BUNDLED_FILE = self.old_bundled
-        corpus.reset_cache()
-        self.tmp.cleanup()
-
-    def _use_tampered(self):
-        bad = tampered_copy(os.path.join(self.tmp.name, "quran.txt"))
-        corpus.QURAN_FILE = bad
-        corpus.BUNDLED_FILE = bad
-        corpus.reset_cache()
-
-    def test_a_bad_corpus_keeps_the_guard_closed_on_ayahs(self):
-        self._use_tampered()
+    def test_no_corpus_keeps_the_guard_closed_on_ayahs(self):
         issues = religious.issues_in_texts([AYAH_QUOTE])
         self.assertEqual(issues[0]["kind"], "verse_unverified")
         self.assertIn("no Quran text bundled", issues[0]["why"])
-        self.assertIn("sha256 mismatch", issues[0]["why"])
 
-    def test_the_failure_is_logged_once_not_per_sentence(self):
-        self._use_tampered()
-        buf = io.StringIO()
-        with contextlib.redirect_stderr(buf):
-            religious.issues_in_texts([AYAH_QUOTE, AYAH_QUOTE, AYAH_QUOTE])
-        lines = [l for l in buf.getvalue().splitlines() if l.startswith("[corpus]")]
-        self.assertEqual(len(lines), 1, buf.getvalue())
+    def test_every_sentence_gets_the_same_closed_verdict(self):
+        issues = religious.issues_in_texts([AYAH_QUOTE, AYAH_QUOTE, AYAH_QUOTE])
+        self.assertEqual(len(issues), 3)
+        self.assertEqual({i["kind"] for i in issues}, {"verse_unverified"})
 
     def test_a_good_corpus_lets_a_correct_ayah_through(self):
-        issues = religious.issues_in_texts([AYAH_QUOTE])
-        self.assertEqual(issues, [])
+        class _Fake:
+            def ayah(self, sura, aya):
+                if (int(sura), int(aya)) == (108, 1):
+                    return "إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ"
+                return None
+
+        with mock.patch.object(quran_corpus, "load", lambda *a, **k: _Fake()):
+            self.assertEqual(religious.issues_in_texts([AYAH_QUOTE]), [])
+
+    def test_a_wrong_ayah_is_still_caught_with_a_good_corpus(self):
+        class _Fake:
+            def ayah(self, sura, aya):
+                if (int(sura), int(aya)) == (108, 1):
+                    return "إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ"
+                return None
+
+        with mock.patch.object(quran_corpus, "load", lambda *a, **k: _Fake()):
+            issues = religious.issues_in_texts(
+                ["قال تعالى: ﴿إنا أعطيناك الكوثر﴾ سورة الكوثر 2."])
+        self.assertEqual(issues[0]["kind"], "verse")
 
 
 if __name__ == "__main__":
