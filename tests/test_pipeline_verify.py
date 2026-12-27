@@ -219,6 +219,26 @@ class VerifyRealVideoTests(unittest.TestCase):
         self.assertGreaterEqual(rows_text, 12)
         self.assertLess(rows_bare, 6)
 
+    def test_a_short_word_still_counts_as_burned_text(self):
+        # تشغيل 142: بوابة الترجمة رفضت فيديو سليم لأن الكلمات القصيرة
+        # («الكهف»، «قالوا») انتقالاتها في الصف 1.3–2.8، أقل من حد النص العام
+        # 3.0. الكلمة القصيرة نص محروق زي أي نص، فحد بوابة الترجمة 1.2.
+        from PIL import Image
+        from autovideo.media import captions
+        w, h = 1280, 720
+        cap = captions.render("الكهف", w, h, {})
+        if cap is None:
+            self.skipTest("خط الكابشن مش متاح")
+        frame = Image.new("RGB", (w, h), (40, 45, 60))
+        frame.paste(cap, (0, 0), cap)
+        band = int(h * verify.BAND)
+        crop = frame.crop((0, h - band, w, h)).convert("L")
+        bright, trans, rows = verify._text_stats(crop.tobytes(), w, band)
+        need = max(6, int(band * 0.08))
+        self.assertGreaterEqual(rows, need)
+        self.assertGreaterEqual(trans, verify.CAPTION_TRANS_MIN)
+        self.assertGreaterEqual(bright, 0.002)
+
 
 if __name__ == "__main__":
     unittest.main()
