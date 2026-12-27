@@ -260,7 +260,9 @@ def main(argv=None):
     try:
         out = run(dry_run=args.dry_run, slides=args.slides, title=args.title,
                   lines=args.line, work=args.work or None, style=args.style,
-                  verse=args.verse, instagram=args.instagram,
+                  verse=args.verse,
+                  # False صريح كان بيمنع الافتراضي: None يعني قرر من الإعدادات
+                  instagram=(True if args.instagram else None),
                   image_urls=args.image_url,
                   force_republish=(args.force_republish
                                    or os.environ.get("CAROUSEL_FORCE_REPUBLISH") == "1"))
