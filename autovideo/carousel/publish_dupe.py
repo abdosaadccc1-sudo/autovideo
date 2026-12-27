@@ -7,6 +7,7 @@ import requests
 
 from autovideo import config
 from autovideo.carousel.publish import GRAPH, _error_fields, _page
+from autovideo.carousel.cairo import cairo_tz
 
 def recent_posts(cfg=None, http=requests, limit=5, log=print):
     """آخر بوستات الصفحة على فيسبوك - للتحقق من التكرار قبل النشر.
@@ -62,11 +63,7 @@ def _cairo_hour(created):
         dt = datetime.fromisoformat(s2)
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
-        try:
-            from zoneinfo import ZoneInfo
-            return dt.astimezone(ZoneInfo("Africa/Cairo")).hour
-        except Exception:
-            return dt.hour
+        return dt.astimezone(cairo_tz()).hour
     except Exception:
         return None
 
