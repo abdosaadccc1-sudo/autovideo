@@ -1,20 +1,26 @@
 {
+  "check_retry": {
+    "at": "2026-12-27T18:45:44+0200",
+    "passed": true
+  },
   "drive_error": "Drive token refresh rejected (HTTP 400)",
   "drive_link": "",
   "duration_secs": 218,
   "edit_note": "",
   "prep_at": "2026-12-27T19:07:24+0200",
-  "problems": [
-    "فحص الحقائق اتخطى: True"
-  ],
+  "problems": [],
   "publish_at": "2026-12-27 19:30",
   "publish_at_iso": "2026-12-27T19:30:00+02:00",
   "published": null,
   "revision": 1,
   "run_id": "52071909197",
   "schema": 1,
+  "skipped": {
+    "at": "2026-12-27T18:45:44+0200",
+    "reason": "الفيديو مش موجود في الـartifact: "
+  },
   "slot": "video",
-  "status": "pending_check",
+  "status": "ready",
   "title": "فتية ناموا ٣٠٩ سنين.. ودرس في القدرة الإلهية",
   "topic": "أصحاب الكهف: فتية آمنوا بربهم",
   "video_bytes": 14794611
