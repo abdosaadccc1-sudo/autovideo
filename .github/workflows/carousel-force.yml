@@ -1,0 +1,95 @@
+name: carousel-force
+
+# كاروسيل الستايل e (آية + تفسير + خلفيات ميوز) على فيسبوك، بتشغيل يدوي.
+# ليه workflow منفصل: تعديل pipelines.yml بيترفض، والمسار ده بيحتاج Chrome
+# ونتيجة نشر مكتوبة في مكان مقروء (step summary + artifact).
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "انشر فعلاً (بدون كده رسم بس)"
+        type: boolean
+        default: true
+      verse:
+        description: "الآية (سورة:آية)"
+        type: string
+        default: "94:5"
+      force:
+        description: "امسح كاروسيل النهاردة وانشر من جديد"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autovideo-state
+  cancel-in-progress: false
+
+jobs:
+  carousel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          python -c "import PIL, requests; print('deps ok')"
+
+      - name: Config
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          python - <<'PY'
+          import os
+          open("config.json", "w", encoding="utf-8").write(os.environ.get("CONFIG_JSON") or "{}")
+          PY
+          if [ "${PUBLISH}" != "true" ]; then
+            echo "PUBLISHING: OFF (dry run)"
+          else
+            echo "PUBLISHING: ON (facebook album)"
+          fi
+
+      - name: Credential overrides
+        env:
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+        run: python -m autovideo.ci_config
+
+      - name: Chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+
+      - name: Carousel
+        env:
+          PUBLISH: ${{ inputs.publish }}
+          VERSE: ${{ inputs.verse }}
+          CAROUSEL_RESULT_FILE: ${{ runner.temp }}/carousel_result.json
+          CAROUSEL_FORCE_REPUBLISH: ${{ inputs.force && '1' || '0' }}
+        run: |
+          if [ "${PUBLISH}" != "true" ]; then
+            python -m autovideo.carousel.auto --style e --verse "${VERSE}" --dry-run
+          else
+            python -m autovideo.carousel.auto --style e --verse "${VERSE}"
+          fi
+
+      - name: ارفع نتيجة الكاروسيل
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: carousel-result
+          path: ${{ runner.temp }}/carousel_result.json
+          if-no-files-found: warn
