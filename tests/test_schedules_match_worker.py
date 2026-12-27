@@ -25,15 +25,18 @@ class WorkerMatchTests(unittest.TestCase):
             self.assertTrue(s["workflow"], s)
             self.assertTrue(s["inputs"], s)
 
-    def test_the_adhkar_slots_run_the_carousel(self):
+    def test_adhkar_slots_use_the_correct_pipeline_and_category(self):
         by_cairo = {s["cairo"]: s for s in schedules.worker_slots()}
         for cairo in ("05:30", "17:00", "22:00"):
-            self.assertEqual(by_cairo[cairo]["inputs"].get("pipeline"), "carousel", cairo)
+            self.assertEqual(by_cairo[cairo]["inputs"].get("pipeline"), "adhkar", cairo)
+            expected_category = "1" if cairo == "22:00" else "0"
+            self.assertEqual(by_cairo[cairo]["inputs"].get("adhkar_category"), expected_category, cairo)
             self.assertEqual(by_cairo[cairo]["inputs"].get("publish"), "true", cairo)
 
     def test_the_verse_slot_is_still_the_carousel_at_15(self):
         by_cairo = {s["cairo"]: s for s in schedules.worker_slots()}
         self.assertEqual(by_cairo["15:00"]["inputs"].get("pipeline"), "carousel")
+        self.assertEqual(by_cairo["15:00"]["inputs"].get("publish"), "false")
 
     def test_the_video_slot_and_its_prep_lead(self):
         data = schedules.load()
