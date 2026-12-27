@@ -223,10 +223,12 @@ class RealRenderTests(unittest.TestCase):
                         os.path.join(self.work, "music.mp3")], check=True)
         cfg = dict(CFG, music=True)
         calls = []
+        commands = []
         real = V._run_ffmpeg
 
         def counting(cmd, what, **kw):
             calls.append(what)
+            commands.append(list(cmd))
             return real(cmd, what, **kw)
 
         V._run_ffmpeg = counting
@@ -235,6 +237,8 @@ class RealRenderTests(unittest.TestCase):
         finally:
             V._run_ffmpeg = real
         self.assertEqual(len(calls), 1, calls)      # تمريرة واحدة لكل التايم لاين
+        self.assertNotIn(os.path.join(self.work, "music.mp3"), commands[0])
+        self.assertNotIn("sidechaincompress", " ".join(commands[0]))
         self.assertTrue(A.has_audio(final))
         self.assertAlmostEqual(V.duration(final), 6.3, delta=0.4)
         self.assertTrue(os.path.exists(os.path.join(self.work, "narration.m4a")))
