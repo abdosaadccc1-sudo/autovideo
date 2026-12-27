@@ -24,12 +24,6 @@
    "",
    "",
    "",
-   "",
-   "",
-   "",
-   "",
-   "",
-   "",
    ""
   ],
   "scenes": [
@@ -38,19 +32,19 @@
     "tts": "",
     "image_prompt": "ancient stone cave entrance in a rocky hillside, warm dawn light, dusty desert valley, cinematic wide shot, no people, no text",
     "search_query": "ancient cave entrance rocky hillside",
-    "image": true,
+    "image": false,
     "audio": true,
-    "clip": false,
-    "fallback_image": "crop"
+    "clip": false
    },
    {
     "narration": "عاش هؤلاء الفتية في مدينة كان أهلها يعبدون غير الله، ويتخذون من دونه آلهة، وكان على المدينة ملك يظلم من يخالف دينه، ويعاقب من ترك عبادة قومه. فكان الإيمان في ذلك الزمن طريقًا يحتاج إلى صبر وثبات، وكان الشاب المؤمن يعرف أن الحق أغلى من الحياة، وأن الرضا عن الله لا يشترى برضا الناس.",
     "tts": "",
     "image_prompt": "old stone city walls and dusty streets at dusk, ancient idols silhouetted far away, muted colors, no people, no text",
     "search_query": "ancient stone city walls dusk",
-    "image": false,
+    "image": true,
     "audio": true,
-    "clip": false
+    "clip": false,
+    "fallback_image": "crop"
    },
    {
     "narration": "قام الفتية بين قومهم فقالوا كلمة الحق في وجه الباطل: ربنا رب السماوات والأرض، لن ندعو من دونه إلهًا، ولو فعلنا لقلنا إذًا شططًا، أي لقلنا قولًا بعيدًا عن الحق. فوقف فتية قليلون أمام قوم كثير، لم يخذلهم قلة العدد، لأنهم كانوا يعلمون أن الله مع من آمن به وصدق.",
@@ -70,66 +64,12 @@
     "audio": true,
     "clip": false,
     "fallback_image": "crop"
-   },
-   {
-    "narration": "فألقى الله عليهم النوم في الكهف، وضرب على آذانهم سنين عددًا، فلم يسمعوا صوتًا، ولم يهتدوا إلى شيء، وحفظهم الله من قومهم الذين كانوا يطلبونهم، وجعلهم آية للناس. وهذا النوم الطويل ليس قدرة من الفتية، بل قدرة الله الذي يمسك السماوات والأرض أن تزولا.",
-    "tts": "",
-    "image_prompt": "deep cave interior, soft blue light, stone walls and silent shadows, empty, no people, no text",
-    "search_query": "cave interior soft blue light",
-    "image": true,
-    "audio": true,
-    "clip": false
-   },
-   {
-    "narration": "ثم بعثهم الله بعد نوم طويل، فاستيقظوا يسألون بعضهم: كم لبثنا؟ فقال قائل منهم: لبثنا يومًا أو بعض يوم. ثم قالوا: ربكم أعلم بما لبثتم. لأنهم لم يكونوا يعرفون حقيقة الزمن الذي مضى، فتركوا الأمر لعلم الله، وهذا أدب المؤمن حين لا يعلم.",
-    "tts": "",
-    "image_prompt": "sunlight beam entering a cave opening onto grey stones, dust particles in the light, empty, no people, no text",
-    "search_query": "sunlight beam cave opening stones",
-    "image": true,
-    "audio": true,
-    "clip": false
-   },
-   {
-    "narration": "قالوا: فابعثوا أحدكم بورقكم هذه إلى المدينة، فلينظر أيها أزكى طعامًا فليأتكم برزق منه، وليتلطف ولا يشعرن بكم أحدًا. إنهم إن يظهروا عليكم يرجعوكم إلى ما كنتم فيه، ولن تفلحوا إذًا أبدًا. فكانوا حريصين على الستر، وعلى طلب الرزق الحلال في الوقت نفسه.",
-    "tts": "",
-    "image_prompt": "old worn silver coins on a stone slab, soft window light, ancient market objects, no people, no text",
-    "search_query": "old silver coins on stone",
-    "image": true,
-    "audio": true,
-    "clip": false
-   },
-   {
-    "narration": "خرج أحدهم إلى المدينة، فوجد الناس قد تغيّروا، والأسواق قد تبدّلت، والأبنية قد كبرت، فأنكر ما رأى، وعرف أن الله أحياهم آية للناس. ولما رجع إلى قومه وأخبرهم، عرفوا أن وعد الله حق، وأن الساعة لا ريب فيها، وأن الذي أنامهم ثم بعثهم قادر على كل شيء.",
-    "tts": "",
-    "image_prompt": "ancient marketplace alley with wooden stalls and hanging fabrics, empty at sunrise, warm light, no people, no text",
-    "search_query": "ancient marketplace alley sunrise",
-    "image": true,
-    "audio": true,
-    "clip": false
-   },
-   {
-    "narration": "ثم أخبر الله نبيّه ﷺ بالعدد الحقيقي، فقال سبحانه: ولبثوا في كهفهم ثلاث مائة سنين وازدادوا تسعًا، وقال: قل الله أعلم بما لبثوا، له غيب السماوات والأرض. فأخبرنا بالحقيقة، وأمرنا أن نترك ما لا نعلمه لعلمه، وألا نتنازع في ما لم نحيط به علمًا.",
-    "tts": "",
-    "image_prompt": "starry night sky over rocky mountains and a cave entrance, deep blue tones, empty scene, no people, no text",
-    "search_query": "starry night over rocky mountains cave",
-    "image": true,
-    "audio": true,
-    "clip": false
-   },
-   {
-    "narration": "وتبقى العبرة في كل زمان: أن من آمن بالله واتقاه، كفاه الله وحفظه من حيث لا يحتسب، وأن البعث حق، وأن الذي أنام الفتية سنين ثم بعثهم قادر على أن يبعث الناس جميعًا ليوم الحساب. فمن تمسك بالتوحيد وصدق مع الله، فالله يحفظه، ولو كان وحده بين أهل قرية كلها ضده.",
-    "tts": "",
-    "image_prompt": "wide desert landscape at golden hour with distant hills and open sky, calm and solemn, no people, no text",
-    "search_query": "desert landscape golden hour hills",
-    "image": true,
-    "audio": true,
-    "clip": false
    }
   ],
   "final": false,
   "uploaded": false,
-  "target_secs": 210.0,
-  "requested_secs": 210.0,
+  "target_secs": 84.0,
+  "requested_secs": 84.0,
   "fact_check_shrink": 0.0,
   "fact_check_skipped": true,
   "required_uploads": {
@@ -143,23 +83,23 @@
   "thumb_done": false,
   "quote_done": false,
   "attempts": 1,
-  "started_at": 1798335086.9615884,
+  "started_at": 1798336046.5823557,
   "notified_start": true,
   "used_stock": [],
   "phase_errors": {
-   "image": "scene 3: RuntimeError: فشل توليد الصور"
+   "image": "scene 1: RuntimeError: فشل توليد الصور"
   },
   "last_result": "FAILED"
  },
  "run": {
-  "id": "52037906130",
-  "started": "2026-12-27T01:31:10",
+  "id": "52039722823",
+  "started": "2026-12-27T01:47:09",
   "finished": true,
-  "ended": "2026-12-27T01:32:36"
+  "ended": "2026-12-27T01:48:28"
  },
- "last_fmt": "ماذا لو: سيناريو افتراضي مبني على حقائق علمية",
+ "last_fmt": "رحلة زمنية: يتتبع الموضوع عبر محطات زمنية مع شرح كيف تغيّر الفهم",
  "recent_areas": [
-  "فقه العبادات مبسط"
+  "قصص الأنبياء"
  ],
  "attempted_topics": [
   "أصحاب الكهف: فتية آمنوا بربهم"
