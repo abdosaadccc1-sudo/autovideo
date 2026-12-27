@@ -103,7 +103,9 @@ class BuildReelTests(unittest.TestCase):
         Path(cmd[-1]).write_bytes(b"x" * 20000)
         return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
-    def test_category_one_uses_custom_audio(self):
+    def test_reel_uses_the_project_voice_not_a_download(self):
+        # الصوت بقى صوت المشروع (edge-tts): التسجيل المنزّل من مكتبة الأذكار
+        # هو اللي عمل مطالبة حقوق عند ميتا وكتم الريل.
         def image_fn(category, text, count, path):
             Path(path).write_bytes(b"img")
             return 2, 55
@@ -112,22 +114,17 @@ class BuildReelTests(unittest.TestCase):
                                   audio_default=self.audio, runner=self._runner,
                                   stamp_time=__import__("datetime").datetime(2026, 12, 17, 18, 0, 0),
                                   image_fn=image_fn, choose=lambda xs: xs[0])
-        self.assertEqual(r["audio_source"], "custom")
+        self.assertEqual(r["audio_source"], "tts")
         self.assertEqual(r["audio_duration"], 12.5)
         self.assertTrue(r["video"].endswith("adhkar_20261217_180000.mp4"))
         self.assertTrue(os.path.exists(r["image"]))
 
-    def test_other_category_downloads_category_audio(self):
-        fetched = {}
-
-        class FakeResp:
-            def __enter__(self): return self
-            def __exit__(self, *a): return False
-            def read(self): return b"ID3" + b"\x00" * 30000
+    def test_no_recording_is_downloaded_any_more(self):
+        calls = []
 
         def opener(url):
-            fetched["url"] = url
-            return FakeResp()
+            calls.append(url)
+            raise AssertionError("مفيش تنزيل تسجيلات: %s" % url)
 
         def image_fn(category, text, count, path):
             Path(path).write_bytes(b"img")
@@ -137,48 +134,36 @@ class BuildReelTests(unittest.TestCase):
                                   work_dir=os.path.join(self.tmp.name, "work"),
                                   runner=self._runner, opener=opener,
                                   image_fn=image_fn)
-        self.assertEqual(r["audio_source"], "category")
-        self.assertIn("/a.mp3", fetched["url"])
+        self.assertEqual(r["audio_source"], "tts")
+        self.assertEqual(calls, [])
 
-    def test_category_one_falls_back_when_the_local_file_is_missing(self):
-        # custom_audio.mp3 مش في الريبو: كان التصنيف 1 بيفشل على runner
-        fetched = {}
-
-        class FakeResp:
-            def __enter__(self): return self
-            def __exit__(self, *a): return False
-            def read(self): return b"ID3" + b"\x00" * 30000
-
-        def opener(url):
-            fetched["url"] = url
-            return FakeResp()
-
+    def test_missing_local_custom_audio_does_not_change_the_source(self):
+        # custom_audio.mp3 مش في الريبو، وده مابقاش يهم: الصوت من المشروع دايمًا.
         def image_fn(category, text, count, path):
             Path(path).write_bytes(b"img")
             return 2, 55
         missing = os.path.join(self.tmp.name, "no-such-custom.mp3")
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            r = reel_video.build_reel(1, dhikr_id=3, raw_path=self.raw,
-                                      outdir=os.path.join(self.tmp.name, "out"),
-                                      work_dir=os.path.join(self.tmp.name, "work"),
-                                      audio_default=missing, runner=self._runner,
-                                      opener=opener, image_fn=image_fn,
-                                      choose=lambda xs: xs[0])
-        self.assertNotEqual(r["audio_source"], "custom")
-        self.assertIn("/main", fetched["url"])
-        self.assertIn("custom_audio.mp3 not found - using the fetched recording", buf.getvalue())
-        self.assertIn("cat 1 dhikr 3", buf.getvalue())
+        r = reel_video.build_reel(1, dhikr_id=3, raw_path=self.raw,
+                                  outdir=os.path.join(self.tmp.name, "out"),
+                                  work_dir=os.path.join(self.tmp.name, "work"),
+                                  audio_default=missing, runner=self._runner,
+                                  image_fn=image_fn, choose=lambda xs: xs[0])
+        self.assertEqual(r["audio_source"], "tts")
 
     def test_unknown_dhikr_raises(self):
         with self.assertRaises(ValueError):
             reel_video.build_reel(0, dhikr_id=99, raw_path=self.raw)
 
-    def test_category_without_audio_raises(self):
-        with self.assertRaises(ValueError):
-            reel_video.build_reel(2, raw_path=self.raw,
+    def test_category_without_a_recording_still_builds(self):
+        # تصنيف مالوش تسجيل كان بيرمي قبل كده؛ دلوقتي الصوت من المشروع فمفيش داعي لتسجيل.
+        def image_fn(category, text, count, path):
+            Path(path).write_bytes(b"img")
+            return 1, 50
+        r = reel_video.build_reel(2, raw_path=self.raw,
                                   outdir=os.path.join(self.tmp.name, "out"),
-                                  work_dir=os.path.join(self.tmp.name, "work"))
+                                  work_dir=os.path.join(self.tmp.name, "work"),
+                                  runner=self._runner, image_fn=image_fn)
+        self.assertEqual(r["audio_source"], "tts")
 
 
 class DesignTests(unittest.TestCase):
