@@ -1,0 +1,79 @@
+name: images-check
+
+# فحص بديل الصور: Pollinations من نفس إعدادات البايبلاين (image_fallback).
+# مابيبنيش ومابينشرش - بيجيب صورة واحدة ويتأكد إنها سليمة، وبيقيس القص لو crop.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: deps
+        run: pip install requests pillow
+
+      - name: write config
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          printf '%s' "$CONFIG_JSON" > config.json
+          # نفس اللي main.yml بيعمله، عشان الفحص يقيس الوضع الفعلي
+          jq '.image_fallback="crop"' config.json > c.json && mv c.json config.json
+          jq -r '.image_fallback' config.json
+
+      - name: Pollinations probe
+        run: |
+          python - <<'PY'
+          import io, os, sys, time, urllib.parse
+          import requests
+          from PIL import Image
+
+          sys.path.insert(0, os.getcwd())
+          from autovideo import config
+          from autovideo.media import images
+
+          PROMPT = ("sand dunes at golden hour, documentary photograph, "
+                    "no text, no watermark, no people, no faces")
+          cfg = config.CFG
+          mode = images.fallback_mode(cfg)
+          vw, vh = images.video_size(cfg)
+          print("image_fallback=%r size=%dx%d" % (mode, vw, vh))
+          if mode == "none":
+              print("RESULT: FAIL - image_fallback=none, Pollinations مش مفعّل")
+              sys.exit(1)
+          url = ("https://image.pollinations.ai/prompt/%s?width=%d&height=%d"
+                 "&nologo=true&seed=%d" % (urllib.parse.quote(PROMPT), vw, vh, 4242))
+          started = time.time()
+          r = requests.get(url, timeout=180)
+          print("http %s, %d bytes, %.0fs" % (r.status_code, len(r.content), time.time() - started))
+          if not r.ok:
+              print("RESULT: FAIL - %s" % r.text[:200])
+              sys.exit(1)
+          im = Image.open(io.BytesIO(r.content))
+          im.load()
+          print("image %s %s" % (im.size, im.mode))
+          rgb = im.convert("RGB")
+          if mode == "crop":
+              keep = max(1, int(rgb.height * (1.0 - images.FALLBACK_CROP)))
+              rgb = rgb.crop((0, 0, rgb.width, keep))
+              print("cropped to %s (bottom %d%% logo bar removed)"
+                    % (rgb.size, int(images.FALLBACK_CROP * 100)))
+          out = "/tmp/pollinations_probe.jpg"
+          rgb.save(out, "JPEG", quality=92)
+          size = os.path.getsize(out)
+          print("saved %s (%d bytes)" % (out, size))
+          if size < 5000:
+              print("RESULT: FAIL - image file too small")
+              sys.exit(1)
+          print("RESULT: Pollinations OK")
+          PY
