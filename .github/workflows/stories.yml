@@ -91,12 +91,13 @@ jobs:
       - name: stories tests
         run: python -m unittest discover -s tests -p 'test_stories*.py' -v
 
-      - name: GSAP core (vendored copy is not committed - fetched here, render continues without it)
-        continue-on-error: true
+      - name: GSAP must be vendored in the repo
         run: |
-          curl -fsSL https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js -o gsap.min.js \
-            && echo "gsap.min.js: $(wc -c < gsap.min.js) بايت" \
-            || echo "::warning::GSAP مش اتحمّل - النص هيظهر من غير كشف كلمة بكلمة"
+          test -s gsap-3.13.0.min.js || {
+            echo "::error::gsap-3.13.0.min.js مش موجود في الريبو - الرندر بيقف بدل ما يطلع فيديو من غير حركة الكلمات"
+            exit 1
+          }
+          echo "gsap-3.13.0.min.js: $(wc -c < gsap-3.13.0.min.js) بايت"
 
       - name: render the episode
         run: |
