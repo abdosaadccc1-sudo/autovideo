@@ -12,8 +12,9 @@ class SingleSourceTests(unittest.TestCase):
         self.assertEqual(schedules.drift(), [], "ملف معاد قديم اختلف عن المصدر")
 
     def test_the_times_did_not_change_in_the_move(self):
+        # الأوقات دي اتغيّرت عمدًا لما وحّدنا الجدول مع worker.js (05:30/17:00/22:00).
         adhkar = schedules.slots("adhkar")["days"]["0"]
-        self.assertEqual([s["t"] for s in adhkar], ["08:00", "14:00", "20:00"])
+        self.assertEqual([s["t"] for s in adhkar], ["05:30", "17:00", "22:00"])
         self.assertEqual(schedules.slots("quotes")["days"]["0"]["h"], 10)
         self.assertEqual(schedules.slots("quran")["days"]["0"]["h"], 18)
         self.assertEqual(schedules.slots("video")["days"]["0"]["h"], 22)
