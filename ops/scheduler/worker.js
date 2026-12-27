@@ -10,22 +10,34 @@ const REPO = "autovideo";
 const REF = "main";
 
 // بتوقيت UTC. القاهرة = UTC+2.
+// الجدول الجديد (١٠ مواعيد) متجمّع في تعبيرين cron بس، لأن الخطة المجانية
+// بتسمح بـ٥ triggers للحساب كله. الاختيار بيتم من event.scheduledTime، مش من
+// نص التعبير، عشان كذا تعبير يغطوا ١٠ مواعيد.
+// المواعيد اللي مالهاش مسار في الريبو مسجّلة بـworkflow: null وبتتسجل سطر
+// واضح من غير dispatch.
 const SCHEDULE = [
-  // أذكار ٠٥:٣٠: رجعت شغالة بعد ما الشكل الجديد (ADHKAR_SHORT=1) اتوافق عليه.
-  { cron: "30 3 * * *", cairo: "05:30", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", publish: "true" } },
-  { cron: "30 4 * * *", cairo: "06:30", workflow: "pipelines.yml", inputs: { pipeline: "quran", publish: "true" } },
-  { cron: "30 5 * * *", cairo: "07:30", workflow: "pipelines.yml", inputs: { pipeline: "quotes", publish: "true" } },
-  // فيديو ٠٨:١٧: النشر اليومي. الصوت اتصلح (التراك المرخّص بيتنزّل ويتحقق
-  // من بصمته)، فالسطر رجع شغّال.
-  { cron: "17 6 * * *", cairo: "08:17", workflow: "main.yml", inputs: { publish: "true", stage: "full" } },
+  // 30 3,4,5,6 * * *
+  { utc: "03:30", cairo: "05:30", label: "أذكار الصبح", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", publish: "true" } },
+  { utc: "04:30", cairo: "06:30", label: "قرآن", workflow: "pipelines.yml", inputs: { pipeline: "quran", publish: "true" } },
+  { utc: "05:30", cairo: "07:30", label: "حديث", workflow: null },
+  { utc: "06:30", cairo: "08:30", label: "فيديو", workflow: "main.yml", inputs: { publish: "true", stage: "full" } },
 
-  // بناء فيديو ١٠:١٧ مساءً (publish=false): بيجهّز الـartifact قبل معاد ٨:١٧
-  // الصبح، ومابينشرش حاجة.
-  { cron: "17 20 * * *", cairo: "22:17", workflow: "main.yml", inputs: { publish: "false", stage: "full" } },
-
-  // فحص بعد المعاد بـ٢٠ و٤٠ دقيقة: لو مفيش run ناجح عنده artifact، بيعيد
-  // الإطلاق مرة تانية، ولو برضه فشل بيفتح issue ويقول إن المعاد فات.
+  // 0 8,13,15,18,19,20 * * *
+  { utc: "08:00", cairo: "10:00", label: "أسماء الله", workflow: null },
+  { utc: "13:00", cairo: "15:00", label: "كاروسيل", workflow: null },
+  { utc: "15:00", cairo: "17:00", label: "أذكار المساء", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", publish: "true" } },
+  { utc: "18:00", cairo: "20:00", label: "قصة", workflow: null },
+  { utc: "19:00", cairo: "21:00", label: "كليب", workflow: null },
+  { utc: "20:00", cairo: "22:00", label: "دعاء قبل النوم", workflow: null },
 ];
+
+// event.scheduledTime -> "HH:MM" بتوقيت UTC
+function slotKey(scheduledTime) {
+  const d = new Date(scheduledTime);
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
 
 async function dispatch(entry, env) {
   const url = `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${entry.workflow}/dispatches`;
@@ -111,9 +123,14 @@ async function verifyAndRetry(entry, env) {
 
 export default {
   async scheduled(event, env, ctx) {
-    const entry = SCHEDULE.find((e) => e.cron === event.cron);
+    const key = slotKey(event.scheduledTime);
+    const entry = SCHEDULE.find((e) => e.utc === key);
     if (!entry) {
-      console.log(`no entry for cron ${event.cron}`);
+      console.log(`no entry for ${key} UTC (cron ${event.cron})`);
+      return;
+    }
+    if (!entry.workflow) {
+      console.log(`SKIP ${entry.cairo} (${entry.utc} UTC) ${entry.label}: مفيش مسار في الريبو`);
       return;
     }
     ctx.waitUntil(entry.verify ? verifyAndRetry(entry, env) : dispatch(entry, env));
@@ -122,7 +139,7 @@ export default {
   async fetch(request) {
     // نقطة فحص بسيطة: بتقول الجدول اللي متسجل، وما بتنشرش حاجة.
     return new Response(
-      JSON.stringify({ ok: true, slots: SCHEDULE.map((e) => ({ cairo: e.cairo, cron: e.cron, workflow: e.workflow })) }, null, 2),
+      JSON.stringify({ ok: true, slots: SCHEDULE.map((e) => ({ cairo: e.cairo, utc: e.utc, label: e.label, workflow: e.workflow })) }, null, 2),
       { headers: { "content-type": "application/json" } },
     );
   },
