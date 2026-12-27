@@ -1,3 +1,113 @@
 {
- "job": null
+ "job": {
+  "topic": "أصحاب الكهف: فتية آمنوا بربهم",
+  "topic_en": "",
+  "title": "فتية ناموا ٣٠٩ سنين.. ودرس في القدرة الإلهية",
+  "thumb_text": "أصحاب الكهف",
+  "sources": [
+   "سورة الكهف: الآيات ٩ إلى ٢٦"
+  ],
+  "style": "documentary photograph, cinematic natural light, muted warm palette, consistent color grade, 35mm lens",
+  "description": "قصة أصحاب الكهف كما جاءت في سورة الكهف: فتية آمنوا بربهم، وفرّوا بدينهم إلى الكهف، فحفظهم الله ولبثوا فيه ثلاث مائة سنين وازدادوا تسعًا.\n\n🎧 حكايات النور | قصص من القرآن\n#قصص_القرآن #أصحاب_الكهف #إسلام",
+  "tags": [
+   "أصحاب الكهف",
+   "سورة الكهف",
+   "قصص القرآن",
+   "حكايات النور"
+  ],
+  "hashtags": [
+   "#قصص_القرآن",
+   "#أصحاب_الكهف",
+   "#إسلام"
+  ],
+  "chapters": [
+   "",
+   "",
+   "",
+   ""
+  ],
+  "scenes": [
+   {
+    "narration": "في سورة الكهف يقص الله علينا خبرًا عجيبًا، عن فتية شباب آمنوا بربهم، وثبّت الله قلوبهم على الحق، وربط على قلوبهم فلم يخافوا أحدًا غير الله، ولم تمنعهم قوة قومهم ولا سلطان ملكهم من أن يقولوا كلمة التوحيد. وهذا الخبر ليس حكاية للتسلية، بل آية من آيات الله، جعلها الله عبرة لمن يعتبر.",
+    "tts": "",
+    "image_prompt": "ancient stone cave entrance in a rocky hillside, warm dawn light, dusty desert valley, cinematic wide shot, no people, no text",
+    "search_query": "ancient cave entrance rocky hillside",
+    "image": true,
+    "audio": true,
+    "clip": true,
+    "fallback_image": "crop"
+   },
+   {
+    "narration": "عاش هؤلاء الفتية في مدينة كان أهلها يعبدون غير الله، ويتخذون من دونه آلهة، وكان على المدينة ملك يظلم من يخالف دينه، ويعاقب من ترك عبادة قومه. فكان الإيمان في ذلك الزمن طريقًا يحتاج إلى صبر وثبات، وكان الشاب المؤمن يعرف أن الحق أغلى من الحياة، وأن الرضا عن الله لا يشترى برضا الناس.",
+    "tts": "",
+    "image_prompt": "old stone city walls and dusty streets at dusk, ancient idols silhouetted far away, muted colors, no people, no text",
+    "search_query": "ancient stone city walls dusk",
+    "image": true,
+    "audio": true,
+    "clip": true,
+    "fallback_image": "crop"
+   },
+   {
+    "narration": "قام الفتية بين قومهم فقالوا كلمة الحق في وجه الباطل: ربنا رب السماوات والأرض، لن ندعو من دونه إلهًا، ولو فعلنا لقلنا إذًا شططًا، أي لقلنا قولًا بعيدًا عن الحق. فوقف فتية قليلون أمام قوم كثير، لم يخذلهم قلة العدد، لأنهم كانوا يعلمون أن الله مع من آمن به وصدق.",
+    "tts": "",
+    "image_prompt": "dramatic sky above an ancient stone courtyard, distant mountains, golden light through clouds, empty scene, no people, no text",
+    "search_query": "ancient stone courtyard dramatic sky",
+    "image": true,
+    "audio": true,
+    "clip": true,
+    "fallback_image": "crop"
+   },
+   {
+    "narration": "ولما ضاق عليهم الأمر، وخرجوا من المدينة فارّين بدينهم، قال بعضهم لبعض: ربنا آتنا من لدنك رحمة، وهيئ لنا من أمرنا رشدًا. ثم دخلوا الكهف وهم يرجون رحمة الله، لا يملكون حولًا ولا قوة، ولا يعرفون ما ينتظرهم فيه، لكنهم يعرفون أن باب الله لا يغلق أمام من لجأ إليه صادقًا.",
+    "tts": "",
+    "image_prompt": "narrow rocky path leading into a dark cave mouth, footprints in dust, soft morning mist, no people, no text",
+    "search_query": "rocky path to cave mouth mist",
+    "image": true,
+    "audio": true,
+    "clip": true,
+    "fallback_image": "crop"
+   }
+  ],
+  "final": false,
+  "uploaded": false,
+  "target_secs": 115.0,
+  "requested_secs": 115.0,
+  "fact_check_shrink": 0.0,
+  "fact_check_skipped": true,
+  "required_uploads": {
+   "yt": false,
+   "fb": false,
+   "tt": false,
+   "ig": false
+  },
+  "save_local_required": false,
+  "history_pending": false,
+  "thumb_done": false,
+  "quote_done": false,
+  "scene_cap": {
+   "kept": 4,
+   "had": 10
+  },
+  "attempts": 1,
+  "started_at": 1798339065.9773848,
+  "notified_start": true,
+  "used_stock": [],
+  "phase_errors": {},
+  "model_residual": 9.8,
+  "measured_wpm": 112.0,
+  "last_result": "FAILED"
+ },
+ "run": {
+  "id": "52045079273",
+  "started": "2026-12-27T02:37:29",
+  "finished": true,
+  "ended": "2026-12-27T02:43:14"
+ },
+ "last_fmt": "تحقيق وثائقي: يطرح لغزا ثم يستعرض الأدلة المتاحة ويتحفظ على غير المؤكد",
+ "recent_areas": [
+  "أذكار وأدعية وأثرها"
+ ],
+ "attempted_topics": [
+  "أصحاب الكهف: فتية آمنوا بربهم"
+ ]
 }
