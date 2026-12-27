@@ -1,0 +1,105 @@
+name: stories-publish
+
+# ينشر حلقة قصص من artifact تشغيل تاني: التجهيز بيرندر ويحفظ الـartifact،
+# والموعد بينشر من الملف الجاهز في دقيقة. مفيش تعديل على main.yml ولا على أي ووركفلو موجود.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "رقم تشغيل stories اللي فيه artifact اسمه stories-episode"
+        type: string
+        required: true
+      platforms:
+        description: "المنصات، مفصولة بفاصلة: youtube,facebook,tiktok"
+        type: string
+        default: "youtube"
+      privacy:
+        description: "ظهور يوتيوب"
+        type: choice
+        options: [public, unlisted, private]
+        default: "public"
+      title:
+        description: "عنوان بديل (فاضي = من مانيفست الحلقة)"
+        type: string
+        default: ""
+
+permissions:
+  actions: read
+  contents: write
+
+# نفس طابور أي حاجة بتكتب على main، عشان تدوير توكن تيك توك مايتعارضش مع حفظ الحالة.
+concurrency:
+  group: autovideo-state
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: install python deps
+        run: pip install requests pillow beautifulsoup4 lxml google-api-python-client google-auth-oauthlib edge-tts pyyaml
+
+      - name: download the episode artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: stories-episode
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: art
+
+      - name: config.json from secrets (same secret the main pipeline uses)
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          if [ -z "$CONFIG_JSON" ]; then
+            echo "::error::CONFIG_JSON مش موجود - مفيش نشر"
+            exit 1
+          fi
+          printf '%s' "$CONFIG_JSON" > config.json
+          echo "config.json: $(wc -c < config.json) بايت"
+
+      - name: credential overrides
+        env:
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+          YT_ANALYTICS_REFRESH_TOKEN: ${{ secrets.YT_ANALYTICS_REFRESH_TOKEN }}
+        run: python -m autovideo.ci_config
+
+      - name: tiktok token check
+        if: contains(inputs.platforms, 'tiktok')
+        continue-on-error: true
+        run: python -m autovideo.publish.tiktok_ci check
+
+      - name: publish the episode
+        run: |
+          mp4=$(ls art/*.mp4 | head -1)
+          test -s "$mp4" || { echo "::error::مفيش mp4 في الـartifact"; exit 1; }
+          echo "video: $mp4 ($(stat -c%s "$mp4") بايت)"
+          TITLE_FLAG=""
+          if [ -n "${{ inputs.title }}" ]; then TITLE_FLAG="--title ${{ inputs.title }}"; fi
+          python -m autovideo.stories.publish_all \
+            --mp4 "$mp4" $TITLE_FLAG \
+            --platforms "${{ inputs.platforms }}" \
+            --privacy "${{ inputs.privacy }}"
+
+      - name: keep the rotated tiktok token
+        if: contains(inputs.platforms, 'tiktok')
+        continue-on-error: true
+        run: python -m autovideo.state_commit
