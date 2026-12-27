@@ -92,8 +92,13 @@ def write_result(out, path=None, log=print):
     rep = (out or {}).get("publish") or {}
     already = (out or {}).get("already_published")
     if already:
-        line = "RESULT: CAROUSEL ALREADY PUBLISHED - %s - %s" % (
-            already.get("id"), already.get("permalink_url") or "")
+        # لينك البوست من الـid نفسه: permalink_url اللي راجع من فيسبوك بيحط
+        # الـpage-post-id في مكان الـpage، فاللينك بيطلع غلط.
+        _pid = str(already.get("id") or "")
+        _page, _post = _pid.split("_", 1) if "_" in _pid else ("", "")
+        _link = ("https://www.facebook.com/%s/posts/%s" % (_page, _post)
+                 if _post else (already.get("permalink_url") or ""))
+        line = "RESULT: CAROUSEL ALREADY PUBLISHED - %s - %s" % (_pid, _link)
     elif rep.get("dry_run"):
         line = "RESULT: CAROUSEL DRY RUN - %d شريحة" % len((out or {}).get("slides") or [])
     elif rep.get("ok"):
