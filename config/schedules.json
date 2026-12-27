@@ -1,5 +1,5 @@
 {
-  "_note": "المصدر الوحيد للمواعيد. الملفات القديمة (adhkar_schedule.json و quote_schedule.json و quran_schedule.json و schedule.json) بقت نسخ مولّدة من هنا: python -m autovideo.schedules --write-legacy، والاختبار بيفشل لو حاجة فيهم اختلفت. النقل حرفي: مفيش معاد اتغير. الـWorker على كلاودفلير لسه بيضرب مواعيد تانية (تحت executor) وده تعارض مفتوح محتاج قرار صاحب المشروع.",
+  "_note": "المصدر الوحيد للمواعيد. الملفات القديمة (adhkar_schedule.json و quote_schedule.json و quran_schedule.json و schedule.json) بقت نسخ مولّدة من هنا: python -m autovideo.schedules --write-legacy، والاختبار بيفشل لو حاجة فيهم اختلفت. القسم worker تحت هو الجدول اللي بينفّذ فعلاً (ops/scheduler/worker.js + wrangler.toml)، و tests/test_schedules_match_worker.py بيفشل لو الكود وده الملف اختلفوا.",
   "timezone": "Africa/Cairo",
   "legacy_files": {
     "adhkar": "adhkar_schedule.json",
@@ -8,127 +8,131 @@
     "video": "schedule.json"
   },
   "executor": {
-    "_note": "cron بتاع الـWorker على كلاودفلير (UTC) — ده اللي بينفّذ فعلاً دلوقتي",
+    "_note": "cron الـWorker على كلاودفلير (UTC). تعبير واحد كل نص ساعة، والـWorker بيختار المعاد من event.scheduledTime.",
     "worker_crons_utc": [
-      "30 3 * * *",
-      "30 4 * * *",
-      "30 5 * * *",
-      "17 6 * * *"
-    ]
+      "0,30 * * * *"
+    ],
+    "prep_lead_hours": 10,
+    "prep_note": "التجهيز بيتبعت ١٠ ساعات قبل سلوت main.yml: 20:30 UTC = 22:30 القاهرة لموعد 08:30."
   },
   "slots": {
     "adhkar": {
       "days": {
         "0": [
           {
-            "t": "08:00",
-            "c": 1,
+            "t": "05:30",
+            "c": 0,
             "on": true
           },
           {
-            "t": "14:00",
-            "c": 1,
+            "t": "17:00",
+            "c": 0,
             "on": true
           },
           {
-            "t": "20:00",
+            "t": "22:00",
             "c": 1,
             "on": true
           }
         ],
         "1": [
           {
-            "t": "08:00",
-            "c": 1,
+            "t": "05:30",
+            "c": 0,
             "on": true
           },
           {
-            "t": "14:00",
-            "c": 1,
+            "t": "17:00",
+            "c": 0,
             "on": true
           },
           {
-            "t": "20:00",
+            "t": "22:00",
             "c": 1,
             "on": true
           }
         ],
         "2": [
           {
-            "t": "08:00",
-            "c": 1,
+            "t": "05:30",
+            "c": 0,
             "on": true
           },
           {
-            "t": "14:00",
-            "c": 1,
+            "t": "17:00",
+            "c": 0,
             "on": true
           },
           {
-            "t": "20:00",
+            "t": "22:00",
             "c": 1,
             "on": true
           }
         ],
         "3": [
           {
-            "t": "08:00",
-            "c": 1,
+            "t": "05:30",
+            "c": 0,
             "on": true
           },
           {
-            "t": "14:00",
+            "t": "17:00",
+            "c": 0,
+            "on": true
+          },
+          {
+            "t": "22:00",
             "c": 1,
             "on": true
           }
         ],
         "4": [
           {
-            "t": "08:00",
-            "c": 1,
+            "t": "05:30",
+            "c": 0,
             "on": true
           },
           {
-            "t": "14:00",
-            "c": 1,
+            "t": "17:00",
+            "c": 0,
             "on": true
           },
           {
-            "t": "20:00",
+            "t": "22:00",
             "c": 1,
             "on": true
           }
         ],
         "5": [
           {
-            "t": "08:00",
-            "c": 1,
+            "t": "05:30",
+            "c": 0,
             "on": true
           },
           {
-            "t": "14:00",
-            "c": 1,
+            "t": "17:00",
+            "c": 0,
             "on": true
           },
           {
-            "t": "20:00",
+            "t": "22:00",
             "c": 1,
             "on": true
           }
         ],
         "6": [
           {
-            "t": "08:00",
-            "c": 1,
+            "t": "05:30",
+            "c": 0,
             "on": true
           },
           {
-            "t": "14:00",
-            "c": 1,
+            "t": "17:00",
+            "c": 0,
             "on": true
           },
           {
-            "t": "20:00",
+            "t": "22:00",
             "c": 1,
             "on": true
           }
@@ -326,5 +330,97 @@
         }
       }
     }
+  },
+  "worker": {
+    "_note": "نفس SCHEDULE في ops/scheduler/worker.js بالحرف. cairo هو اللي بيتطابق مع event.scheduledTime بعد التحويل.",
+    "slots": [
+      {
+        "utc": "03:30",
+        "cairo": "05:30",
+        "label": "أذكار الصباح",
+        "workflow": "pipelines.yml",
+        "inputs": {
+          "pipeline": "carousel",
+          "publish": "true"
+        }
+      },
+      {
+        "utc": "04:30",
+        "cairo": "06:30",
+        "label": "قرآن",
+        "workflow": "pipelines.yml",
+        "inputs": {
+          "pipeline": "quran",
+          "publish": "true"
+        }
+      },
+      {
+        "utc": "05:30",
+        "cairo": "07:30",
+        "label": "حكم",
+        "workflow": "pipelines.yml",
+        "inputs": {
+          "pipeline": "quotes",
+          "publish": "true"
+        }
+      },
+      {
+        "utc": "06:30",
+        "cairo": "08:30",
+        "label": "فيديو",
+        "workflow": "main.yml",
+        "inputs": {
+          "publish": "true",
+          "stage": "full"
+        }
+      },
+      {
+        "utc": "13:00",
+        "cairo": "15:00",
+        "label": "كاروسيل",
+        "workflow": "pipelines.yml",
+        "inputs": {
+          "pipeline": "carousel",
+          "publish": "true"
+        }
+      },
+      {
+        "utc": "15:00",
+        "cairo": "17:00",
+        "label": "أذكار المساء",
+        "workflow": "pipelines.yml",
+        "inputs": {
+          "pipeline": "carousel",
+          "publish": "true"
+        }
+      },
+      {
+        "utc": "20:00",
+        "cairo": "22:00",
+        "label": "دعاء قبل النوم",
+        "workflow": "pipelines.yml",
+        "inputs": {
+          "pipeline": "carousel",
+          "publish": "true"
+        }
+      }
+    ],
+    "disabled": [
+      {
+        "cairo": "10:00",
+        "label": "أسماء الله",
+        "why": "مفيش مولّد ولا محتوى ولا ناشر"
+      },
+      {
+        "cairo": "20:00",
+        "label": "قصة",
+        "why": "فيديو تاني كامل في اليوم = كوتة"
+      },
+      {
+        "cairo": "21:00",
+        "label": "كليب",
+        "why": "مفيش uploader ولا إخراج رأسي"
+      }
+    ]
   }
 }
