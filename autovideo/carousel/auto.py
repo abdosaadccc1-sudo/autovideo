@@ -123,7 +123,7 @@ def write_result(out, path=None, log=print):
 
 
 def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
-        cfg=None, render=None, log=print, http=None, style="cards", bg_dir=None,
+        cfg=None, render=None, log=print, http=None, style="e", bg_dir=None,
         verse="", instagram=False, image_urls=None, force_republish=False):
     """يبني الكاروسيل وينشره (فيسبوك). بيرجع تقرير {slides, publish}."""
     cfg = dict(config.CFG if cfg is None else cfg or {})
@@ -201,8 +201,8 @@ def main(argv=None):
     ap.add_argument("--title", default="")
     ap.add_argument("--line", action="append", default=[], help="نص شريحة (يتكرر)")
     ap.add_argument("--work", default="")
-    ap.add_argument("--style", default="cards",
-                    help="cards (الحِكم) أو e (آية + تفسير بخلفيات ميوز)")
+    ap.add_argument("--style", default="e",
+                    help="e (آية + تفسير بخلفيات ميوز، الافتراضي) أو cards (الحِكم)")
     ap.add_argument("--verse", default="", help="الآية بستايل e، مثال 94:5")
     ap.add_argument("--instagram", action="store_true",
                     help="انشر كاروسيل إنستجرام كمان (محتاج --image-url لكل شريحة)")
