@@ -12,6 +12,7 @@ import tempfile
 from autovideo import config
 from autovideo.carousel import backgrounds as bgs
 from autovideo.carousel import publish as publish_mod
+from autovideo.carousel import publish_dupe
 from autovideo.carousel import render as render_mod
 from autovideo.carousel.build import build as build_slides
 
@@ -157,9 +158,9 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
            "already_published": None}
     if not dry_run and not job.get("force_republish"):
         # idempotency: لو بوست كاروسيل النهاردة موجود، منعملش واحد تاني
-        seen = publish_mod.recent_posts(cfg=cfg, log=log, **kw)
+        seen = publish_dupe.recent_posts(cfg=cfg, log=log, **kw)
         if seen.get("ok"):
-            dup = publish_mod.find_today_carousel(seen.get("posts"), photos=len(paths))
+            dup = publish_dupe.find_today_carousel(seen.get("posts"), photos=len(paths))
             if dup:
                 log("CAROUSEL: بوست كاروسيل النهاردة موجود بالفعل - %s" % dup.get("id"))
                 out["already_published"] = dup
@@ -198,9 +199,26 @@ def main(argv=None):
     ap.add_argument("--image-url", action="append", default=[],
                     help="رابط عام لشريحة، بنفس ترتيب الشرائح (يتكرر)")
     args = ap.parse_args(argv)
-    out = run(dry_run=args.dry_run, slides=args.slides, title=args.title,
-              lines=args.line, work=args.work or None, style=args.style,
-              verse=args.verse, instagram=args.instagram, image_urls=args.image_url)
+    try:
+        out = run(dry_run=args.dry_run, slides=args.slides, title=args.title,
+                  lines=args.line, work=args.work or None, style=args.style,
+                  verse=args.verse, instagram=args.instagram,
+                  image_urls=args.image_url)
+    except Exception as e:
+        # الفشل لازم يبقى مقروء من صفحة الـrun نفسها: السبب مش exit code بس
+        import traceback
+        tb = traceback.format_exc()
+        line = "RESULT: CAROUSEL FAILED - %s: %s" % (type(e).__name__, str(e)[:400])
+        print(line)
+        print(tb)
+        summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary:
+            try:
+                with open(summary, "a", encoding="utf-8") as fh:
+                    fh.write("\n```\n%s\n%s\n```\n" % (line, tb[-1500:]))
+            except OSError:
+                pass
+        return 1
     write_result(out, log=print)
     rep = out["publish"]
     print("RESULT: CAROUSEL %s - %d شريحة%s"
