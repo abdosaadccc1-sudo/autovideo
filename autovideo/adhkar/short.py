@@ -104,20 +104,20 @@ def build_cards(category, items, outdir, title=None, base_dir="."):
 
 
 def ayah_audio(work=None, read_id=READ_ID):
-    """مقطع متصل من الروم ١٧–٢٠ ومدته بالثواني."""
+    """مقطع الروم ١٧–٢٠ بصوت المشروع (edge-tts)، ومدته بالثواني.
+
+    كنا بنقص المقطع من تلاوة mp3quran المنزّلة. التلاوات المنزّلة بتتحسب
+    مطالبة حقوق عند ميتا (نفس سبب كتم ريل «أذكار الاستيقاظ من النوم»)،
+    فالمصدر بقى صوت المشروع على قاعدة verse_audio. read_id باقي في التوقيع
+    للتوافق ومش بيستخدَم.
+    """
+    from . import reel as _reel
+    from .reel_video import probe_duration, speech_audio
     work = work or os.path.join("work", "quran")
-    timing = mp3quran.get_timing(read_id, SURAH)
-    recs = {r["id"]: r for r in mp3quran.all_recordings()}
-    item = recs[read_id]
-    source = mp3quran.surah_audio(item, SURAH, work)
-    start = timing[FIRST][0]
-    length = timing[LAST][1] - start
-    out = os.path.join(work, "rum_%d_%d_%d.mp3" % (SURAH, FIRST, LAST))
-    if not os.path.isfile(out) or os.path.getsize(out) < 1000:
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "%.3f" % start,
-                        "-t", "%.3f" % length, "-i", source, "-c:a", "libmp3lame",
-                        "-q:a", "2", out], check=True)
-    return out, length
+    os.makedirs(work, exist_ok=True)
+    out = os.path.join(work, "rum_tts.mp3")
+    speech_audio(getattr(_reel, "VERSE", "") or "", out)
+    return out, probe_duration(out)
 
 
 def build_short(cat_index=0, out=None, work=None, base_dir=".", log=print, dhikr_id=None):
