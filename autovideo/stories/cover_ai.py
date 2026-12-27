@@ -84,6 +84,29 @@ def cover_prompt(doc, section=None):
     return ", ".join(p for p in parts if p)
 
 
+def _candidates(cfg):
+    """كل اعتماد كلاودفلير متاح، واحد واحد.
+
+    `cf_image.pool` بيرجّع `cf_ai_token` لوحده لو موجود، وبيتجاهل `cf_pool`.
+    هنا بنجمع الكل عشان نجرّب كل حساب بنفسه: واحد منهم ممكن يكون شغال والتاني
+    بيرجّع 7003 (رقم حساب مش بيروت).
+    """
+    out = []
+    acc = str(cfg.get("cf_account") or "").strip()
+
+    def add(tok, acct, label):
+        tok, acct = str(tok or "").strip(), str(acct or "").strip()
+        if tok and acct and (tok, acct) not in [(t, a) for t, a, _ in out]:
+            out.append((tok, acct, label))
+
+    for i, e in enumerate(cfg.get("cf_pool") or [], 1):
+        if isinstance(e, dict):
+            add(e.get("token"), e.get("account"), "cf_pool#%d" % i)
+    add(cfg.get("cf_ai_token"), acc, "cf_ai_token")
+    add(cfg.get("cf_token"), acc, "cf_token")
+    return out
+
+
 def _usable(path):
     """صورة موجودة، مش فاضية، ومقاسها معقول."""
     try:
@@ -129,24 +152,37 @@ def render_cover_ai(doc, out, cfg=None, section=None, log=print):
         from autovideo.media import cf_image
     except Exception as e:
         raise RuntimeError("import cf_image: %r" % (e,))
-    if not cf_image.pool(cfg):
+    cands = _candidates(cfg)
+    if not cands:
         raise RuntimeError("no cloudflare keys in config.json (cf_pool/cf_token/cf_account)")
     prompt = cover_prompt(doc, section)
     log("COVER-AI prompt: %s" % prompt)
     tmp = str(out) + ".raw.jpg"
-    said = []
+    tried, last = [], ""
+    ok = False
+    for tok, acct, label in cands:
+        # كل محاولة باعتماد واحد بس: نستبدل الاعتمادات في نسخة من الإعداد
+        one = dict(cfg)
+        one.pop("cf_pool", None)
+        one["cf_ai_token"] = tok
+        one["cf_account"] = acct
+        said = []
 
-    def _log(m):
-        said.append(str(m)[:150])
-        log(m)
+        def _log(m):
+            said.append(str(m)[:150])
+            log(m)
 
-    try:
-        ok = cf_image.generate(prompt, tmp, 1280, 720, cfg, None, log=_log)
-    except Exception as e:
-        raise RuntimeError("generate: %r" % (e,))
+        try:
+            ok = cf_image.generate(prompt, tmp, 1280, 720, one, None, log=_log)
+        except Exception as e:
+            ok, said = False, [repr(e)[:150]]
+        tried.append("%s(%s):%s" % (label, acct[:8], "ok" if ok else (said[-1][:110] if said else "fail")))
+        log("COVER-AI: %s -> %s" % (label, "ok" if ok else "fail"))
+        if ok:
+            break
+        last = said[-1] if said else "generate False"
     if not ok:
-        # آخر سطور المزوّد بتقول السبب الحقيقي (حصة/توكن/موديل)
-        raise RuntimeError("generate False: " + " | ".join(said[-3:])[:400])
+        raise RuntimeError("all cloudflare entries failed: " + " | ".join(tried)[:400])
     if not _usable(tmp):
         raise RuntimeError("image rejected as unusable (size or blank)")
     os.replace(tmp, str(out))
