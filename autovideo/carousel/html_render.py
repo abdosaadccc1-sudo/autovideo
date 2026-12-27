@@ -32,7 +32,7 @@ WIDTH, HEIGHT = 1080, 1350     # ٤:٥ زي كاروسيل إنستجرام
 SIZE = WIDTH                   # للتوافق مع الاختبارات القديمة
 SCALE = 2                      # نرسم ٢x ونصغّر، عشان النص يطلع حاد
 SIDE_MARGIN = 80               # أقل هامش جانبي مسموح
-SAFE_TOP, SAFE_BOTTOM = 150, 210   # منطقة آمنة للنص فوق وتحت
+SAFE_TOP, SAFE_BOTTOM = 190, 210   # منطقة آمنة للنص فوق وتحت
 SOURCE_MUYASSAR = "التفسير الميسّر"
 SOURCE_SAADI = "تفسير السعدي"
 
@@ -140,8 +140,8 @@ body {{ width:{w}px; height:{h}px; }}
 .body {{ font-family:'Body'; font-size:72px; line-height:1.7; color:#ffffff;
   text-shadow:0 4px 20px rgba(0,0,0,.98), 0 3px 12px rgba(0,0,0,.98),
   0 2px 6px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.95), 0 0 1px #000; }}
-.src {{ margin-top:36px; font-family:'Display'; font-size:40px; color:#fff3d6; text-shadow:{shs}; }}
-.src2 {{ margin-top:12px; font-family:'Display'; font-size:38px; color:#ffefc9; text-shadow:{shs}; }}
+.src {{ margin-top:36px; font-family:'Body'; font-size:40px; color:#fff3d6; text-shadow:{shs}; }}
+.src2 {{ margin-top:12px; font-family:'Body'; font-size:38px; color:#ffefc9; text-shadow:{shs}; }}
 .cta {{ font-family:'Display'; font-size:88px; }}
 .pill {{ margin-top:64px; display:inline-block; border:2px solid #deb860;
   border-radius:44px; padding:20px 64px; font-family:'Display'; font-size:46px;
@@ -176,15 +176,19 @@ def slide_html(role, body="", sub="", account="حكايات النور", tagline
     if frame:
         inner += "<div class='frame1'></div><div class='frame2'></div>"
     if role == "cover":
+        # العنوان الفرعي بيصغّر لو طويل (أسماء تصنيفات الأذكار أطول من «وقفة مع آية»)
+        tn = len(tagline or "")
+        tsize = 54 if tn <= 14 else (44 if tn <= 22 else (36 if tn <= 30 else 30))
         inner += ("<div class='%s'><div class='name gold'>%s</div>"
-                  "<div class='tag'>%s</div></div>" % (mid, e(account), e(tagline)))
+                  "<div class='tag' style='font-size:%dpx'>%s</div></div>"
+                  % (mid, e(account), tsize, e(tagline)))
     elif role == "verse":
         if not body:
             raise PermanentError("شريحة الآية من غير نص")
         # الآية الطويلة بتصغّر لوحدها: ٩٦px للقصير لحد ٥٤px للطويل،
         # عشان ماتتقطعش من فوق ولا تحت على ١٠٨٠×١٣٥٠.
         n = len(body)
-        size = 96 if n <= 90 else (84 if n <= 140 else (72 if n <= 200 else (62 if n <= 270 else 54)))
+        size = 96 if n <= 90 else (84 if n <= 140 else (72 if n <= 200 else (62 if n <= 270 else (54 if n <= 360 else 44))))
         inner += ("<div class='%s'><div class='verse' style='font-size:%dpx'>%s</div>%s</div>"
                   % (mid, size, e(body),
                      ("<div class='ref'>%s</div>" % e(sub)) if sub else ""))
@@ -207,11 +211,17 @@ def slide_html(role, body="", sub="", account="حكايات النور", tagline
 
 
 def render(style, role, body, path, sub="", bg=None, source=SOURCE_MUYASSAR,
-           frame=False, trim_bottom=False, scrim="soft", pos="center"):
+           frame=False, trim_bottom=False, scrim="soft", pos="center",
+           account=None, tagline=None):
     """يرسم شريحة واحدة ويحفظها في `path`. متوافق مع `explain.build(render_fn=...)`."""
     chrome = chrome_binary()
+    kw = {}
+    if account:
+        kw["account"] = account
+    if tagline:
+        kw["tagline"] = tagline
     doc = slide_html(role, body, sub=sub, bg=bg, source=source, frame=frame,
-                     trim_bottom=trim_bottom, scrim=scrim, pos=pos)
+                     trim_bottom=trim_bottom, scrim=scrim, pos=pos, **kw)
     work = tempfile.mkdtemp(prefix="carousel-html-")
     html_path = os.path.join(work, "slide.html")
     with open(html_path, "w", encoding="utf-8") as fh:
