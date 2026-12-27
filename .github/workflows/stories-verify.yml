@@ -67,6 +67,7 @@ jobs:
           git config user.name autovideo-bot
           git config user.email autovideo@users.noreply.github.com
           cp ../preview/*.png .
+          cp ../art/cover.jpg ./cover.jpg 2>/dev/null || echo "مفيش cover.jpg في الـartifact"
           git add -A
           git commit -q -m "stories: preview frames from run ${{ inputs.run_id }}"
           git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPO}" HEAD:refs/heads/stories-preview
