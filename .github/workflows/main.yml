@@ -551,15 +551,14 @@ jobs:
         continue-on-error: true
         env:
           SLOT_DATE: ${{ inputs.publish_at }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python -m autovideo.publish.fresh mark "$VIDEO"
           python -m autovideo.publish.tiktok_ci publish "$VIDEO" || echo "::warning::TikTok post failed - YouTube and Facebook are unaffected"
           python -m autovideo.publish.tiktok_ci summary || true
-          git config user.name autovideo-bot
-          git config user.email autovideo@users.noreply.github.com
-          git add -f docs/tiktok-status.json
-          git diff --cached --quiet || git commit -m "tiktok: post result $(date -u +%FT%TZ)"
-          git push origin HEAD:main || (git fetch origin main && git rebase origin/main && git push origin HEAD:main) || echo "::warning::could not push the TikTok status file"
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "TikTok: نتيجة النشر $SLOT_DATE" \
+            --body-file docs/tiktok-status.json || echo "::warning::could not open the TikTok status issue"
 
       # التوكن المتجدد بيتحفظ في الكاش، وإلا التشغيل الجاي بيلاقي توكن ميت.
       - name: persist the rotated TikTok token
