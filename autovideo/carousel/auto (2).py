@@ -5,12 +5,14 @@
 `autovideo.quotes.lib.render_pil`، فالمسار ده مابيحرقش كوتة.
 """
 import argparse
+import json
 import os
 import tempfile
 
 from autovideo import config
 from autovideo.carousel import backgrounds as bgs
 from autovideo.carousel import publish as publish_mod
+from autovideo.carousel import publish_dupe
 from autovideo.carousel import render as render_mod
 from autovideo.carousel.build import build as build_slides
 
@@ -81,6 +83,45 @@ def build_cards(texts, out_dir, bg_dir=None, render_fn=None, log=print, title=""
     return out
 
 
+def write_result(out, path=None, log=print):
+    """يكتب سطر النتيجة في GITHUB_STEP_SUMMARY وفي ملف JSON للـartifact.
+
+    من غير السطر ده مفيش أثر مقروء للنشر: الخطوة تنجح ومحدش يعرف البوست اتعمل
+    ولا لأ. الـid واللينك بيروحوا للاتنين.
+    """
+    rep = (out or {}).get("publish") or {}
+    already = (out or {}).get("already_published")
+    if already:
+        line = "RESULT: CAROUSEL ALREADY PUBLISHED - %s - %s" % (
+            already.get("id"), already.get("permalink_url") or "")
+    elif rep.get("dry_run"):
+        line = "RESULT: CAROUSEL DRY RUN - %d شريحة" % len((out or {}).get("slides") or [])
+    elif rep.get("ok"):
+        line = "RESULT: CAROUSEL PUBLISHED - %s - %s" % (
+            rep.get("post_id"), rep.get("permalink") or "")
+    else:
+        line = "RESULT: CAROUSEL FAILED - %s" % (rep.get("error"),)
+    print(line)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        try:
+            with open(summary, "a", encoding="utf-8") as fh:
+                fh.write("\n```\n%s\n```\n" % line)
+        except OSError as e:
+            log("CAROUSEL: مقدرتش أكتب في الـsummary - %r" % (e,))
+    path = path or os.environ.get("CAROUSEL_RESULT_FILE") or \
+        os.path.join(tempfile.gettempdir(), "carousel_result.json")
+    try:
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"line": line, "publish": rep, "already_published": already,
+                       "slides": (out or {}).get("slides") or []},
+                      fh, ensure_ascii=False, indent=2)
+        log("CAROUSEL: النتيجة اتكتبت في %s" % path)
+    except OSError as e:
+        log("CAROUSEL: مقدرتش أكتب ملف النتيجة - %r" % (e,))
+    return line
+
+
 def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
         cfg=None, render=None, log=print, http=None, style="cards", bg_dir=None,
         verse="", instagram=False, image_urls=None):
@@ -113,9 +154,26 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
     if not paths:
         raise SystemExit("CAROUSEL: مفيش شرائح اتعملت")
     kw = {"http": http} if http is not None else {}
+    out = {"slides": paths, "publish": None, "instagram": [],
+           "already_published": None}
+    if not dry_run and not job.get("force_republish"):
+        # idempotency: لو بوست كاروسيل النهاردة موجود، منعملش واحد تاني
+        seen = publish_dupe.recent_posts(cfg=cfg, log=log, **kw)
+        if seen.get("ok"):
+            dup = publish_dupe.find_today_carousel(seen.get("posts"), photos=len(paths))
+            if dup:
+                log("CAROUSEL: بوست كاروسيل النهاردة موجود بالفعل - %s" % dup.get("id"))
+                out["already_published"] = dup
+                out["publish"] = {"ok": True, "dry_run": False, "skipped": True,
+                                  "post_id": dup.get("id"),
+                                  "permalink": dup.get("permalink_url"),
+                                  "error": None}
+                return out
+        else:
+            log("CAROUSEL: تحقق التكرار ماحصلش - %s" % (seen.get("error"),))
     report = publish_mod.facebook_album(job, paths, cfg=cfg, dry_run=dry_run,
                                         log=log, **kw)
-    out = {"slides": paths, "publish": report, "instagram": []}
+    out["publish"] = report
     if instagram:
         urls = [str(u).strip() for u in (image_urls or [])]
         ig = publish_mod.instagram_carousel(job, paths, cfg=cfg, dry_run=dry_run,
@@ -133,7 +191,7 @@ def main(argv=None):
     ap.add_argument("--title", default="")
     ap.add_argument("--line", action="append", default=[], help="نص شريحة (يتكرر)")
     ap.add_argument("--work", default="")
-    ap.add_argument("--style", default="e",
+    ap.add_argument("--style", default="cards",
                     help="cards (الحِكم) أو e (آية + تفسير بخلفيات ميوز)")
     ap.add_argument("--verse", default="", help="الآية بستايل e، مثال 94:5")
     ap.add_argument("--instagram", action="store_true",
@@ -144,8 +202,7 @@ def main(argv=None):
     out = run(dry_run=args.dry_run, slides=args.slides, title=args.title,
               lines=args.line, work=args.work or None, style=args.style,
               verse=args.verse, instagram=args.instagram, image_urls=args.image_url)
-    for extra in out.get("instagram") or []:
-        pass
+    write_result(out, log=print)
     rep = out["publish"]
     print("RESULT: CAROUSEL %s - %d شريحة%s"
           % ("DRY RUN" if rep.get("dry_run") else ("PUBLISHED" if rep.get("ok") else "FAILED"),
