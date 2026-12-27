@@ -68,13 +68,13 @@
    }
   ],
   "final": true,
-  "uploaded": false,
+  "uploaded": true,
   "target_secs": 115.0,
   "requested_secs": 115.0,
   "fact_check_shrink": 0.0,
   "save_local_required": false,
   "history_pending": false,
-  "thumb_done": false,
+  "thumb_done": true,
   "quote_done": false,
   "scene_cap": {
    "kept": 4,
@@ -162,7 +162,10 @@
   },
   "kind": "video@17:30",
   "uncertain_since": {},
-  "fb_upload_uncertain": true
+  "video_id": "X4y4gA46rvs",
+  "fb_video_id": "1907330827060383",
+  "thumb_pending": false,
+  "hist_id": 1798393076332
  },
  "run": {
   "id": "52073153023",
