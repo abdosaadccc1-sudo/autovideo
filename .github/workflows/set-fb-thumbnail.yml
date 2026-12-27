@@ -1,0 +1,108 @@
+name: set-fb-thumbnail
+
+# يحط صورة غلاف على فيديو موجود على صفحة فيسبوك من ملف داخل الريبو.
+# الغلاف بيتحط تلقائي وقت الرفع (build.py -> facebook_publish.DEFAULT_THUMB_FN)،
+# والوركفلو ده للحالات اللي محتاجة تغيير الغلاف بعد النشر.
+on:
+  workflow_dispatch:
+    inputs:
+      video_id:
+        description: "معرّف الفيديو على فيسبوك (مثال: 1907330827060383)"
+        type: string
+        required: true
+      image:
+        description: "مسار صورة الغلاف داخل الريبو (مثال: assets/covers/x-fb.jpg)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  set:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install requirements
+        run: pip install -r requirements.txt
+
+      - name: Write config
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          printf '%s' "$CONFIG_JSON" > config.json
+          python -c "import json;json.load(open('config.json'));print('config ok')"
+
+      - name: Credential overrides
+        env:
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+        run: python -m autovideo.ci_config
+
+      - name: Set the thumbnail
+        env:
+          VIDEO_ID: ${{ inputs.video_id }}
+          IMAGE_PATH: ${{ inputs.image }}
+        run: |
+          python - <<'PY'
+          import os
+          import sys
+
+          import requests
+
+          from autovideo import config
+
+          cfg = config.CFG
+          token = str(cfg.get("fb_page_token") or "").strip()
+          vid = os.environ["VIDEO_ID"].strip()
+          img = os.environ["IMAGE_PATH"].strip()
+          print("video:", vid)
+          print("image:", img, os.path.getsize(img) if os.path.isfile(img) else "MISSING")
+          if not token:
+              print("::error::fb_page_token is empty in config")
+              sys.exit(1)
+          if not os.path.isfile(img):
+              print("::error::image not found in the repo: %s" % img)
+              sys.exit(1)
+          url = "https://graph.facebook.com/v20.0/%s/thumbnails" % vid
+          with open(img, "rb") as f:
+              r = requests.post(url,
+                                data={"is_preferred": "true", "access_token": token},
+                                files={"source": (os.path.basename(img), f, "image/jpeg")},
+                                timeout=300)
+          print("set status:", r.status_code)
+          print("body:", r.text[:800])
+          if r.status_code >= 400:
+              sys.exit(1)
+          g = requests.get("https://graph.facebook.com/v20.0/%s/thumbnails" % vid,
+                           params={"access_token": token}, timeout=120)
+          print("list status:", g.status_code)
+          data = (g.json() or {}).get("data") or []
+          print("count:", len(data))
+          uri = None
+          for item in data:
+              print("thumb:", item.get("is_preferred"), str(item.get("uri"))[:120])
+              if item.get("is_preferred") and item.get("uri"):
+                  uri = item["uri"]
+          if not uri:
+              print("::warning::no preferred thumbnail uri returned")
+              sys.exit(0)
+          d = requests.get(uri, timeout=180)
+          with open("/tmp/live.jpg", "wb") as out:
+              out.write(d.content)
+          from PIL import Image, ImageChops, ImageStat
+          a = Image.open(img).convert("RGB").resize((320, 168))
+          b = Image.open("/tmp/live.jpg").convert("RGB").resize((320, 168))
+          diff = ImageStat.Stat(ImageChops.difference(a, b)).mean
+          mean = sum(diff) / 3.0
+          print("mean abs diff:", round(mean, 2))
+          print("LIVE MATCHES UPLOADED" if mean < 8 else "LIVE DIFFERS")
+          PY
