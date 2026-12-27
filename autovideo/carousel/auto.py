@@ -106,6 +106,12 @@ def write_result(out, path=None, log=print):
             rep.get("post_id"), rep.get("permalink") or "")
     else:
         line = "RESULT: CAROUSEL FAILED - %s" % (rep.get("error"),)
+    _ig = (out or {}).get("instagram_probe")
+    if _ig:
+        line += (" | IG page=%s linked=%s pinned=%s sees=%s err=%s"
+                 % (_ig.get("page_id") or "-", _ig.get("linked_ig") or "-",
+                    _ig.get("pinned_ig") or "-", _ig.get("token_sees") or "-",
+                    _ig.get("errors") or "-"))
     print(line)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
