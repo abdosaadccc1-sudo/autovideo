@@ -113,13 +113,40 @@ def fps(cfg=None):
 _SUBFONT = None
 
 
+def font_candidates():
+    """كل أماكن الخط العربي بالأولوية.
+
+    font.ttf في جذر المشروع أول (نسخة الموبايل)، وبعده الخطوط
+    المرفوعة مع الريبو في assets/fonts: تشغيل جيت هاب مالوش
+    font.ttf لأن الملف في .gitignore، وكان النص كله بيتخطى هناك.
+    """
+    c = [os.path.join(config.BASE, "font.ttf")]
+    c += sorted(glob.glob(os.path.join(config.BASE, "assets", "fonts", "*.ttf")))
+    c += sorted(glob.glob(os.path.join(config.BASE, "assets", "fonts", "*.otf")))
+    c += sorted(glob.glob(os.path.join(config.BASE, "fonts", "*.ttf")))
+    c += sorted(glob.glob("/system/fonts/*Arabic*Bold*.ttf"))
+    c += sorted(glob.glob("/system/fonts/*Arabic*.ttf"))
+    c += sorted(glob.glob("/system/fonts/*Naskh*.ttf"))
+    return c
+
+
+def font_path():
+    """أول خط موجود فعلاً، أو None مع سطر واضح في اللوج."""
+    c = font_candidates()
+    for f in c:
+        if os.path.exists(f):
+            return f
+    print("NO FONT: no Arabic font found (tried %d paths: %s) - text "
+          "cannot be drawn, so captions and the watermark will be missing"
+          % (len(c), ", ".join(c[:3])), flush=True)
+    return None
+
+
 def sub_font():
     """أول خط عربي موجود: (المجلد، اسم الخط) أو False."""
     global _SUBFONT
     if _SUBFONT is None:
-        c = [os.path.join(config.BASE, "font.ttf")]
-        c += sorted(glob.glob("/system/fonts/*Arabic*Bold*.ttf"))
-        c += sorted(glob.glob("/system/fonts/*Arabic*.ttf"))
+        c = font_candidates()
         _SUBFONT = False
         for f in c:
             if os.path.exists(f):
@@ -453,12 +480,8 @@ def _watermark_name():
 
 def _watermark_filter():
     """فلتر النص على الفيديو. بيرجع None لو مفيش خط عربي على الجهاز."""
-    font_candidates = (glob.glob("/system/fonts/*Arabic*.ttf")
-                       + glob.glob("/system/fonts/*Naskh*.ttf"))
-    font_file = os.path.join(config.BASE, "font.ttf")
-    if os.path.exists(font_file):
-        font_candidates.insert(0, font_file)
-    if not font_candidates:
+    font_file = font_path()
+    if not font_file:
         print("Watermark skipped (no Arabic font on this device)")
         return None
     return ("drawtext=fontfile=%s:text='%s':"
@@ -467,7 +490,7 @@ def _watermark_filter():
             # مسافة أمان حقيقية: ٨٪ من تحت و٨٪ من اليمين. drawtext بيقيس عرض
             # النص العربي (tw) أقل من اللي بيترسم فعلًا، فالهامش الواسع هو
             # اللي بيمنع القص على الحرف. الكابشن فوقها بـMarginV=72.
-            "x=w-tw-w*0.08:y=h-th-h*0.08" % (font_candidates[0], _watermark_name()))
+            "x=w-tw-w*0.08:y=h-th-h*0.08" % (font_file, _watermark_name()))
 
 
 def _watermark_png(work, vw, vh, cfg=None):
