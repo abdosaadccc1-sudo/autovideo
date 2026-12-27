@@ -51,8 +51,12 @@ def is_carousel_post(post, photos=4):
     return False
 
 
-def find_today_carousel(posts, today=None, photos=4):
-    """بوست كاروسيل بتاريخ اليوم (UTC) لو موجود - عشان مفيش نشر مكرر."""
+def find_today_carousel(posts, today=None, photos=4, marker=None):
+    """بوست كاروسيل بتاريخ اليوم لو موجود.
+
+    marker: البوست لازم يكون فيه العلامة دي في نصه، عشان الحارس يبقى لكل
+    نوع (أذكار / آية) مش لكل يوم.
+    """
     from datetime import datetime, timezone
     today = today or datetime.now(timezone.utc).date()
     for p in posts or []:
@@ -62,6 +66,8 @@ def find_today_carousel(posts, today=None, photos=4):
         except ValueError:
             continue
         if day == today and is_carousel_post(p, photos=photos):
+            if marker and marker not in str((p or {}).get("message") or ""):
+                continue
             return p
     return None
 
