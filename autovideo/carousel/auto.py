@@ -224,7 +224,9 @@ def _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw):
         # فبنسأل إنستجرام نفسه لو النهاردة اتنشر عليه نفس النوع.
         try:
             _seen = publish_mod.instagram_find_today(
-                cfg=cfg, marker=str((job or {}).get("marker") or ""), log=log, **kw)
+                cfg=cfg, marker=str((job or {}).get("marker") or ""),
+                base=KIND_MARKERS.get(str((job or {}).get("kind") or ""), ""),
+                hour=_cairo_hour(), log=log, **kw)
         except Exception as _e:
             _seen = {"ok": False, "found": False, "error": repr(_e)[:120]}
         out["instagram_guard"] = _seen
@@ -323,7 +325,9 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
         seen = publish_dupe.recent_posts(cfg=cfg, log=log, **kw)
         if seen.get("ok"):
             dup = publish_dupe.find_today_carousel(seen.get("posts"), photos=len(paths),
-                                                  marker=marker)
+                                                  marker=marker,
+                                                  base=KIND_MARKERS[kind],
+                                                  hour=_cairo_hour())
             if dup and not force:
                 log("CAROUSEL: بوست كاروسيل النهاردة موجود بالفعل - %s" % dup.get("id"))
                 out["already_published"] = dup
