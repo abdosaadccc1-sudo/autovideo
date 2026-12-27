@@ -1,0 +1,62 @@
+name: carousel-diag
+
+# تشخيص: يشغّل أمر الكاروسيل ويثبّت الـstderr في الريبو عشان يبقى مقروء
+# من غير ما نحتاج نفتح اللوج. بيتشال بعد ما المشكلة تتحل.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Config
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          python - <<'PY'
+          import os
+          open("config.json", "w", encoding="utf-8").write(os.environ.get("CONFIG_JSON") or "{}")
+          PY
+
+      - name: Chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+
+      - name: شغّل وامسك الخطأ
+        run: |
+          mkdir -p docs/coordination
+          {
+            echo "CHROME_PATH=${CHROME_PATH:-}"
+            which chrome || true
+            python -V
+          } > docs/coordination/carousel-diag.log 2>&1
+          python -m autovideo.carousel.auto --style e --verse 94:5 --dry-run \
+            >> docs/coordination/carousel-diag.log 2>&1 || true
+          tail -c 4000 docs/coordination/carousel-diag.log
+
+      - name: commit التشخيص
+        run: |
+          git config user.name "autovideo-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs/coordination/carousel-diag.log
+          git commit -m "chore(diag): سجل تشخيص الكاروسيل" || true
+          git push || true
