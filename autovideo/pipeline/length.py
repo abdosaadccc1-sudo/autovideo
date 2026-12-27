@@ -127,6 +127,11 @@ def _requested_secs(job, target=0.0):
     return req if req > 0 else float(target or 0)
 
 
+# أقل عدد مشاهد مسموح بعد القص. المقدمة وبداية القصة هي اللي بتشد المشاهد،
+# فالقص من الآخر؛ ولو القص هيوصّل لأقل من العدد ده البناء بيقف ويقول الأرقام.
+MIN_SCENES = 5
+
+
 def _passes(cfg):
     """أقصى عدد محاولات توسيع بعد الصوت (length_expand_passes، افتراضي 2)."""
     try:
@@ -322,6 +327,55 @@ def measured_target(job, work=None, requested=0.0, cfg=None):
     return round(meas, 1)
 
 
+def trim(job, work=None, target=0.0, cfg=None):
+    """يقص آخر المشاهد لحد ما التعليق يدخل جوّه الحد الصارم فوق الهدف.
+
+    تشغيل 141: التعليق طلع 268.3 ثانية من هدف 210 (128%)، فالحارس وقف البناء
+    بدل ما ينشر فيديو طويل. القص من الآخر بيسيب المقدمة وبداية القصة زي ما هي،
+    وبيسقط آخر المشاهد بصوتها، وبيرجع عدد اللي اتشال. لو القص وقف عند
+    MIN_SCENES والتعليق لسه فوق الحد، البيرجع الرقم برضه والنداء اللي فوق بيقف
+    بالرسالة القديمة.
+    """
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    scenes = job.get("scenes") or []
+    if target <= 0 or not scenes:
+        return 0
+    over = _over_tolerance(cfg)
+    start_total = audio_total(job, work)
+    start_n = len(scenes)
+    total = start_total
+    dropped = []
+    while len(scenes) > MIN_SCENES and total / target > 1.0 + over:
+        i = len(scenes) - 1
+        try:
+            d = mp3_duration(os.path.join(work, "%d.mp3" % i))
+        except Exception:
+            d = 0.0
+        scenes.pop()
+        dropped.append(i + 1)
+        before = total
+        total = max(0.0, total - d)
+        print("LENGTH trim: dropped scene %d (%.1fs) - narration was %.1fs (%.0f%% of the "
+              "%.0fs target); now %.1fs (%.0f%%) with %d scenes"
+              % (i + 1, d, before, before / target * 100, target, total,
+                 total / target * 100, len(scenes)), flush=True)
+    if dropped:
+        job["length_trim"] = {"dropped_scenes": dropped, "scenes_before": start_n,
+                              "scenes_after": len(scenes),
+                              "secs_before": round(start_total, 1),
+                              "secs_after": round(total, 1)}
+        print("LENGTH trim: dropped %d of %d scenes (kept %d), narration %.1fs -> %.1fs "
+              "(target %.0fs, hard limit %.0f%%)"
+              % (len(dropped), start_n, len(scenes), start_total, total, target,
+                 (1.0 + over) * 100), flush=True)
+        if total / target > 1.0 + over:
+            print("LENGTH trim: stopped at the %d-scene floor - still %.0f%% of the %.0fs "
+                  "target, so the build cannot trim further"
+                  % (MIN_SCENES, total / target * 100, target), flush=True)
+    return len(dropped)
+
+
 def enforce(job, work=None, target=0.0, cfg=None, gemini_fn=None, audio_fn=None):
     """يوسّع لحد length_expand_passes محاولات، وبيرجع True لو الكلام اتغيّر.
 
@@ -351,11 +405,20 @@ def enforce(job, work=None, target=0.0, cfg=None, gemini_fn=None, audio_fn=None)
                   "%.0f%% tolerance (hard limit %.0f%%), not expanding"
                   % (total, share * 100, target, over_tol * 100,
                      (overshoot - 1.0) * 100), flush=True)
+            if trim(job, work, target, cfg):
+                total = audio_total(job, work)
+                share = total / target if target else 0.0
+                if share <= 1.0 + over_tol:
+                    print("LENGTH trim ok: narration %.1fs is %.0f%% of the %.0fs target - "
+                          "inside the %.0f%% hard limit, continuing"
+                          % (total, share * 100, target, over_tol * 100), flush=True)
+                    return True
             if ceil and total >= ceil:
                 raise PermanentError(
                     "التعليق أطول من الطول المطلوب: %.0fs مقابل %.0fs (%.0f%% من الهدف)، "
-                    "والحد الأقصى %.0f%% - البناء وقف بدل ما ينشر فيديو أطول من المطلوب"
-                    % (total, req, share * 100, (overshoot - 1.0) * 100))
+                    "والحد الأقصى %.0f%% - والقص من الآخر وقف عند %d مشاهد "
+                    "- البناء وقف بدل ما ينشر فيديو أطول من المطلوب"
+                    % (total, req, share * 100, (overshoot - 1.0) * 100, MIN_SCENES))
             return changed
         if share > 1.0 + tol:
             # فوق التفاوت الضيق بس جوّه السماح: مش عيب، والفيديو بيكمل

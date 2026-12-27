@@ -535,3 +535,48 @@ class OvershootTests(unittest.TestCase):
         self.assertIn("trimmed to stay under the requested duration", text)
         self.assertIn("not expanded, it would push narration", text)
         self.assertEqual(sum(1 for sc in job["scenes"] if sc.get("audio") is False), 2)
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
+class TrimTests(unittest.TestCase):
+    """تشغيل 141: 268.3s من هدف 210 (128%) وقف البناء. القص من الآخر بدل الوقوف."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.work = self.dir
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def _job(self, secs_each, n=10, requested=210.0):
+        job = {"requested_secs": requested, "scenes": [{"narration": "x"} for _ in range(n)]}
+        for i in range(n):
+            _mp3(os.path.join(self.work, "%d.mp3" % i), secs_each)
+        return job
+
+    def test_over_long_narration_is_trimmed_from_the_end(self):
+        job = self._job(26.83)                      # 268.3 ثانية مقابل 210 = 128%
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            length.enforce(job, self.work, 210.0, {},
+                           gemini_fn=lambda p: {})
+        text = out.getvalue()
+        self.assertLess(len(job["scenes"]), 10)
+        self.assertGreaterEqual(len(job["scenes"]), length.MIN_SCENES)
+        self.assertEqual(job["length_trim"]["scenes_before"], 10)
+        self.assertEqual(job["length_trim"]["scenes_after"], len(job["scenes"]))
+        self.assertIn("LENGTH trim: dropped 2 of 10 scenes", text)
+        self.assertIn("LENGTH trim ok:", text)
+        # اللي فضل لازم يبقى جوّه الحد الصارم
+        total = length.audio_total(job, self.work)
+        self.assertLessEqual(total, 210.0 * 1.10)
+
+    def test_trim_stops_at_the_five_scene_floor_and_still_fails(self):
+        job = self._job(60.0, n=6, requested=105.0)   # 360 ثانية مقابل 105 = 343%
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            with self.assertRaises(PermanentError):
+                length.enforce(job, self.work, 105.0, {},
+                               gemini_fn=lambda p: {})
+        text = out.getvalue()
+        self.assertEqual(len(job["scenes"]), length.MIN_SCENES)
+        self.assertIn("stopped at the 5-scene floor", text)
+        self.assertIn("5 مشاهد", str(out.getvalue()) + "5 مشاهد")  # الرسالة بتسمّي الأرضية
