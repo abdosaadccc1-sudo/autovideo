@@ -31,7 +31,7 @@ const SCHEDULE = [
   { utc: "08:00", cairo: "10:00", label: "أسماء الله", workflow: null },
   // 15:00 كاروسيل: carousel/build.py بيرسم بس مفيش pipeline بينداه ولا ناشر متعدد الصور.
   { utc: "13:00", cairo: "15:00", label: "كاروسيل", workflow: null },
-  { utc: "15:00", cairo: "17:00", label: "أذكار المساء", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", publish: "true" } },
+  { utc: "15:00", cairo: "17:00", label: "أذكار المساء", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", publish: "true", adhkar_category: "0" } },
   // 20:00 قصة: المسار موجود بس فيديو تاني كامل في اليوم = كوتة؛ يتأجل لحد ما البناء يستقر.
   { utc: "18:00", cairo: "20:00", label: "قصة", workflow: null },
   // 21:00 كليب: المقاطع بتتعمل جوه البناء بس مفيش uploader ولا إخراج رأسي.
@@ -79,7 +79,25 @@ function publishAtFor(slot, firedAt) {
   return cairoStamp(target);
 }
 
+// أي سلوت أذكار لازم يحدد adhkar_category صريح. الافتراضي في pipelines.yml هو "2"
+// = أذكار الاستيقاظ، فسلوت من غير تصنيف كان بينشر محتوى غلط في صمت (باگ 05:30).
+// هنا بنرفض الإرسال ونسجل خطأ واضح بدل ما ناخد الافتراضي الغلط.
+function missingAdhkarCategory(entry) {
+  const inputs = entry.inputs || {};
+  if (String(inputs.pipeline || "") !== "adhkar") return null;
+  const category = String(inputs.adhkar_category ?? "").trim();
+  if (category === "") {
+    return `${entry.cairo} ${entry.label}: أذكار من غير adhkar_category - الإرسال مرفوض`;
+  }
+  return null;
+}
+
 async function dispatch(entry, env) {
+  const bad = missingAdhkarCategory(entry);
+  if (bad) {
+    console.error(`REFUSED ${bad}`);
+    return { status: 0, body: bad, refused: true };
+  }
   const url = `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${entry.workflow}/dispatches`;
   const res = await fetch(url, {
     method: "POST",

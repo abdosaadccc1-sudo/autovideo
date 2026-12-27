@@ -45,6 +45,47 @@ class SlotContentTests(unittest.TestCase):
     def test_0730_is_quotes(self):
         self.assertIn('pipeline: "quotes"', self.slots["07:30"]["inputs"])
 
+    def test_evening_adhkar_has_a_category_too(self):
+        slot = self.slots["17:00"]
+        self.assertIn('pipeline: "adhkar"', slot["inputs"])
+        self.assertIn('adhkar_category: "0"', slot["inputs"],
+                      "17:00 أذكار المساء لازم adhkar_category: 0")
+
+    def test_every_adhkar_slot_names_its_category(self):
+        for cairo, slot in self.slots.items():
+            if 'pipeline: "adhkar"' in slot["inputs"]:
+                self.assertIn("adhkar_category:", slot["inputs"],
+                              "%s أذكار من غير تصنيف صريح" % cairo)
+
+    def test_the_worker_refuses_adhkar_without_a_category(self):
+        src = self.src
+        self.assertIn("function missingAdhkarCategory", src)
+        idx = src.find("async function dispatch")
+        window = src[idx:idx + 400]
+        self.assertIn("missingAdhkarCategory(entry)", window,
+                      "الحارس لازم يتنفذ قبل أي dispatch")
+
+    def test_the_guard_really_refuses(self):
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node مش متاح")
+        script = (
+            "const fs=require('fs');const src=fs.readFileSync(process.argv[1],'utf8');"
+            "const m=src.match(/function missingAdhkarCategory[\\s\\S]*?\\n}/);"
+            "eval(m[0]);"
+            "console.log(JSON.stringify(["
+            "missingAdhkarCategory({cairo:'05:30',label:'أذكار الصبح',inputs:{pipeline:'adhkar'}}),"
+            "missingAdhkarCategory({cairo:'05:30',label:'أذكار الصبح',inputs:{pipeline:'adhkar',adhkar_category:'0'}}),"
+            "missingAdhkarCategory({cairo:'06:30',label:'فيديو',inputs:{publish:'true'}})"
+            "]));")
+        out = subprocess.check_output([node, "-e", script, WORKER], text=True)
+        refused, ok, other = __import__("json").loads(out)
+        self.assertTrue(refused and "adhkar_category" in refused)
+        self.assertIsNone(ok)
+        self.assertIsNone(other)
+
     def test_unbuilt_slots_stay_null_with_a_reason(self):
         for cairo in ("10:00", "15:00", "20:00", "21:00"):
             self.assertEqual(self.slots[cairo]["workflow"], "null", cairo)
