@@ -187,7 +187,7 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
 
     # تخطي ≠ فشل: كل منصة بتتسجل بنتيجتها الحقيقية عشان الملخص مايكدبش.
     outcome = {"yt_ok": 0, "yt_fail": 0, "fb_ok": 0, "fb_fail": 0, "fb_skip": 0,
-               "ig_ok": 0, "ig_fail": 0}
+               "ig_ok": 0, "ig_fail": 0, "tt_ok": 0, "tt_fail": 0}
     done_ids = []
     for dhikr in dhikr_list:
         print("\n▶️ جاري تجهيز الذكر رقم %s..." % dhikr)
@@ -240,10 +240,25 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
             except Exception as e:
                 log("❌ فيسبوك ستوري فشل (%s): %s" % (type(e).__name__, str(e)[:200]))
 
-        # تيك توك: مش مدعوم لفيديوهات الأذكار. الكود القديم كان بيطبع "اترفع"
-        # من غير ما يرفع حاجة فعلاً.
+        # تيك توك: مسودة في الإنبوكس (inbox draft)، مش نشر تلقائي.
+        # المستخدم هو اللي بينشرها قصة من التطبيق بنفسه.
         if cfg.get("upload_tiktok"):
-            log("⏭ تيك توك: الأذكار مش بترفع عليه (غير مدعوم هنا)")
+            try:
+                _tt_desc = os.path.join(config.BASE, "tiktok_desc.txt")
+                with open(_tt_desc, "w", encoding="utf-8") as f:
+                    f.write(desc)
+                _r = runner([sys.executable, "-u",
+                             os.path.join(config.BASE, "tiktok_upload.py"),
+                             latest_video, _tt_desc], timeout=3600)
+                if getattr(_r, "returncode", 1) == 0:
+                    outcome["tt_ok"] += 1
+                    log("✅ تيك توك: مسودة في الإنبوكس (المستخدم بينشرها قصة)")
+                else:
+                    outcome["tt_fail"] += 1
+                    log("❌ تيك توك: المسودة فشلت (كود %s)" % getattr(_r, "returncode", "?"))
+            except Exception as e:
+                outcome["tt_fail"] += 1
+                log("❌ تيك توك: %s: %s" % (type(e).__name__, str(e)[:200]))
 
     # رقم الذكر اللي بيتحفظ ويتكتب في السجل: آخر ذكر اتعمل فعلاً. لو التشغيل
     # كان لذكر واحد بالاسم (--dhikr) فـ last_dhikr فاضي، وده اللي كان بيخلي
@@ -271,8 +286,10 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
         parts.append("فيسبوك SKIPPED ×%d (مقفول بالإعداد)" % outcome["fb_skip"])
     if outcome["ig_ok"] or outcome["ig_fail"]:
         parts.append("إنستجرام %d/%d" % (outcome["ig_ok"], outcome["ig_ok"] + outcome["ig_fail"]))
+    if outcome["tt_ok"] or outcome["tt_fail"]:
+        parts.append("تيك توك مسودة %d/%d" % (outcome["tt_ok"], outcome["tt_ok"] + outcome["tt_fail"]))
     line = "، ".join(parts) if parts else "مفيش منصة مطلوبة"
-    failed_count = outcome["yt_fail"] + outcome["fb_fail"] + outcome["ig_fail"]
+    failed_count = outcome["yt_fail"] + outcome["fb_fail"] + outcome["ig_fail"] + outcome["tt_fail"]
     if failed_count:
         log("⚠️ خلص بفشل: %s" % line)
         try:
