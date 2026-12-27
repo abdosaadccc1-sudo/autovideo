@@ -8,6 +8,8 @@ refresh بيلغي الـrefresh token القديم - من غير الرجوع �
 
   python -m autovideo.publish.tiktok_ci refresh
   python -m autovideo.publish.tiktok_ci post work/final.mp4
+  python -m autovideo.publish.tiktok_ci publish work/final.mp4   # نشر تلقائي
+  python -m autovideo.publish.tiktok_ci check                   # فحص بدون نشر
   python -m autovideo.publish.tiktok_ci verdict
 """
 import json
@@ -21,6 +23,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 TOKEN = os.path.join(ROOT, "tiktok_token.json")
 RESULT = os.path.join(ROOT, ".tiktok_result.json")
 CLI = os.path.join(HERE, "tiktok_cli.py")
+STATUS_URL = "https://open.tiktokapis.com/v2/post/publish/status/fetch/"
+STATUS_DONE = ("PUBLISH_COMPLETE", "FAILED", "PUBLISH_FAILED")
 IDENT = ["-c", "user.name=autovideo-bot",
          "-c", "user.email=autovideo@users.noreply.github.com"]
 MSG = "tiktok: rotate token"
@@ -238,6 +242,199 @@ def post(video):
     return 1
 
 
+def _scope():
+    """الصلاحيات اللي التوكن اتمنح بيها. video.publish هي مفتاح النشر المباشر."""
+    sys.path.insert(0, HERE)
+    import tiktok_cli
+    t = tiktok_cli.load(TOKEN) or {}
+    return str(t.get("scope") or "")
+
+
+def post_status(publish_id):
+    """حالة البوست من تيك توك: PROCESSING_UPLOAD / PUBLISH_COMPLETE / FAILED."""
+    import requests
+    sys.path.insert(0, HERE)
+    import tiktok_cli
+    t = tiktok_cli.load(TOKEN) or {}
+    at = t.get("access_token")
+    if not at or not publish_id:
+        return {}
+    try:
+        r = requests.post(STATUS_URL, timeout=30, json={"publish_id": publish_id},
+                          headers={"Authorization": "Bearer " + str(at),
+                                   "Content-Type": "application/json; charset=UTF-8"})
+        j = r.json()
+    except Exception as e:
+        return {"error": repr(e)[:200]}
+    err = (j.get("error") or {}).get("code")
+    d = j.get("data") or {}
+    out = {"http": r.status_code, "status": d.get("status"),
+           "fail_reason": d.get("fail_reason"),
+           "post_ids": (d.get("publicaly_available_post_id")
+                        or d.get("publicly_available_post_id"))}
+    if err and err != "ok":
+        out["error"] = err
+    return out
+
+
+def publish(video, wait=8, gap=15):
+    """نشر على تيك توك من غير ما يوقف أي منصة تانية.
+
+    مباشر لو التوكن معاه video.publish؛ وإلا مسودة في الإنبوكس زي الأول.
+    النتيجة بتتكتب في .tiktok_result.json ومعاها publish_id وحالة الرفع.
+    """
+    if not os.path.isfile(video):
+        say("مفيش فيديو في التشغيل ده - مفيش نشر على TikTok")
+        result(stage="publish", ok=False, reason="no video file")
+        return 1
+    fresh = _fresh()
+    why = fresh.reason(video)
+    if why:
+        say("%s - مش بنشر (SKIPPED)" % why)
+        result(stage="publish", ok=True, skipped=True, why=why)
+        return 0
+    if not os.path.isfile(TOKEN):
+        seed()
+    if not os.path.isfile(TOKEN):
+        say("مفيش توكن - مفيش نشر على TikTok")
+        result(stage="publish", ok=False, reason="no token")
+        return 1
+    direct = "video.publish" in _scope()
+    say("وضع النشر: %s" % ("مباشر" if direct else
+                           "مسودة في الإنبوكس (مفيش صلاحية video.publish)"))
+    dpath = os.path.join(ROOT, "tiktok_desc.txt")
+    try:
+        with open(dpath, "w", encoding="utf-8") as f:
+            f.write(caption())
+    except OSError:
+        dpath = None
+    env = dict(os.environ)
+    if direct:
+        env["TIKTOK_DIRECT_POST"] = "1"
+    else:
+        env.pop("TIKTOK_DIRECT_POST", None)
+    args = [sys.executable, "-u", CLI, video]
+    if dpath:
+        args.append(dpath)
+    try:
+        p = subprocess.run(args, capture_output=True, text=True, timeout=1800, env=env)
+    except subprocess.TimeoutExpired:
+        say("الرفع عدّى المهلة - النتيجة غير مؤكدة")
+        result(stage="publish", ok=False, reason="timeout",
+               mode="direct" if direct else "draft")
+        return 1
+    out = ((p.stdout or "") + (p.stderr or "")).strip()
+    m = re.search(r"publish_id:\s*(\S+)", out)
+    pid = m.group(1) if m else None
+    if p.returncode != 0 or not pid:
+        say("فشل النشر (rc=%d): %s" % (p.returncode, out[-300:].replace("\n", " ")))
+        result(stage="publish", ok=False, mode="direct" if direct else "draft",
+               reason="rc=%d" % p.returncode, tail=out[-300:])
+        return 1
+    st = {}
+    for _ in range(max(1, wait)):
+        st = post_status(pid)
+        if st.get("status") in STATUS_DONE:
+            break
+        time.sleep(gap)
+    say("publish_id %s - الحالة %s %s" % (pid, st.get("status") or "؟",
+                                          st.get("fail_reason") or ""))
+    ok = st.get("status") != "FAILED" and not st.get("error")
+    result(stage="publish", ok=ok, publish_id=pid,
+           mode="direct" if direct else "draft", status=st.get("status"),
+           post_ids=st.get("post_ids"), fail_reason=st.get("fail_reason"),
+           status_error=st.get("error"))
+    return 0 if ok else 1
+
+
+def check():
+    """فحص من غير نشر: التوكن شغال؟ إيه الصلاحيات؟ إيه مستويات الخصوصية المسموحة؟"""
+    import requests
+    sys.path.insert(0, HERE)
+    import tiktok_cli
+    out = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+           "run": os.environ.get("GITHUB_RUN_ID") or ""}
+    src = seed()
+    out["token_source"] = src
+    out["keys_ok"] = bool(keys())
+    if src:
+        try:
+            t = tiktok_cli.load(TOKEN) or {}
+            out["has_refresh_token"] = bool(t.get("refresh_token"))
+            out["scope_before"] = t.get("scope")
+            if t.get("refresh_token"):
+                new = tiktok_cli.token_request({"grant_type": "refresh_token",
+                                                "refresh_token": t["refresh_token"]})
+                out["refresh_ok"] = True
+                out["scope"] = new.get("scope")
+                out["open_id"] = new.get("open_id")
+            else:
+                out["refresh_ok"] = False
+        except SystemExit as e:
+            out["refresh_ok"] = False
+            out["error"] = str(e.code or "")
+        except Exception as e:
+            out["refresh_ok"] = False
+            out["error"] = repr(e)[:300]
+    else:
+        out["refresh_ok"] = False
+        out["error"] = "no token: neither tiktok_token.json nor the TIKTOK_TOKEN secret"
+    t = tiktok_cli.load(TOKEN) or {}
+    at = t.get("access_token")
+    if at:
+        try:
+            r = requests.post(tiktok_cli.CREATOR_URL, timeout=30,
+                              headers={"Authorization": "Bearer " + str(at),
+                                       "Content-Type": "application/json; charset=UTF-8"})
+            j = r.json()
+            d = j.get("data") or {}
+            out["creator_info"] = {"http": r.status_code,
+                                   "error": (j.get("error") or {}).get("code"),
+                                   "username": d.get("creator_username"),
+                                   "privacy_level_options": d.get("privacy_level_options"),
+                                   "max_video_post_duration_sec": d.get("max_video_post_duration_sec")}
+        except Exception as e:
+            out["creator_info"] = {"error": repr(e)[:200]}
+        try:
+            r = requests.get("https://open.tiktokapis.com/v2/user/info/?fields=display_name,username",
+                             timeout=30, headers={"Authorization": "Bearer " + str(at)})
+            out["user_info"] = (r.json().get("data") or {})
+        except Exception as e:
+            out["user_info"] = {"error": repr(e)[:200]}
+    out["direct_post_possible"] = "video.publish" in str(out.get("scope") or "")
+    try:
+        os.makedirs(os.path.join(ROOT, "docs"), exist_ok=True)
+        with open(os.path.join(ROOT, "docs", "tiktok-status.json"), "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, indent=2)
+    except OSError as e:
+        say("كتابة docs/tiktok-status.json فشلت: %s" % e)
+    print(json.dumps(out, ensure_ascii=False, indent=2), flush=True)
+    return 0 if out.get("refresh_ok") else 1
+
+
+def summary():
+    """يحفظ نتيجة الرفع في docs/tiktok-status.json عشان تتقرا من الريبو."""
+    try:
+        with open(RESULT, encoding="utf-8") as f:
+            res = json.load(f)
+    except (OSError, ValueError):
+        res = {"ok": False, "reason": "no .tiktok_result.json"}
+    rec = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+           "slot": os.environ.get("SLOT_DATE") or "",
+           "run": os.environ.get("GITHUB_RUN_ID") or "",
+           "result": res}
+    path = os.path.join(ROOT, "docs", "tiktok-status.json")
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(rec, f, ensure_ascii=False, indent=2)
+    except OSError as e:
+        say("كتابة docs/tiktok-status.json فشلت: %s" % e)
+        return 1
+    print(json.dumps(rec, ensure_ascii=False, indent=2), flush=True)
+    return 0
+
+
 def verdict():
     try:
         with open(RESULT, encoding="utf-8") as f:
@@ -249,7 +446,10 @@ def verdict():
         if r.get("skipped"):
             say("اتخطى: %s" % (r.get("why") or "مفيش فيديو في التشغيل ده"))
         elif r.get("publish_id"):
-            say("تم: مسودة على TikTok %s" % r["publish_id"])
+            say("تم: %s على TikTok %s (%s) %s" % (
+                "نشر مباشر" if r.get("mode") == "direct" else "مسودة",
+                r["publish_id"], r.get("status") or "؟",
+                r.get("post_ids") or ""))
         else:
             say("تم: %s" % r.get("stage", ""))
         return 0
@@ -264,6 +464,12 @@ def main(argv):
     cmd = argv[1]
     if cmd == "refresh":
         return refresh()
+    if cmd == "publish":
+        return publish(argv[2] if len(argv) > 2 else os.path.join(ROOT, "work", "final.mp4"))
+    if cmd == "check":
+        return check()
+    if cmd == "summary":
+        return summary()
     if cmd == "post":
         return post(argv[2] if len(argv) > 2 else os.path.join(ROOT, "work", "final.mp4"))
     if cmd == "verdict":
