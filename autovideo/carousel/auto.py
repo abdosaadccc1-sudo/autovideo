@@ -139,6 +139,24 @@ def write_result(out, path=None, log=print):
     return line
 
 
+KIND_MARKERS = {"adhkar": "#أذكار", "verse": "#وقفة_مع_آية"}
+
+# الساعة (بتوقيت القاهرة) بتحدد نوع الكاروسيل: الأذكار ليها مواعيدها،
+# وأي ساعة تانية = آية وتفسير. 15:00 تفضل آية.
+SLOT_HOURS = {5: ("adhkar", 0), 17: ("adhkar", 0), 22: ("adhkar", 1)}
+
+
+def slot_mode(now=None):
+    """(النوع، تصنيف الأذكار أو None) حسب ساعة القاهرة."""
+    from datetime import datetime
+    try:
+        from zoneinfo import ZoneInfo
+        now = now or datetime.now(ZoneInfo("Africa/Cairo"))
+    except Exception:
+        now = now or datetime.now()
+    return SLOT_HOURS.get(int(now.hour), ("verse", None))
+
+
 def _ig_wanted(instagram, cfg, log=print):
     """إنستجرام بيتشغّل لو --instagram أو لو فيه حساب مربوط في الإعدادات."""
     if instagram is not None:
@@ -168,7 +186,8 @@ def _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw):
 
 def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
         cfg=None, render=None, log=print, http=None, style="e", bg_dir=None,
-        verse="", instagram=None, image_urls=None, force_republish=False):
+        verse="", instagram=None, image_urls=None, force_republish=False,
+        adhkar_cat=None, adhkar_count=6):
     """يبني الكاروسيل وينشره (فيسبوك). بيرجع تقرير {slides, publish}."""
     cfg = dict(config.CFG if cfg is None else cfg or {})
     cfg["carousel_enabled"] = True
@@ -177,10 +196,39 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
     texts = [t for t in (lines or []) if str(t).strip()] or lines_from_quotes(slides, cfg)
     if not texts:
         raise SystemExit("CAROUSEL: مفيش نص يتعمل منه شرائح")
-    job = {"title": title or texts[0], "quote_text": title or texts[0],
+    # نوع الكاروسيل: --adhkar صريح، وإلا آية محددة، وإلا الساعة (أذكار/آية)
+    _slot_kind, _slot_cat = slot_mode()
+    if adhkar_cat is None and not (verse or "").strip() and style == "e":
+        adhkar_cat = _slot_cat
+    kind = "adhkar" if adhkar_cat is not None else "verse"
+    marker = KIND_MARKERS[kind]
+    base_title = title or texts[0]
+    job = {"title": base_title,
+           "quote_text": ("%s\n\n%s" % (base_title, marker)).strip(),
+           "kind": kind, "marker": marker,
            "scenes": [{"narration": t} for t in texts],
            "verse_key": (verse or "").strip()}
-    if style == "e":
+    if style == "e" and adhkar_cat is not None:
+        # أذكار بنفس هوية ستايل e: النصوص من مكتبة الأذكار زي ما هي.
+        from autovideo.adhkar import library
+        from autovideo.carousel import explain, html_render
+        cat = int(adhkar_cat)
+        got = library.items(cat)
+        items = (got.get("items") or [])[:max(1, int(adhkar_count))]
+        if not items:
+            raise SystemExit("CAROUSEL: مفيش أذكار في التصنيف %s" % cat)
+        texts = [x["text"] for x in items]
+        def _ar(n):
+            return str(n).translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
+        subs = [("تُقال %s مرات" % _ar(x["count"])) if int(x.get("count") or 1) > 1 else ""
+                for x in items]
+        cat_name = library.category_name(cat) or "أذكار"
+        paths = explain.build_texts(texts, os.path.join(work, "carousel"), style="e",
+                                    title=cat_name, subs=subs, log=log,
+                                    render_fn=html_render.render)
+        job["carousel"] = {"slides": paths, "count": len(paths), "style": "e",
+                           "adhkar_cat": cat, "adhkar_title": cat_name}
+    elif style == "e":
         # ستايل e: آية + تفسير من الكاش، وخلفيات ميوز الأربع، رسم HTML/Chrome.
         from autovideo.carousel import explain, html_render
         verse_key = str(job.get("verse_key") or cfg.get("carousel_verse")
@@ -210,7 +258,8 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
         # idempotency: لو بوست كاروسيل النهاردة موجود، منعملش واحد تاني
         seen = publish_dupe.recent_posts(cfg=cfg, log=log, **kw)
         if seen.get("ok"):
-            dup = publish_dupe.find_today_carousel(seen.get("posts"), photos=len(paths))
+            dup = publish_dupe.find_today_carousel(seen.get("posts"), photos=len(paths),
+                                                  marker=marker)
             if dup and not force:
                 log("CAROUSEL: بوست كاروسيل النهاردة موجود بالفعل - %s" % dup.get("id"))
                 out["already_published"] = dup
@@ -233,7 +282,7 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
         else:
             log("CAROUSEL: تحقق التكرار ماحصلش - %s" % (seen.get("error"),))
     report = publish_mod.facebook_album(job, paths, cfg=cfg, dry_run=dry_run,
-                                        log=log, **kw)
+                                        log=log, caption=job.get("quote_text"), **kw)
     out["publish"] = report
     if _ig_wanted(instagram, cfg, log=log):
         _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw)
@@ -250,6 +299,10 @@ def main(argv=None):
     ap.add_argument("--style", default="e",
                     help="e (آية + تفسير بخلفيات ميوز، الافتراضي) أو cards (الحِكم)")
     ap.add_argument("--verse", default="", help="الآية بستايل e، مثال 94:5")
+    ap.add_argument("--adhkar", default="", metavar="CAT",
+                    help="رقم تصنيف الأذكار: يبني كاروسيل أذكار بستايل e")
+    ap.add_argument("--adhkar-count", type=int, default=6,
+                    help="عدد الأذكار في الكاروسيل (افتراضي 6)")
     ap.add_argument("--instagram", action="store_true",
                     help="انشر كاروسيل إنستجرام كمان (محتاج --image-url لكل شريحة)")
     ap.add_argument("--force-republish", action="store_true",
@@ -263,6 +316,8 @@ def main(argv=None):
                   verse=args.verse,
                   # False صريح كان بيمنع الافتراضي: None يعني قرر من الإعدادات
                   instagram=(True if args.instagram else None),
+                  adhkar_cat=(args.adhkar or None),
+                  adhkar_count=args.adhkar_count,
                   image_urls=args.image_url,
                   force_republish=(args.force_republish
                                    or os.environ.get("CAROUSEL_FORCE_REPUBLISH") == "1"))
