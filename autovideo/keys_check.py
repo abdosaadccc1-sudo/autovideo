@@ -65,6 +65,22 @@ def _token_probe(token, page_id):
     return "probe: " + _graph_error(data, response)
 
 
+def _token_shape(token):
+    """شكل الرمز من غير ما نطبع قيمته: الطول وأول/آخر حروف وعلامات الفساد."""
+    t = str(token or "")
+    flags = []
+    if any(c.isspace() for c in t):
+        flags.append("space")
+    if any(c in "\"'`<>" for c in t):
+        flags.append("quote")
+    if any(ord(c) > 127 for c in t):
+        flags.append("nonascii")
+    if any(c in "{}[]" for c in t):
+        flags.append("brackets")
+    return "shape len=%d head=%s tail=%s %s" % (
+        len(t), t[:3], t[-3:] if len(t) >= 3 else "", ",".join(flags) or "clean")
+
+
 def _meta_check(cfg):
     token = cfg.get("fb_page_token") or cfg.get("page_token")
     app_id = cfg.get("fb_app_id")
@@ -105,7 +121,7 @@ def _meta_check(cfg):
         if response.status_code != 200 or data.get("error"):
             item["state"] = "bad"
             item["msg"] = ("تعذر التحقق من Meta — " + _graph_error(data, response)
-                           + " (طول الرمز %d)" % len(str(token)))
+                           + " / " + _token_shape(token))
             return item
 
         info = data.get("data") or {}
@@ -514,7 +530,7 @@ def _facebook_check(cfg):
         item["state"] = ("bad" if response.status_code in (400, 401, 403, 404)
                          else "offline")
         item["msg"] = (("معرّف الصفحة أو رمزها غير صالح — " + _graph_error(data, response)
-                        + " | " + _token_probe(token, page_id))
+                        + " / " + _token_shape(token) + " / " + _token_probe(token, page_id))
                        if item["state"] == "bad" else "تعذر الاتصال بخوادم Meta")
         return item
     except requests.RequestException:
