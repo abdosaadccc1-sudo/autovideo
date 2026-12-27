@@ -1,0 +1,21 @@
+{
+  "drive_link": "",
+  "duration_secs": null,
+  "edit_note": "",
+  "lead_hours": 23.38,
+  "prep_at": "2026-12-27T09:07:24+0200",
+  "problems": [
+    "فحص الحقائق اتخطى: True"
+  ],
+  "publish_at": "2026-12-28 08:30",
+  "publish_at_iso": "2026-12-28T08:30:00+02:00",
+  "published": null,
+  "revision": 1,
+  "run_id": "52071909197",
+  "schema": 1,
+  "slot": "video-smoke",
+  "status": "failed",
+  "title": "فتية ناموا ٣٠٩ سنين.. ودرس في القدرة الإلهية",
+  "topic": "أصحاب الكهف: فتية آمنوا بربهم",
+  "video_bytes": 14794611
+}
