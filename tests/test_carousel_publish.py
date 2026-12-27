@@ -270,3 +270,42 @@ class CardsTests(unittest.TestCase):
         names = [os.path.basename(p) for p in picked]
         self.assertFalse("a.jpg" in names and "a_copy.jpg" in names,
                          "خلفيتين شبه متطابقتين اتاخدوا مع بعض")
+
+
+class DuplicateGuardTests(unittest.TestCase):
+    """مفيش بوست كاروسيل مكرر في نفس اليوم."""
+
+    POST = {"id": "123_456", "created_time": "2026-12-27T09:00:00+0000",
+            "permalink_url": "https://www.facebook.com/123_456",
+            "attachments": {"data": [{"type": "album",
+                                      "subattachments": {"data": [{}, {}, {}, {}]}}]}}
+
+    def test_carousel_post_is_recognised(self):
+        self.assertTrue(carousel_publish.is_carousel_post(self.POST))
+        self.assertFalse(carousel_publish.is_carousel_post(
+            {"attachments": {"data": [{"type": "photo"}]}}))
+
+    def test_today_carousel_is_found(self):
+        import datetime
+        day = datetime.date(2026, 12, 27)
+        self.assertIsNotNone(carousel_publish.find_today_carousel([self.POST], today=day))
+        self.assertIsNone(carousel_publish.find_today_carousel(
+            [self.POST], today=datetime.date(2026, 12, 26)))
+
+    def test_old_carousel_does_not_block_today(self):
+        import datetime
+        old = dict(self.POST, created_time="2026-12-26T09:00:00+0000")
+        self.assertIsNone(carousel_publish.find_today_carousel(
+            [old], today=datetime.date(2026, 12, 27)))
+
+    def test_recent_posts_reads_the_page_feed(self):
+        class H:
+            def get(self, url, params=None, timeout=None):
+                self.url, self.params = url, params or {}
+                return type("R", (), {"status_code": 200,
+                                      "json": lambda s: {"data": [DuplicateGuardTests.POST]}})()
+        h = H()
+        rep = carousel_publish.recent_posts(cfg=CFG, http=h, log=lambda *_: None)
+        self.assertTrue(rep["ok"], rep["error"])
+        self.assertEqual(rep["posts"][0]["id"], "123_456")
+        self.assertEqual(h.params["access_token"], CFG["fb_page_token"])
