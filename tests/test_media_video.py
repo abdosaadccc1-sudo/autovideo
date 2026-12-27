@@ -250,5 +250,48 @@ class RealRenderTests(unittest.TestCase):
             V.make_clip(9, work=self.work, cfg=CFG)
 
 
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg مش متاح")
+class TitleFrameTests(unittest.TestCase):
+    """أول فريم = كارت العنوان، ولازم يبان مش أسود.
+
+    يوتيوب بياخد أول فريم كغلاف لو مفيش غلاف مخصص؛ الفيديو اللي اتنشر
+    النهاردة غلافه طلع فريم أسود لأن الخلفية كانت غامقة.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        # config.BASE سايب زي ما هو: منه بيجي الخط (font.ttf / assets/fonts).
+        # الـwork بس في مجلد مؤقت.
+
+    def _clip(self, rgb):
+        from PIL import Image
+        work = os.path.join(self.tmp.name, "w")
+        os.makedirs(work, exist_ok=True)
+        Image.new("RGB", (1280, 720), rgb).save(os.path.join(work, "0.jpg"))
+        job = {"title": "فتية ناموا ٣٠٩ سنين.. ودرس في القدرة الإلهية",
+               "scenes": [{}]}
+        return V.make_title_clip("intro", job, work, {})
+
+    def test_a_dark_scene_still_gives_a_visible_title_frame(self):
+        out = self._clip((12, 14, 20))
+        self.assertTrue(out and os.path.exists(out))
+        lum = V.frame_brightness(out)
+        self.assertIsNotNone(lum)
+        self.assertGreaterEqual(lum, V.TITLE_MIN_BRIGHT,
+                                "أول فريم طلع غامق (%.0f)" % lum)
+
+    def test_a_bright_scene_is_kept_as_the_background(self):
+        out = self._clip((210, 190, 160))
+        lum = V.frame_brightness(out)
+        self.assertIsNotNone(lum)
+        self.assertGreaterEqual(lum, V.TITLE_MIN_BRIGHT)
+
+    def test_frame_brightness_reads_a_real_clip(self):
+        out = self._clip((40, 40, 40))
+        self.assertGreaterEqual(V.frame_brightness(out), 0.0)
+        self.assertLessEqual(V.frame_brightness(out), 255.0)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
