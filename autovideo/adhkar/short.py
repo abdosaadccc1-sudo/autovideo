@@ -130,7 +130,7 @@ def build_short(cat_index=0, out=None, work=None, base_dir=".", log=print, dhikr
         raise RuntimeError("مفيش أذكار في التصنيف %s" % category)
     cards = build_cards(category, items, os.path.join(work, "cards"), base_dir=base_dir)
     audio, seconds = ayah_audio(os.path.join(work, "audio"))
-    log("adhkar short: %s — %d كارت، التلاوة %.1f ث" % (category, len(cards), seconds))
+    log("adhkar short: %s — %d كارت، الصوت %.1f ث (صوت المشروع)" % (category, len(cards), seconds))
 
     cover = min(6.0, seconds * 0.15)
     rest = (seconds - cover) / max(1, len(cards) - 1)
