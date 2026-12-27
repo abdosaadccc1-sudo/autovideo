@@ -68,12 +68,15 @@ function cairoStamp(date) {
 }
 
 // المعاد اللي بيتبعت في publish_at: نفس لحظة السلوت بتوقيت القاهرة.
+// المقارنة بـ< مش <=: لو لحظة الإطلاق هي السلوت بالظبط (وده الطبيعي، لأن
+// fired = event.scheduledTime)، السلوت النهاردة مش بكرة. بـ<= كان بيزوّد يوم
+// كامل، فالسجل يتكتب ٢٠٢٦-١٢-٢٩ بدل ٢٠٢٦-١٢-٢٨ والبوابة ماتلاقيهوش.
 function publishAtFor(slot, firedAt) {
   // السلوت النهاردة لو لسه مجاش، وإلا بكرة (الحالة دي بتحصل في التجهيز بس)
   const base = new Date(firedAt);
   base.setUTCHours(0, 0, 0, 0);
   const target = new Date(base.getTime() + minutesOf(slot.utc) * 60 * 1000);
-  if (target.getTime() <= firedAt.getTime()) {
+  if (target.getTime() < firedAt.getTime()) {
     target.setUTCDate(target.getUTCDate() + 1);
   }
   return cairoStamp(target);
@@ -205,7 +208,10 @@ async function runSlot(key, fired, env) {
   if (!prep) { result.action = "none"; return result; }
   const entry = { ...prep, inputs: { ...(prep.inputs || {}) } };
   entry.inputs.mode = "prep";
-  entry.inputs.publish_at = publishAtFor(prep, new Date(fired.getTime() + PREP_LEAD_MIN * 60 * 1000));
+  // بنبعت لحظة الإطلاق نفسها (وقت الكرون) مش لحظة السلوت: publishAtFor بتحسب
+  // السلوت من يوم الإطلاق، ولو الساعة عدّت بتحوّله لبكرة. تمرير لحظة السلوت
+  // كان بيخلي المقارنة متساوية ويضيف يوم زيادة.
+  entry.inputs.publish_at = publishAtFor(prep, fired);
   result.action = "prep";
   result.slot = { cairo: prep.cairo, label: prep.label, workflow: prep.workflow };
   result.inputs = entry.inputs;

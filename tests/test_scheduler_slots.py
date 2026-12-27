@@ -97,3 +97,50 @@ class SlotContentTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PublishAtTests(unittest.TestCase):
+    """publishAtFor: الطابع لازم يطلع يوم السلوت، مش بعده بيوم.
+
+    الباگ: المقارنة كانت `<=`، ولحظة الإطلاق في مسار التجهيز كانت هي السلوت
+    نفسه، فالمقارنة طلعت مساوية والكود زوّد يوم. النتيجة: سجل بتاريخ ٢٩ بدل ٢٨،
+    والبوابة بتدور على ٢٨ فماتلاقيهوش وتتخطى النشر في صمت.
+    """
+
+    def _call(self, cases):
+        import json
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node مش متاح")
+        script = (
+            "const fs=require('fs');const src=fs.readFileSync(process.argv[1],'utf8');"
+            "const cut=src.indexOf('async function dispatch');"
+            "const api=eval(src.slice(0,cut)+'; ({SCHEDULE, publishAtFor})');"
+            "const cases=JSON.parse(process.argv[2]);"
+            "const out=cases.map(c=>{const s=api.SCHEDULE.find(e=>e.utc===c.utc);"
+            "return api.publishAtFor(s, new Date(c.fired));});"
+            "console.log(JSON.stringify(out));")
+        res = subprocess.check_output([node, "-e", script, WORKER, json.dumps(cases)], text=True)
+        return __import__("json").loads(res)
+
+    def test_prep_for_the_morning_slot_lands_tomorrow_not_the_day_after(self):
+        out = self._call([{"utc": "06:30", "fired": "2026-12-27T20:30:00Z"}])
+        self.assertEqual(out, ["2026-12-28 08:30"])
+
+    def test_prep_for_the_evening_slot_stays_tonight(self):
+        out = self._call([{"utc": "20:00", "fired": "2026-12-27T10:00:00Z"}])
+        self.assertEqual(out, ["2026-12-27 22:00"])
+
+    def test_a_normal_publish_keeps_its_own_day(self):
+        out = self._call([{"utc": "06:30", "fired": "2026-12-28T06:30:00Z"}])
+        self.assertEqual(out, ["2026-12-28 08:30"])
+
+    def test_the_prep_branch_passes_the_cron_time_not_the_slot(self):
+        src = open(WORKER, encoding="utf-8").read()
+        idx = src.find("entry.inputs.mode = \"prep\"")
+        self.assertGreater(idx, 0)
+        window = src[idx:idx + 500]
+        self.assertIn("publishAtFor(prep, fired)", window)
+        self.assertNotIn("PREP_LEAD_MIN * 60 * 1000));", window)
