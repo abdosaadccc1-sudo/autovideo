@@ -299,7 +299,7 @@ def check_watermark(path, job, cfg):
     cw, ch = int(w * CORNER_W), max(20, int(h * CORNER_H), 130)
     need = max(4, int(ch * 0.12))
     times = sample_times(total, 12, 0.05, 0.95)
-    hits, seen = 0, []
+    hits, seen, missed = 0, [], []
     for t in times:
         buf = _gray(path, t, cw, ch)
         ok_frame, detail = _burned_present(buf, cw, ch, need, WM_CONTRAST_MIN,
@@ -307,11 +307,18 @@ def check_watermark(path, job, cfg):
         seen.append("%.1fs %s" % (t, detail))
         if ok_frame:
             hits += 1
+        else:
+            missed.append("%.1fs %s" % (t, detail))
     share = hits / float(len(times)) if times else 0.0
     ok = share >= WM_SHARE
     print("VERIFY watermark: %d/%d frames show it in the corner (%.0f%%) %s"
           % (hits, len(times), share * 100, "OK" if ok else "FAIL"), flush=True)
     print("VERIFY watermark: %s" % "; ".join(seen[:6]), flush=True)
+    # الفريمات اللي فشلت هي المهمة وقت الفشل، وكانت مش بتتطبع: run 144 قال
+    # 4/12 وطبع أول ٦ (كلهم ناجحين)، فماكانش ممكن نعرف السبب من اللوج.
+    if missed:
+        print("VERIFY watermark: frames without it: %s"
+              % "; ".join(missed[:6]), flush=True)
     return ok
 
 
