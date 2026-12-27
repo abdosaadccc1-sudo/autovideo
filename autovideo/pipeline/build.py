@@ -912,6 +912,8 @@ def _log_upload_error(platform, job, exc):
             f.write(_json.dumps(rec, ensure_ascii=False) + "\n")
     except Exception as e:
         print("upload_errors.jsonl write failed:", repr(e)[:120])
+    lines = [x for x in rec["traceback"].strip().splitlines() if x.strip()]
+    print("::error::upload failed on %s: %s" % (platform, lines[-1][:200]), flush=True)
     path = _os.environ.get("GITHUB_STEP_SUMMARY")
     if path:
         try:
