@@ -1,0 +1,81 @@
+name: tiktok-check
+
+# فحص تيك توك من غير أي نشر: التوكن بيعمل refresh؟ الصلاحيات إيه؟ الأكاونت
+# مسموح له ينشر مباشر ولا لأ؟ النتيجة بتتدفع في docs/tiktok-status.json عشان
+# تتقرا من الريبو بدل لوج الرنر.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# نفس طابور التشغيل: مفيش refresh متزامن يلغي توكن التاني.
+concurrency:
+  group: autovideo-state
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: install deps
+        run: pip install requests
+
+      - name: restore the TikTok token from the cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .state-cache
+          key: autovideo-state-${{ github.run_id }}
+          restore-keys: autovideo-state-
+
+      - name: check
+        env:
+          TIKTOK_TOKEN: ${{ secrets.TIKTOK_TOKEN }}
+          TIKTOK_KEYS: ${{ secrets.TIKTOK_KEYS }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+        run: |
+          mkdir -p .state-cache
+          if [ -s .state-cache/tiktok_token.json ]; then
+            cp -f .state-cache/tiktok_token.json tiktok_token.json
+            chmod 600 tiktok_token.json || true
+            echo "tiktok token: restored from the cache"
+          fi
+          rm -rf .state-cache
+          python -m autovideo.publish.tiktok_ci check || true
+
+      # التوكن بيدور: لازم يتحفظ، وإلا النسخة اللي في السرّ بتبقى ميتة.
+      - name: persist the rotated token
+        if: always()
+        run: |
+          mkdir -p .state-cache
+          if [ -s tiktok_token.json ]; then cp -f tiktok_token.json .state-cache/tiktok_token.json; fi
+
+      - name: save the TikTok token cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .state-cache
+          key: autovideo-state-${{ github.run_id }}
+
+      - name: commit the status file
+        if: always()
+        run: |
+          git config user.name autovideo-bot
+          git config user.email autovideo@users.noreply.github.com
+          git add -f docs/tiktok-status.json
+          if git diff --cached --quiet; then
+            echo "no status file to commit"
+            exit 0
+          fi
+          git commit -m "tiktok: status check"
+          git push origin HEAD:main || (git fetch origin main && git rebase origin/main && git push origin HEAD:main)
