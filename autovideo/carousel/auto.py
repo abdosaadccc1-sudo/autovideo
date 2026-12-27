@@ -139,12 +139,16 @@ def write_result(out, path=None, log=print):
     return line
 
 
-def _ig_wanted(instagram, cfg):
+def _ig_wanted(instagram, cfg, log=print):
     """إنستجرام بيتشغّل لو --instagram أو لو فيه حساب مربوط في الإعدادات."""
     if instagram is not None:
         return bool(instagram)
     # الـaccessor الرسمي: مفتاح الحساب ممكن يكون باسم تاني في الإعدادات
-    return bool(str(config.ig_user_id(cfg) or "").strip())
+    got = str(config.ig_user_id(cfg) or "").strip()
+    log("CAROUSEL: فحص إنستجرام - flag=%r ig_id=%s keys=%s"
+        % (instagram, bool(got),
+           sorted(k for k in cfg if "ig" in k.lower() or "insta" in k.lower())))
+    return bool(got)
 
 
 def _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw):
@@ -214,7 +218,7 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
                                   "post_id": dup.get("id"),
                                   "permalink": dup.get("permalink_url"),
                                   "error": None}
-                if _ig_wanted(instagram, cfg):
+                if _ig_wanted(instagram, cfg, log=log):
                     _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw)
                 return out
             if dup and force:
@@ -231,7 +235,7 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
     report = publish_mod.facebook_album(job, paths, cfg=cfg, dry_run=dry_run,
                                         log=log, **kw)
     out["publish"] = report
-    if _ig_wanted(instagram, cfg):
+    if _ig_wanted(instagram, cfg, log=log):
         _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw)
     return out
 
