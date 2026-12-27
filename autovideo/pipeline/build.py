@@ -1079,6 +1079,8 @@ PLATFORM_ID = {"yt": "video_id", "fb": "fb_video_id", "tt": "tiktok_id",
                "ig": "ig_media_id"}
 PLATFORM_UNCERTAIN = {"yt": "yt_upload_uncertain", "fb": "fb_upload_uncertain",
                       "tt": "tiktok_upload_uncertain", "ig": "ig_publish_uncertain"}
+# آخر سبب فشل مسجّل على المهمة نفسها (مش في upload_errors.jsonl) لكل منصة.
+PLATFORM_LAST_ERROR = {"ig": "ig_last_error"}
 PLATFORM_FULL = {"yt": "youtube", "fb": "facebook", "tt": "tiktok", "ig": "instagram"}
 
 
@@ -1134,7 +1136,9 @@ def publish_gaps(job):
         if job.get(PLATFORM_UNCERTAIN[platform]):
             why = "الرفع ممكن يكون نجح - راجع المنصة قبل أي إعادة"
         else:
-            why = last_upload_error(platform, job) or "مفيش معرّف منشور بعد محاولة الرفع"
+            why = (last_upload_error(platform, job)
+                   or str(job.get(PLATFORM_LAST_ERROR.get(platform) or "") or "")
+                   or "مفيش معرّف منشور بعد محاولة الرفع")
         gaps.append((PLATFORM_LABEL[platform], why))
     return gaps
 

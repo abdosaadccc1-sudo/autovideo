@@ -13,7 +13,7 @@ from helpers import FakeResponse
 
 from autovideo import publish
 from autovideo.errors import PermanentError
-from autovideo.pipeline import deliver
+from autovideo.pipeline import build, deliver
 
 
 class RecordingHTTP:
@@ -144,7 +144,9 @@ class DeliverStepTests(unittest.TestCase):
         self.assertIn("ig_last_error", job)
         self.assertTrue(required["ig"], "one failure keeps Instagram required")
 
-    def test_three_failures_drop_instagram(self):
+    def test_three_failures_keep_instagram_required_and_visible(self):
+        """منصة فشلت مش منصة مش مطلوبة: الفشل يفضل في required ويطلع في
+        publish_gaps، بدل ما يختفي ويخلي التشغيل أخضر وهو ناقص."""
         job = {"title": "t"}
         required = {"ig": True}
         job["required_uploads"] = required
@@ -155,7 +157,10 @@ class DeliverStepTests(unittest.TestCase):
                                notify_fn=lambda *a, **k: None, upload_fn=self._upload,
                                caption_fn=lambda job: "cap")
         self.assertEqual(job["ig_attempts"], 3)
-        self.assertFalse(required["ig"])
+        self.assertTrue(required["ig"], "a real failure keeps Instagram required")
+        gaps = build.publish_gaps(job)
+        self.assertEqual([name for name, _why in gaps], ["Instagram"])
+        self.assertIn("Meta said no", gaps[0][1])
 
     def test_success_changes_nothing(self):
         job, required, result = self._run("ok")
