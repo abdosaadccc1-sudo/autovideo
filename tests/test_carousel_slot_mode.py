@@ -48,5 +48,23 @@ class MarkerGuardTests(unittest.TestCase):
             self.POSTS[1:], today=today, marker="#أذكار"))
 
 
+class SlotMarkerTests(unittest.TestCase):
+    """كل سلوت بياخد ماركر بالساعة عشان الحارس ميمنعش سلوت بساعة تانية."""
+
+    def test_adhkar_slots_have_distinct_hour_markers(self):
+        marks = [auto.slot_marker(datetime(2026, 12, 28, h, 30))
+                 for h in (5, 17, 22)]
+        self.assertEqual(marks, ["#أذكار_05", "#أذكار_17", "#أذكار_22"])
+        self.assertEqual(len(set(marks)), 3)
+
+    def test_verse_slot_marker_carries_its_hour(self):
+        self.assertEqual(auto.slot_marker(datetime(2026, 12, 28, 15, 0)),
+                         "#وقفة_مع_آية_15")
+
+    def test_marker_for_unknown_hour_is_verse_with_that_hour(self):
+        self.assertEqual(auto.slot_marker(datetime(2026, 12, 28, 9, 0)),
+                         "#وقفة_مع_آية_09")
+
+
 if __name__ == "__main__":
     unittest.main()
