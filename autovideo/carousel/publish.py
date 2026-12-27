@@ -1,4 +1,4 @@
-"""نشر الكاروسيل: ألبوم صور على فيسبوك، وكاروسيل إنستجرام (لسه TODO).
+"""نشر الكاروسيل: ألبوم صور على فيسبوك، وكاروسيل إنستجرام.
 
 قواعد:
 - مفيش نشر غير لما dry_run=False صريح.
@@ -105,16 +105,134 @@ def facebook_album(job, image_paths, cfg=None, http=requests, log=print, dry_run
     return report
 
 
-def instagram_carousel(job, image_paths, cfg=None, http=requests, log=print, dry_run=True):
-    """كاروسيل إنستجرام - TODO معلن، مش نص تنفيذ.
+def instagram_carousel(job, image_paths, cfg=None, http=requests, log=print, dry_run=True,
+                       urls=None, caption=None, sleep=None, max_polls=20,
+                       poll_seconds=3.0):
+    """ينشر صور الكاروسيل كبوست كاروسيل واحد على إنستجرام.
 
-    المسار محتاج: رفع كل صورة كـitem container بـis_carousel_item=true، وبعدين
-    container أب بـmedia_type=CAROUSEL وchildren، وبعدها media_publish. وكمان
-    صلاحية instagram_content_publish على التوكن، وروابط عامة للصور (إنستجرام
-    بيسحب الصور من URL مش من ملف). لحد ما الصلاحية والاستضافة العامّة يتوفرّوا،
-    الدالة دي بتسجل TODO وبترجع تقرير مش ناجح بدل ما تحاول نص محاولة.
+    إنستجرام بيسحب الصور من **روابط عامة** مش من ملفات، فالمسار:
+    كل رابط → item container بـis_carousel_item=true، وبعدين container أب
+    بـmedia_type=CAROUSEL وchildren، وبعدها media_publish.
+
+    التقرير: {ok, dry_run, container_ids, creation_id, media_id, permalink, error, files}.
     """
-    log("CAROUSEL INSTAGRAM: TODO - محتاج instagram_content_publish + استضافة عامة "
-        "للصور + مسار children/container. فيسبوك هو المنصة الشغالة دلوقتي.")
-    return {"ok": False, "dry_run": bool(dry_run), "todo": "instagram carousel",
-            "error": "not implemented yet"}
+    if sleep is None:
+        import time as _time
+        sleep = _time.sleep
+    cfg = config.CFG if cfg is None else cfg
+    paths = [p for p in (image_paths or []) if p]
+    links = [str(u).strip() for u in (urls or [])]
+    report = {"ok": False, "dry_run": bool(dry_run), "container_ids": [],
+              "creation_id": None, "media_id": None, "permalink": None,
+              "error": None, "files": [os.path.basename(p) for p in paths]}
+    if len(paths) < 2:
+        report["error"] = "كاروسيل إنستجرام محتاج صورتين على الأقل (%d موجودة)" % len(paths)
+        log("IG CAROUSEL: %s" % report["error"])
+        return report
+    if len(paths) > MAX_PHOTOS:
+        report["error"] = "أكتر من %d صورة" % MAX_PHOTOS
+        log("IG CAROUSEL: %s" % report["error"])
+        return report
+    if len(links) != len(paths):
+        report["error"] = ("لازم رابط عام لكل صورة: %d صورة و%d رابط. "
+                           "إنستجرام بيسحب من URL مش من ملف." % (len(paths), len(links)))
+        log("IG CAROUSEL: %s" % report["error"])
+        return report
+    text = str(caption or (job or {}).get("quote_text")
+               or (job or {}).get("title") or "").strip()
+    if dry_run:
+        report["ok"] = True
+        log("IG CAROUSEL dry-run: %d صورة كانت هتتنشر كاروسيل واحد" % len(paths))
+        return report
+    ig_id = str(cfg.get("ig_user_id") or cfg.get("ig_business_id") or "").strip()
+    token = str(config.page_token(cfg) or "").strip()
+    if not ig_id or not token:
+        report["error"] = "بيانات إنستجرام ناقصة (ig_user_id + توكن الصفحة)"
+        log("IG CAROUSEL: %s" % report["error"])
+        return report
+
+    def _call(path, data, what):
+        """نداء Graph واحد؛ بيرجع (data, error)."""
+        try:
+            r = http.post(GRAPH + "/" + path, data=data, timeout=120)
+            body = r.json() if hasattr(r, "json") else {}
+        except Exception as e:
+            return None, {"message": repr(e)[:300], "step": what}
+        if getattr(r, "status_code", 0) >= 400:
+            err = _error_fields(body)
+            err["step"] = what
+            err["http_status"] = getattr(r, "status_code", None)
+            return None, err
+        return body, None
+
+    # ١) container لكل صورة
+    for url in links:
+        body, err = _call(ig_id + "/media",
+                          {"image_url": url, "is_carousel_item": "true",
+                           "access_token": token}, "item_container")
+        if err or not (body or {}).get("id"):
+            report["error"] = err or {"message": "مفيش id للـitem container", "step": "item_container"}
+            log("IG CAROUSEL: فشل item container - %s" % report["error"])
+            return report
+        report["container_ids"].append(body["id"])
+
+    # ٢) نستنى كل container يخلص معالجة (FINISHED) قبل الأب
+    for cid in report["container_ids"]:
+        for _ in range(max(1, int(max_polls))):
+            try:
+                r = http.get(GRAPH + "/" + cid,
+                             params={"fields": "status_code", "access_token": token},
+                             timeout=60)
+                data = r.json() if hasattr(r, "json") else {}
+            except Exception as e:
+                report["error"] = {"message": repr(e)[:300], "step": "poll"}
+                log("IG CAROUSEL: فشل قراءة حالة %s - %r" % (cid, e))
+                return report
+            status = str((data or {}).get("status_code") or "").upper()
+            if status == "FINISHED":
+                break
+            if status in ("ERROR", "EXPIRED"):
+                report["error"] = {"message": "container %s حالته %s" % (cid, status),
+                                   "step": "poll"}
+                log("IG CAROUSEL: %s" % report["error"])
+                return report
+            sleep(poll_seconds)
+        else:
+            report["error"] = {"message": "container %s مخلصش معالجة في الوقت" % cid,
+                               "step": "poll"}
+            log("IG CAROUSEL: %s" % report["error"])
+            return report
+
+    # ٣) container الأب
+    body, err = _call(ig_id + "/media",
+                      {"media_type": "CAROUSEL",
+                       "children": ",".join(report["container_ids"]),
+                       "caption": text, "access_token": token}, "carousel_container")
+    if err or not (body or {}).get("id"):
+        report["error"] = err or {"message": "مفيش id للـcarousel container",
+                                  "step": "carousel_container"}
+        log("IG CAROUSEL: فشل container الأب - %s" % report["error"])
+        return report
+    report["creation_id"] = body["id"]
+
+    # ٤) النشر
+    body, err = _call(ig_id + "/media_publish",
+                      {"creation_id": report["creation_id"], "access_token": token},
+                      "media_publish")
+    if err or not (body or {}).get("id"):
+        report["error"] = err or {"message": "مفيش media id بعد النشر", "step": "media_publish"}
+        log("IG CAROUSEL: فشل النشر - %s" % report["error"])
+        return report
+    report["media_id"] = body["id"]
+    report["ok"] = True
+    log("IG CAROUSEL: اتنشر %s (%d صورة)" % (report["media_id"], len(report["container_ids"])))
+
+    # ٥) اللينك (اختياري، مش شرط للنجاح)
+    try:
+        r = http.get(GRAPH + "/" + report["media_id"],
+                     params={"fields": "permalink", "access_token": token}, timeout=60)
+        data = r.json() if hasattr(r, "json") else {}
+        report["permalink"] = (data or {}).get("permalink")
+    except Exception:
+        report["permalink"] = None
+    return report
