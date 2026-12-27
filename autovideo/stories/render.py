@@ -151,7 +151,7 @@ def cover_section(doc):
     return best
 
 
-def render_cover(doc, specs, out, work, section=None, at=0.5, y0=1150, log=print):
+def render_cover(doc, specs, out, work, section=None, at=0.5, y0=1150, log=print, variant=1):
     """غلاف أفقي 1280×720 من مشهد قسم معيّن، من غير أي نص.
 
     نفس scene.html ونفس عناصر المشهد، بس بفيوبورت أفقي وبشريط محدد من اللوحة
@@ -173,7 +173,7 @@ def render_cover(doc, specs, out, work, section=None, at=0.5, y0=1150, log=print
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": 1280, "height": 720})
-        page.goto(scene_uri(font_path(), False, gsap_path()) + "&cover=%d" % int(y0))
+        page.goto(scene_uri(font_path(), False, gsap_path()) + "&cover=%d&cv=%d" % (int(y0), int(variant)))
         page.evaluate("document.fonts.ready")
         try:
             page.wait_for_function("() => !!window.gsap", timeout=15000)

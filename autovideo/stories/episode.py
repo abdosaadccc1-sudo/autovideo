@@ -158,13 +158,25 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
     log("RENDER: %.1fs" % (time.time() - t0))
 
     cover = None
+    t0 = time.time()
+    # الغلاف: صورة سينمائية من الموديل الأول، والرسم المسطح خطة بديلة مقفولة.
+    # الغلاف مايمنعش النشر: أي فشل هنا بيكمّل الحلقة عادي.
     try:
-        t0 = time.time()
-        cover = render.render_cover(doc_for_render, specs, out.with_name("cover.jpg"), work,
-                                        section=None, log=log)
-        log("COVER: %.1fs" % (time.time() - t0))
+        from autovideo.stories import cover_ai
+        cover = cover_ai.render_cover_ai(doc_for_render, out.with_name("cover.jpg"), log=log)
+        if cover:
+            log("COVER-AI: %.1fs" % (time.time() - t0))
     except Exception as e:
-        log("COVER: فشل (%r) - الحلقة كمّلت" % (e,))
+        log("COVER-AI: فشل (%r) - بنرجع للرسم المسطح" % (e,))
+        cover = None
+    if not cover:
+        try:
+            t0 = time.time()
+            cover = render.render_cover(doc_for_render, specs, out.with_name("cover.jpg"), work,
+                                            section=None, log=log)
+            log("COVER: %.1fs" % (time.time() - t0))
+        except Exception as e:
+            log("COVER: فشل (%r) - الحلقة كمّلت" % (e,))
 
     link = upload_drive(out, config.CFG, log=log) if drive_upload else None
 

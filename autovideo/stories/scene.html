@@ -10,7 +10,7 @@ try{var _q=new URLSearchParams(location.search),_f=_q.get('font');
 if(_f){var _s=document.createElement('style');_s.textContent="@font-face{font-family:'StoriesFont';src:url('"+_f+"');font-display:block}";document.head.appendChild(_s)}
 var _g=_q.get('gsap');if(_g){var _gs=document.createElement('script');_gs.src=_g;document.head.appendChild(_gs)}
 if(_q.get('draft')==='0'){var _d=document.getElementById('draft');if(_d)_d.remove()}
-if(_q.get('cover')){window.COVER=1;window.COVER_Y=parseFloat(_q.get('cover'))||900;
+if(_q.get('cover')){window.COVER=1;window.COVER_V=parseInt(_q.get('cv')||'1',10)||1;window.COVER_Y=parseFloat(_q.get('cover'))||900;
  ['t','brand','draft'].forEach(function(k){var el=document.getElementById(k);if(el)el.remove()})}}catch(e){}
 </script>
 <script>
@@ -68,6 +68,64 @@ const rock=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse 
 const elder=(x,y,o={})=>`<g transform="translate(${x} ${y})"><ellipse rx="120" ry="18" fill="#0004"/><path d="M-110-40Q0-90 110-40V0H-110Z" fill="${o.robe||'#6b5a8a'}"/><circle cy="-105" r="42" fill="#c98e62"/><path d="M-44-110Q-30-160 20-150Q60-140 42-100Q10-140-44-110Z" fill="#e8e2d0"/></g>`;
 const bowl=(x,y)=>`<g transform="translate(${x} ${y})"><ellipse rx="46" ry="14" fill="#e8e2d0"/><path d="M-46 0Q0 46 46 0Z" fill="#d8cdb4"/><ellipse cy="-6" rx="30" ry="8" fill="#fff8e6"/></g>`;
 const caveBg=()=>`<rect x="-200" width="1480" height="1920" fill="url(#cave)"/>`;
+
+/* ===== غلاف سينمائي: مشهد مستقل بطبقات عمق وإضاءة منخفضة ===== */
+const coverArt=(v=1)=>{
+ const sx=v==2?900:(v==3?540:880), sy=v==2?1320:1300;
+ const sky=`<defs>
+  <linearGradient id="csky" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#0f2244"/><stop offset=".3" stop-color="#33608f"/>
+   <stop offset=".5" stop-color="#8f8fa0"/><stop offset=".62" stop-color="#e7a271"/>
+   <stop offset=".74" stop-color="#f6c98d"/><stop offset="1" stop-color="#fbe6bf"/>
+  </linearGradient>
+  <radialGradient id="cglow"><stop offset="0" stop-color="#fff8d6" stop-opacity=".95"/>
+   <stop offset=".42" stop-color="#ffd58a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd58a" stop-opacity="0"/></radialGradient>
+  <radialGradient id="cvig" cx=".5" cy=".45" r=".78">
+   <stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></radialGradient>
+  <linearGradient id="cgrnd" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#7aa856"/><stop offset=".5" stop-color="#4f7c3a"/><stop offset="1" stop-color="#2c4a22"/>
+  </linearGradient>
+ </defs>`;
+ const rays=Array.from({length:18},(_,i)=>{const a=-2.95+i*.1,r=1600;
+  return `<polygon points="${sx},${sy} ${sx+Math.cos(a)*r},${sy+Math.sin(a)*r} ${sx+Math.cos(a+.04)*r},${sy+Math.sin(a+.04)*r}" fill="#ffe9a8" opacity="${i%2?.04:.09}"/>`}).join('');
+ const clouds=[0,1,2,3].map(i=>`<g transform="translate(${120+i*340} ${1176+i*44})" fill="#ffe3b8" opacity="${.8-i*.13}"><ellipse rx="${160-i*20}" ry="26"/><circle cx="-46" cy="-16" r="32"/><circle cx="46" cy="-10" r="24"/><ellipse cx="0" cy="12" rx="${120-i*14}" ry="16" fill="#c98a63" opacity=".5"/></g>`).join('');
+ const birds=[0,1,2,3,4].map(i=>`<path d="M${330+i*95} ${1215+((i*53)%70)}q10-10 20 0q10-10 20 0" stroke="#3a2b2b" stroke-width="4" fill="none" opacity=".5"/>`).join('');
+ const far=`<path d="M-300 1342Q140 1252 470 1322T1130 1286Q1300 1272 1400 1312V1920H-300Z" fill="#e6bb95" opacity=".3"/>`
+  +`<path d="M-300 1404Q260 1316 640 1398T1400 1356V1920H-300Z" fill="#9db07a" opacity=".45"/>`;
+ const mid=`<path d="M-300 1476Q300 1382 700 1466T1400 1424V1920H-300Z" fill="#5f8a4a"/>`;
+ const ground=`<path d="M-300 1600Q300 1512 700 1600T1400 1560V1920H-300Z" fill="url(#cgrnd)"/>`
+  +`<path d="M-300 1600Q300 1512 700 1600T1400 1560" stroke="#a8c47a" stroke-width="7" fill="none" opacity=".3"/>`;
+ const fore=`<path d="M-300 1792Q260 1756 620 1790T1400 1772V1920H-300Z" fill="#182c15" opacity=".95"/>`;
+ const blades=Array.from({length:70},(_,i)=>{const x=-200+((i*137)%1500),y=1770+((i*61)%60),h=22+(i%4)*9;
+  return `<path d="M${x} ${y}q${(i%5)-2} -${h*0.6} ${(i%7)-3} -${h}" stroke="${i%3?'#274a1c':'#3d6a2b'}" stroke-width="${4+(i%3)*2}" fill="none" opacity=".9"/>`}).join('');
+ const stones=Array.from({length:11},(_,i)=>{const x=-140+((i*233)%1340),y=1786+((i*53)%50);
+  return `<ellipse cx="${x}" cy="${y}" rx="${14+(i%4)*8}" ry="${8+(i%3)*4}" fill="#4a3b30" opacity=".75"/>`}).join('');
+ const sun=`<circle cx="${sx}" cy="${sy}" r="300" fill="url(#cglow)"/><circle cx="${sx}" cy="${sy}" r="76" fill="#fff3c6"/>`;
+ let body='';
+ if(v==1){
+  body=palm(130,1600,1.2)+palm(1020,1570,1.45)+house(770,1640,170,190)+house(620,1650,120,150)
+   +`<ellipse cx="400" cy="1796" rx="220" ry="30" fill="#00000050"/>`
+   +man(400,{robe:'#2f7f78',y:1796,s:1.12})
+   +`<ellipse cx="905" cy="1772" rx="130" ry="16" fill="#00000038"/>`
+   +beast('camel',905,1772,.92)+beast('sheep',735,1800,.8)+beast('sheep',1060,1806,.72)+beast('sheep',560,1810,.6);
+ } else if(v==2){
+  body=palm(95,1590,1.05)+palm(1015,1550,1.25)+house(310,1620,140,160)+house(440,1630,100,130)
+   +man(300,{robe:'#3f5f9a',y:1794,s:.95})
+   +`<ellipse cx="820" cy="1790" rx="300" ry="26" fill="#00000038"/>`
+   +beast('camel',600,1770,.95)+beast('camel',800,1786,.88)+beast('camel',1010,1770,.8)
+   +beast('sheep',470,1806,.66)+beast('sheep',700,1812,.6)+beast('sheep',930,1816,.55);
+ } else {
+  body=`<path d="M-300 1500Q260 1420 700 1494T1400 1456V1920H-300Z" fill="#41602f"/>`
+   +`<ellipse cx="540" cy="1500" rx="420" ry="24" fill="#00000030"/>`
+   +man(430,{robe:'#22301f',y:1502,s:.78})+man(556,{robe:'#1b271a',y:1506,s:.74})+man(682,{robe:'#22301f',y:1502,s:.7})
+   +palm(175,1560,.85)+palm(935,1548,.95)
+   +`<path d="M-300 1660Q300 1600 700 1650T1400 1620V1920H-300Z" fill="#2f5222" opacity=".55"/>`
+   +`<ellipse cx="560" cy="1786" rx="320" ry="30" fill="#00000033"/>`
+   +beast('sheep',300,1792,.8)+beast('sheep',800,1798,.72)+beast('sheep',1080,1810,.6);
+ }
+ return sky+`<rect x="-300" y="900" width="1700" height="1100" fill="url(#csky)"/>`+clouds+birds+sun+rays
+  +far+mid+ground+body+blades+stones+fore+`<rect x="-300" y="900" width="1700" height="1100" fill="url(#cvig)"/>`;
+};
 window.draw=(s,line,p,lt,t,spec,words)=>{
  T=t+s*3; if(line!==last||s!==window.ps){last=line;shot++;window.ps=s;LT=0}
  if(window._lineKey!==s+':'+line){window._lineKey=s+':'+line;window._setLine(line,words)}
@@ -90,6 +148,8 @@ window.draw=(s,line,p,lt,t,spec,words)=>{
  if(s==12){e=man(540,{robe:C,talk:true})+herd('sheep',1780,1,6);main=540;side=540}
 }
  const [P,back]=(spec&&spec.bg==='cave')?[bg('night')[0],caveBg()]:bg((spec&&spec.bg)||kind);
+ const backFinal=window.COVER?coverArt(window.COVER_V||1):back;
+ const eFinal=window.COVER?'':e;
  /* camera: a different move for every line */
  const k=sm(lt/6),m=shot%4;let z,fx;
  if(window.COVER){z=0.85;fx=540}
@@ -97,7 +157,7 @@ window.draw=(s,line,p,lt,t,spec,words)=>{
  fx=Math.max(540/z-60,Math.min(1140-540/z,fx));
  const fade=Math.max(1-t/.5,1-(dur-t)/.5,0);
  if(window.COVER){var g0=document.getElementById('g');g0.setAttribute('viewBox','0 '+window.COVER_Y+' 1080 607.5')}
- document.getElementById('g').innerHTML=`<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P[0]}"/><stop offset=".72" stop-color="${P[1]}"/></linearGradient><linearGradient id="cave" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b0a12"/><stop offset=".6" stop-color="#241d22"/><stop offset="1" stop-color="#3a2b26"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="#fff3b0"/><stop offset="1" stop-color="#fff3b0" stop-opacity="0"/></radialGradient><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".65"/><stop offset=".65" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs><g transform="translate(540 1450) scale(${z}) translate(${-fx} -1450)">${back}<g opacity="${(0.12+0.88*window.ENTR.v).toFixed(3)}" transform="translate(0 ${((1-window.ENTR.v)*46).toFixed(1)})">${e}</g></g>${window.COVER?'':'<rect width="1080" height="900" fill="url(#shade)"/><rect width="1080" height="1920" fill="#000" opacity="'+fade+'"/>'}`;
+ document.getElementById('g').innerHTML=`<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P[0]}"/><stop offset=".72" stop-color="${P[1]}"/></linearGradient><linearGradient id="cave" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b0a12"/><stop offset=".6" stop-color="#241d22"/><stop offset="1" stop-color="#3a2b26"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="#fff3b0"/><stop offset="1" stop-color="#fff3b0" stop-opacity="0"/></radialGradient><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".65"/><stop offset=".65" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs><g transform="translate(540 1450) scale(${z}) translate(${-fx} -1450)">${backFinal}<g opacity="${(0.12+0.88*window.ENTR.v).toFixed(3)}" transform="translate(0 ${((1-window.ENTR.v)*46).toFixed(1)})">${eFinal}</g></g>${window.COVER?'':'<rect width="1080" height="900" fill="url(#shade)"/><rect width="1080" height="1920" fill="#000" opacity="'+fade+'"/>'}`;
  const d=document.getElementById('t');if(d){d.style.opacity=1;d.style.transform='none'}
 };
 </script></body></html>
