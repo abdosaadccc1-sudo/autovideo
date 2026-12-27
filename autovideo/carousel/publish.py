@@ -300,3 +300,48 @@ def instagram_carousel(job, image_paths, cfg=None, http=requests, log=print, dry
     except Exception:
         report["permalink"] = None
     return report
+
+
+def instagram_probe(cfg=None, http=requests, log=print):
+    """فحص قراءة فقط: هل الصفحة مربوطة بحساب إنستجرام، وهل التوكن شايفه."""
+    cfg = config.CFG if cfg is None else (cfg or {})
+    page = str(config.page_id(cfg) or "").strip()
+    token = str(config.page_token(cfg) or "").strip()
+    pinned = str(config.ig_user_id(cfg) or "").strip()
+    out = {"page_id": page, "pinned_ig": pinned, "linked_ig": "",
+           "token_sees": "", "errors": []}
+    if not (page and token):
+        out["errors"].append("مفيش page_id أو توكن صفحة")
+        log("IG PROBE: %s" % out["errors"][0])
+        return out
+    graph = "https://graph.facebook.com/" + config.ig_api_version(cfg)
+
+    def _get(node, fields):
+        try:
+            r = http.get(graph + "/" + node,
+                         params={"fields": fields, "access_token": token},
+                         timeout=20)
+            d = r.json() if hasattr(r, "json") else {}
+            if getattr(r, "status_code", 0) >= 400:
+                return None, _error_fields(d)
+            return d, None
+        except Exception as e:
+            return None, {"message": repr(e)[:200]}
+
+    d, err = _get(page, "instagram_business_account")
+    if err:
+        out["errors"].append("page: %s" % (err,))
+    else:
+        out["linked_ig"] = str((d.get("instagram_business_account") or {}).get("id") or "")
+    target = out["linked_ig"] or pinned
+    if target:
+        d, err = _get(target, "username,followers_count")
+        if err:
+            out["errors"].append("ig: %s" % (err,))
+        else:
+            out["token_sees"] = str(d.get("username") or "")
+            out["followers"] = d.get("followers_count")
+    log("IG PROBE: page=%s linked=%s pinned=%s sees=%s err=%s"
+        % (out["page_id"], out["linked_ig"] or "-", out["pinned_ig"] or "-",
+           out["token_sees"] or "-", out["errors"] or "-"))
+    return out
