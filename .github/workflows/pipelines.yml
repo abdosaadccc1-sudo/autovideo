@@ -133,6 +133,8 @@ jobs:
             jq '.upload_youtube=true' config.json > c.json && mv c.json config.json
             echo "PUBLISHING: ON (youtube; facebook/instagram/tiktok as config has them)"
           fi
+          # نفس قاعدة main.yml: بديل الصور Pollinations مع قص شريط اللوجو
+          jq '.image_fallback="crop"' config.json > c.json && mv c.json config.json
 
 
       # تصميم الأذكار المعتمد (غلاف + كرتين + تلاوة الروم ١٧–٢٠) هو المسار
