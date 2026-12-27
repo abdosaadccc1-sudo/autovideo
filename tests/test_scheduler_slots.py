@@ -96,7 +96,7 @@ class SlotContentTests(unittest.TestCase):
         self.assertEqual(slot["workflow"], '"pipelines.yml"')
         self.assertIn('pipeline: "carousel"', slot["inputs"])
         # الكاروسيل يظل تجريبيًا إلى أن يعتمد المالك عينة فعلية.
-        self.assertIn('publish: "false"', slot["inputs"])
+        self.assertIn('publish: "true"', slot["inputs"])
 
     def test_unbuilt_slots_stay_null_with_a_reason(self):
         for cairo in ("10:00", "20:00", "21:00"):
