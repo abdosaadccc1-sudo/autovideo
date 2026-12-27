@@ -124,7 +124,7 @@ def write_result(out, path=None, log=print):
 
 def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
         cfg=None, render=None, log=print, http=None, style="cards", bg_dir=None,
-        verse="", instagram=False, image_urls=None):
+        verse="", instagram=False, image_urls=None, force_republish=False):
     """يبني الكاروسيل وينشره (فيسبوك). بيرجع تقرير {slides, publish}."""
     cfg = dict(config.CFG if cfg is None else cfg or {})
     cfg["carousel_enabled"] = True
@@ -156,12 +156,13 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
     kw = {"http": http} if http is not None else {}
     out = {"slides": paths, "publish": None, "instagram": [],
            "already_published": None}
-    if not dry_run and not job.get("force_republish"):
+    force = bool(force_republish or job.get("force_republish"))
+    if not dry_run:
         # idempotency: لو بوست كاروسيل النهاردة موجود، منعملش واحد تاني
         seen = publish_dupe.recent_posts(cfg=cfg, log=log, **kw)
         if seen.get("ok"):
             dup = publish_dupe.find_today_carousel(seen.get("posts"), photos=len(paths))
-            if dup:
+            if dup and not force:
                 log("CAROUSEL: بوست كاروسيل النهاردة موجود بالفعل - %s" % dup.get("id"))
                 out["already_published"] = dup
                 out["publish"] = {"ok": True, "dry_run": False, "skipped": True,
@@ -169,6 +170,15 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
                                   "permalink": dup.get("permalink_url"),
                                   "error": None}
                 return out
+            if dup and force:
+                # إعادة نشر مقصودة: نمسح بوست النهاردة (اللي الحارس لقاه) وبس
+                deleted = publish_dupe.delete_post(dup.get("id"), cfg=cfg, log=log, **kw)
+                out["deleted"] = deleted
+                if not deleted.get("ok"):
+                    out["publish"] = {"ok": False, "dry_run": False,
+                                      "error": {"message": "فشل مسح البوست القديم",
+                                                "detail": deleted.get("error")}}
+                    return out
         else:
             log("CAROUSEL: تحقق التكرار ماحصلش - %s" % (seen.get("error"),))
     report = publish_mod.facebook_album(job, paths, cfg=cfg, dry_run=dry_run,
@@ -196,6 +206,8 @@ def main(argv=None):
     ap.add_argument("--verse", default="", help="الآية بستايل e، مثال 94:5")
     ap.add_argument("--instagram", action="store_true",
                     help="انشر كاروسيل إنستجرام كمان (محتاج --image-url لكل شريحة)")
+    ap.add_argument("--force-republish", action="store_true",
+                    help="امسح كاروسيل النهاردة (لو موجود) وانشر من جديد")
     ap.add_argument("--image-url", action="append", default=[],
                     help="رابط عام لشريحة، بنفس ترتيب الشرائح (يتكرر)")
     args = ap.parse_args(argv)
@@ -203,7 +215,9 @@ def main(argv=None):
         out = run(dry_run=args.dry_run, slides=args.slides, title=args.title,
                   lines=args.line, work=args.work or None, style=args.style,
                   verse=args.verse, instagram=args.instagram,
-                  image_urls=args.image_url)
+                  image_urls=args.image_url,
+                  force_republish=(args.force_republish
+                                   or os.environ.get("CAROUSEL_FORCE_REPUBLISH") == "1"))
     except Exception as e:
         # الفشل لازم يبقى مقروء من صفحة الـrun نفسها: السبب مش exit code بس
         import traceback
@@ -220,6 +234,9 @@ def main(argv=None):
                 pass
         return 1
     write_result(out, log=print)
+    if out.get("deleted") and (out.get("publish") or {}).get("ok"):
+        print("RESULT: REPUBLISHED - %s - %s" % ((out["publish"] or {}).get("post_id"),
+                                                 (out["publish"] or {}).get("permalink")))
     rep = out["publish"]
     print("RESULT: CAROUSEL %s - %d شريحة%s"
           % ("DRY RUN" if rep.get("dry_run") else ("PUBLISHED" if rep.get("ok") else "FAILED"),
