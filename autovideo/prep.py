@@ -293,6 +293,10 @@ def gate(slot, publish_at, base=None, now=None, video_path=None):
     rev = rec.get("revision")
     if str(rec.get("status")) != "ready":
         why = "; ".join(str(p) for p in (rec.get("problems") or [])) or "من غير سبب مسجل"
+        if str(rec.get("status")) == "unchecked":
+            # الفيديو اتبنى كامل والنص بس مااتدققش: «فشل» هنا مضللة.
+            return False, ("التجهيز نسخة %s: النص مااتدققش (فحص الحقائق اتخطى): %s"
+                           % (rev, why[:300])), rec
         return False, "التجهيز نسخة %s فشل: %s" % (rev, why[:300]), rec
     if rec.get("published"):
         when = (rec.get("published") or {}).get("at") or ""

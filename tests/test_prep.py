@@ -381,3 +381,36 @@ class DriveErrorSourceTests(unittest.TestCase):
         window = src[max(0, idx - 400):idx]
         self.assertIn('job["drive_error"]', window,
                       "سبب فشل الرفع لازم يتكتب في job قبل الطباعة")
+
+
+class GateMessageTests(unittest.TestCase):
+    """رسالة البوابة لازم تفرّق بين «النص مااتدققش» و«فشل»."""
+
+    def setUp(self):
+        self.base = tempfile.mkdtemp()
+        self.video = os.path.join(self.base, "final.mp4")
+        with open(self.video, "wb") as f:
+            f.write(b"x" * prep.MIN_BYTES)
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.base, ignore_errors=True)
+
+    def _write(self, job):
+        rec = prep.build_record("video", PUBLISH_AT, job=job, video_path=self.video,
+                                base=self.base, log=lambda *a: None)
+        prep.write_record(rec, base=self.base, log=lambda *a: None)
+        return rec
+
+    def test_unchecked_says_the_text_was_not_checked(self):
+        self._write(_job(fact_check_skipped="all models are out of quota"))
+        ok, reason, _rec = prep.gate("video", PUBLISH_AT, base=self.base)
+        self.assertFalse(ok)
+        self.assertIn("مااتدققش", reason)
+        self.assertNotIn("فشل", reason)
+
+    def test_other_problems_still_say_failed(self):
+        self._write(_job(final=False))
+        ok, reason, _rec = prep.gate("video", PUBLISH_AT, base=self.base)
+        self.assertFalse(ok)
+        self.assertIn("فشل", reason)
