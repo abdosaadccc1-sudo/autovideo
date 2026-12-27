@@ -166,26 +166,45 @@ def refresh():
     return 0
 
 
-# هاشتاجات ثابتة لكل بوست: هوية القناة + نوع المحتوى. طلب المستخدم
-# (٢٧ ديسمبر): الكابشن يتولّد من عنوان الفيديو + هاشتاجات ثابتة، مش نص فاضي.
-HASHTAGS = "#حكايات_النور #قصص_قرآنية #قصص_إسلامية"
+# كابشن تيك توك (طلب المستخدم ٢٧ ديسمبر): عنوان الفيديو كسطر تشويقي،
+# سطر معنى، سطر القناة، وهاشتاجات ثابتة + هاشتاج الموضوع لو معروف.
+HASHTAGS = "#حكايات_النور #قصص_قرآنية #قصص_إسلامية #قصص_القرآن"
+MEANING = "مش مجرد قصة — دي رسالة في القدرة الإلهية."
+CHANNEL = "قصة جديدة كل يوم على «حكايات النور» 🌙"
 CAPTION_MAX = 2200
+_AR_LETTERS = re.compile(r"[^\u0621-\u064A0-9_]+")
+
+
+def _topic_tag(rec):
+    """هاشتاج من موضوع الفيديو: «أصحاب الكهف» -> «أصحاب_الكهف»."""
+    raw = ""
+    if isinstance(rec, dict):
+        raw = str(rec.get("topic") or "").strip()
+    if not raw:
+        return ""
+    words = raw.split()[:3]
+    tag = _AR_LETTERS.sub("_", "_".join(words)).strip("_")
+    tag = re.sub(r"_{2,}", "_", tag)
+    return ("#" + tag[:30]) if tag else ""
 
 
 def caption():
-    """كابشن تيك توك: عنوان الفيديو + هاشتاجات ثابتة (تيك توك بيقبل ٢٢٠٠ حرف)."""
-    title = ""
+    """الكابشن الكامل: عنوان + معنى + القناة + هاشتاجات."""
+    title, tag = "", ""
     try:
         with open(os.path.join(ROOT, "history.json"), encoding="utf-8") as f:
             h = json.load(f)
         rec = h[-1] if isinstance(h, list) and h else None
         if isinstance(rec, dict):
             title = str(rec.get("title") or "").strip()
+            tag = _topic_tag(rec)
     except (OSError, ValueError, IndexError):
         title = ""
     if not title:
         title = "تعلّم واكتشف"
-    return (title[:300] + "\n\n" + HASHTAGS)[:CAPTION_MAX]
+    tags = HASHTAGS if not tag else ("#حكايات_النور " + tag + " " + HASHTAGS.split(" ", 1)[1])
+    parts = [title[:300], MEANING, CHANNEL, tags]
+    return ("\n\n".join(parts))[:CAPTION_MAX]
 
 
 def _fresh():
