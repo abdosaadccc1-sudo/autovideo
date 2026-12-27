@@ -125,7 +125,10 @@ body {{ width:{w}px; height:{h}px; }}
   -webkit-background-clip:text; background-clip:text; color:transparent;
   filter:drop-shadow(0 4px 12px rgba(0,0,0,.9)) drop-shadow(0 1px 3px rgba(0,0,0,.85)); }}
 .ribbon {{ position:absolute; z-index:2; top:56px; left:0; right:0; text-align:center;
-  font-family:'Display'; font-size:34px; color:#eed9a0; text-shadow:{shs}; }}
+  font-family:'Display'; font-size:36px; color:#f6e3b0; text-shadow:{shs};
+  padding:12px 0 14px;
+  background:radial-gradient(ellipse 46% 100% at 50% 50%, rgba(0,0,0,.62) 0%,
+    rgba(0,0,0,.42) 52%, rgba(0,0,0,0) 78%); }}
 .ribbon:before,.ribbon:after {{ content:'◆'; font-size:16px; color:#deb860;
   margin:0 18px; vertical-align:middle; }}
 .mid {{ position:absolute; z-index:2; left:{m}px; right:{m}px; top:{safe_top}px; bottom:{safe_bottom}px;
@@ -141,8 +144,9 @@ body {{ width:{w}px; height:{h}px; }}
 .src2 {{ margin-top:12px; font-family:'Display'; font-size:38px; color:#ffefc9; text-shadow:{shs}; }}
 .cta {{ font-family:'Display'; font-size:88px; }}
 .pill {{ margin-top:64px; display:inline-block; border:2px solid #deb860;
-  border-radius:40px; padding:16px 52px; font-family:'Display'; font-size:36px;
-  color:#fff3cf; text-shadow:{shs}; }}
+  border-radius:44px; padding:20px 64px; font-family:'Display'; font-size:46px;
+  letter-spacing:1.5px; white-space:nowrap; color:#fff3cf; text-shadow:{shs};
+  background:rgba(0,0,0,.22); }}
 .frame1 {{ position:absolute; z-index:1; inset:26px; border:3px solid rgba(222,184,96,.85); border-radius:6px; }}
 .frame2 {{ position:absolute; z-index:1; inset:38px; border:1px solid rgba(222,184,96,.55); border-radius:4px; }}
 """.format(body=_b64(FONT_BODY, "font/ttf"), display=_b64(FONT_DISPLAY, "font/ttf"),
