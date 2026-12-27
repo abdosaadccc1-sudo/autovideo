@@ -1,0 +1,62 @@
+name: set-thumbnail
+
+# يحط صورة غلاف على فيديو موجود على يوتيوب من ملف داخل الريبو.
+# الغلاف اللي بيتبني مع الفيديو بيتحط تلقائي وقت النشر؛ الوركفلو ده للحالات
+# اللي محتاجة تغيير الغلاف بعد النشر: فيديو قديم، أو غلاف اتعمل بالإيد.
+on:
+  workflow_dispatch:
+    inputs:
+      video_id:
+        description: "معرّف الفيديو على يوتيوب (مثال: X4y4gA46rvs)"
+        type: string
+        required: true
+      image:
+        description: "مسار صورة الغلاف داخل الريبو (مثال: assets/covers/2026-12-27-X4y4gA46rvs.jpg)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  set:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install requirements
+        run: pip install -r requirements.txt
+
+      - name: Set the thumbnail
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          VIDEO_ID: ${{ inputs.video_id }}
+          IMAGE_PATH: ${{ inputs.image }}
+        run: |
+          python - <<'PY'
+          import os
+          import sys
+
+          from autovideo.publish.youtube import set_thumbnail
+
+          vid = os.environ["VIDEO_ID"].strip()
+          img = os.environ["IMAGE_PATH"].strip()
+          print("video:", vid)
+          print("image:", img, os.path.getsize(img) if os.path.isfile(img) else "MISSING")
+          if not os.path.isfile(img):
+              print("::error::image not found in the repo: %s" % img)
+              sys.exit(1)
+          ok = set_thumbnail({}, vid, lambda job: img)
+          print("THUMBNAIL SET:", ok)
+          sys.exit(0 if ok else 1)
+          PY
