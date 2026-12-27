@@ -25,7 +25,7 @@ _DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "dat
 TAFSIR_FILE = os.path.join(_DATA, "tafsir_muyassar.json")
 
 # بصمة ملف التفسير. تتغير بس بأمر --fetch، واللي بيتكتب هنا هو اللي بيتقبل.
-TAFSIR_SHA256 = "41c4515b9f0e23bd6a5c9b9ed35821939b5b1f654771165364b85a9acf186d22"
+TAFSIR_SHA256 = "c4b9cf6519e123513151f69ee618687745d219760ab31e2c18e1f279815e0eb2"
 
 TAFSIR_API = "https://api.quran.com/api/v4/tafsirs/16/by_ayah/{key}"
 TAFSIR_SOURCE = "التفسير الميسّر - Quran.com API، المورد 16 (ar-tafsir-muyassar)"
