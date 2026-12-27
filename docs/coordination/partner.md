@@ -211,3 +211,9 @@ Gemini عنده صلاحية كتابة على `main`، فالقاعدة علي�
 - **ستايل e بقى افتراضي** في `autovideo/carousel/auto.py`؛ اختبارات `test_carousel_publish` بتحدد `cards` صراحةً.
 - **سلوتات الأذكار مش ستايل e:** `ops/scheduler/worker.js` بيبعت `pipeline: adhkar` لـ05:30 و17:00 و22:00 → `autovideo.adhkar.auto` (فيديو). ستايل e في مسار `carousel` بس (سلوت 15:00، لسه `publish:false`).
 - **سطر `ALREADY PUBLISHED`** بقى يبني اللينك من الـid بدل `permalink_url`.
+## تحديث الحالة — 2026-12-27 15:47 Africa/Cairo
+
+- **شكل الكاروسيل الجديد بقى الافتراضي** (موافقة عبود): ستايل e، 8-9 شرائح، تفسير 72px، سطر مصدر + سطر سورة على كل شريحة تفسير، الآية بتصغر لوحدها لو طويلة، والخلفيات بتلف لو الشرائح اكتر من 4.
+- **آية اليوم بالتاريخ** من `PICK_KEYS` (آيات اقل شيوعا). التفسير بقى 15 آية من نفس المورد، والبصمة `c4b9cf65...`.
+- **سلوت 15:00 بقى publish:"true"** في `ops/scheduler/worker.js` والـWorker منشور (deploy-scheduler success)، و`test_carousel_slot_is_wired` محدّث.
+- آخر تشغيلات: tests-branch `52117487568` success، deploy-scheduler `52116704950` success.
