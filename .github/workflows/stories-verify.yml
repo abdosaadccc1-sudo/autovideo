@@ -1,0 +1,48 @@
+name: stories-verify
+
+# فحص artifact حلقة قصص: بينزّل الـartifact من تشغيل معيّن ويطبع في ملخص التشغيل
+# مدة الفيديو وحجمه والمانيفست. تشغيل يدوي بس، ومفيش أي نشر.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "رقم التشغيل اللي فيه artifact اسمه stories-episode"
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: download the episode artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: stories-episode
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: art
+
+      - name: probe the video
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          echo "## stories artifact from run ${{ inputs.run_id }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          ls -l art >> "$GITHUB_STEP_SUMMARY"
+          for f in art/*.mp4; do
+            dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")
+            size=$(stat -c%s "$f")
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **$f**: ${dur}s, ${size} bytes" >> "$GITHUB_STEP_SUMMARY"
+          done
+          for f in art/*.json; do
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "### $f" >> "$GITHUB_STEP_SUMMARY"
+            echo '```json' >> "$GITHUB_STEP_SUMMARY"
+            head -60 "$f" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          done
