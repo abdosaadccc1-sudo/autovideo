@@ -36,6 +36,10 @@ on:
         description: "عدد المشاهد (فاضي = كامل: مفيش قص، والسكربت هو اللي يحدد العدد). 4 = تجربة سريعة"
         type: string
         default: ""
+      slot:
+        description: "اسم السلوت في سجل التجهيز: video = البوابة الحقيقية، video-smoke = تجربة مابتلمسش بوابة النشر"
+        type: string
+        default: "video"
       # مرحلتين لكل موعد (طلب المستخدم ٢٧ ديسمبر ٢٠٢٦): تجهيز قبل المعاد
       # بعشر ساعات، ونشر في المعاد من غير انتظار أي موافقة.
       mode:
@@ -324,12 +328,13 @@ jobs:
           PUBLISH_AT: ${{ inputs.publish_at }}
           REVISION: ${{ inputs.revision }}
           EDIT_NOTE: ${{ inputs.edit_note }}
+          SLOT: ${{ inputs.slot || 'video' }}
         run: |
           if [ -z "$PUBLISH_AT" ]; then
             echo "::error::publish_at فاضي - التجهيز مش هيتسجل، ومفيش نشر في المعاد"
             exit 1
           fi
-          python -m autovideo.prep record --slot video \
+          python -m autovideo.prep record --slot "${SLOT:-video}" \
             --publish-at "$PUBLISH_AT" \
             --revision "${REVISION:-1}" \
             --edit-note "${EDIT_NOTE:-}" \
