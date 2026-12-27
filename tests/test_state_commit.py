@@ -398,6 +398,46 @@ class ScheduledRunGuardTests(unittest.TestCase):
         with_manual["run"] = {"id": "41", "finished": False}
         self.assertEqual(state.mid_job_reason(with_manual, "41"), "")
 
+class TestLeftoverTests(unittest.TestCase):
+    """سطور "… - None" اللي كتبتها اختبارات الأذكار القديمة مش نشر حقيقي."""
+
+    def test_a_none_row_with_no_platform_id_is_dropped(self):
+        rows = [
+            {"id": 1, "topic": "أذكار المساء", "title": "أذكار المساء - None",
+             "want": {"yt": True, "fb": False, "tt": False, "ig": False},
+             "yt": None, "fb": None, "tt": False, "ig": None},
+            {"id": 2, "topic": "قصة", "title": "قصة حقيقية", "yt": "abc"},
+        ]
+        clean, dropped = state_commit.drop_test_leftovers(rows, log=lambda m: None)
+        self.assertEqual(dropped, 1)
+        self.assertEqual([r["id"] for r in clean], [2])
+
+    def test_a_none_row_that_really_published_is_kept(self):
+        rows = [{"id": 3, "title": "أذكار المساء - None", "yt": "vid-1"},
+                {"id": 4, "title": "أذكار المساء - None", "fb": "fb-1"},
+                {"id": 5, "title": "أذكار المساء - None",
+                 "job": {"video_id": "vid-2"}}]
+        clean, dropped = state_commit.drop_test_leftovers(rows, log=lambda m: None)
+        self.assertEqual(dropped, 0)
+        self.assertEqual(len(clean), 3)
+
+    def test_a_normal_row_that_mentions_none_inside_the_title_is_kept(self):
+        rows = [{"id": 6, "title": "None - أذكار المساء", "yt": None}]
+        clean, dropped = state_commit.drop_test_leftovers(rows, log=lambda m: None)
+        self.assertEqual(dropped, 0)
+
+    def test_the_cleanup_runs_when_history_is_committed(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = tmp.name
+        hist = os.path.join(base, "history.json")
+        with open(hist, "w", encoding="utf-8") as f:
+            json.dump([{"id": 1, "title": "أذكار المساء - None", "yt": None},
+                       {"id": 2, "title": "قصة", "yt": "abc"}], f, ensure_ascii=False)
+        state_commit.trim_history_file(base, log=lambda m: None)
+        rows = json.load(open(hist, encoding="utf-8"))
+        self.assertEqual([r["id"] for r in rows], [2])
+
 
 if __name__ == "__main__":
     unittest.main()

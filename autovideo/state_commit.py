@@ -28,6 +28,40 @@ HISTORY_KEEP = ("id", "date", "topic", "title", "type", "want",
 
 _PATH_RX = re.compile(r"^(?:/|[A-Za-z]:[\\/]|~/)")
 
+# سطر سجله اختبار مش نشر: عنوانه بينتهي بـ" - None" ومفيش عليه أي معرّف منصة.
+# دي مخلفات اختبارات الأذكار القديمة، اللي كانت بتكتب في history.json الحقيقي
+# (اتصلحت في e1b316a). السطور دي مش نشر حقيقي، وبتتشال من النسخة المدفوعة.
+_NONE_TAIL_RX = re.compile(r"\s+-\s+None\s*$")
+_PLATFORM_KEYS = ("yt", "fb", "ig", "video_id", "fb_video_id", "ig_media_id",
+                  "tiktok_id")
+
+
+def is_test_leftover(row):
+    """True لسطر مخلفات اختبار: عنوانه "… - None" ومفيش أي نشر حقيقي عليه."""
+    if not isinstance(row, dict):
+        return False
+    if not _NONE_TAIL_RX.search(str(row.get("title") or "")):
+        return False
+    job = row.get("job") if isinstance(row.get("job"), dict) else {}
+    for key in _PLATFORM_KEYS:
+        if row.get(key) or job.get(key):
+            return False
+    return True
+
+
+def drop_test_leftovers(rows, log=print):
+    """يشيل مخلفات الاختبار من قائمة السجل ويرجع (النضيف، عدد اللي اتشال)."""
+    clean, dropped = [], 0
+    for row in rows if isinstance(rows, list) else []:
+        if is_test_leftover(row):
+            dropped += 1
+            continue
+        clean.append(row)
+    if dropped:
+        log("STATE COMMIT: شلت %d سطر مخلفات اختبار (عنوانه \"... - None\" "
+            "ومفيش عليه أي معرّف نشر) - مش نشر حقيقي" % dropped)
+    return clean, dropped
+
 
 def trim_history(rows):
     """[{...}] بحقول المنع والاستكمال بس، من غير أي مسار محلي."""
@@ -61,6 +95,7 @@ def trim_history_file(base, log=print):
     except Exception as e:
         log("STATE COMMIT: history.json مقروش (%r) - هيتدفع زي ما هو" % (e,))
         return 0
+    rows, _dropped = drop_test_leftovers(rows, log=log)
     trimmed = trim_history(rows)
     try:
         shutil.copyfile(path, os.path.join(base, "history_full.json"))
