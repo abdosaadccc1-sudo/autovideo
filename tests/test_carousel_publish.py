@@ -137,7 +137,7 @@ class PipelineTests(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             res = carousel_auto.run(dry_run=True, slides=3, lines=["أ", "ب", "ج"],
                                     work=self.dir, cfg=CFG, render=self._render,
-                                    http=http, log=print)
+                                    http=http, log=print, style="cards")
         self.assertEqual(len(res["slides"]), 5)
         self.assertTrue(res["publish"]["dry_run"])
         self.assertEqual(http.posts, [])
@@ -146,14 +146,15 @@ class PipelineTests(unittest.TestCase):
         http = FakeHttp()
         res = carousel_auto.run(dry_run=False, slides=2, lines=["أ", "ب"],
                                 work=self.dir, cfg=CFG, render=self._render,
-                                http=http, log=lambda *a: None)
+                                http=http, log=lambda *a: None, style="cards")
         self.assertTrue(res["publish"]["ok"])
         self.assertEqual(res["publish"]["post_id"], "post1")
 
     def test_cli_returns_zero_on_success(self):
         with contextlib.redirect_stdout(io.StringIO()):
             rc = carousel_auto.main(["--dry-run", "--slides", "2", "--line", "أ",
-                                     "--line", "ب", "--work", self.dir])
+                                     "--line", "ب", "--work", self.dir,
+                                     "--style", "cards"])
         self.assertEqual(rc, 0)
 
 
