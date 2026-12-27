@@ -381,7 +381,7 @@ jobs:
       # مباشر بيطلع خاص ومحدش بيشوفه. الفشل هنا مابيوقفش باقي المنصات.
       - name: TikTok draft upload
         id: tiktok_post
-        if: always()
+        if: always() && vars.TIKTOK_PUBLISH == 'true'
         continue-on-error: true
         env:
           PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.publish }}
@@ -545,9 +545,11 @@ jobs:
       # تيك توك منصة لوحدها بعد النشر: فشلها مايوقفش يوتيوب وفيسبوك (اللي
       # اتنشروا خلاص فوق)، ومايفشّلش التشغيل. النتيجة بتتسجل في
       # docs/tiktok-status.json عشان تبان من غير ما حد يقرا لوج الرنر.
+      # مقفول بمتغير الريبو TIKTOK_PUBLISH: عبود لسه ماقررش. بيتفتح من
+      # Settings → Variables من غير أي تعديل كود (حطه true).
       - name: TikTok post
         id: tiktok_post
-        if: steps.gate.outputs.ok == '1' && steps.publish.outcome == 'success'
+        if: steps.gate.outputs.ok == '1' && steps.publish.outcome == 'success' && vars.TIKTOK_PUBLISH == 'true'
         continue-on-error: true
         env:
           SLOT_DATE: ${{ inputs.publish_at }}
