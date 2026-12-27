@@ -10,6 +10,7 @@
 """
 import os
 import re
+import urllib.request
 
 from autovideo import config
 
@@ -67,9 +68,67 @@ def _save_frame(src, dst, cfg):
 _EMPTY_LOGGED = set()
 
 
+# --- تنزيل الصور أول مرة ---------------------------------------------------
+# الريبو مابيشيلش صور بايناري. بدل كده CREDITS.md فيه روابط الصور نفسها،
+# وأول استخدام بينزّل الناقص منها. لو النت وقع: سطر لوج واضح والبناء بيكمّل
+# زي ما هو (مابيفشلش بسببه).
+CREDITS_FILE = "CREDITS.md"
+_ENSURED = set()
+
+
+def _credit_urls(cfg=None):
+    """[(اسم الملف، الرابط)] من CREDITS.md بالترتيب."""
+    path = os.path.join(folder(cfg), CREDITS_FILE)
+    try:
+        text = open(path, encoding="utf-8").read()
+    except OSError:
+        return []
+    out = []
+    for line in text.splitlines():
+        m = re.match(r"\|\s*(\d{3})\.jpg\s*\|\s*(https?://\S+)\s*\|", line.strip())
+        if m:
+            out.append((m.group(1) + ".jpg", m.group(2)))
+    return out
+
+
+def _ensure_once(cfg, log):
+    """بينزّل الصور الناقصة مرة واحدة في عمر العملية."""
+    d = folder(cfg)
+    if d in _ENSURED:
+        return
+    _ENSURED.add(d)
+    want = _credit_urls(cfg)
+    if not want:
+        return
+    missing = [(n, u) for n, u in want
+               if not (os.path.isfile(os.path.join(d, n))
+                       and os.path.getsize(os.path.join(d, n)) > 1000)]
+    if not missing:
+        return
+    log("PENDING IMAGES: downloading %d fallback image(s) into %s" % (len(missing), d))
+    ok = 0
+    for name, url in missing:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "autovideo-fallback/1.0"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                data = r.read()
+            if len(data) < 1000:
+                raise ValueError("file too small")
+            os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, name), "wb") as f:
+                f.write(data)
+            ok += 1
+        except Exception as e:
+            log("PENDING IMAGES: %s could not be downloaded (%s: %s) - continuing without it"
+                % (name, type(e).__name__, str(e)[:120]))
+    log("PENDING IMAGES: %d/%d downloaded" % (ok, len(missing)))
+
+
+
 def use(i, work, cfg=None, log=print):
     """يستخدم صورة المشهد i من المجلد الثابت. True لو اتحطت مكان صورة المشهد."""
     cfg = config.CFG if cfg is None else cfg
+    _ensure_once(cfg, log)
     pool = images(cfg)
     if not pool:
         # المجلد الفاضي كان بيعدّي في صمت: البناء يفشل ومفيش سطر يقول
