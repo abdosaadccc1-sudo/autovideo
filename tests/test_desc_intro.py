@@ -43,5 +43,31 @@ class IntroOffsetTests(unittest.TestCase):
         self.assertNotIn("0:09", out)
 
 
+class SourceShapeTests(unittest.TestCase):
+    """المصادر بتيجي dict أو نص: الشكلين مايوقّعوش الوصف.
+
+    السجل الحقيقي (state.json على main) كان فيه
+    sources: ["سورة الكهف: الآيات ٩ إلى ٢٦"]، و`x.get("url")` رمى
+    AttributeError: 'str' object has no attribute 'get' قبل أي طلب رفع،
+    فوقّع يوتيوب وفيسبوك مع بعض.
+    """
+
+    def test_plain_string_sources_do_not_raise(self):
+        out = desc._base_desc({"description": "وصف",
+                               "sources": ["سورة الكهف: الآيات ٩ إلى ٢٦"]})
+        self.assertIn("سورة الكهف", out)
+        self.assertIn("مراجع", out)
+
+    def test_dict_sources_keep_their_links(self):
+        out = desc._base_desc({"description": "وصف",
+                               "sources": [{"title": "ويكي", "url": "https://ar.wikipedia.org/x"}]})
+        self.assertIn("https://ar.wikipedia.org/x", out)
+
+    def test_mixed_and_empty_sources_are_safe(self):
+        for sources in ([], [""], [{"title": "بلا رابط"}, "نص"], None):
+            out = desc._base_desc({"description": "وصف", "sources": sources})
+            self.assertIn("وصف", out)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
