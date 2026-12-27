@@ -22,7 +22,18 @@ import requests
 
 from autovideo import config
 from autovideo.errors import PermanentError
-from autovideo.state import save as _save_state
+
+
+def _save_state(state):
+    """استيراد متأخر لـautovideo.state.
+
+    `autovideo.state` بيسحب `media/video.py` → `media/captions.py` → PIL، وأي
+    أداة على إنستجرام (زي CLI الحذف والمعاينة) مش محتاجة Pillow أصلاً. الاستيراد
+    كان في أول الملف، فكان بيوقّع التشغيل بـModuleNotFoundError: No module
+    named 'PIL' قبل ما أي سطر يشتغل.
+    """
+    from autovideo.state import save as _save
+    return _save(state)
 
 DRIVE_API = "https://www.googleapis.com/drive/v3"
 OAUTH_URL = "https://oauth2.googleapis.com/token"

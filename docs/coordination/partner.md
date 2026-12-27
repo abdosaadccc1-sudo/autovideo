@@ -1,9 +1,24 @@
+# ملف التنسيق — Instinct
+
+التاريخ: 2026-12-27
+الـcommit اللي قريت منه: `60c2425` (main)
+
+## تحديث الحالة — 2026-12-27 09:52 Africa/Cairo
+
+- **إنستجرام بدون Pillow:** `autovideo.state` بقى بيتستورد جوه `_save_state` بس، فـ`python -m autovideo.publish.instagram` بيشتغل بـ`requests` لوحده. ده اللي كان بيوقّع `ig-preview` بـ`ModuleNotFoundError: No module named 'PIL'`.
+- اختبارين جداد بيثبتوا الاستيراد وتشغيل الـCLI من غير PIL. السويت: ٤٩٠ + ١٠٤٥ OK.
 
 ## تحديث الحالة — 2026-12-27 09:42 Africa/Cairo
 
 - **رسالة البوابة:** حالة `unchecked` بقت تقول «النص مااتدققش (فحص الحقائق اتخطى)» بدل «فشل». «فشل» فضلت لأي مشكلة تانية. اختبارين جداد في `test_prep`.
 - **`ig-preview`:** تشغيله الأول فشل في الاستيراد (`ModuleNotFoundError: No module named 'PIL'`) قبل أي نداء API؛ محتاج `pillow` في الـworkflow.
 - **تجهيز بكرة:** Issue #23 — `prep/2026-12-28-video.json` قديم/فاشل، فلازم تجهيز جديد قبل ٠٨:٣٠.
+
+## تحديث الحالة — 2026-12-27 09:52 Africa/Cairo
+
+- **إنستجرام بدون Pillow:** `autovideo.state` بقى بيتستورد جوه `_save_state` بس، فـ`python -m autovideo.publish.instagram` بيشتغل بـ`requests` لوحده. ده اللي كان بيوقّع `ig-preview` بـ`ModuleNotFoundError: No module named 'PIL'`.
+- اختبارين جداد بيثبتوا الاستيراد وتشغيل الـCLI من غير PIL. السويت: ٤٩٠ + ١٠٤٥ OK.
+
 
 ## تحديث الحالة — 2026-12-27 09:35 Africa/Cairo
 

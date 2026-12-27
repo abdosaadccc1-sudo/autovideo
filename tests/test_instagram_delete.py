@@ -8,6 +8,8 @@ import io
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -172,3 +174,30 @@ class CliTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ImportWithoutPillowTests(unittest.TestCase):
+    """أدوات الحذف والمعاينة لازم تشتغل من غير Pillow.
+
+    الاستيراد القديم كان في أول الملف: `from autovideo.state import save`، وده
+    بيسحب media/video → media/captions → PIL. تشغيل ig-preview وقع بـ
+    ModuleNotFoundError: No module named 'PIL' قبل أي سطر. الاستيراد بقى متأخر.
+    """
+
+    ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def _run(self, code):
+        return subprocess.check_output([sys.executable, "-c", code], cwd=self.ROOT,
+                                       text=True, stderr=subprocess.STDOUT)
+
+    def test_import_works_with_pillow_blocked(self):
+        out = self._run("import sys; sys.modules['PIL']=None; "
+                        "import autovideo.publish.instagram as m; "
+                        "print('delete', callable(m.delete_media), 'cli', callable(m.main))")
+        self.assertIn("delete True cli True", out)
+
+    def test_the_cli_help_runs_with_pillow_blocked(self):
+        out = self._run("import sys, runpy; sys.modules['PIL']=None; "
+                        "sys.argv=['x','--help']; "
+                        "runpy.run_module('autovideo.publish.instagram', run_name='__main__')")
+        self.assertIn("dry-run", out)
