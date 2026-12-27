@@ -1,0 +1,129 @@
+name: stories
+
+# مسار القصص: حلقة «حكايات النور» بالرسوم المتحركة (autovideo/stories).
+# مستقل تمامًا عن main.yml — مفيش أي تعديل على البايبلاين الحالي.
+# تشغيل يدوي بس دلوقتي: مفيش schedule هنا لحد ما الحلقة الكاملة تتوافق عليها.
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "اسم السكربت من samples/stories (بدون .md)"
+        type: string
+        default: "aqra-abras-ama"
+      fps:
+        description: "فريمات في الثانية"
+        type: string
+        default: "30"
+      title_card:
+        description: "كارت عنوان في الأول"
+        type: choice
+        options: ["true", "false"]
+        default: "true"
+      publish:
+        description: "true = انشر على يوتيوب بعد الرندر"
+        type: choice
+        options: ["false", "true"]
+        default: "false"
+      privacy:
+        description: "ظهور الحلقة (يشتغل بس لو publish=true)"
+        type: choice
+        options: [public, unlisted, private]
+        default: "public"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stories-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  episode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: ${{ github.workspace }}
+      SCRIPT: ${{ inputs.script }}
+      FPS: ${{ inputs.fps }}
+      TITLE_CARD: ${{ inputs.title_card }}
+      PUBLISH: ${{ inputs.publish }}
+      PRIVACY: ${{ inputs.privacy }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: install python deps
+        run: pip install -r requirements.txt playwright && playwright install --with-deps chromium
+
+      - name: config.json from secrets (same secret the main pipeline uses)
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          if [ -z "$CONFIG_JSON" ]; then
+            echo "::warning::CONFIG_JSON مش موجود - الحلقة هترندر بصوت edge-tts ومن غير نشر"
+            exit 0
+          fi
+          printf '%s' "$CONFIG_JSON" > config.json
+          echo "config.json: $(wc -c < config.json) بايت"
+
+      - name: credential overrides
+        env:
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+          YT_ANALYTICS_REFRESH_TOKEN: ${{ secrets.YT_ANALYTICS_REFRESH_TOKEN }}
+        run: python -m autovideo.ci_config
+
+      - name: Quran text for the religious guard
+        continue-on-error: true
+        run: python -c "from autovideo.script import quran_corpus; quran_corpus.load()"
+
+      - name: stories tests
+        run: python -m unittest discover -s tests -p 'test_stories*.py' -v
+
+      - name: GSAP core (vendored copy is not committed - fetched here, render continues without it)
+        continue-on-error: true
+        run: |
+          curl -fsSL https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js -o gsap.min.js \
+            && echo "gsap.min.js: $(wc -c < gsap.min.js) بايت" \
+            || echo "::warning::GSAP مش اتحمّل - النص هيظهر من غير كشف كلمة بكلمة"
+
+      - name: render the episode
+        run: |
+          TITLE_FLAG=""
+          if [ "${TITLE_CARD:-true}" = "true" ]; then TITLE_FLAG="--title-card"; fi
+          PUB_FLAG=""
+          if [ "${PUBLISH:-false}" = "true" ]; then PUB_FLAG="--publish --privacy ${PRIVACY:-public}"; fi
+          python -m autovideo.stories.episode \
+            --mode sample \
+            --script "samples/stories/${SCRIPT}.md" \
+            --fps "${FPS:-30}" \
+            --no-draft $TITLE_FLAG $PUB_FLAG \
+            --out "work/stories/${SCRIPT}.mp4" \
+            --work "work/stories/build-${SCRIPT}"
+          ls -l work/stories/
+
+      - name: youtube link
+        if: always()
+        run: |
+          grep -h -o '"youtube_url": "[^"]*"' work/stories/*.json 2>/dev/null || echo "no youtube_url"
+
+      - name: upload the episode
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stories-episode
+          path: |
+            work/stories/*.mp4
+            work/stories/*.json
+          if-no-files-found: warn
