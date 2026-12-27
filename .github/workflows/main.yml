@@ -36,13 +36,39 @@ on:
         description: "عدد المشاهد (فاضي = كامل: مفيش قص، والسكربت هو اللي يحدد العدد). 4 = تجربة سريعة"
         type: string
         default: ""
+      # مرحلتين لكل موعد (طلب المستخدم ٢٧ ديسمبر ٢٠٢٦): تجهيز قبل المعاد
+      # بعشر ساعات، ونشر في المعاد من غير انتظار أي موافقة.
+      mode:
+        description: "build = ابنِ وانشر في نفس التشغيل (القديم)، prep = جهّز وسجّل بس، publish = انشر الفيديو الجاهز في المعاد"
+        type: choice
+        options:
+          - build
+          - prep
+          - publish
+        default: build
+      publish_at:
+        description: "معاد النشر بتوقيت القاهرة (YYYY-MM-DD HH:MM) - مطلوب في prep وpublish"
+        type: string
+        default: ""
+      revision:
+        description: "رقم نسخة التجهيز: 1 أول مرة، 2 بعد تعديل المستخدم"
+        type: string
+        default: "1"
+      edit_note:
+        description: "تعديل المستخدم اللي اتنفذ في النسخة دي (اختياري)"
+        type: string
+        default: ""
 
 env:
-  AV_STAGE: ${{ inputs.stage || 'full' }}
+  # prep مرحلة تالتة في البناء نفسه: بيبني ويقف قبل أي رفع.
+  AV_STAGE: ${{ inputs.mode == 'prep' && 'prep' || (inputs.stage || 'full') }}
 
-# لازم write عشان حفظ state.json و history.json بعد التشغيل
+# لازم write عشان حفظ state.json و history.json بعد التشغيل،
+# وissues عشان تنبيه التجهيز الفاشل، وactions عشان النشر ينزّل artifact التجهيز
 permissions:
   contents: write
+  issues: write
+  actions: read
 
 # تشغيل واحد بس في نفس الوقت: اتنين مع بعض = نشر مكرر
 concurrency:
@@ -51,6 +77,8 @@ concurrency:
 
 jobs:
   video:
+    # وضع النشر مابيبنيش حاجة: بياخد الفيديو الجاهز من artifact التجهيز.
+    if: inputs.mode != 'publish'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -159,11 +187,13 @@ jobs:
       - name: write config
         env:
           CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
-          PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.publish }}
+          # التجهيز مابينشرش أبداً: كل أعلام الرفع مقفولة، والدرايف مفتوح عشان
+          # يبقى فيه لينك يتفرج عليه قبل المعاد.
+          PUBLISH: ${{ inputs.mode == 'prep' && 'false' || (github.event_name == 'schedule' && 'true' || inputs.publish) }}
           # المجدول مابياخذش inputs، فبنكتب public صريحة (المستخدم طلب كل النشر
           # عام) بدل قيمة فاضية بترجع لافتراضي جوه الناشر.
           PRIVACY: ${{ github.event_name == 'schedule' && 'public' || inputs.privacy }}
-          DRIVE: ${{ inputs.drive }}
+          DRIVE: ${{ inputs.mode == 'prep' && 'true' || inputs.drive }}
           SCENES: ${{ inputs.scenes }}
         run: |
           printf '%s' "$CONFIG_JSON" > config.json
@@ -284,6 +314,64 @@ jobs:
           path: work/final.mp4
           if-no-files-found: warn
 
+      # سجل التجهيز: هل الفيديو جاهز، والعنوان، ولينك المشاهدة، والأسباب لو
+      # مش جاهز. ملف prep/<تاريخ المعاد>-<السلوت>.json بيتدفع مع الحالة في
+      # خطوة Save state اللي بعديه، وتشغيل المعاد بيقراه ومابيبنيش حاجة.
+      - name: Record the prepared video
+        id: prep
+        if: always() && inputs.mode == 'prep'
+        env:
+          PUBLISH_AT: ${{ inputs.publish_at }}
+          REVISION: ${{ inputs.revision }}
+          EDIT_NOTE: ${{ inputs.edit_note }}
+        run: |
+          if [ -z "$PUBLISH_AT" ]; then
+            echo "::error::publish_at فاضي - التجهيز مش هيتسجل، ومفيش نشر في المعاد"
+            exit 1
+          fi
+          python -m autovideo.prep record --slot video \
+            --publish-at "$PUBLISH_AT" \
+            --revision "${REVISION:-1}" \
+            --edit-note "${EDIT_NOTE:-}" \
+            --run-id "${{ github.run_id }}"
+
+      - name: Prep summary
+        if: always() && inputs.mode == 'prep'
+        env:
+          STATUS: ${{ steps.prep.outputs.status }}
+          TITLE: ${{ steps.prep.outputs.title }}
+          LINK: ${{ steps.prep.outputs.drive_link }}
+          PROBLEMS: ${{ steps.prep.outputs.problems }}
+          PUBLISH_AT: ${{ inputs.publish_at }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          {
+            echo "## تجهيز الفيديو للمعاد $PUBLISH_AT (نسخة ${REVISION:-1})"
+            echo ""
+            if [ "$STATUS" = "ready" ]; then
+              echo "- **جاهز للنشر**: $TITLE"
+              echo "- لينك المشاهدة قبل المعاد: ${LINK:-مفيش لينك درايف - راجع اللوج}"
+              echo "- لو عايز تعديل: قول «عدّل» قبل المعاد، والنسخة اللي بعدها هي اللي تتنشر"
+            else
+              echo "- **التجهيز فشل**، والموعد ده مش هينشر: $PROBLEMS"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # تنبيه قبل المعاد لما التجهيز يفشل: الموعد ماينشرش نسخة ناقصة، والمستخدم
+      # لازم يعرف قبل المعاد مش بعده.
+      - name: Alert when the prep failed
+        if: always() && inputs.mode == 'prep' && steps.prep.outputs.status != 'ready'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STATUS: ${{ steps.prep.outputs.status }}
+          PROBLEMS: ${{ steps.prep.outputs.problems }}
+          PUBLISH_AT: ${{ inputs.publish_at }}
+        run: |
+          gh issue create \
+            --title "التجهيز فشل - الموعد $PUBLISH_AT مش هينشر" \
+            --body "التجهيز (نسخة ${{ inputs.revision }}) خلص بـ **$STATUS** والأسباب: $PROBLEMS.\n\nالموعد $PUBLISH_AT مش هينشر نسخة ناقصة (قرار المستخدم).\nرقم التشغيل: ${{ github.run_id }}" \
+            || echo "::warning::مش قدرت أفتح issue التنبيه"
+
       # TikTok آخر حاجة: مسودة في الإنبوكس، لأن التطبيق لسه ماتراجعش فأي نشر
       # مباشر بيطلع خاص ومحدش بيشوفه. الفشل هنا مابيوقفش باقي المنصات.
       - name: TikTok draft upload
@@ -336,3 +424,92 @@ jobs:
             exit 0
           fi
           python -m autovideo.publish.tiktok_ci verdict
+
+  # النشر في المعاد: مابيبنيش حاجة ومابيعدّلش حاجة.
+  # بيقرا سجل التجهيز بتاع المعاد ده، بينزّل الفيديو اللي اتجهز، ويرفعه على
+  # المنصات المطلوبة. مفيش سجل جاهز = مفيش نشر، والسبب بيتكتب في السجل والـissue.
+  # ده قرار المستخدم (٢٧ ديسمبر): ينشر تلقائي في المعاد من غير انتظار موافقة،
+  # وماينشرش نسخة ناقصة لو التجهيز فشل.
+  publish_prepared:
+    if: inputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: install deps
+        run: pip install requests pillow beautifulsoup4 lxml google-api-python-client google-auth-oauthlib edge-tts pyyaml
+
+      # نفس إعدادات تشغيل النشر العادي: كل المنصات مفتوحة زي ما البناء بيعمل.
+      - name: write config
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+          PRIVACY: ${{ inputs.privacy }}
+        run: |
+          printf '%s' "$CONFIG_JSON" > config.json
+          jq '.upload_youtube=true' config.json > c.json && mv c.json config.json
+          jq --arg p "$PRIVACY" '.privacy=$p' config.json > c.json && mv c.json config.json
+          jq '.image_fallback="crop"' config.json > c.json && mv c.json config.json
+          jq '.voice="ar-SA-HamedNeural" | .voice_rate="-8%" | .words_per_scene=16' config.json > c.json && mv c.json config.json
+          printf '{"mode":"auto","topic":"","minutes":3.5,"save_local":false,"upload_yt":true,"upload_facebook":true,"upload_tiktok":false,"upload_instagram":false}' > custom_settings.json
+          python -c "import json;json.load(open('config.json'));json.load(open('custom_settings.json'));print('config ok')"
+
+      - name: Credential overrides
+        env:
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_APP_SECRET: ${{ secrets.FB_APP_SECRET }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_AI_TOKEN: ${{ secrets.CF_AI_TOKEN }}
+        run: python -m autovideo.ci_config
+
+      # البوابة: مفيش تجهيز جاهز = مفيش نشر. الشرط كله في autovideo/prep.py.
+      - name: Gate - is the video prepared for this slot?
+        id: gate
+        env:
+          PUBLISH_AT: ${{ inputs.publish_at }}
+        run: python -m autovideo.prep gate --slot video --publish-at "$PUBLISH_AT"
+
+      - name: Download the prepared video
+        if: steps.gate.outputs.ok == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ steps.gate.outputs.run_id }}
+        run: |
+          gh run download "$RUN_ID" -n final-video -D /tmp/art
+          f=$(find /tmp/art -name '*.mp4' | head -1)
+          test -n "$f"
+          echo "VIDEO=$f" >> "$GITHUB_ENV"
+          ls -l "$f"
+
+      # الحالة اللي الفيديو اتبني عليها: الـjob بس، مش الملف كله.
+      - name: Restore the job from the prep run
+        if: steps.gate.outputs.ok == '1'
+        env:
+          STATE_SHA: ${{ steps.gate.outputs.state_sha }}
+        run: python -m autovideo.prep restore --state-sha "$STATE_SHA"
+
+      - name: Publish the prepared video
+        if: steps.gate.outputs.ok == '1'
+        env:
+          PUBLISH_AT: ${{ inputs.publish_at }}
+        run: python -u -m autovideo.prep publish --slot video --publish-at "$PUBLISH_AT" --video "$VIDEO"
+
+      - name: Save state
+        if: always()
+        run: python -m autovideo.state_commit
