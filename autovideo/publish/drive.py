@@ -1,9 +1,11 @@
 """نسخة الفيديو النهائي على Google Drive: رابط يتفرج عليه من الموبايل.
 
 بيشتغل بس لما الطلب يقول upload_drive=true (workflow input drive=true).
-مابيشاركش الملف مع حد: بيترفع في درايف صاحبه بنفس توكن drive_refresh_token
-اللي إنستجرام بيستخدمه، والرابط اللي بيطبع هو رابط المشاهدة.
+بيترفع في درايف صاحبه بنفس توكن drive_refresh_token اللي إنستجرام بيستخدمه،
+وبيتشارك "أي حد معاه اللينك" (reader) عشان الرابط يفتح من الموبايل من غير
+تسجيل دخول، وبيرجّع webViewLink الحقيقي بعد ما يتأكد من المشاركة.
 """
+import mimetypes
 import os
 
 import requests
@@ -52,10 +54,11 @@ def upload_final(path, cfg=None, http=requests, log=print):
     access = _access_token(cfg, http)
     headers = {"Authorization": "Bearer " + access}
     size = os.path.getsize(path)
+    ctype = mimetypes.guess_type(path)[0] or "video/mp4"
     try:
         with open(path, "rb") as f:
             r = http.post(UPLOAD_URL, params={"uploadType": "media"},
-                          headers=dict(headers, **{"Content-Type": "video/mp4"}),
+                          headers=dict(headers, **{"Content-Type": ctype}),
                           data=f, timeout=(15, 600))
     except requests.RequestException as e:
         raise DriveError("Drive upload request failed") from e
@@ -80,6 +83,60 @@ def upload_final(path, cfg=None, http=requests, log=print):
     except requests.RequestException:
         log("DRIVE: rename failed, the file keeps its default name")
     log("DRIVE: uploaded %.1f MB as %r (file id %s)" % (size / 1048576.0, name, file_id))
+    share_anyone(file_id, cfg, http=http, log=log)
+    return web_view_link(file_id, headers, http=http, log=log)
+
+
+def share_anyone(file_id, cfg=None, http=requests, log=print):
+    """بتخلي أي حد معاه اللينك يفتح الملف، وبتتأكد إن المشاركة اتطبقت فعلًا.
+
+    الرفع نفسه نجح، فمشاركة فاشلة مابتوقفش النشر: بتترجع False وبتتسجل.
+    """
+    cfg = cfg or {}
+    access = _access_token(cfg, http)
+    headers = {"Authorization": "Bearer " + access}
+    url = FILES_URL + "/" + str(file_id) + "/permissions"
+    try:
+        r = http.post(url, params={"fields": "id,role,type"},
+                      headers=dict(headers, **{"Content-Type": "application/json"}),
+                      json={"role": "reader", "type": "anyone"}, timeout=(15, 60))
+    except requests.RequestException as e:
+        log("DRIVE: public share request failed (%s)" % type(e).__name__)
+        return False
+    if r.status_code not in (200, 201):
+        log("DRIVE: public share rejected (HTTP %s): %s"
+            % (r.status_code, (r.text or "")[:160]))
+        return False
+    # التأكيد من قائمة الصلاحيات نفسها، مش من رد الإنشاء بس.
+    ok = False
+    try:
+        g = http.get(url, params={"fields": "permissions(id,role,type)"},
+                     headers=headers, timeout=(15, 60))
+        for perm in ((g.json() or {}).get("permissions") or []):
+            if perm.get("type") == "anyone" and perm.get("role") in (
+                    "reader", "commenter", "writer"):
+                ok = True
+                break
+    except Exception as e:
+        log("DRIVE: permissions read failed (%s)" % type(e).__name__)
+    if ok:
+        log("DRIVE: shared with anyone who has the link")
+    else:
+        log("DRIVE: public share not confirmed by the permissions list")
+    return ok
+
+
+def web_view_link(file_id, headers, http=requests, log=print):
+    """webViewLink من درايف، ولو مش راجع بيرجع رابط المشاهدة المعتاد."""
+    try:
+        g = http.get(FILES_URL + "/" + str(file_id),
+                     params={"fields": "id,webViewLink"}, headers=headers,
+                     timeout=(15, 60))
+        link = (g.json() or {}).get("webViewLink")
+        if isinstance(link, str) and link:
+            return link
+    except Exception as e:
+        log("DRIVE: webViewLink read failed (%s)" % type(e).__name__)
     return VIEW_URL % file_id
 
 
