@@ -19,13 +19,16 @@ CORNER_H = 0.16     # 115 بكسل في 720p: العلامة بقت فوق شر�
 # بتطلع 3.6 انتقال في الصف، والترجمة العريضة 4.9. الحد 4.0 كان فوق العلامة
 # نفسها، فالفحص كان بيرفض فيديو سليم. 3.0 بيسيب العلامة تعدي والترجمة زي ما هي.
 TRANS_MIN = 3.0    # متوسط الانتقالات في الصف عشان يعتبر نص
-# كلمة قصيرة («الكهف»، «قالوا») بتطلع 1.3–2.8 انتقال في الصف رغم إنها نص
-# واضح ومحروق، فبوابة الترجمة كانت بترفض فيديو سليم: تشغيل 142 طلع
-# 4/16 إطار بس (25%) والحد 60%، والإطارات اللي «فشلت» كان فيها 22–39 صف حبر.
-# بوابة الترجمة بتقيس وجود النص مش كثافته، فحدها بقى 1.2؛ الخلفية الفاضية
-# صفوفها صفر، والخلفية المليانة تفاصيل انتقالاتها عشرات — الاتنين لسه مرفوضين.
-CAPTION_TRANS_MIN = 1.2
 CAPTION_SHARE = 0.6
+# بوابات الحرق (ترجمة وعلامة مائية) بتسأل «فيه حاجة محروقة هنا؟» مش «قد إيه
+# حوافها كتير؟». تشغيل 142: الترجمة القصيرة (rows=22–39) كانت بتقع لأن
+# edges/row 1.4–2.8 أقل من حد النص العام، وتشغيل 144: العلامة (rows=24،
+# contrast=248) وقعت لنفس السبب (edges/row 2.1). الاتنين حبر باين فعلاً.
+# المنطق المشترك في _burned_present تحت: صفوف فيها حبر + تباين حقيقي،
+# وedges بيفضل في اللوج للتشخيص بس.
+CAPTION_CONTRAST_MIN = 60     # شريط الترجمة: نص أبيض على باند أسود
+WM_CONTRAST_MIN = 120         # العلامة: نص أبيض على صندوق أسود، تباينها عالي
+BURNED_BRIGHT_MIN = 0.004    # فيه حبر فاتح فعلاً، مش خلفية سادة (سقف مفيش: العلامة على خلفية فاتحة برضه علامة)
 WM_SHARE = 0.5     # يفشل بس لو العلامة غايبة عن معظم الإطارات
 WM_THRESHOLD = 140  # العلامة أبيض@0.7 على صندوق أسود: تباينها أقل من نص الترجمة
 
@@ -71,6 +74,24 @@ def _text_stats(buf, w, h, thr=200):
         if c >= 6:
             text_rows += 1
     return bright, trans / float(h), text_rows
+
+
+def _burned_present(buf, w, h, min_rows, min_contrast, thr=200):
+    """حاجة محروقة موجودة في الكروب؟ (ok, وصف للّوج).
+
+    المقاسات: rows = صفوف فيها ٦ انتقالات على الأقل، يعني صف فيه حروف مش
+    مجرد خلفية. contrast = مدى الفاتح/الغامق: الحبر الأبيض على باند أسود
+    بيدي 240+، وخلفية ناعمة بيدي أقل بكتير.
+    edges/row (كثافة) مش داخل القرار: بيقع لما الحاجة تاخد جزء صغير من
+    ارتفاع الكروب أو تقع على خلفية ناعمة، وبيرتفع على خلفية مليانة تفاصيل
+    من غير أي حبر — يعني بيفشل في الحالتين اللي بيهمونا.
+    """
+    if not buf:
+        return False, "no pixels"
+    bright, trans, rows = _text_stats(buf, w, h, thr=thr)
+    contrast = max(buf) - min(buf)
+    ok = (rows >= min_rows and contrast >= min_contrast and bright >= BURNED_BRIGHT_MIN)
+    return ok, "rows=%d edges=%.1f contrast=%d bright=%.3f" % (rows, trans, contrast, bright)
 
 
 def _vtt_cues(path):
@@ -225,12 +246,13 @@ def check_captions(path, job, work, cfg):
     misses = []
     for t in times:
         buf = _gray(path, t, w, band)
-        bright, trans, rows = _text_stats(buf, w, band)
-        if rows >= need and trans >= CAPTION_TRANS_MIN and bright >= 0.002:
+        ok_frame, detail = _burned_present(buf, w, band, need, CAPTION_CONTRAST_MIN)
+        _bright, trans, _rows = _text_stats(buf, w, band)
+        if ok_frame:
             hits += 1
             edges.append(trans)
         else:
-            misses.append("%.1fs rows=%d edges=%.1f" % (t, rows, trans))
+            misses.append("%.1fs %s" % (t, detail))
     share = hits / float(len(times)) if times else 0.0
     ok = share >= CAPTION_SHARE
     print("VERIFY captions: %d/%d frames show burned text (%.0f%%), edges/row %.1f %s"
@@ -280,10 +302,10 @@ def check_watermark(path, job, cfg):
     hits, seen = 0, []
     for t in times:
         buf = _gray(path, t, cw, ch)
-        bright, trans, rows = _text_stats(buf, cw, ch, thr=WM_THRESHOLD)
-        contrast = (max(buf) - min(buf)) if buf else 0
-        seen.append("%.1fs rows=%d edges=%.1f contrast=%d" % (t, rows, trans, contrast))
-        if rows >= need and trans >= TRANS_MIN:
+        ok_frame, detail = _burned_present(buf, cw, ch, need, WM_CONTRAST_MIN,
+                                           thr=WM_THRESHOLD)
+        seen.append("%.1fs %s" % (t, detail))
+        if ok_frame:
             hits += 1
     share = hits / float(len(times)) if times else 0.0
     ok = share >= WM_SHARE

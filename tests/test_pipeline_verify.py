@@ -221,8 +221,8 @@ class VerifyRealVideoTests(unittest.TestCase):
 
     def test_a_short_word_still_counts_as_burned_text(self):
         # تشغيل 142: بوابة الترجمة رفضت فيديو سليم لأن الكلمات القصيرة
-        # («الكهف»، «قالوا») انتقالاتها في الصف 1.3–2.8، أقل من حد النص العام
-        # 3.0. الكلمة القصيرة نص محروق زي أي نص، فحد بوابة الترجمة 1.2.
+        # («الكهف»، «قالوا») انتقالاتها في الصف 1.3–2.8. القرار بقى على
+        # الوجود (صفوف + تباين) مش على كثافة الحواف.
         from PIL import Image
         from autovideo.media import captions
         w, h = 1280, 720
@@ -233,11 +233,53 @@ class VerifyRealVideoTests(unittest.TestCase):
         frame.paste(cap, (0, 0), cap)
         band = int(h * verify.BAND)
         crop = frame.crop((0, h - band, w, h)).convert("L")
-        bright, trans, rows = verify._text_stats(crop.tobytes(), w, band)
         need = max(6, int(band * 0.08))
-        self.assertGreaterEqual(rows, need)
-        self.assertGreaterEqual(trans, verify.CAPTION_TRANS_MIN)
-        self.assertGreaterEqual(bright, 0.002)
+        ok, detail = verify._burned_present(crop.tobytes(), w, band, need,
+                                            verify.CAPTION_CONTRAST_MIN)
+        self.assertTrue(ok, detail)
+
+    def test_the_burned_gate_rejects_a_frame_without_any_mark(self):
+        # تست سلبي: كادر سادة من غير أي حبر لازم يتفضل مرفوض
+        from PIL import Image
+        w, h = 1280, 720
+        band = int(h * verify.BAND)
+        need = max(6, int(band * 0.08))
+        for color, name in (((40, 45, 60), "غامق"), ((210, 215, 225), "فاتح")):
+            crop = Image.new("RGB", (w, band), color).convert("L")
+            ok, detail = verify._burned_present(crop.tobytes(), w, band, need,
+                                                verify.CAPTION_CONTRAST_MIN)
+            self.assertFalse(ok, "خلفية %s عدّت كأن فيها حبر: %s" % (name, detail))
+
+    def test_the_watermark_gate_accepts_the_mark_on_a_dark_background(self):
+        # تشغيل 144: العلامة كانت على خلفية ناعمة (edges/row 2.1) والبوابة
+        # رفضتها رغم إنها باينة. هنا بنرسم العلامة الحقيقية على خلفية غامقة.
+        dark = os.path.join(self.work, "dark.mp4")
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+                        "-f", "lavfi", "-i", "color=c=0x101820:s=1280x720:d=2",
+                        "-vf", V._watermark_filter(), "-c:v", "libx264",
+                        "-preset", "ultrafast", "-crf", "18", dark], check=True)
+        cw, ch = int(1280 * verify.CORNER_W), max(20, int(720 * verify.CORNER_H), 130)
+        need = max(4, int(ch * 0.12))
+        buf = verify._gray(dark, 1.0, cw, ch)
+        ok, detail = verify._burned_present(buf, cw, ch, need,
+                                            verify.WM_CONTRAST_MIN,
+                                            thr=verify.WM_THRESHOLD)
+        self.assertTrue(ok, detail)
+
+    def test_the_watermark_gate_rejects_a_frame_without_the_mark(self):
+        # تست سلبي للعلامة: نفس الخلفية الغامقة من غير فلتر العلامة
+        plain = os.path.join(self.work, "plain.mp4")
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+                        "-f", "lavfi", "-i", "color=c=0x101820:s=1280x720:d=2",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18",
+                        plain], check=True)
+        cw, ch = int(1280 * verify.CORNER_W), max(20, int(720 * verify.CORNER_H), 130)
+        need = max(4, int(ch * 0.12))
+        buf = verify._gray(plain, 1.0, cw, ch)
+        ok, detail = verify._burned_present(buf, cw, ch, need,
+                                            verify.WM_CONTRAST_MIN,
+                                            thr=verify.WM_THRESHOLD)
+        self.assertFalse(ok, detail)
 
 
 if __name__ == "__main__":
