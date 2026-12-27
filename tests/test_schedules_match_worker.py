@@ -36,7 +36,7 @@ class WorkerMatchTests(unittest.TestCase):
     def test_the_verse_slot_is_still_the_carousel_at_15(self):
         by_cairo = {s["cairo"]: s for s in schedules.worker_slots()}
         self.assertEqual(by_cairo["15:00"]["inputs"].get("pipeline"), "carousel")
-        self.assertEqual(by_cairo["15:00"]["inputs"].get("publish"), "false")
+        self.assertEqual(by_cairo["15:00"]["inputs"].get("publish"), "true")
 
     def test_the_video_slot_and_its_prep_lead(self):
         data = schedules.load()
