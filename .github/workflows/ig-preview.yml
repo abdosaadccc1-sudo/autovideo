@@ -1,0 +1,48 @@
+name: ig-preview
+
+# معاينة الريلزات اللي مشاهداتها صفر: بتطبع القائمة، وتكتب work/ig-preview.json،
+# وترفعها artifact عشان تتشاف قبل أي حذف. مفيش --yes في أي مسار هنا: الحذف
+# الحقيقي قرار المستخدم، والقائمة بتتعرض عليه الأول.
+on:
+  workflow_dispatch:
+    inputs:
+      since:
+        description: "أقدم تاريخ مقبول (YYYY-MM-DD)"
+        type: string
+        default: "2025-12-25"
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: install deps
+        run: pip install -q requests
+      - name: write config
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          printf '%s' "$CONFIG_JSON" > config.json
+          # معاينة بس: كل أعلام الرفع مقفولة، ومفيش أي كتابة على المنصات.
+          jq '.upload_youtube=false | .upload_facebook=false | .upload_tiktok=false
+              | .upload_instagram=false | .upload_drive=false' config.json > c.json
+          mv c.json config.json
+          python -c "import json;json.load(open('config.json'));print('config ok')"
+      - name: preview zero-view reels (dry run - no --yes anywhere)
+        run: |
+          mkdir -p work
+          python -m autovideo.publish.instagram --zero-views \
+            --since "${{ inputs.since }}" --report work/ig-preview.json --json
+      - name: upload the preview
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ig-preview
+          path: work/ig-preview.json
+          if-no-files-found: warn
