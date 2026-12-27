@@ -1,0 +1,242 @@
+name: pipelines
+
+# الأذكار والحكم والقرآن من غير لابتوب: تشغيل واحد لكل مسار، والنشر مقفول
+# افتراضيًا. المسار الكامل للفيديو ليه workflow لوحده (main).
+on:
+  workflow_dispatch:
+    inputs:
+      pipeline:
+        description: "المسار اللي يتشغل"
+        type: choice
+        default: adhkar
+        options: [adhkar, quotes, quran, carousel]
+      publish:
+        description: "انشر فعلاً (بدون كده الفيديو بيتعمل ومابينشرش)"
+        type: boolean
+        default: false
+      adhkar_category:
+        description: "تصنيف الأذكار (رقم) - 2 بينزّل تسجيله، مش محتاج ملف محلي"
+        type: string
+        default: "2"
+      adhkar_dhikr:
+        description: "ذكر واحد بس (رقمه، اختياري)"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: autovideo-state
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      # المواعيد المجدولة مابتاخدش inputs، فبنحوّل الـcron لاسم المسار.
+      - name: Resolve pipeline
+        id: pick
+        env:
+          CRON: ${{ github.event.schedule }}
+          CHOSEN: ${{ inputs.pipeline }}
+          DISPATCH_PUBLISH: ${{ inputs.publish }}
+        run: |
+          case "$CRON" in
+            "30 3 * * *") P=adhkar ;;
+            "30 4 * * *") P=quran ;;
+            "30 5 * * *") P=quotes ;;
+            *) P="${CHOSEN:-adhkar}" ;;
+          esac
+          if [ -n "$CRON" ]; then PUB=true; else PUB="${DISPATCH_PUBLISH:-false}"; fi
+          echo "pipeline=$P" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUB" >> "$GITHUB_OUTPUT"
+          echo "PIPELINE: $P (publish=$PUB)"
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: Runner image
+        id: img
+        run: echo "id=$(grep '^VERSION_ID=' /etc/os-release | cut -d= -f2 | tr -d '\"')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache ffmpeg packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.ffmpeg-debs
+          key: ffmpeg-debs-${{ runner.os }}-${{ steps.img.outputs.id }}-${{ hashFiles('.github/ffmpeg-packages.txt') }}
+          restore-keys: |
+            ffmpeg-debs-${{ runner.os }}-${{ steps.img.outputs.id }}-
+
+      # ffmpeg مش موجود على كل صور الـrunner، وتنزيله من apt بياخد دقايق.
+      # بننزّله مرة وبنحفظ الـdeb في الكاش، ولو الكاش باظ بنرجع لـapt عادي.
+      - name: ffmpeg
+        run: |
+          if command -v ffmpeg >/dev/null 2>&1; then
+            echo "ffmpeg already on the runner: $(ffmpeg -version | head -1)"
+            exit 0
+          fi
+          CACHE="$HOME/.ffmpeg-debs"
+          mkdir -p "$CACHE"
+          if ls "$CACHE"/*.deb >/dev/null 2>&1; then
+            echo "ffmpeg: cache hit ($(ls "$CACHE"/*.deb | wc -l) packages)"
+            sudo dpkg -i "$CACHE"/*.deb || true
+            if ! command -v ffmpeg >/dev/null 2>&1; then
+              echo "ffmpeg: the cached packages did not install cleanly - fixing from the network"
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends -f ffmpeg || true
+            fi
+          else
+            echo "ffmpeg: cache miss, downloading once"
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends --download-only ffmpeg
+            sudo cp -n /var/cache/apt/archives/*.deb "$CACHE"/ 2>/dev/null || true
+            sudo chown -R "$(id -u):$(id -g)" "$CACHE" 2>/dev/null || true
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            echo "ffmpeg: still missing - plain install as a last resort"
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version | head -1
+
+      - name: Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Config
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+          PUBLISH: ${{ steps.pick.outputs.publish }}
+        run: |
+          python - <<'PY'
+          import os
+          open("config.json", "w", encoding="utf-8").write(os.environ.get("CONFIG_JSON") or "{}")
+          PY
+          # نفس قاعدة main.yml: النشر مقفول إلا لما publish يبقى true
+          if [ "${PUBLISH}" != "true" ]; then
+            jq '.upload_youtube=false | .upload_facebook=false | .upload_instagram=false | .upload_tiktok=false' config.json > c.json && mv c.json config.json
+            echo "PUBLISHING: OFF (dry run)"
+          else
+            jq '.upload_youtube=true' config.json > c.json && mv c.json config.json
+            echo "PUBLISHING: ON (youtube; facebook/instagram/tiktok as config has them)"
+          fi
+          # نفس قاعدة main.yml: بديل الصور Pollinations مع قص شريط اللوجو
+          jq '.image_fallback="crop"' config.json > c.json && mv c.json config.json
+
+
+      # تصميم الأذكار المعتمد (غلاف + كرتين + تلاوة الروم ١٧–٢٠) هو المسار
+      # الوحيد: ADHKAR_SHORT=1 لكل تشغيل أذكار، مجدول أو يدوي.
+      - name: Adhkar design
+        run: echo "ADHKAR_SHORT=1" >> "$GITHUB_ENV"
+
+      # مفتاح واحد يتغيّر بسرّ واحد: الأسرار الفاضية مابتغيّرش حاجة
+      - name: Credential overrides
+        env:
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINIAPIKEY: ${{ secrets.GEMINIAPIKEY }}
+          # كلاودفلير: توكن لوحده، بدل ما يتغيّر CONFIG_JSON كله
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          # توكن Workers AI لوحده للصور؛ فاضي = cf_token زي الأول
+          CF_AI_TOKEN: ${{ secrets.CF_AI_TOKEN }}
+        run: python -m autovideo.ci_config
+
+      # النشر مقفول إلا لو الطلب قال publish. الأذكار والحكم بيقروا أعلام
+      # النشر من config.json، والقرآن من ملف الجدولة، فالسطر بيمرر --dry-run
+      # للموديولات اللي بتفهمه.
+      - name: Publishing mode
+        env:
+          PUBLISH: ${{ steps.pick.outputs.publish }}
+        run: |
+          python - <<'PY'
+          import os
+          if str(os.environ.get("PUBLISH", "")).lower() in ("true", "1", "yes"):
+              print("PUBLISHING: ON")
+          else:
+              print("PUBLISHING: OFF (dry run)")
+          PY
+
+      - name: Adhkar
+        if: steps.pick.outputs.pipeline == 'adhkar'
+        env:
+          PUBLISH: ${{ steps.pick.outputs.publish }}
+          CAT: ${{ inputs.adhkar_category }}
+          DHIKR: ${{ inputs.adhkar_dhikr }}
+        run: |
+          CAT="${CAT:-2}"
+          ARGS="--test ${CAT}"
+          if [ -n "${DHIKR}" ]; then ARGS="--test ${CAT} --dhikr ${DHIKR}"; fi
+          if [ "${PUBLISH}" != "true" ]; then ARGS="${ARGS} --dry-run"; fi
+          echo "python -m autovideo.adhkar.auto ${ARGS}"
+          python -m autovideo.adhkar.auto ${ARGS}
+
+      - name: Quotes
+        if: steps.pick.outputs.pipeline == 'quotes'
+        env:
+          PUBLISH: ${{ steps.pick.outputs.publish }}
+        run: |
+          if [ "${PUBLISH}" != "true" ]; then
+            python -m autovideo.quotes.auto --dry-run
+          else
+            python -m autovideo.quotes.auto
+          fi
+
+      - name: Quran
+        if: steps.pick.outputs.pipeline == 'quran'
+        env:
+          PUBLISH: ${{ steps.pick.outputs.publish }}
+        run: |
+          if [ "${PUBLISH}" != "true" ]; then
+            python -m autovideo.quran.auto --dry-run
+          else
+            python -m autovideo.quran.auto
+          fi
+
+      # الكاروسيل: شرائح مرسومة محليًا + ألبوم فيسبوك. إنستجرام لسه TODO
+      # (محتاج instagram_content_publish واستضافة عامة للصور).
+      - name: Carousel
+        if: steps.pick.outputs.pipeline == 'carousel'
+        env:
+          PUBLISH: ${{ steps.pick.outputs.publish }}
+          CAROUSEL_RESULT_FILE: ${{ runner.temp }}/carousel_result.json
+        run: |
+          # الستايل e = آية + تفسير + خلفيات ميوز المثبتة في الريبو
+          if [ "${PUBLISH}" != "true" ]; then
+            python -m autovideo.carousel.auto --style e --dry-run
+          else
+            python -m autovideo.carousel.auto --style e
+          fi
+
+      # أثر مقروء لنتيجة الكاروسيل: الـid واللينك في artifact، والسطر في summary
+      - name: ارفع نتيجة الكاروسيل
+        if: always() && steps.pick.outputs.pipeline == 'carousel'
+        uses: actions/upload-artifact@v4
+        with:
+          name: carousel-result
+          path: ${{ runner.temp }}/carousel_result.json
+          if-no-files-found: warn
+
+      # الحفظ بعد التشغيل في كل الأحوال، زي البناء
+      - name: Save state
+        if: always()
+        run: python -m autovideo.state_commit
