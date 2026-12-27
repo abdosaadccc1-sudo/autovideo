@@ -70,11 +70,90 @@ def write_legacy(path=None):
     return written
 
 
+# ---------- مطابقة الجدول المنفَّذ فعلاً (worker.js + wrangler.toml) ----------
+
+WORKER_JS = os.path.join("ops", "scheduler", "worker.js")
+WRANGLER = os.path.join("ops", "scheduler", "wrangler.toml")
+
+
+def _root(path=None):
+    return os.path.dirname(os.path.dirname(os.path.abspath(path or PATH)))
+
+
+def worker_slots(base=None):
+    """سلوتات SCHEDULE من worker.js زي ما هي: [{cairo,label,workflow,inputs}]."""
+    import re
+    full = os.path.join(base or _root(), WORKER_JS)
+    with open(full, encoding="utf-8") as f:
+        src = f.read()
+    start = src.index("const SCHEDULE = [")
+    block = src[start:src.index("];", start)]
+    out = []
+    for m in re.finditer(r'\{ utc: "([\d:]+)", cairo: "([\d:]+)", label: "([^"]+)", '
+                         r'workflow: (null|"[^"]+"), inputs: \{([^}]*)\} \}', block):
+        utc, cairo, label, wf, inp = m.groups()
+        inputs = dict(re.findall(r'(\w+): "([^"]*)"', inp))
+        out.append({"utc": utc, "cairo": cairo, "label": label,
+                    "workflow": (None if wf == "null" else wf.strip('"')),
+                    "inputs": inputs})
+    return out
+
+
+def worker_crons(base=None):
+    """تعبيرات الـcron من wrangler.toml."""
+    import re
+    full = os.path.join(base or _root(), WRANGLER)
+    with open(full, encoding="utf-8") as f:
+        src = f.read()
+    m = re.search(r"crons\s*=\s*\[(.*?)\]", src, re.S)
+    if not m:
+        return []
+    return re.findall(r'"([^"]+)"', m.group(1))
+
+
+def check_worker(path=None):
+    """[(مشكلة)] لو الجدول المكتوب اختلف عن الكود اللي بينفّذ.
+
+    الجدول ده كان بيكذب: schedules.json قال 08:00/14:00/20:00 و cron مختلف،
+    والكود بينفّذ 05:30/17:00/22:00 كل نص ساعة. الفحص ده بيمنع التكرار.
+    """
+    base = _root(path)
+    data = load(path)
+    problems = []
+    have = data.get("worker") or {}
+    want = worker_slots(base)
+    got = have.get("slots") or []
+    if len(want) != len(got):
+        problems.append("عدد سلوتات worker.js (%d) مش زي schedules.json (%d)"
+                        % (len(want), len(got)))
+    for a, b in zip(want, got):
+        for key in ("utc", "cairo", "label", "workflow"):
+            if a.get(key) != b.get(key):
+                problems.append("سلوت %s: %s = %r في الكود و %r في الملف"
+                                % (a.get("cairo"), key, a.get(key), b.get(key)))
+        if (a.get("inputs") or {}) != (b.get("inputs") or {}):
+            problems.append("سلوت %s: inputs = %r في الكود و %r في الملف"
+                            % (a.get("cairo"), a.get("inputs"), b.get("inputs")))
+    crons_want = worker_crons(base)
+    crons_got = list((data.get("executor") or {}).get("worker_crons_utc") or [])
+    if crons_want != crons_got:
+        problems.append("crons: wrangler.toml = %r و schedules.json = %r"
+                        % (crons_want, crons_got))
+    return problems
+
+
 def main(argv=None):
     a = sys.argv[1:] if argv is None else argv
     if "--write-legacy" in a:
         for name in write_legacy():
             print("wrote", name)
+        return 0
+    if "--check-worker" in a:
+        problems = check_worker()
+        if problems:
+            print("WORKER DRIFT: " + "; ".join(problems))
+            return 1
+        print("schedules: worker.js + wrangler.toml match the file")
         return 0
     bad = drift()
     if "--check" in a:
