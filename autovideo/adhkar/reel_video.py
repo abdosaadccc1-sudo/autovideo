@@ -137,9 +137,40 @@ def verse_audio(dest, runner=subprocess.run, cfg=None):
     return dest
 
 
+def speech_audio(text, dest, runner=subprocess.run, cfg=None, log=print):
+    """صوت المشروع (edge-tts) لنص الذكر - بديل التسجيل المنزّل.
+
+    نفس قاعدة verse_audio: ممنوع تسجيل خارجي من غير ترخيص موثق. التسجيلات
+    اللي كنا بننزّلها من مكتبة الأذكار (و mp3quran في الشورت) هي اللي عملت
+    مطالبة حقوق عند ميتا وكتمت الريل. لو edge-tts فشل بنعمل صمت بنفس المدة
+    المقدّرة، عشان الفيديو مايفشلش والنشر مايتوقفش.
+    """
+    from autovideo.media.audio import DEFAULT_VOICE
+    cfg = cfg or {}
+    voice = str(cfg.get("voice") or DEFAULT_VOICE).strip()
+    text = str(text or "").strip()
+    os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+    if text:
+        try:
+            runner(["edge-tts", "--voice", voice, "--text", text,
+                    "--write-media", dest], check=True, capture_output=True, text=True)
+            if os.path.isfile(dest) and os.path.getsize(dest) >= 1000:
+                return dest
+            log("ADHKAR: edge-tts رجّع ملف صغير - صمت بدل الصوت")
+        except Exception as e:
+            log("ADHKAR: edge-tts فشل (%r) - صمت بدل الصوت" % (e,))
+    secs = max(3.0, min(60.0, len(text) / 12.0)) if text else 5.0
+    runner(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi",
+            "-i", "anullsrc=r=44100:cl=mono", "-t", "%.2f" % secs,
+            "-c:a", "libmp3lame", "-q:a", "4", dest],
+           check=True, capture_output=True, text=True)
+    return dest
+
+
 def build_reel(cat_index, dhikr_id=None, raw_path=None, outdir=None, work_dir=None,
                audio_default=None, runner=subprocess.run, opener=None,
-               stamp_time=None, choose=random.choice, image_fn=None, verse_fn=None):
+               stamp_time=None, choose=random.choice, image_fn=None, verse_fn=None,
+               cfg=None):
     """يبني ريل لذكر واحد من تصنيف. بيرجع dict فيه المسارات والأرقام."""
     data = library.raw(raw_path)
     if not 0 <= cat_index < len(data):
@@ -170,35 +201,14 @@ def build_reel(cat_index, dhikr_id=None, raw_path=None, outdir=None, work_dir=No
                 "verse_duration": 0.0, "audio_source": "mp3quran:yasser-aldosari",
                 "video_size": os.path.getsize(_mp4)}
 
-    custom = audio_default or AUDIO_DEFAULT
-    audio, speed = custom, "atempo=1.25"
-    audio_source = "custom"
-    # التصنيف 1 كان بياخد ملف محلي ثابت (custom_audio.mp3) مش موجود في الريبو،
-    # فكان بيفشل على runner. لو الملف مش موجود: نفس مسار التنزيل المتحقق منه.
-    need_fetch = cat_index != 1
-    if cat_index == 1 and not os.path.isfile(custom):
-        print("ADHKAR: custom_audio.mp3 not found - using the fetched recording "
-              "for cat %d dhikr %s" % (cat_index, dhikr_id if dhikr_id is not None else "?"),
-              flush=True)
-        need_fetch = True
-    if need_fetch:
-        src = item.get("audio") or cat.get("audio")
-        if not src and cat_index == 1:
-            # التصنيف 1 مالوش تسجيل خاص (كان معتمد على الملف المحلي): أول تصنيف
-            # عنده تسجيل، وبنسجّل السبب. باقي التصنيفات لسه بترمي زي الأول.
-            for other in data:
-                if other.get("audio"):
-                    src = other["audio"]
-                    print("ADHKAR: cat %d has no audio of its own - using the recording of %r"
-                          % (cat_index, other.get("category")), flush=True)
-                    break
-        if not src:
-            raise ValueError("مفيش تسجيل صوتي للنوع ده")
-        audio_source = "dhikr" if item.get("audio") else "category"
-        audio = os.path.join(work_dir or WORK_DIR, "..", "adhkar_audio.mp3")
-        fetch_audio(src, audio, opener=opener,
-                    probe=lambda path: probe_duration(path, runner=runner))
-        speed = "anull"
+    # الصوت = صوت المشروع بس (edge-tts). التسجيل المنزّل من مكتبة الأذكار
+    # (AUDIO_BASE + audio_path) اتشال: هو اللي عمل مطالبة حقوق عند ميتا
+    # وكتم ريل «أذكار الاستيقاظ من النوم». audio_default/opener لسه في
+    # التوقيع للتوافق، بس مش بيستخدموا.
+    audio = os.path.join(work_dir or WORK_DIR, "adhkar_tts.mp3")
+    speech_audio(item.get("text") or "", audio, runner=runner, cfg=cfg)
+    audio_source = "tts"
+    speed = "anull"
 
     duration = probe_duration(audio, runner=runner)
 
