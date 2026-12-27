@@ -128,26 +128,27 @@ def render_cover_ai(doc, out, cfg=None, section=None, log=print):
     try:
         from autovideo.media import cf_image
     except Exception as e:
-        log("COVER-AI: استيراد cf_image فشل (%r)" % (e,))
-        return None
+        raise RuntimeError("import cf_image: %r" % (e,))
     if not cf_image.pool(cfg):
-        log("COVER-AI: مفيش مفاتيح Cloudflare - بنرجع للرسم المسطح")
-        return None
+        raise RuntimeError("no cloudflare keys in config.json (cf_pool/cf_token/cf_account)")
     prompt = cover_prompt(doc, section)
     log("COVER-AI prompt: %s" % prompt)
     tmp = str(out) + ".raw.jpg"
+    said = []
+
+    def _log(m):
+        said.append(str(m)[:150])
+        log(m)
+
     try:
-        ok = cf_image.generate(prompt, tmp, 1280, 720, cfg, None, log=log)
+        ok = cf_image.generate(prompt, tmp, 1280, 720, cfg, None, log=_log)
     except Exception as e:
-        log("COVER-AI: التوليد فشل (%r)" % (e,))
-        ok = False
-    if not ok or not _usable(tmp):
-        log("COVER-AI: صورة غير صالحة - بنرجع للرسم المسطح")
-        try:
-            os.remove(tmp)
-        except OSError:
-            pass
-        return None
+        raise RuntimeError("generate: %r" % (e,))
+    if not ok:
+        # آخر سطور المزوّد بتقول السبب الحقيقي (حصة/توكن/موديل)
+        raise RuntimeError("generate False: " + " | ".join(said[-3:])[:400])
+    if not _usable(tmp):
+        raise RuntimeError("image rejected as unusable (size or blank)")
     os.replace(tmp, str(out))
     _fit(str(out))
     log("COVER-AI: %s (%d بايت)" % (out, os.path.getsize(str(out))))
