@@ -68,6 +68,21 @@ jobs:
           path: .state-cache
           key: autovideo-state-${{ github.run_id }}
 
+      # الـcommit هنا مش محتاج: هو إثبات إن push من الـworkflow شغال،
+      # ووجود الملف على main بعد التشغيل هو الدليل اللي بنقيسه.
+      - name: commit the status file (proves the token can push)
+        continue-on-error: true
+        run: |
+          git config user.name autovideo-bot
+          git config user.email autovideo@users.noreply.github.com
+          git add -f docs/tiktok-status.json
+          if git diff --cached --quiet; then
+            echo "no status file to commit"
+            exit 0
+          fi
+          git commit -m "tiktok: status check"
+          git push origin HEAD:main || (git fetch origin main && git rebase origin/main && git push origin HEAD:main)
+
       # الـpush من GITHUB_TOKEN بيفشل في الريبو ده دلوقتي، والissue أوضح قناة:
       # أي حد يقرا الـAPI بيشوف النتيجة من غير لوج الرنر.
       - name: publish the result as an issue
