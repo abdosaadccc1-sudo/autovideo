@@ -70,7 +70,7 @@ def _base_desc(job, plat=None):
             t += duration(f"{config.WORK}/{i}.mp3") + 0.4
         except Exception:
             break
-    out = job["description"]
+    out = job.get("description") or ""
     if len(lines) >= 3:
         out += "\n\n⏱ الفصول:\n" + "\n".join(lines)
     srcs = [x for x in job.get("sources", []) if x.get("url")]

@@ -215,7 +215,8 @@ class RunTests(Base):
             auto.run(1, fb=True, save=False, dhikr=12, cfg={"upload_youtube": True},
                      runner=self._runner, out_dir=self.out, raw_path=self.raw,
                      state_path=self.state)
-        self.assertEqual(yt, ["أذكار المساء - الذكر 12"])
+        # العنوان بقى وصفي من نص الذكر نفسه (347132b)، مش «الذكر 12».
+        self.assertEqual(yt, ["أذكار المساء - ذكر 12"])
         self.assertEqual(fb, [], "fb flag is deliberately ignored")
 
     def test_facebook_comes_from_config_not_the_flag(self):
@@ -227,23 +228,27 @@ class RunTests(Base):
             auto.run(1, fb=False, dhikr=12, cfg={"upload_facebook": True},
                      runner=self._runner, out_dir=self.out, raw_path=self.raw,
                      state_path=self.state)
-        self.assertEqual(fb, ["أذكار المساء - الذكر 12"])
+        self.assertEqual(fb, ["أذكار المساء - ذكر 12"])
 
-    def test_tiktok_is_only_a_log_line(self):
+    def test_tiktok_is_an_inbox_draft(self):
+        # تيك توك بقى مسودة في الإنبوكس (2b922fa) — المستخدم بينشرها قصة بنفسه.
         lines = []
         with mock.patch.object(auto, "log", lambda m, log_file=None: lines.append(m)):
             auto.run(1, fb=False, dhikr=12, cfg={"upload_tiktok": True},
                      runner=self._runner, out_dir=self.out, raw_path=self.raw,
                      state_path=self.state)
         self.assertTrue(any("تيك توك" in l for l in lines))
+        tt_calls = [c for _k, c in self.calls if any("tiktok_upload.py" in str(x) for x in c)]
+        self.assertEqual(len(tt_calls), 1, "لازم ينادي tiktok_upload.py مرة واحدة")
 
-    def test_three_dhikrs_per_slot(self):
+    def test_one_dhikr_per_slot(self):
+        # قرار المستخدم ٢٧ ديسمبر ٢٠٢٦: فيديو واحد في كل موعد، مش ٣.
         with mock.patch.object(auto.adhkar_publish, "publish_youtube",
                                lambda p, t, d, log=None: "yt"):
             auto.run(1, fb=False, cfg={}, runner=self._runner, out_dir=self.out,
                      raw_path=self.raw, state_path=self.state)
-        self.assertEqual(len(self.calls), 3)
-        self.assertEqual(json.load(open(self.state))["last_id"], "13")
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(json.load(open(self.state))["last_id"], "11")
 
     def test_the_history_row_names_the_dhikr_and_never_says_none(self):
         with mock.patch.object(auto.adhkar_publish, "publish_youtube",
@@ -267,14 +272,15 @@ class RunTests(Base):
             auto.run(1, fb=False, cfg={"upload_youtube": True}, runner=self._runner,
                      out_dir=self.out, raw_path=self.raw, state_path=self.state)
         picked = [cmd[cmd.index("--dhikr") + 1] for _kind, cmd in self.calls]
-        self.assertEqual(picked, ["11", "12", "13", "14", "11", "12"])
+        # تشغيل واحد = ذكر واحد، والتشغيل اللي بعده بيكمّل من اللي بعده.
+        self.assertEqual(picked, ["11", "12"])
         state = json.load(open(self.state, encoding="utf-8"))
-        # التصنيف فيه 4 أذكار: 11،12،13 ثم 14،11،12. المهم إنه مكمّل مش راجع.
         self.assertEqual(state["by_cat"]["1"], "12")
         self.assertEqual(state["last_id"], "12")
         rows = json.load(open(self.hist, encoding="utf-8"))
+        # سطر السجل لسه بالشكل القديم «الذكر N»؛ العنوان الوصفي للفيديو المنشور.
         self.assertEqual([r["title"] for r in rows],
-                         ["أذكار المساء - الذكر 13", "أذكار المساء - الذكر 12"])
+                         ["أذكار المساء - الذكر 11", "أذكار المساء - الذكر 12"])
 
     def test_a_category_whose_name_is_none_falls_back_to_adhkar(self):
         data = [{"category": None, "audio": "/a.mp3",
