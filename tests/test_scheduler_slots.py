@@ -86,12 +86,18 @@ class SlotContentTests(unittest.TestCase):
         self.assertIsNone(ok)
         self.assertIsNone(other)
 
+    def test_carousel_slot_is_wired(self):
+        slot = self.slots["15:00"]
+        self.assertEqual(slot["workflow"], '"pipelines.yml"')
+        self.assertIn('pipeline: "carousel"', slot["inputs"])
+        self.assertIn('publish: "true"', slot["inputs"])
+
     def test_unbuilt_slots_stay_null_with_a_reason(self):
-        for cairo in ("10:00", "15:00", "20:00", "21:00"):
+        for cairo in ("10:00", "20:00", "21:00"):
             self.assertEqual(self.slots[cairo]["workflow"], "null", cairo)
         src = self.src
-        for needle in ("أسماء الله: مفيش مولّد", "كاروسيل: carousel/build.py",
-                       "قصة: المسار موجود بس", "كليب: المقاطع بتتعمل"):
+        for needle in ("أسماء الله: مفيش مولّد", "قصة: المسار موجود بس",
+                       "كليب: المقاطع بتتعمل"):
             self.assertIn(needle, src, "كل سلوت فاضي محتاج سطر سبب")
 
 

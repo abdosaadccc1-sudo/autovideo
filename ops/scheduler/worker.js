@@ -29,8 +29,9 @@ const SCHEDULE = [
   // 0 8,13,15,18,19,20 * * *
   // 10:00 أسماء الله: مفيش مولّد ولا محتوى ولا ناشر.
   { utc: "08:00", cairo: "10:00", label: "أسماء الله", workflow: null },
-  // 15:00 كاروسيل: carousel/build.py بيرسم بس مفيش pipeline بينداه ولا ناشر متعدد الصور.
-  { utc: "13:00", cairo: "15:00", label: "كاروسيل", workflow: null },
+  // 15:00 كاروسيل: مسار autovideo.carousel.auto - شرائح محلية + ألبوم فيسبوك.
+  // إنستجرام لسه TODO (محتاج instagram_content_publish + استضافة عامة للصور).
+  { utc: "13:00", cairo: "15:00", label: "كاروسيل", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true" } },
   { utc: "15:00", cairo: "17:00", label: "أذكار المساء", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", publish: "true", adhkar_category: "0" } },
   // 20:00 قصة: المسار موجود بس فيديو تاني كامل في اليوم = كوتة؛ يتأجل لحد ما البناء يستقر.
   { utc: "18:00", cairo: "20:00", label: "قصة", workflow: null },

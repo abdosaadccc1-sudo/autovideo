@@ -201,3 +201,48 @@ class ImportWithoutPillowTests(unittest.TestCase):
                         "sys.argv=['x','--help']; "
                         "runpy.run_module('autovideo.publish.instagram', run_name='__main__')")
         self.assertIn("dry-run", out)
+
+
+class MediaListReportTests(unittest.TestCase):
+    """تقرير المعاينة لازم يحمل id ووقت وكابشن ونوع لكل منشور، من غير insights."""
+
+    def _http(self, media):
+        class Http:
+            def __init__(self):
+                self.calls = []
+
+            def get(self, url, params=None, timeout=None):
+                self.calls.append(url)
+                if url.endswith("/media"):
+                    return Resp(200, media)
+                return Resp(400, {"error": {"code": 10, "type": "OAuthException",
+                                            "message": "no insights"}})
+
+        return Http()
+
+    def test_list_without_plays_makes_no_insights_call(self):
+        media = {"data": [{"id": "m1", "media_type": "VIDEO",
+                           "media_product_type": "REELS",
+                           "timestamp": "2026-12-26T10:00:00+0000",
+                           "permalink": "https://instagram.com/p/1",
+                           "caption": "أول سطر\nباقي الكابشن"}]}
+        http = self._http(media)
+        items = ig.list_media(cfg=CFG, http=http, with_plays=False, log=lambda *_: None)
+        self.assertEqual([i["id"] for i in items], ["m1"])
+        self.assertEqual(items[0]["plays_error"], "not requested")
+        self.assertFalse(any("/insights" in c for c in http.calls),
+                         "الـlist مابيلمسش insights خالص")
+
+    def test_report_rows_carry_id_time_caption_and_type(self):
+        rows = ig.media_rows([{"id": "m1", "timestamp": "2026-12-26T10:00:00+0000",
+                               "media_type": "CAROUSEL_ALBUM", "media_product_type": "FEED",
+                               "caption_head": "عنوان", "permalink": "u"}])
+        self.assertEqual(rows[0]["id"], "m1")
+        self.assertEqual(rows[0]["media_type"], "CAROUSEL_ALBUM")
+        self.assertEqual(rows[0]["caption_head"], "عنوان")
+        self.assertIn("timestamp", rows[0])
+
+    def test_caption_head_is_the_first_line_and_short(self):
+        self.assertEqual(ig._caption_head("سطر أول\nسطر تاني"), "سطر أول")
+        self.assertEqual(ig._caption_head(None), "")
+        self.assertLessEqual(len(ig._caption_head("x" * 300)), 80)

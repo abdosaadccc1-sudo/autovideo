@@ -875,7 +875,15 @@ def _plays(account, media_id, cfg, http):
         return None, repr(e)[:200]
 
 
-def list_media(cfg=None, since=None, http=requests, log=print, limit=50, max_pages=5):
+def _caption_head(caption, width=80):
+    """أول سطر من الكابشن، مقصوص، عشان القايمة تتقرا في اللوج والتقرير."""
+    first = str(caption or "").strip().splitlines()
+    text = first[0].strip() if first else ""
+    return text[:width]
+
+
+def list_media(cfg=None, since=None, http=requests, log=print, limit=50, max_pages=5,
+               with_plays=True):
     """ميديا الحساب (أحدث الأول) مع عدد المشاهدات لو متاح.
 
     since = "YYYY-MM-DD" أو "YYYY-MM-DD HH:MM"؛ الأقدم منه بيتشال. plays بييجي
@@ -892,7 +900,8 @@ def list_media(cfg=None, since=None, http=requests, log=print, limit=50, max_pag
     base = _graph_base(cfg)
     since_ts = _since_epoch(since)
     out, url, pages = [], base + "/" + quote(account, safe="") + "/media", 0
-    params = {"fields": "id,media_type,media_product_type,timestamp,permalink",
+    # caption مع الـfields: القايمة نفسها مفيدة من غير أي insights.
+    params = {"fields": "id,media_type,media_product_type,timestamp,permalink,caption",
               "limit": str(limit), "access_token": token}
     while url and pages < max_pages:
         r = http.get(url, params=params, timeout=(15, 45))
@@ -905,13 +914,35 @@ def list_media(cfg=None, since=None, http=requests, log=print, limit=50, max_pag
             if since_ts and ts and ts < since_ts:
                 continue
             item = dict(item)
-            item["plays"], item["plays_error"] = _plays(account, item.get("id"), cfg, http)
+            item["caption_head"] = _caption_head(item.get("caption"))
+            if with_plays:
+                item["plays"], item["plays_error"] = _plays(account, item.get("id"), cfg, http)
+            else:
+                # --list: مفيش أي محاولة قراءة مشاهدات (الـinsights محتاجة صلاحية).
+                item["plays"], item["plays_error"] = None, "not requested"
             out.append(item)
         url = (data.get("paging") or {}).get("next")
         params = None
         pages += 1
     log("IG MEDIA: %d item(s) since %s" % (len(out), since or "the beginning"))
     return out
+
+
+def media_rows(items):
+    """سطور التقرير لكل منشور: id، وقت، أول سطر كابشن، النوع."""
+    rows = []
+    for item in items or []:
+        rows.append({
+            "id": item.get("id"),
+            "timestamp": item.get("timestamp"),
+            "media_type": item.get("media_type"),
+            "media_product_type": item.get("media_product_type"),
+            "caption_head": item.get("caption_head") or "",
+            "permalink": item.get("permalink") or "",
+            "plays": item.get("plays"),
+            "plays_error": item.get("plays_error"),
+        })
+    return rows
 
 
 def write_report(report, path):
@@ -933,6 +964,8 @@ def main(argv=None):
     ap.add_argument("--ids", default="", help="media ids مفصولة بفواصل")
     ap.add_argument("--ids-file", default="", help="ملف فيه id في كل سطر")
     ap.add_argument("--zero-views", action="store_true", help="اختار المنشورات اللي مشاهداتها صفر")
+    ap.add_argument("--list", action="store_true",
+                    help="سجّل قايمة المنشورات في التقرير من غير أي قراءة مشاهدات")
     ap.add_argument("--since", default="", help="أقدم تاريخ مقبول: YYYY-MM-DD أو YYYY-MM-DD HH:MM")
     ap.add_argument("--report", default="work/ig-delete-report.json", help="مسار تقرير JSON")
     ap.add_argument("--yes", action="store_true", help="حذف حقيقي (من غير كده dry-run)")
@@ -942,8 +975,14 @@ def main(argv=None):
     if args.ids_file and os.path.isfile(args.ids_file):
         with open(args.ids_file, encoding="utf-8") as fh:
             ids += [line.strip() for line in fh if line.strip() and not line.startswith("#")]
+    media = []
+    if args.list or args.zero_views:
+        media = list_media(since=args.since, with_plays=not args.list)
+        for row in media_rows(media):
+            print("IG MEDIA %s | %s | %s | %s"
+                  % (row["id"], row["timestamp"], row["media_type"], row["caption_head"]))
     if args.zero_views:
-        for item in list_media(since=args.since):
+        for item in media:
             if item.get("plays") is None:
                 print("IG PICK skip %s - plays unknown: %s"
                       % (item.get("id"), item.get("plays_error")))
@@ -954,7 +993,11 @@ def main(argv=None):
                 print("IG PICK %s - 0 plays - %s" % (item["id"], item.get("permalink") or ""))
     report = delete_media(ids, dry_run=not args.yes)
     report["selected_by"] = {"ids": args.ids or "", "ids_file": args.ids_file,
-                             "zero_views": bool(args.zero_views), "since": args.since}
+                             "zero_views": bool(args.zero_views),
+                             "list": bool(args.list), "since": args.since}
+    if media:
+        # القايمة الكاملة في التقرير: id ووقت وأول سطر كابشن والنوع
+        report["media"] = media_rows(media)
     write_report(report, args.report)
     print("IG DELETE REPORT: %s (%d id(s), dry_run=%s)"
           % (args.report, len(report["results"]), report["dry_run"]))

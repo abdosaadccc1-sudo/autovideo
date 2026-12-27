@@ -3,6 +3,16 @@
 التاريخ: 2026-12-27
 الـcommit اللي قريت منه: `bc9a183` (main)
 
+## تحديث الحالة — 2026-12-27 11:07 Africa/Cairo
+
+- **الكاروسيل:** مسار جديد `autovideo/carousel/auto.py` بيبني الشرائح محليًا وينشرها كألبوم فيسبوك (`carousel/publish.py`: صور unpublished + بوست `attached_media`). إنستجرام TODO معلن.
+- **السلوت:** 15:00 في `worker.js` بقى `pipelines.yml` بـ`pipeline=carousel` بدل `null`. محتاج نشر جديد للـWorker عشان يبقى فعّال.
+- **تقرير المعاينة:** بقى يحمل لكل منشور `id`/`timestamp`/أول سطر كابشن/النوع، و`--list` بيجيب القايمة من غير أي قراءة مشاهدات. السويت: ٤٩٩ + ١٠٥٣ OK.
+## تحديث الحالة — 2026-12-27 11:02 Africa/Cairo
+
+- **الكاروسيل:** مسار جديد `autovideo/carousel/auto.py` بيبني الشرائح محليًا وينشرها كألبوم فيسبوك (`carousel/publish.py`: صور unpublished + بوست `attached_media`). إنستجرام TODO معلن.
+- **السلوت:** 15:00 في `worker.js` بقى `pipelines.yml` بـ`pipeline=carousel` بدل `null`. محتاج نشر جديد للـWorker عشان يبقى فعّال.
+- مفيش توليد بالموديلات في المسار ده (الرسم محلي)، فمابيحرقش كوتة.
 ## تحديث الحالة — 2026-12-27 10:10 Africa/Cairo
 
 - **الـWorker اتنشر بالتصحيح:** deploy-scheduler #19 نجح، Version ID `5331eb88-1110-4929-b11c-75eabd0a0c6a`. الجدول الشغال بقى فيه `07:30 حكم -> pipelines` و`22:00 دعاء قبل النوم -> pipelines`، والأربعة الفاضية لسه `null`.
