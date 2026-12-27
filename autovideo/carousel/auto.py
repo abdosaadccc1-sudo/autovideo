@@ -143,7 +143,8 @@ def _ig_wanted(instagram, cfg):
     """إنستجرام بيتشغّل لو --instagram أو لو فيه حساب مربوط في الإعدادات."""
     if instagram is not None:
         return bool(instagram)
-    return bool(str(cfg.get("ig_user_id") or cfg.get("ig_business_id") or "").strip())
+    # الـaccessor الرسمي: مفتاح الحساب ممكن يكون باسم تاني في الإعدادات
+    return bool(str(config.ig_user_id(cfg) or "").strip())
 
 
 def _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw):
