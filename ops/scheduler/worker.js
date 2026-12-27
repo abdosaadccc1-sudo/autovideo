@@ -39,6 +39,38 @@ function slotKey(scheduledTime) {
   return `${hh}:${mm}`;
 }
 
+// التجهيز بيبدأ قبل المعاد بـ١٠ ساعات (طلب المستخدم ٢٧ ديسمبر ٢٠٢٦).
+const PREP_LEAD_MIN = 10 * 60;
+
+function minutesOf(hhmm) {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+
+function keyOf(mins) {
+  const m = ((mins % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+}
+
+// طابع القاهرة (UTC+2) بالشكل اللي الـworkflow بيستناه: YYYY-MM-DD HH:MM
+function cairoStamp(date) {
+  const d = new Date(date.getTime() + 2 * 3600 * 1000);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
+
+// المعاد اللي بيتبعت في publish_at: نفس لحظة السلوت بتوقيت القاهرة.
+function publishAtFor(slot, firedAt) {
+  // السلوت النهاردة لو لسه مجاش، وإلا بكرة (الحالة دي بتحصل في التجهيز بس)
+  const base = new Date(firedAt);
+  base.setUTCHours(0, 0, 0, 0);
+  const target = new Date(base.getTime() + minutesOf(slot.utc) * 60 * 1000);
+  if (target.getTime() <= firedAt.getTime()) {
+    target.setUTCDate(target.getUTCDate() + 1);
+  }
+  return cairoStamp(target);
+}
+
 async function dispatch(entry, env) {
   const url = `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${entry.workflow}/dispatches`;
   const res = await fetch(url, {
@@ -54,7 +86,7 @@ async function dispatch(entry, env) {
   });
   const text = await res.text();
   console.log(`DISPATCH ${entry.cairo} ${entry.workflow} -> ${res.status} ${text.slice(0, 200)}`);
-  return res.status;
+  return { status: res.status, body: text.slice(0, 300) };
 }
 
 
@@ -121,23 +153,61 @@ async function verifyAndRetry(entry, env) {
   console.log(`VERIFY ${entry.verify.label}: opened issue ${issue.status}`);
 }
 
+async function runSlot(key, fired, env) {
+  const result = { slot_utc: key, fired_at: fired.toISOString(), action: null,
+                   slot: null, inputs: null, dispatch_status: null, dispatch_body: null };
+  const due = SCHEDULE.find((e) => e.utc === key);
+  if (due) {
+    result.slot = { cairo: due.cairo, label: due.label, workflow: due.workflow };
+    if (!due.workflow) { result.action = "skip_no_pipeline"; return result; }
+    if (due.verify) { result.action = "verify"; await verifyAndRetry(due, env); return result; }
+    const entry = { ...due, inputs: { ...(due.inputs || {}) } };
+    if (due.workflow === "main.yml") {
+      entry.inputs.mode = "publish";
+      entry.inputs.publish_at = publishAtFor(due, fired);
+    }
+    result.action = "publish";
+    result.inputs = entry.inputs;
+    const r = await dispatch(entry, env);
+    result.dispatch_status = r.status;
+    result.dispatch_body = r.body;
+    return result;
+  }
+  const prep = SCHEDULE.find(
+    (e) => e.workflow === "main.yml" && keyOf(minutesOf(e.utc) - PREP_LEAD_MIN) === key,
+  );
+  if (!prep) { result.action = "none"; return result; }
+  const entry = { ...prep, inputs: { ...(prep.inputs || {}) } };
+  entry.inputs.mode = "prep";
+  entry.inputs.publish_at = publishAtFor(prep, new Date(fired.getTime() + PREP_LEAD_MIN * 60 * 1000));
+  result.action = "prep";
+  result.slot = { cairo: prep.cairo, label: prep.label, workflow: prep.workflow };
+  result.inputs = entry.inputs;
+  const r = await dispatch(entry, env);
+  result.dispatch_status = r.status;
+  result.dispatch_body = r.body;
+  return result;
+}
+
 export default {
   async scheduled(event, env, ctx) {
-    const key = slotKey(event.scheduledTime);
-    const entry = SCHEDULE.find((e) => e.utc === key);
-    if (!entry) {
-      console.log(`no entry for ${key} UTC (cron ${event.cron})`);
-      return;
-    }
-    if (!entry.workflow) {
-      console.log(`SKIP ${entry.cairo} (${entry.utc} UTC) ${entry.label}: مفيش مسار في الريبو`);
-      return;
-    }
-    ctx.waitUntil(entry.verify ? verifyAndRetry(entry, env) : dispatch(entry, env));
+    const fired = new Date(event.scheduledTime);
+    ctx.waitUntil(runSlot(slotKey(event.scheduledTime), fired, env));
   },
 
-  async fetch(request) {
-    // نقطة فحص بسيطة: بتقول الجدول اللي متسجل، وما بتنشرش حاجة.
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === "/run") {
+      const at = url.searchParams.get("at") ? new Date(url.searchParams.get("at")) : new Date();
+      const key = url.searchParams.get("slot") || slotKey(at);
+      const result = await runSlot(key, at, env);
+      return new Response(
+        JSON.stringify({ ok: true, now: at.toISOString(), token_present: !!env.GITHUB_TOKEN,
+                         token_length: env.GITHUB_TOKEN ? String(env.GITHUB_TOKEN).length : 0,
+                         ...result }, null, 2),
+        { headers: { "content-type": "application/json" } },
+      );
+    }
     return new Response(
       JSON.stringify({ ok: true, slots: SCHEDULE.map((e) => ({ cairo: e.cairo, utc: e.utc, label: e.label, workflow: e.workflow })) }, null, 2),
       { headers: { "content-type": "application/json" } },
