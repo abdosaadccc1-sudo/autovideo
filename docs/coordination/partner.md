@@ -217,3 +217,9 @@ Gemini عنده صلاحية كتابة على `main`، فالقاعدة علي�
 - **آية اليوم بالتاريخ** من `PICK_KEYS` (آيات اقل شيوعا). التفسير بقى 15 آية من نفس المورد، والبصمة `c4b9cf65...`.
 - **سلوت 15:00 بقى publish:"true"** في `ops/scheduler/worker.js` والـWorker منشور (deploy-scheduler success)، و`test_carousel_slot_is_wired` محدّث.
 - آخر تشغيلات: tests-branch `52117487568` success، deploy-scheduler `52116704950` success.
+
+## 2026-12-27 17:10 - شرائح الكاروسيل على branch منفصل + حارس إنستجرام
+- `host.py` بقى يرفع بـgit plumbing (hash-object/mktree/commit-tree/push --force) على `carousel-assets`، والـbranch بيتبني من الصفر كل تشغيل: main مابيكبرش.
+- السبب: خطوة الكاروسيل في `pipelines.yml` مابتبعتش `GITHUB_TOKEN` في الـenv، فـREST كان بيرجع 0 روابط وIG فشل.
+- `publish.instagram_find_today` + استدعاها في `_ig_publish`: حارس IG مستقل بيسأل Graph /media، فإعادة التشغيل بتحاول IG حتى لو فيسبوك منشور.
+- مفيش تعديل في `.github/workflows/` (التوكن الحالي مش قادر يكتب هناك).
