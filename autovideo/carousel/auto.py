@@ -15,6 +15,7 @@ from autovideo.carousel import publish as publish_mod
 from autovideo.carousel import publish_dupe
 from autovideo.carousel import render as render_mod
 from autovideo.carousel.build import build as build_slides
+from autovideo.carousel.cairo import cairo_tz
 
 DEFAULT_SLIDES = 5
 
@@ -210,11 +211,8 @@ SLOT_HOURS = {5: ("adhkar", 0), 17: ("adhkar", 0), 22: ("adhkar", 1)}
 def _cairo_hour(now=None):
     """ساعة القاهرة دلوقتي - كل قرارات السلوت بتتبني عليها."""
     from datetime import datetime
-    try:
-        from zoneinfo import ZoneInfo
-        now = now or datetime.now(ZoneInfo("Africa/Cairo"))
-    except Exception:                              # مفيش zoneinfo؟ منعملش تخمين
-        now = now or datetime.now()
+    if now is None:
+        now = datetime.now(cairo_tz())
     return int(now.hour)
 
 
