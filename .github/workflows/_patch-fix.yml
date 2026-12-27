@@ -1,0 +1,239 @@
+name: _patch-131
+
+# ترقيع مؤقت لسبب فشل التشغيل 131:
+#   1. بوابة الطول كانت بتقارن التعليق برقم جاي من عدد المشاهد (scenes × 0.35)
+#      مش من السكربت، فمشهد طويل = فيديو "أطول من المطلوب" من غير أي غلط.
+#   2. صور Pollinations: الـfree tier بيدي صورة كل 45 ثانية للـIP، والأربع
+#      مشاهد كانوا بيطلبوا في نفس اللحظة، وميزانية الانتظار 60 ثانية كانت
+#      بتخلص بعد أول انتظار فمشهدين فشلوا.
+# workflow_dispatch بس، وبيحذف نفسه بعد ما ينجح.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: _patch-131
+  cancel-in-progress: false
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: apply the patch
+        run: |
+          cat > /tmp/patch.py <<'PYEOF'
+          import io
+          import os
+          import sys
+
+
+          def edit(path, old, new):
+              with io.open(path, encoding="utf-8") as f:
+                  src = f.read()
+              n = src.count(old)
+              if n != 1:
+                  print("PATCH FAILED: %s: expected 1 match, found %d" % (path, n))
+                  print("---- block that was not found ----")
+                  print(old)
+                  sys.exit(1)
+              with io.open(path, "w", encoding="utf-8") as f:
+                  f.write(src.replace(old, new, 1))
+              print("patched %s" % path)
+
+
+          BUILD = os.path.join("autovideo", "pipeline", "build.py")
+          IMAGES = os.path.join("autovideo", "media", "images.py")
+          PENDING = os.path.join("autovideo", "media", "pending_images.py")
+
+          # 1) القص بيتسجل على المهمة عشان مرحلة الطول تعرف مصدر الهدف.
+          edit(BUILD,
+               '    10" - وده بالظبط اللي خلّى تشغيل قصير يعدّي على إنه SUCCESS.\n'
+               '    """\n'
+               '    try:\n'
+               '        texts = [str(sc.get("narration") or sc.get("tts") or "")\n',
+               '    10" - وده بالظبط اللي خلّى تشغيل قصير يعدّي على إنه SUCCESS.\n'
+               '    """\n'
+               '    # القص نفسه بيتسجل على المهمة: مرحلة الطول بتستخدمه بعدين عشان\n'
+               '    # تعرف إن الهدف جاي من عدد المشاهد مش من السكربت (تشغيل 131).\n'
+               '    job["scene_cap"] = {"kept": kept, "had": had}\n'
+               '    try:\n'
+               '        texts = [str(sc.get("narration") or sc.get("tts") or "")\n')
+
+          # 2) دالة الهدف في الوضع السريع.
+          edit(BUILD,
+               '                              "cause": "scene cap %d of %d" % (kept, had)}\n'
+               '\n'
+               '\n'
+               'def should_record_pace(job):\n',
+               '                              "cause": "scene cap %d of %d" % (kept, had)}\n'
+               '\n'
+               '\n'
+               'def capped_target(job, work=None, cfg=None, target=0.0):\n'
+               '    """هدف الطول في الوضع السريع: من اللي المشاهد الباقية بتنطقه فعلًا.\n'
+               '\n'
+               '    في الوضع السريع (scenes=N) الطلب الأصلي محسوب من عدد المشاهد\n'
+               '    (N × 0.35 دقيقة) مش من السكربت. لو المشاهد الباقية أطول من الرقم\n'
+               '    ده، الفيديو بيطلع أطول من هدف مش من السكربت أصلًا، وبوابة الطول\n'
+               '    كانت بتوقف البناء على رقم ثابت (تشغيل 131: 111 ثانية مقابل 84).\n'
+               '    هنا الهدف بيتحسب من الصوت اللي اتقاس فعلًا لنفس المشاهد - نفس\n'
+               '    حساب هدف التحقق النهائي، مش رقم ثابت لكل مشهد.\n'
+               '    """\n'
+               '    cfg = config.CFG if cfg is None else cfg\n'
+               '    if not (job or {}).get("scene_cap"):\n'
+               '        return target\n'
+               '    try:\n'
+               '        rebuilt = length.measured_target(job, work, 0.0, cfg)\n'
+               '    except Exception as e:\n'
+               '        print("QUICK MODE: target rebuild skipped: %r" % (e,), flush=True)\n'
+               '        return target\n'
+               '    if not rebuilt or rebuilt <= 0:\n'
+               '        return target\n'
+               '    if abs(float(rebuilt) - float(target)) <= 1.0:\n'
+               '        return target\n'
+               '    cap = job.get("scene_cap") or {}\n'
+               '    print("QUICK MODE: target rebuilt from the kept scenes: %.0fs instead of "\n'
+               '          "the %.0fs from the scene cap (%s of %s scenes)"\n'
+               '          % (rebuilt, target, cap.get("kept"), cap.get("had")), flush=True)\n'
+               '    job["requested_secs"] = round(float(rebuilt), 1)\n'
+               '    job["target_secs"] = round(float(rebuilt), 1)\n'
+               '    return float(rebuilt)\n'
+               '\n'
+               '\n'
+               'def should_record_pace(job):\n')
+
+          # 3) مرحلة الطول بتستخدم الهدف الجديد.
+          edit(BUILD,
+               '        target = float(job.get("target_secs")\n'
+               '                       or float(job_mod.minutes(custom, cfg) or 0) * 60.0)\n'
+               '        grew = length.enforce(\n',
+               '        target = float(job.get("target_secs")\n'
+               '                       or float(job_mod.minutes(custom, cfg) or 0) * 60.0)\n'
+               '        target = capped_target(job, work, cfg, target)\n'
+               '        grew = length.enforce(\n')
+
+          # 4) ميزانية الانتظار: 15 دقيقة زي ما التعليق كان بيقصد، وطابور للطلبات.
+          edit(IMAGES,
+               'POLL_WAIT_BUDGET = 60.0\n'
+               '_poll_wait_spent = 0.0\n',
+               '# تشغيل 131: أربع مشاهد طلبوا في نفس اللحظة. الـfree tier بيدي صورة كل\n'
+               '# 45 ثانية للـIP، فمشهد واحد بياخد دوره والتلاتة التانية 402. الميزانية\n'
+               '# كانت 60 ثانية فخلصت بعد أول انتظار، ومشهدين فشلوا والدور كان لسه جاي.\n'
+               '# الميزانية بقت 15 دقيقة (زي ما التعليق فوق كان بيقصد) والطلبات بقت\n'
+               '# بتتصفّ: اللي ياخد 402 بيسجّل المدة اللي المزود طلبها، واللي بعده\n'
+               '# بيستنى دوره بنفس المدة بدل ما الكل يتخبط في نفس اللحظة.\n'
+               'POLL_WAIT_BUDGET = 900.0\n'
+               '_poll_wait_spent = 0.0\n'
+               '_poll_last = 0.0\n'
+               '_poll_slot = 0.0\n'
+               '_poll_lock = threading.Lock()\n')
+
+          # 5) دوال الطابور.
+          edit(IMAGES,
+               '    wait = min(secs, left)\n'
+               '    _poll_wait_spent += wait\n'
+               '    time.sleep(wait)\n'
+               '    return True\n',
+               '    wait = min(secs, left)\n'
+               '    _poll_wait_spent += wait\n'
+               '    time.sleep(wait)\n'
+               '    return True\n'
+               '\n'
+               '\n'
+               'def _poll_hit(wait):\n'
+               '    """المزود رد بحد (402/429/503): نسجّل المدة اللي طلبها."""\n'
+               '    global _poll_last, _poll_slot\n'
+               '    _poll_last = time.time()\n'
+               '    try:\n'
+               '        _poll_slot = max(_poll_slot, float(wait or 0))\n'
+               '    except (TypeError, ValueError):\n'
+               '        pass\n'
+               '\n'
+               '\n'
+               'def _poll_slot_wait(log):\n'
+               '    """دور المشهد في طابور Pollinations. False معناها الميزانية خلصت."""\n'
+               '    global _poll_last\n'
+               '    with _poll_lock:\n'
+               '        if _poll_last <= 0 or _poll_slot <= 0:\n'
+               '            return True\n'
+               '        wait = _poll_last + _poll_slot - time.time()\n'
+               '        if wait > 0 and not _poll_wait(wait, log):\n'
+               '            return False\n'
+               '        _poll_last = time.time()\n'
+               '    return True\n')
+
+          # 6) المشهد بياخد دوره قبل أي طلب.
+          edit(IMAGES,
+               '    for attempt in range(1, attempts + 1):\n'
+               '        if time.time() > deadline:\n'
+               '            print("Image scene %d: deadline %ds reached, giving up"\n'
+               '                  % (i + 1, IMAGE_DEADLINE), flush=True)\n'
+               '            break\n'
+               '        seed = random.randint(1, 9999999)\n',
+               '    for attempt in range(1, attempts + 1):\n'
+               '        if time.time() > deadline:\n'
+               '            print("Image scene %d: deadline %ds reached, giving up"\n'
+               '                  % (i + 1, IMAGE_DEADLINE), flush=True)\n'
+               '            break\n'
+               '        if not _poll_slot_wait(lambda m: print(m, flush=True)):\n'
+               '            break\n'
+               '        seed = random.randint(1, 9999999)\n')
+
+          # 7) الحد بيتسجل لما المزود يرده.
+          edit(IMAGES,
+               '            if r.status_code in (429, 402, 503):\n'
+               '                wait = _retry_after(r, backoff)\n',
+               '            if r.status_code in (429, 402, 503):\n'
+               '                wait = _retry_after(r, backoff)\n'
+               '                _poll_hit(wait)\n')
+
+          # 8) مجلد الصور الجاهزة الفاضي كان بيعدّي في صمت.
+          edit(PENDING,
+               'def use(i, work, cfg=None, log=print):\n'
+               '    """يستخدم صورة المشهد i من المجلد الثابت. True لو اتحطت مكان صورة المشهد."""\n'
+               '    cfg = config.CFG if cfg is None else cfg\n'
+               '    pool = images(cfg)\n'
+               '    if not pool:\n'
+               '        return False\n',
+               '_EMPTY_LOGGED = set()\n'
+               '\n'
+               '\n'
+               'def use(i, work, cfg=None, log=print):\n'
+               '    """يستخدم صورة المشهد i من المجلد الثابت. True لو اتحطت مكان صورة المشهد."""\n'
+               '    cfg = config.CFG if cfg is None else cfg\n'
+               '    pool = images(cfg)\n'
+               '    if not pool:\n'
+               '        # المجلد الفاضي كان بيعدّي في صمت: البناء يفشل ومفيش سطر يقول\n'
+               '        # إن آخر حل في السلسلة مش موجود أصلًا (تشغيل 131).\n'
+               '        d = folder(cfg)\n'
+               '        if d not in _EMPTY_LOGGED:\n'
+               '            _EMPTY_LOGGED.add(d)\n'
+               '            log("PENDING IMAGES: no ready images in %s - the last fallback "\n'
+               '                "is empty, so a scene whose providers both fail has nothing "\n'
+               '                "left" % d)\n'
+               '        return False\n')
+
+          print("all 8 edits applied")
+
+          os.remove(os.path.join(".github", "workflows", "_patch-fix.yml"))
+          print("removed the patch workflow itself")
+          PYEOF
+          python3 /tmp/patch.py
+
+      - name: show the diff
+        run: git --no-pager diff --stat && git --no-pager diff
+
+      - name: commit and push
+        run: |
+          git config user.name "autovideo patcher"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -m "fix: هدف الطول من المشاهد الباقية + طابور Pollinations (سبب فشل #131)"
+          git push origin HEAD:main
