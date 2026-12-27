@@ -205,3 +205,9 @@ Gemini عنده صلاحية كتابة على `main`، فالقاعدة علي�
 دلوقتي لو الخلفيات الفريدة أقل من المطلوب، `build_cards` بتقلل عدد النصوص بدل ما تكرر خلفية، وبتسجل السبب في اللوج.
 الافتراضي فضل ٥ نصوص؛ النتيجة الفعلية النهاردة ٤ نصوص = ٦ شرائح بخلفيات فريدة. زوّد خلفيات في `quote_bgs` وضيفها لـ`APPROVED` لو عايز ٥+.
 اختبار جديد: `test_scarce_backgrounds_trim_texts_instead_of_repeating`.
+## تحديث الحالة — 2026-12-27 15:30 Africa/Cairo
+
+- **tests-branch أخضر:** run `52115540782` على commit `c6fd060c` (Ran 1577، skipped 116). السبب الحقيقي للواقعين: ffmpeg مش موجود على الـrunner (اتخطّى بـskipUnless) + تسريب `config.BASE` من `test_desc_intro.setUp` لما setUp وقع (اتصلح بـaddCleanup).
+- **ستايل e بقى افتراضي** في `autovideo/carousel/auto.py`؛ اختبارات `test_carousel_publish` بتحدد `cards` صراحةً.
+- **سلوتات الأذكار مش ستايل e:** `ops/scheduler/worker.js` بيبعت `pipeline: adhkar` لـ05:30 و17:00 و22:00 → `autovideo.adhkar.auto` (فيديو). ستايل e في مسار `carousel` بس (سلوت 15:00، لسه `publish:false`).
+- **سطر `ALREADY PUBLISHED`** بقى يبني اللينك من الـid بدل `permalink_url`.
