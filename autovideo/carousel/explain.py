@@ -35,7 +35,7 @@ USER_AGENT = "autovideo-carousel/1.0 (+https://github.com/abdosaadccc1-sudo/auto
 
 # آيات أقل شيوعًا من اللي الناس بتشوفها كل يوم. كلها لازم تكون في ملف
 # التفسير المثبت، وإلا build بيرمي PermanentError (fail-closed).
-PICK_KEYS = ["65:3", "103:1", "13:28", "3:139", "2:153", "51:56", "39:53", "2:286"]
+PICK_KEYS = ["13:11", "57:20", "2:216", "4:58", "65:3", "103:1", "16:97", "13:28"]
 
 
 def default_verse(today=None):
