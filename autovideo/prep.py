@@ -397,9 +397,12 @@ def gate(slot, publish_at, base=None, now=None, video_path=None):
             return False, ("التجهيز نسخة %s: النص مااتدققش (فحص الحقائق اتخطى): %s"
                            % (rev, why[:300])), rec
         return False, "التجهيز نسخة %s فشل: %s" % (rev, why[:300]), rec
-    if rec.get("published"):
-        when = (rec.get("published") or {}).get("at") or ""
-        return False, "اتنشر خلاص (%s)" % when, rec
+    # «اتنشر» معناها معرّف منصة حقيقي. نشر بمعرّفات فاضية (حصل ٢٧ ديسمبر:
+    # الوظيفة عدّت من غير رفع) مش نشر، والموعد لازم يرجع قابل للنشر.
+    prev = rec.get("published") or {}
+    if prev and (prev.get("video_id") or prev.get("fb_video_id")
+                 or prev.get("ig_media_id")):
+        return False, "اتنشر خلاص (%s)" % (prev.get("at") or ""), rec
     if not rec.get("run_id"):
         return False, "السجل مالوش رقم تشغيل", rec
     dt = parse_publish_at(publish_at)
