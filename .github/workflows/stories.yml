@@ -92,6 +92,11 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
           YT_ANALYTICS_REFRESH_TOKEN: ${{ secrets.YT_ANALYTICS_REFRESH_TOKEN }}
+          # كلاودفلير: نفس اللي main.yml بيمرّره — من غيره مفيش صور مولّدة
+          # (cover_ai بيرجع للرسم المسطح لما المفاتيح تغيب).
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_AI_TOKEN: ${{ secrets.CF_AI_TOKEN }}
         run: python -m autovideo.ci_config
 
       - name: Quran text for the religious guard
