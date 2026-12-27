@@ -166,18 +166,26 @@ def refresh():
     return 0
 
 
+# هاشتاجات ثابتة لكل بوست: هوية القناة + نوع المحتوى. طلب المستخدم
+# (٢٧ ديسمبر): الكابشن يتولّد من عنوان الفيديو + هاشتاجات ثابتة، مش نص فاضي.
+HASHTAGS = "#حكايات_النور #قصص_قرآنية #قصص_إسلامية"
+CAPTION_MAX = 2200
+
+
 def caption():
+    """كابشن تيك توك: عنوان الفيديو + هاشتاجات ثابتة (تيك توك بيقبل ٢٢٠٠ حرف)."""
+    title = ""
     try:
         with open(os.path.join(ROOT, "history.json"), encoding="utf-8") as f:
             h = json.load(f)
         rec = h[-1] if isinstance(h, list) and h else None
         if isinstance(rec, dict):
-            t = str(rec.get("title") or "").strip()
-            if t:
-                return t[:150]
+            title = str(rec.get("title") or "").strip()
     except (OSError, ValueError, IndexError):
-        pass
-    return "تعلّم واكتشف"
+        title = ""
+    if not title:
+        title = "تعلّم واكتشف"
+    return (title[:300] + "\n\n" + HASHTAGS)[:CAPTION_MAX]
 
 
 def _fresh():
