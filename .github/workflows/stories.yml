@@ -29,6 +29,16 @@ on:
         type: choice
         options: [public, unlisted, private]
         default: "public"
+      # مدخلات المجدول (worker.js بيبعتها لكل المواعيد): مقبولة هنا عشان الـdispatch
+      # مايرجعش 422، ومش مستخدمة في الرندر.
+      mode:
+        description: "متوافق مع المجدول (prep/publish) - مش مستخدم هنا"
+        type: string
+        default: ""
+      publish_at:
+        description: "متوافق مع المجدول - مش مستخدم هنا"
+        type: string
+        default: ""
 
 permissions:
   contents: read
