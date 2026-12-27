@@ -44,13 +44,23 @@ def strip_alternates(text):
     return re.sub(r"\s+", " ", t).strip()
 
 
-def pick(cat_index=0, count=2):
-    """أول `count` ذكر في التصنيف بعد تنظيف النص."""
+def pick(cat_index=0, count=1, dhikr_id=None):
+    """أول `count` ذكر في التصنيف بعد تنظيف النص.
+
+    dhikr_id: لو اتحدد، الشورت بيبني الذكر ده بالظبط (مش أول عنصر في التصنيف)،
+    وده اللي بيخلي الدوران يكمل بدل ما يفضل يعيد نفس الذكر.
+    """
     raw = json.load(open(library.RAW_FILE, encoding="utf-8"))
     cats = [c for c in raw if str(c.get("category", "")).strip()]
     cat = cats[cat_index % len(cats)]
     items = [it for it in (cat.get("array") or []) if str(it.get("text", "")).strip()]
     # ذكرين يقروا على الشاشة: نفضّل اللي نصه متوسط (٨–٤٥ كلمة) وبترتيبهم
+    if dhikr_id is not None:
+        want = [it for it in items if it.get("id") == dhikr_id]
+        if want:
+            return str(cat.get("category", "")).strip(), want[:1]
+        # مش موجود في التصنيف: نكمل بالاختيار العادي بدل ما نفشل
+        print("short.pick: dhikr %s not in %s, falling back" % (dhikr_id, cat.get("category")))
     ok = [it for it in items if 8 <= len(strip_alternates(it.get("text")).split()) <= 45]
     chosen = ok[:count] if len(ok) >= count else items[:count]
     return str(cat.get("category", "")).strip(), chosen
@@ -110,12 +120,12 @@ def ayah_audio(work=None, read_id=READ_ID):
     return out, length
 
 
-def build_short(cat_index=0, out=None, work=None, base_dir=".", log=print):
+def build_short(cat_index=0, out=None, work=None, base_dir=".", log=print, dhikr_id=None):
     """يبني الشورت كامل ويرجع مسار الملف."""
     out = out or os.path.join("work", "adhkar", "short.mp4")
     work = work or os.path.join("work", "adhkar", "build")
     os.makedirs(work, exist_ok=True)
-    category, items = pick(cat_index)
+    category, items = pick(cat_index, dhikr_id=dhikr_id)
     if not items:
         raise RuntimeError("مفيش أذكار في التصنيف %s" % category)
     cards = build_cards(category, items, os.path.join(work, "cards"), base_dir=base_dir)

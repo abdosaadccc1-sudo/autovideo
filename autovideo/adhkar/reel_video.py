@@ -163,9 +163,9 @@ def build_reel(cat_index, dhikr_id=None, raw_path=None, outdir=None, work_dir=No
         _stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
         _work = os.path.join(config.BASE, "work", "adhkar_short")
         _mp4 = _shorts.build_short(cat_index, out=os.path.join(_outdir, "adhkar_%s.mp4" % _stamp),
-                                   work=_work, base_dir=config.BASE)
+                                   work=_work, base_dir=config.BASE, dhikr_id=dhikr_id)
         return {"video": _mp4, "image": os.path.join(_work, "cards", "0000.png"),
-                "category": cat["category"], "dhikr_id": 0, "text_chars": 0, "lines": 0,
+                "category": cat["category"], "dhikr_id": int(dhikr_id or 0), "text_chars": 0, "lines": 0,
                 "font_size": 0, "audio_duration": 0.0, "verse": "الروم ١٧-٢٠",
                 "verse_duration": 0.0, "audio_source": "mp3quran:yasser-aldosari",
                 "video_size": os.path.getsize(_mp4)}

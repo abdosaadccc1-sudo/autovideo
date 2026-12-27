@@ -27,7 +27,7 @@ LOCK_FILE = os.path.join(config.BASE, ".adhkar_lock")
 OUT_DIR = config.adhkar_dir()
 
 WINDOW_SECONDS = 1800      # الموعد بيتنفّذ لو عدّى عليه أقل من نص ساعة
-COUNT_PER_SLOT = 3         # كل موعد بينشر 3 أذكار
+COUNT_PER_SLOT = 1         # فيديو واحد لكل موعد (قرار المستخدم 2026-12-27)
 
 
 def category_index(category=None, raw_path=None):
@@ -142,6 +142,22 @@ def _latest_video(out_dir):
     return max(vids, key=os.path.getmtime) if vids else None
 
 
+def _title_for(category, dhikr_id, raw_path=None):
+    """عنوان وصفي من نص الذكر نفسه بدل «الذكر N» اللي مبيقولش حاجة."""
+    try:
+        from . import short as _s
+        raw = library.raw(raw_path)
+        for c in raw:
+            for it in (c.get("array") or []):
+                if it.get("id") == dhikr_id:
+                    words = _s.strip_alternates(it.get("text")).split()[:7]
+                    if words:
+                        return ("%s - %s" % (category, " ".join(words))).strip()
+    except Exception as e:  # العنوان مايوقفش البناء
+        print("title fallback (%s)" % e)
+    return "%s - الذكر %s" % (category, dhikr_id)
+
+
 def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
         out_dir=None, raw_path=None, state_path=None):
     """ينفّذ موعد واحد: يجهّز الأذكار وينشرها حسب إعدادات config.json.
@@ -188,7 +204,7 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
             continue
         done_ids.append(int(dhikr))
 
-        title = "%s - الذكر %s" % (category, dhikr)
+        title = _title_for(category, int(dhikr), raw_path)
         desc = "%s\n\n🎧 تلاوة عطرة | أذكار المسلم\n#أذكار #إسلام #قرآن #Shorts" % title
 
         if cfg.get("upload_youtube"):
