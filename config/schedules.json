@@ -382,7 +382,7 @@
         "workflow": "pipelines.yml",
         "inputs": {
           "pipeline": "carousel",
-          "publish": "false"
+          "publish": "true"
         }
       },
       {
