@@ -202,6 +202,11 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
     out["publish"] = report
     if instagram:
         urls = [str(u).strip() for u in (image_urls or [])]
+        if not urls and not dry_run:
+            # إنستجرام بياخد روابط عامة: نرفع الشرائح على الريبو الأول
+            from autovideo.carousel import host
+            urls, host_report = host.commit_slides(paths, log=log)
+            out["host"] = host_report
         ig = publish_mod.instagram_carousel(job, paths, cfg=cfg, dry_run=dry_run,
                                             log=log, urls=urls, **kw)
         out["instagram"] = [ig]
