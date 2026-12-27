@@ -133,12 +133,12 @@ body {{ width:{w}px; height:{h}px; }}
 .name {{ font-family:'Display'; font-size:126px; line-height:1.35; }}
 .tag {{ margin-top:30px; font-family:'Display'; font-size:54px; color:#f6e6b8; text-shadow:{shs}; }}
 .verse {{ font-family:'Body'; font-size:96px; line-height:1.75; color:#fff8e7; text-shadow:{sh}; }}
-.ref {{ margin-top:34px; font-family:'Display'; font-size:44px; color:#f3e3b6; text-shadow:{shs}; }}
-.body {{ font-family:'Body'; font-size:54px; line-height:1.8; color:#ffffff;
+.ref {{ margin-top:34px; font-family:'Display'; font-size:52px; color:#f3e3b6; text-shadow:{shs}; }}
+.body {{ font-family:'Body'; font-size:72px; line-height:1.7; color:#ffffff;
   text-shadow:0 4px 20px rgba(0,0,0,.98), 0 3px 12px rgba(0,0,0,.98),
   0 2px 6px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.95), 0 0 1px #000; }}
-.src {{ margin-top:40px; font-family:'Display'; font-size:32px; color:#fff3d6; text-shadow:{shs}; }}
-.src2 {{ margin-top:10px; font-family:'Display'; font-size:30px; color:#ffefc9; text-shadow:{shs}; }}
+.src {{ margin-top:36px; font-family:'Display'; font-size:40px; color:#fff3d6; text-shadow:{shs}; }}
+.src2 {{ margin-top:12px; font-family:'Display'; font-size:38px; color:#ffefc9; text-shadow:{shs}; }}
 .cta {{ font-family:'Display'; font-size:88px; }}
 .pill {{ margin-top:64px; display:inline-block; border:2px solid #deb860;
   border-radius:40px; padding:16px 52px; font-family:'Display'; font-size:36px;
@@ -177,8 +177,13 @@ def slide_html(role, body="", sub="", account="حكايات النور", tagline
     elif role == "verse":
         if not body:
             raise PermanentError("شريحة الآية من غير نص")
-        inner += ("<div class='%s'><div class='verse'>%s</div>%s</div>"
-                  % (mid, e(body), ("<div class='ref'>%s</div>" % e(sub)) if sub else ""))
+        # الآية الطويلة بتصغّر لوحدها: ٩٦px للقصير لحد ٥٤px للطويل،
+        # عشان ماتتقطعش من فوق ولا تحت على ١٠٨٠×١٣٥٠.
+        n = len(body)
+        size = 96 if n <= 90 else (84 if n <= 140 else (72 if n <= 200 else (62 if n <= 270 else 54)))
+        inner += ("<div class='%s'><div class='verse' style='font-size:%dpx'>%s</div>%s</div>"
+                  % (mid, size, e(body),
+                     ("<div class='ref'>%s</div>" % e(sub)) if sub else ""))
     elif role == "body":
         if not body:
             raise PermanentError("شريحة التفسير من غير نص")
