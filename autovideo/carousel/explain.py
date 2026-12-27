@@ -11,6 +11,7 @@
 
 الترتيب: غلاف باسم الحساب، شريحة الآية، ٢-٣ شرائح تفسير، شريحة ختام.
 """
+import glob
 import hashlib
 import json
 import os
@@ -28,6 +29,8 @@ TAFSIR_SHA256 = "41c4515b9f0e23bd6a5c9b9ed35821939b5b1f654771165364b85a9acf186d2
 
 TAFSIR_API = "https://api.quran.com/api/v4/tafsirs/16/by_ayah/{key}"
 TAFSIR_SOURCE = "التفسير الميسّر - Quran.com API، المورد 16 (ar-tafsir-muyassar)"
+PHOTO_MIN_DISTANCE = 18
+
 USER_AGENT = "autovideo-carousel/1.0 (+https://github.com/abdosaadccc1-sudo/autovideo)"
 
 
@@ -71,9 +74,22 @@ def tafsir_for(key, path=None):
 
 
 def verse(key):
-    """نص الآية من النص العثماني المتحقق منه."""
+    """نص الآية من النص العثماني المتحقق منه.
+
+    في CI مفيش كاش على الجهاز ولا نسخة جوه الحزمة، فبننزّل النص المثبت من
+    Tanzil مرة واحدة (بالبصمة المسجّلة) بدل ما البناء يفشل. التحميل بيفشل
+    مقفول لو البصمة اختلفت.
+    """
     from autovideo.script import corpus
     text = (corpus.load_quran() or {}).get(key, "").strip()
+    if not text:
+        try:
+            corpus.fetch()
+            corpus.reset_cache()
+        except Exception as e:                      # شبكة/بصمة - البناء يقف
+            raise PermanentError("الآية %s مش متاحة والنص العثماني مش اتحمّل: %r"
+                                 % (key, e))
+        text = (corpus.load_quran() or {}).get(key, "").strip()
     if not text:
         raise PermanentError("الآية %s مش موجودة في النص العثماني المتحقق منه" % key)
     return text
@@ -165,12 +181,15 @@ def ref_label(key):
     return ("سورة %s: %s" % (name, a)) if name else ""
 
 
-def build(verse_key, out_dir, style="a", max_chunks=3, render_fn=None, log=print):
+def build(verse_key, out_dir, style="a", max_chunks=3, render_fn=None, log=print,
+          bg_dir=None):
     """يبني شرائح الشرح: غلاف + الآية + التفسير موزّع + ختام.
 
-    الملفات بتتسمى style_<a|b|c>_01.jpg ... عشان المقارنة بين الستايلات تبقى سهلة.
+    الملفات بتتسمى style_<a|b|c|d>_01.jpg ... عشان المقارنة بين الستايلات تبقى سهلة.
+    الستايل d بياخد خلفية فوتوغرافية مختلفة لكل شريحة (فحص تفرّد بالهاش).
     """
-    from autovideo.carousel import islamic
+    from autovideo import config
+    from autovideo.carousel import backgrounds, islamic, photos
     render_fn = render_fn or islamic.render
     text = verse(verse_key)
     parts = split(tafsir_for(verse_key), max_chunks=max_chunks)
@@ -180,11 +199,47 @@ def build(verse_key, out_dir, style="a", max_chunks=3, render_fn=None, log=print
     plan.append(("verse", text, ref_label(verse_key)))
     plan += [("body", part, "") for part in parts]
     plan.append(("cta", "تابعونا للمزيد", ""))
+    bgs = []
+    if style == "e":
+        # ستايل e: خلفيات ميوز الأربع المثبتة في الريبو، بترتيب الغلاف/الآية/التفسير/الختام
+        bg_root = bg_dir or os.path.join(_DATA, "backgrounds")
+        files = sorted(glob.glob(os.path.join(bg_root, "golden-*")))
+        if len(files) < len(plan):
+            raise PermanentError("خلفيات الكاروسيل مش مكتملة: %d من %d في %s"
+                                 % (len(files), len(plan), bg_root))
+        bgs = files[:len(plan)]
+        log("CAROUSEL e: %d خلفية من %s" % (len(bgs), bg_root))
+    if style == "d":
+        photo_dir = bg_dir or os.path.join(config.BASE, "assets", "carousel_bg")
+        files = photos.ensure(photo_dir)
+        if not files:
+            raise PermanentError("مفيش خلفيات فوتوغرافية متاحة للستايل d")
+        # مسافة أكبر من الافتراضي: صور الليل المتشابهة مالهاش لازمة في كاروسيل واحد
+        picked, _h, seen = [], {}, []
+        for f in files:
+            h = backgrounds.average_hash(f)
+            if any(backgrounds.distance(h, other) < PHOTO_MIN_DISTANCE for other in seen):
+                continue
+            picked.append(f)
+            seen.append(h)
+            if len(picked) >= len(plan):
+                break
+        bgs = list(picked)
+        if not bgs:
+            raise PermanentError("الخلفيات المتاحة كلها متشابهة - مفيش تفرّد")
+        base = list(bgs)
+        i2 = 0
+        while len(bgs) < len(plan):
+            bgs.append(base[i2 % len(base)])
+            i2 += 1
     os.makedirs(out_dir, exist_ok=True)
     out = []
     for i, (role, body, sub) in enumerate(plan, start=1):
         path = os.path.join(out_dir, "style_%s_%02d.jpg" % (style, i))
-        render_fn(style, role, body, path, sub=sub)
+        kw = {"sub": sub}
+        if style in ("d", "e"):
+            kw["bg"] = bgs[i - 1]
+        render_fn(style, role, body, path, **kw)
         out.append(path)
     log("CAROUSEL %s: %d شريحة (غلاف + آية + %d تفسير + ختام) في %s"
         % (style, len(out), len(parts), out_dir))
