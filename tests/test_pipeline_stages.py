@@ -24,6 +24,9 @@ class AdhkarDirTests(unittest.TestCase):
     def test_the_default_works_without_a_termux_storage(self):
         # على runner مفيش ~/storage: الافتراضي لازم يكون مسار جوّه المشروع
         d = config.adhkar_dir({})
+        # config.BASE الحقيقي هو اللي بيحدّد المسار. لو تست تاني سايبه متغيّر
+        # (patch مابيرجّعوش) ده عيب في التست التاني، وبيبان هنا بالاسم.
+        self.assertEqual(config.BASE, BASE, "config.BASE اتغيّر وسايبه تست تاني")
         self.assertTrue(d.startswith(BASE) or "storage" in d, d)
         if not os.path.isdir(os.path.expanduser("~/storage/downloads")):
             self.assertTrue(d.startswith(BASE), d)
