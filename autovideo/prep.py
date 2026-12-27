@@ -151,18 +151,27 @@ def latest(slot, publish_at, base=None):
 # (gate بيقبل ready بس)، والسجل بيقول الحقيقة بدل ما يقول failed.
 UNCHECKED_PREFIX = "فحص الحقائق اتخطى"
 
+# الحالة اللي معناها: الفيديو اتبنى، والنص مااتدققش لأن الفحص نفسه ما اشتغلش
+# (كوتة موديلات أو شبكة). دي مش فشل محتوى: البوابة لسه قافلة، والفحص بيتعاد
+# تلقائي وقت النشر (retry_check) - ولو عدّى، السجل يبقى ready وينشر.
+PENDING_CHECK = "pending_check"
+
 
 def _is_unchecked(problem):
     return str(problem or "").startswith(UNCHECKED_PREFIX)
 
 
+def _is_pending(status):
+    return str(status or "") in (PENDING_CHECK, "unchecked")
+
+
 def status_for(problems):
-    """ready / unchecked / failed من قايمة المشاكل."""
+    """ready / pending_check / failed من قايمة المشاكل."""
     problems = list(problems or [])
     if not problems:
         return "ready"
     if all(_is_unchecked(p) for p in problems):
-        return "unchecked"
+        return PENDING_CHECK
     return "failed"
 
 
@@ -279,6 +288,96 @@ def build_record(slot, publish_at, revision=1, run_id="", job=None,
     return rec
 
 
+# ---------- إعادة الفحص والتقرير ----------
+
+def retry_check(rec, base=None, log=print):
+    """يعيد فحص الحقائق لسجل pending_check قبل ما البوابة تقرر.
+
+    الفيديو بيتبني والنص مايتدققش لما كوتة الموديلات تخلص أو الشبكة تقع. ده
+    مش فشل محتوى: بنرجّع الـjob من commit الحالة، وبنعيد الفحص (المزوّدين
+    بالترتيب وبعدهم التدقيق المحلي من غير موديل)، ولو عدّى السجل يبقى ready
+    ويتنشر في المعاد بدل ما يضيع.
+    """
+    if not _is_pending((rec or {}).get("status")):
+        return rec
+    base = base or config.BASE
+    sha = state_sha_for_run((rec or {}).get("run_id"), base=base)
+    if not sha:
+        log("PREP RETRY: مفيش commit حالة للتشغيل %s" % rec.get("run_id"))
+        return rec
+    try:
+        job = restore_job(sha, base=base, log=log)
+    except Refused as e:
+        log("PREP RETRY: مش قادر أرجّع الحالة (%s)" % str(e)[:160])
+        return rec
+    if not retry_fact_check(job, log=log):
+        log("PREP RETRY: الفحص لسه مش متاح - السجل يفضل %s" % rec.get("status"))
+        return rec
+    rec = dict(rec)
+    rec["problems"] = [x for x in (rec.get("problems") or [])
+                       if not _is_unchecked(x)]
+    rec["status"] = status_for(rec["problems"])
+    rec["check_retry"] = {"at": _stamp(now_cairo()), "passed": True}
+    write_record(rec, base=base, log=log)
+    log("PREP RETRY: الفحص عدّى - السجل بقى %s" % rec["status"])
+    return rec
+
+
+def clear_skip_flag(base=None, log=print):
+    """يشيل علامة فحص الحقائق من الحالة المسترجعة بعد ما الفحص يعدّي."""
+    from autovideo import state as state_mod
+    base = base or config.BASE
+    path = os.path.join(base, "state.json")
+    try:
+        st = state_mod.load(path)
+    except Exception as e:
+        log("PREP: الحالة مقروش (%r)" % (e,))
+        return False
+    job = (st or {}).get("job") or {}
+    if not job.get("fact_check_skipped"):
+        return False
+    job.pop("fact_check_skipped", None)
+    st["job"] = job
+    state_mod.save(st, path)
+    log("PREP PUBLISH: علامة فحص الحقائق اتشالت - الفحص عدّى في البوابة")
+    return True
+
+
+def unpublished_report(base=None, log=print):
+    """تقرير واحد: كل فيديو اتبنى ومااتنشرش، حالته وسببه.
+
+    عشان ما يبقاش فيه فيديو بيتبني ويختفي: أي سجل مش منشور بيطلع في اللوج
+    بسطر واحد في كل مرة البوابة تقف.
+    """
+    base = base or config.BASE
+    folder = records_dir(base)
+    rows = []
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return rows
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        try:
+            rec = load_record(os.path.join(folder, name))
+        except Exception:
+            continue
+        if rec.get("published"):
+            continue
+        rows.append("%s %s [%s] %s - %s"
+                    % (rec.get("publish_at"), rec.get("slot"),
+                       rec.get("status"), str(rec.get("title") or "")[:50],
+                       "; ".join(str(x) for x in (rec.get("problems") or []))[:150]))
+    if rows:
+        log("UNPUBLISHED REPORT: %d فيديو متبني ومااتنشرش" % len(rows))
+        for r in rows:
+            log("  - " + r)
+    else:
+        log("UNPUBLISHED REPORT: مفيش فيديو متبني ومااتنشرش")
+    return rows
+
+
 # ---------- البوابة ----------
 
 def gate(slot, publish_at, base=None, now=None, video_path=None):
@@ -293,7 +392,7 @@ def gate(slot, publish_at, base=None, now=None, video_path=None):
     rev = rec.get("revision")
     if str(rec.get("status")) != "ready":
         why = "; ".join(str(p) for p in (rec.get("problems") or [])) or "من غير سبب مسجل"
-        if str(rec.get("status")) == "unchecked":
+        if _is_pending(rec.get("status")):
             # الفيديو اتبنى كامل والنص بس مااتدققش: «فشل» هنا مضللة.
             return False, ("التجهيز نسخة %s: النص مااتدققش (فحص الحقائق اتخطى): %s"
                            % (rev, why[:300])), rec
@@ -512,11 +611,11 @@ def _record_cmd(args, log=print):
             print("PREP LINK: %s" % rec["drive_link"], flush=True)
         print("::notice::الفيديو جاهز للمعاد %s - %s"
               % (rec["publish_at"], str(rec.get("title"))[:120]), flush=True)
-    elif rec["status"] == "unchecked":
+    elif _is_pending(rec["status"]):
         why = "; ".join(rec.get("problems") or [])
-        print("PREP UNCHECKED: %s" % why[:600], flush=True)
-        print("::warning::التجهيز اتبنى بس فحص الحقائق متخطي - الموعد مش هينشر "
-              "تلقائي: %s" % why[:400], flush=True)
+        print("PREP PENDING_CHECK: %s" % why[:600], flush=True)
+        print("::warning::التجهيز اتبنى والنص لسه مااتدققش - الفحص بيتعاد تلقائي "
+              "وقت النشر: %s" % why[:400], flush=True)
     else:
         why = "; ".join(rec.get("problems") or [])
         print("PREP FAILED: %s" % why[:600], flush=True)
@@ -526,6 +625,11 @@ def _record_cmd(args, log=print):
 
 def _gate_cmd(args, log=print):
     base = args.base or config.BASE
+    # سجل pending_check: بنعيد الفحص هنا قبل ما البوابة تقرر، عشان الفيديو
+    # اللي اتبنى كامل مايضيعش عشان الكوتة كانت خلصانة وقت التجهيز.
+    rec0 = latest(args.slot, args.publish_at, base=base)
+    if rec0 is not None:
+        retry_check(rec0, base=base, log=log)
     ok, reason, rec = gate(args.slot, args.publish_at, base=base,
                            video_path=args.video)
     sha = state_sha_for_run((rec or {}).get("run_id"), base=base) if ok else ""
@@ -546,6 +650,7 @@ def _gate_cmd(args, log=print):
     print("GATE SKIP: %s" % reason, flush=True)
     print("::error::الموعد %s مش هينشر: %s" % (args.publish_at, reason[:400]),
           flush=True)
+    unpublished_report(base=base, log=log)
     if rec is not None:
         mark_skipped(rec, reason, base=base, log=log)
         stage_record(record_path(args.slot, args.publish_at, base), base=base, log=log)
@@ -554,6 +659,11 @@ def _gate_cmd(args, log=print):
 
 def _publish_cmd(args, log=print):
     base = args.base or config.BASE
+    # الفحص ممكن يكون عدّى في خطوة البوابة: الحالة المسترجعة لسه فيها العلامة،
+    # فبنشيلها هنا قبل النشر عشان بوابة البناء ما تقفلش على فيديو متدقق.
+    rec0 = latest(args.slot, args.publish_at, base=base)
+    if (rec0 or {}).get("check_retry"):
+        clear_skip_flag(base=base, log=log)
     ok, reason, rec = gate(args.slot, args.publish_at, base=base,
                            video_path=args.video)
     if not ok:

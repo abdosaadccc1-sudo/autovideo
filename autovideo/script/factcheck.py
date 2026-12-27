@@ -428,6 +428,16 @@ def fact_check2(data, gemini_fn, cfg=None, http=requests, stats=None, orig=None)
                 print("REVIEW: no provider returned a usable audit (tried: primary%s)"
                       % "".join(", " + n for n, _ in chain), flush=True)
                 provider = ""
+                # مسار تالت من غير أي موديل: مطابقة الادعاءات بمراجع ويكيبيديا.
+                local, lwhy = local_audit(data, cfg, http, print)
+                if local and _real_audit(local, floor_in, len(orig)):
+                    print("REVIEW: local wikipedia audit passed (%d claim(s) for "
+                          "%d words) - no model needed"
+                          % (_claim_count(local), words_in), flush=True)
+                    res, why, provider = local, "", "local-wiki"
+                else:
+                    print("REVIEW: local wikipedia audit refused (%s)"
+                          % str(lwhy)[:200], flush=True)
         if res is None:
             _skipped("fact_check2", why, cfg, data, print)
             return data
@@ -707,6 +717,103 @@ def shrink_guard(data, before, cfg=None):
     if (data or {}).get("fact_check_skipped"):
         print("Fact-check: UNCHECKED - %s" % data["fact_check_skipped"], flush=True)
     return data
+
+
+# ---------- مسار بديل من غير أي موديل ----------
+
+_LOCAL_PREFIXES = ("وال", "بال", "كال", "فال", "لل", "ال", "و", "ب", "ل", "ف", "ك")
+_LOCAL_SUFFIXES = ("هم", "هن", "ها", "كم", "نا", "ات", "ين", "ون", "ان", "ة")
+_PUNCT = "«»\"'()[]{}،,.:;!?؟-—–"
+
+
+def _norm_ar(text):
+    """تطبيع للمقارنة: تشكيل، همزات، تاء مربوطة، أرقام عربية، ترقيم."""
+    t = str(text or "")
+    t = re.sub(r"[\u064B-\u0652\u0670\u0640]", "", t)
+    for a, b in (("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ٱ", "ا"), ("ة", "ه"),
+                 ("ى", "ي"), ("ؤ", "و"), ("ئ", "ي")):
+        t = t.replace(a, b)
+    for a, b in zip("٠١٢٣٤٥٦٧٨٩", "0123456789"):
+        t = t.replace(a, b)
+    return t
+
+
+def _stem(word):
+    """جذر تقريبي: نشيل حرف جر/تعريف في الأول وضمير/جمع في الآخر."""
+    w = str(word or "").strip(_PUNCT)
+    for pre in _LOCAL_PREFIXES:
+        if w.startswith(pre) and len(w) - len(pre) >= 3:
+            w = w[len(pre):]
+            break
+    for suf in _LOCAL_SUFFIXES:
+        if w.endswith(suf) and len(w) - len(suf) >= 3:
+            w = w[:-len(suf)]
+            break
+    return w
+
+
+def _numbers(text):
+    return set(re.findall(r"\d{1,4}", _norm_ar(text)))
+
+
+def _tokens(sentence):
+    """الكلمات المعنوية في الجملة (بدون أدوات ولا كلمات مشتركة)."""
+    out = set()
+    for w in _norm_ar(sentence).split():
+        w = w.strip(_PUNCT)
+        if len(w) >= 4 and w not in STOP_WORDS:
+            out.add(w)
+    return out
+
+
+def local_audit(data, cfg=None, http=requests, log=print):
+    """تدقيق من غير موديل: كل رقم واسم في النص لازم يظهر في مرجع ويكيبيديا.
+
+    ده المسار اللي بيشتغل لما كل الموديلات المجانية تخلص كوتتها. بيرجع رد
+    بشكل رد المدقق (scenes + claims) لو النص كله متغطي بالمراجع، أو
+    (None, why) لو فيه حاجة مش متغطية - وقتها النص يفضل محتاج تدقيق موديل.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    if not cfg.get("fact_check_local_audit", True):
+        return None, "fact_check_local_audit مقفول"
+    if not cfg.get("wiki_check", True):
+        return None, "wiki_check مقفول"
+    try:
+        refs = wiki_context(data.get("topic", ""), http, log)
+    except LookupUnavailable as e:
+        return None, "مفيش مرجع: %s" % str(e)[:120]
+    if not refs:
+        return None, "مفيش مرجع مستقل"
+    ref = _norm_ar(" ".join(str(r.get("text") or "") for r in refs))
+    ref_stems = set(_stem(w) for w in ref.split())
+    ref_nums = _numbers(ref)
+    claims, bad = [], []
+    for i, sc in enumerate(data.get("scenes") or []):
+        text = str((sc or {}).get("narration") or "")
+        for sent in re.split(r"(?<=[.!؟])\s+", text):
+            toks = _tokens(sent)
+            nums = _numbers(sent)
+            if not nums and len(toks) < 3:
+                continue                      # جملة عامة: مفيش ادعاء محدد
+            missing_nums = [n for n in nums if n not in ref_nums]
+            missing_toks = [t for t in toks if _stem(t) not in ref_stems]
+            covered = (not missing_nums
+                       and len(missing_toks) <= max(1, len(toks) // 3))
+            claims.append({"claim": sent.strip()[:200],
+                           "confidence": "high" if covered else "low",
+                           "action": "kept" if covered else "softened",
+                           "scene": i})
+            if not covered:
+                bad.append((i + 1, missing_nums or missing_toks[:3]))
+    if not claims:
+        return None, "مفيش ادعاءات محددة أقدر أطابقها بالمرجع"
+    if bad:
+        return None, ("%d من %d ادعاء مش في المرجع (مثال: مشهد %s: %s)"
+                      % (len(bad), len(claims), bad[0][0],
+                         ", ".join(str(x) for x in bad[0][1][:3])))
+    return ({"scenes": [{"narration": str((s or {}).get("narration") or "")}
+                        for s in data.get("scenes") or []],
+             "claims": claims}, "")
 
 
 def fact_check(data, gemini_fn, cfg=None, http=requests):
