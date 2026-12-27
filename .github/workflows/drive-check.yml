@@ -1,0 +1,25 @@
+name: drive-check
+# فحص توكن درايف من جوّه Actions: ملف صغير، مشاركة anyone، واللينك في اللوج.
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/drive-check.yml"]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install requests
+      - run: printf '%s' "$CONFIG_JSON" > config.json
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+      - run: python -m autovideo.ci_config
+        env:
+          DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+      - run: python -m autovideo.drive_check
