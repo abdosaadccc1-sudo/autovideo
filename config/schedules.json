@@ -340,7 +340,8 @@
         "label": "أذكار الصباح",
         "workflow": "pipelines.yml",
         "inputs": {
-          "pipeline": "carousel",
+          "pipeline": "adhkar",
+          "adhkar_category": "0",
           "publish": "true"
         }
       },
@@ -381,7 +382,7 @@
         "workflow": "pipelines.yml",
         "inputs": {
           "pipeline": "carousel",
-          "publish": "true"
+          "publish": "false"
         }
       },
       {
@@ -400,7 +401,8 @@
         "label": "دعاء قبل النوم",
         "workflow": "pipelines.yml",
         "inputs": {
-          "pipeline": "carousel",
+          "pipeline": "adhkar",
+          "adhkar_category": "1",
           "publish": "true"
         }
       }
