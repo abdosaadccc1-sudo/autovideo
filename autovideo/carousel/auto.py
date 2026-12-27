@@ -83,6 +83,37 @@ def build_cards(texts, out_dir, bg_dir=None, render_fn=None, log=print, title=""
     return out
 
 
+DELETES_FILE = "ops/carousel_deletes.json"
+
+
+def process_deletes(path=None, cfg=None, log=print, **kw):
+    """طابور مسح مقصود: بيمسح الـids المكتوبة في الملف بالظبط، ومش بيدوّر على غيره.
+
+    المسح مش بيتكرر: اللي بيشغّل بيفضّي الملف بعد التنفيذ. بيرجع قائمة
+    نتايج أو None لو مفيش طابور.
+    """
+    path = path or os.environ.get("CAROUSEL_DELETES_FILE") or DELETES_FILE
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except Exception as e:
+        log("CAROUSEL: طابور المسح مش مقروء - %r" % (e,))
+        return None
+    ids = [str(x).strip() for x in ((data or {}).get("ids") or []) if str(x).strip()]
+    if not ids:
+        return None
+    results = []
+    for pid in ids:
+        res = publish_dupe.delete_post(pid, cfg=cfg, log=log, **kw)
+        ok = bool(res.get("ok"))
+        results.append({"id": pid, "ok": ok, "error": res.get("error")})
+        print("DELETED: %s %s" % (pid, "ok" if ok else
+                                 ("FAILED - %s" % (res.get("error"),))))
+    return results
+
+
 TODAY_MARKERS = ("#أذكار", "#وقفة_مع_آية")
 
 
@@ -378,6 +409,13 @@ def main(argv=None):
     ap.add_argument("--image-url", action="append", default=[],
                     help="رابط عام لشريحة، بنفس ترتيب الشرائح (يتكرر)")
     args = ap.parse_args(argv)
+    if not args.dry_run:
+        _q = process_deletes()
+        if _q:
+            _ok = sum(1 for r in _q if r.get("ok"))
+            print("RESULT: CAROUSEL DELETE-ONLY - %d/%d ok" % (_ok, len(_q)))
+            print(today_line())
+            return 0 if _ok == len(_q) else 1
     try:
         out = run(dry_run=args.dry_run, slides=args.slides, title=args.title,
                   lines=args.line, work=args.work or None, style=args.style,
