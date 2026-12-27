@@ -1,11 +1,12 @@
 """صور الغلاف: العنوان، والخلفية، وقالب ثابت لكل الفيديوهات.
 
-الرسم كله في cover.py (قالب واحد: شارة القناة + نص كبير + ذهبي). الملف ده
-بيحوّل بيانات المهمة لشكل الرسم، وبيجرّب الصورة المولّدة الأول وبعدها أحلى
-صورة مشهد من الفيديو.
+الرسم كله في cover.py (قالب واحد: شارة القناة + شريط + نص كبير، والألوان
+بتتغيّر مع مزاج القصة). الملف ده بيحوّل بيانات المهمة لشكل الرسم، وبيختار
+الصورة اللي تخدم موضوع القصة، وبعدها التصميم الاحتياطي.
 
-قاعدة من ٢٧ ديسمبر ٢٠٢٦ (طلب المستخدم): الغلاف صورة متصممة منفصلة، مش فريم
-من الفيديو، والستايل ثابت في كل الفيديوهات.
+قواعد المستخدم (٢٧ ديسمبر ٢٠٢٦): الغلاف صورة متصممة منفصلة مش فريم من
+الفيديو، الشكل (band) والخط والمكان ثابتين، والصورة والنص والألوان بيتغيّروا
+مع القصة.
 """
 import os
 import re
@@ -33,6 +34,27 @@ OUTFIT_TABLE = [
 ]
 
 DEFAULT_OUTFIT = "wearing a blue short-sleeve shirt and a small beige safari hat"
+
+# مزاج القصة -> ألوان الغلاف. الشكل مايتغيّرش.
+MOOD_TABLE = [
+    (("ليل", "ليلة", "نجوم", "نجم", "قمر", "ظلام", "فجر", "سحر", "night", "star", "moon", "dark"),
+     "night"),
+    (("بحر", "محيط", "موج", "سفينة", "نهر", "sea", "ocean", "wave", "ship", "river"),
+     "sea"),
+    (("صحراء", "رمال", "شمس", "غروب", "نار", "جحيم", "desert", "sand", "sun", "sunset", "fire"),
+     "warm"),
+]
+
+# كلمات الموضوع اللي بترجّح صورة مشهد على غيرها.
+TOPIC_HINTS = [
+    ("كهف", "cave", "cavern"),
+    ("بحر", "محيط", "موج", "سفينة", "sea", "ocean", "wave", "ship"),
+    ("صحراء", "رمال", "desert", "sand"),
+    ("مدينة", "قصر", "بيوت", "city", "palace", "castle"),
+    ("جبل", "جبال", "mountain", "cliff"),
+    ("ليل", "نجوم", "قمر", "night", "star", "moon"),
+    ("نور", "ضوء", "شمس", "light", "sun", "glow"),
+]
 
 
 def outfit_for(text):
@@ -77,6 +99,20 @@ def cover_lines(job):
     return cover.split_lines(" ".join(head.split()), max_words=4)
 
 
+def mood_for(job):
+    """مزاج القصة من العنوان -> اسم باليت في cover.py.
+
+    العنوان هو اللي المستخدم شايفه، ووصف المشاهد بيلخبط (مشهد ليل واحد في
+    قصة نهارية يقلب الغلاف أزرق)، فبنعتمد على العنوان وبعد كده gold.
+    """
+    head = " ".join([str(job.get("title") or ""), str(job.get("thumb_text") or ""),
+                     str(job.get("topic") or "")]).lower()
+    for keys, mood in MOOD_TABLE:
+        if any(k in head for k in keys):
+            return mood
+    return "gold"
+
+
 def scene_frames(n=4, work=None):
     """لقطات من مشاهد الفيديو الحالية (صور أو أول فريم من الفيديو)."""
     work = work or config.WORK
@@ -107,29 +143,76 @@ def scene_frames(n=4, work=None):
     return frames
 
 
-def best_scene(work=None):
-    """أحلى صورة مشهد عندنا: الأعلى إضاءة وتشبع. مفيش صور = None.
+def scene_prompt(job, index):
+    """وصف المشهد رقم index لو المهمة فيها scenes (عشان نعرف الصورة بتاعة إيه)."""
+    scenes = job.get("scenes") or []
+    if 0 <= index < len(scenes) and isinstance(scenes[index], dict):
+        sc = scenes[index]
+        return " ".join(str(sc.get(k) or "") for k in ("image_prompt", "chapter", "narration"))
+    return ""
+
+
+MOOD_HUE = {"gold": 40.0, "warm": 20.0, "night": 230.0, "sea": 200.0}
+
+
+def _hsv_profile(path):
+    """(hue بالدرجات، تشبع، إضاءة) لصورة — عيّنة 32x32 كفاية للاختيار."""
+    import colorsys
+    import math
+    from PIL import Image
+    im = Image.open(path).convert("RGB").resize((32, 32))
+    px = list(im.getdata())
+    hx = hy = s_sum = v_sum = 0.0
+    for r, g, b in px:
+        h, sat, val = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+        a = 2 * math.pi * h
+        hx += math.cos(a) * sat
+        hy += math.sin(a) * sat
+        s_sum += sat
+        v_sum += val
+    n = float(len(px))
+    hue = (math.atan2(hy / n, hx / n) % (2 * math.pi)) * 180.0 / math.pi if (hx or hy) else 0.0
+    return hue, s_sum / n, v_sum / n
+
+
+def _hue_dist(a, b):
+    d = abs(a - b) % 360.0
+    return min(d, 360.0 - d)
+
+
+def best_scene(job=None, work=None):
+    """أنسب صورة مشهد: تخدم موضوع القصة، ودرجة لونها تخدم مزاجها.
 
     الفيديو بيبدأ بمشهد غامق، فاختيار أول صورة على العميان بيدي غلاف أسود.
     """
-    from PIL import Image, ImageStat
     work = work or config.WORK
-    cands = [os.path.join(work, "thumb_bg.jpg")]
+    job = job or {}
+    scenes = job.get("scenes") or []
+    head = " ".join([str(job.get("title") or ""),
+                     str(job.get("thumb_text") or ""),
+                     str(job.get("topic") or "")]).lower()
+    prompts = [scene_prompt(job, i).lower() for i in range(len(scenes))]
+    pool = head + " " + " ".join(prompts)
+    hints = [k for group in TOPIC_HINTS for k in group if k in pool]
+    want_hue = MOOD_HUE.get(mood_for(job), 40.0)
+    cands = [(os.path.join(work, "thumb_bg.jpg"), "")]
     for i in range(0, 80):
         c = os.path.join(work, "%d.jpg" % i)
         if os.path.exists(c) and os.path.getsize(c) > 5000:
-            cands.append(c)
+            cands.append((c, scene_prompt(job, i)))
     best, best_score = None, -1.0
-    for c in cands:
+    for c, prompt in cands:
         if not os.path.exists(c) or os.path.getsize(c) < 5000:
             continue
         try:
-            im = Image.open(c).convert("RGB")
-            im.thumbnail((160, 160))
-            st = ImageStat.Stat(im.convert("HSV"))
-            score = st.mean[2] * 0.6 + st.mean[1] * 0.4
+            hue, sat, val = _hsv_profile(c)
         except Exception:
             continue
+        score = 0.55 * val * 255 + 0.25 * sat * 255
+        score += 55.0 * max(0.0, 1.0 - _hue_dist(hue, want_hue) / 180.0)
+        low = str(prompt).lower()
+        hits = sum(1 for h in hints if h in low)
+        score += 12.0 * min(2, hits)     # المشهد اللي بيخص الموضوع بيكسب
         if score > best_score:
             best, best_score = c, score
     return best
@@ -140,19 +223,19 @@ def panel_thumbnail(job, platform="youtube", out_path=None, work=None):
     work = work or config.WORK
     out = out_path or os.path.join(
         work, "thumb.jpg" if platform == "youtube" else "thumb_fb.jpg")
-    scene = best_scene(work)
-    cover.make_cover(scene, cover_lines(job), out, platform=platform)
+    scene = best_scene(job, work)
+    cover.make_cover(scene, cover_lines(job), out, platform=platform, mood=mood_for(job))
     if not os.path.isfile(out) or os.path.getsize(out) == 0:
         raise RuntimeError("cover produced no file")
     return out
 
 
 def art_thumbnail(job, art_path, platform="youtube", out_path=None, work=None):
-    """تصميم مبني على صورة مولّدة (الصورة بتيجي من برّه) — نفس القالب."""
+    """تصميم مبني على صورة مولّدة أو مشهد رسم متحرك — نفس القالب."""
     work = work or config.WORK
     out = out_path or os.path.join(
         work, "thumb.jpg" if platform == "youtube" else "thumb_fb.jpg")
-    cover.make_cover(art_path, cover_lines(job), out, platform=platform)
+    cover.make_cover(art_path, cover_lines(job), out, platform=platform, mood=mood_for(job))
     if not os.path.isfile(out) or os.path.getsize(out) == 0:
         raise RuntimeError("cover produced no file")
     return out
