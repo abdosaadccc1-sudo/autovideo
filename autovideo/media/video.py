@@ -607,7 +607,7 @@ def _ass_title(work, kind, vw, vh, title, brand, secs):
     if not ft:
         return None
     family = ft[1]
-    tsize = int(vh * (0.060 if len(title) <= 2 else 0.050))
+    tsize = int(vh * (0.082 if len(title) <= 2 else 0.070))
     bsize = int(vh * 0.036)
     ty = int(vh * 0.44)
     by = int(vh * 0.63)
@@ -638,6 +638,28 @@ def _ass_title(work, kind, vw, vh, title, brand, secs):
     with open(path, "w", encoding="utf-8") as f:
         f.write(ass)
     return path
+
+
+def frame_brightness(path, at=0.0, runner=subprocess.run):
+    """متوسط إضاءة فريم واحد (0-255) - عشان نتأكد إن أول فريم مش أسود.
+
+    يوتيوب بياخد أول فريم كغلاف لو مفيش غلاف مخصص، ففريم أسود = غلاف أسود
+    ونسبة إكمال أقل. القياس ده بيمنع الرجوع للمشكلة دي من غير ما نلاحظ.
+    """
+    try:
+        r = runner(["ffmpeg", "-nostdin", "-v", "error", "-ss", "%.3f" % at,
+                    "-i", path, "-frames:v", "1", "-vf", "scale=32:18",
+                    "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                   capture_output=True)
+        data = bytes(getattr(r, "stdout", b"") or b"")
+    except Exception:
+        return None
+    if len(data) < 32 * 18:
+        return None
+    return sum(data[:32 * 18]) / float(32 * 18)
+
+
+TITLE_MIN_BRIGHT = 45.0     # أقل من كده الفريم بيتقرا أسود على الموبايل
 
 
 def make_title_clip(kind, job, work=None, cfg=None, image_fn=None):
@@ -677,27 +699,54 @@ def make_title_clip(kind, job, work=None, cfg=None, image_fn=None):
     if not ass:
         return None
 
-    vf = ""
-    if bg:
-        vf = ("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
-              "gblur=sigma=14," % (vw, vh, vw, vh))
-    vf += ("eq=brightness=-0.14:saturation=0.85,"
-           "drawbox=x=0:y=0:w=iw:h=ih:color=black@0.34:t=fill,"
-           "zoompan=z='min(zoom+0.0006,1.06)':d=%d:s=%dx%d:fps=%d,"
-           "setsar=1,format=yuv420p,subtitles=%s:fontsdir=%s"
-           % (int(secs * rate) + 1, vw, vh, rate, ass, ft[0]))
+    def _vf(bright, sat, box, sigma=10, with_bg=True):
+        """فلتر كارت العنوان. bright/sat/box بيتغيّروا لو الفريم طلع غامق."""
+        out = ""
+        if with_bg:
+            out = ("scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
+                   "gblur=sigma=%d," % (vw, vh, vw, vh, sigma))
+        out += ("eq=brightness=%.2f:saturation=%.2f,"
+                "drawbox=x=0:y=0:w=iw:h=ih:color=black@%.2f:t=fill,"
+                "zoompan=z='min(zoom+0.0006,1.06)':d=%d:s=%dx%d:fps=%d,"
+                "setsar=1,format=yuv420p,subtitles=%s:fontsdir=%s"
+                % (bright, sat, box, int(secs * rate) + 1, vw, vh, rate, ass, ft[0]))
+        return out
+
     out = os.path.join(work, kind + "_n.mp4")
-    cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error"]
-    if bg:
-        cmd += ["-loop", "1", "-i", bg]
-    else:
-        cmd += ["-f", "lavfi", "-i", "color=c=0x1b2430:s=%dx%d:d=%.2f" % (vw, vh, secs)]
-    cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
-            "-t", "%.2f" % secs, "-vf", vf, "-map", "0:v:0", "-map", "1:a:0",
-            "-shortest", "-c:v", "libx264", "-preset", "veryfast",
-            "-pix_fmt", "yuv420p", "-r", str(rate),
-            "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2", out]
-    _run_ffmpeg(cmd, "%s clip" % kind)
+
+    def _render(vf, use_bg=True, why=""):
+        cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error"]
+        if use_bg and bg:
+            cmd += ["-loop", "1", "-i", bg]
+        else:
+            # خلفية زاهية بدل صورة المشهد لما الصورة تطلع غامقة أوي: كارت
+            # العنوان أول حاجة الناس بتشوفها، ومش منطقي يبقى أسود.
+            cmd += ["-f", "lavfi",
+                    "-i", "color=c=0x2a6f97:s=%dx%d:d=%.2f" % (vw, vh, secs)]
+        cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+                "-t", "%.2f" % secs, "-vf", vf, "-map", "0:v:0", "-map", "1:a:0",
+                "-shortest", "-c:v", "libx264", "-preset", "veryfast",
+                "-pix_fmt", "yuv420p", "-r", str(rate),
+                "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2", out]
+        _run_ffmpeg(cmd, "%s clip%s" % (kind, why))
+
+    _render(_vf(0.02, 1.12, 0.22))
+    if kind == "intro":
+        # أول فريم هو غلاف الفيديو الافتراضي: لازم يبان، مش أسود.
+        lum = frame_brightness(out)
+        if lum is not None and lum < TITLE_MIN_BRIGHT:
+            print("TITLE FRAME: brightness %.0f < %.0f - إعادة الرسم أفتح"
+                  % (lum, TITLE_MIN_BRIGHT), flush=True)
+            _render(_vf(0.12, 1.25, 0.10, sigma=6), why=" (brighter)")
+            lum = frame_brightness(out)
+        if lum is not None and lum < TITLE_MIN_BRIGHT:
+            print("TITLE FRAME: brightness %.0f لسه غامق - خلفية زاهية ثابتة"
+                  % lum, flush=True)
+            _render(_vf(0.06, 1.30, 0.10, with_bg=False), use_bg=False,
+                    why=" (bright background)")
+            lum = frame_brightness(out)
+        print("TITLE FRAME: brightness %s (min %.0f)"
+              % ("?" if lum is None else "%.0f" % lum, TITLE_MIN_BRIGHT), flush=True)
     print("Made %s clip: %s" % (kind, " / ".join(lines)), flush=True)
     return out
 
