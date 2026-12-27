@@ -31,8 +31,8 @@ const SCHEDULE = [
   { utc: "08:00", cairo: "10:00", label: "أسماء الله", workflow: null },
   // 15:00 كاروسيل: مسار autovideo.carousel.auto - شرائح محلية + ألبوم فيسبوك.
   // إنستجرام لسه TODO (محتاج instagram_content_publish + استضافة عامة للصور).
-  // publish:false لحد ما عبود يشوف أول كاروسيل (قاعدته: عيّنة قبل التعميم).
-  { utc: "13:00", cairo: "15:00", label: "كاروسيل", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "false" } },
+  // publish:true — المالك أكد أن العينة المنشورة معتمدة.
+  { utc: "13:00", cairo: "15:00", label: "كاروسيل", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true" } },
   { utc: "15:00", cairo: "17:00", label: "أذكار المساء", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", adhkar_category: "0", publish: "true" } },
   // 20:00 قصة: المسار موجود بس فيديو تاني كامل في اليوم = كوتة؛ يتأجل لحد ما البناء يستقر.
   { utc: "18:00", cairo: "20:00", label: "قصة", workflow: null },
