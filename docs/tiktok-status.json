@@ -1,0 +1,20 @@
+{
+  "at": "2026-12-27T18:29:23Z",
+  "run": "52152586093",
+  "token_source": "repo",
+  "keys_ok": true,
+  "has_refresh_token": true,
+  "scope_before": "user.info.basic,user.info.stats,video.list,video.upload",
+  "refresh_ok": true,
+  "scope": "user.info.basic,user.info.stats,video.list,video.upload",
+  "open_id": "-000PB1Ip8dNfNA3nEZWNDjHzvT4MJOECw7n",
+  "creator_info": {
+    "http": 401,
+    "error": "scope_not_authorized",
+    "username": null,
+    "privacy_level_options": null,
+    "max_video_post_duration_sec": null
+  },
+  "user_info": {},
+  "direct_post_possible": false
+}
