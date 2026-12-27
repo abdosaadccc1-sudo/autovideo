@@ -25,7 +25,11 @@ jobs:
       - name: write config
         env:
           CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
-        run: printf '%s' "$CONFIG_JSON" > config.json
+        run: |
+          printf '%s' "$CONFIG_JSON" > config.json
+          # نفس اللي main.yml بيعمله، عشان الفحص يقيس الوضع الفعلي
+          jq '.image_fallback="crop"' config.json > c.json && mv c.json config.json
+          jq -r '.image_fallback' config.json
 
       - name: Pollinations probe
         run: |
