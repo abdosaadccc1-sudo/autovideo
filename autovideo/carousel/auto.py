@@ -83,6 +83,35 @@ def build_cards(texts, out_dir, bg_dir=None, render_fn=None, log=print, title=""
     return out
 
 
+TODAY_MARKERS = ("#أذكار", "#وقفة_مع_آية")
+
+
+def today_line(out=None, log=print):
+    """سطر TODAY: بوستات الصفحة النهاردة بالـid - من Graph، مش من اللوج اليدوي."""
+    try:
+        seen = publish_dupe.recent_posts(cfg=config.CFG, limit=10,
+                                         log=lambda *a: None)
+    except Exception as e:
+        return "TODAY: تعذرت القراءة - %r" % (e,)
+    if not seen.get("ok"):
+        return "TODAY: تعذرت القراءة - %s" % (seen.get("error"),)
+    day = publish_mod._cairo_day(publish_mod.datetime_now_iso())
+    rows = []
+    for p in (seen.get("posts") or []):
+        when = str((p or {}).get("created_time") or "")
+        if publish_mod._cairo_day(when) != day:
+            continue
+        msg = str((p or {}).get("message") or "")
+        tags = [m for m in TODAY_MARKERS if m in msg]
+        if tags:
+            tag = max(tags, key=len)
+            rest = msg.split(tag, 1)[1][:3]
+            tags = [tag + (rest if rest[:1].isdigit() else "")]
+        rows.append("%s@%s%s" % (p.get("id"), when[11:16],
+                                 ("[" + ",".join(tags) + "]") if tags else ""))
+    return "TODAY: %d بوست - %s" % (len(rows), " | ".join(rows) or "مفيش")
+
+
 def write_result(out, path=None, log=print):
     """يكتب سطر النتيجة في GITHUB_STEP_SUMMARY وفي ملف JSON للـartifact.
 
@@ -119,6 +148,7 @@ def write_result(out, path=None, log=print):
                     _ig.get("pinned_ig") or "-", _ig.get("token_sees") or "-",
                     _ig.get("errors") or "-"))
     print(line)
+    print(today_line(out, log=log))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         try:
@@ -146,15 +176,31 @@ KIND_MARKERS = {"adhkar": "#أذكار", "verse": "#وقفة_مع_آية"}
 SLOT_HOURS = {5: ("adhkar", 0), 17: ("adhkar", 0), 22: ("adhkar", 1)}
 
 
-def slot_mode(now=None):
-    """(النوع، تصنيف الأذكار أو None) حسب ساعة القاهرة."""
+def _cairo_hour(now=None):
+    """ساعة القاهرة دلوقتي - كل قرارات السلوت بتتبني عليها."""
     from datetime import datetime
     try:
         from zoneinfo import ZoneInfo
         now = now or datetime.now(ZoneInfo("Africa/Cairo"))
     except Exception:                              # مفيش zoneinfo؟ منعملش تخمين
         now = now or datetime.now()
-    return SLOT_HOURS.get(int(now.hour), ("verse", None))
+    return int(now.hour)
+
+
+def slot_mode(now=None):
+    """(النوع، تصنيف الأذكار أو None) حسب ساعة القاهرة."""
+    return SLOT_HOURS.get(_cairo_hour(now), ("verse", None))
+
+
+def slot_marker(now=None):
+    """ماركر الحارس للسلوت ده: النوع + الساعة (مثال: #أذكار_17).
+
+    الحارس لازم يفرّق بالساعة: 05:30 و17:00 و22:00 كلهم أذكار بس محتواهم
+    مختلف، ولو الماركر بالنوع بس، بوست الصباح بيمنع المساء.
+    """
+    hour = _cairo_hour(now)
+    kind = "adhkar" if hour in SLOT_HOURS else "verse"
+    return "%s_%02d" % (KIND_MARKERS[kind], hour)
 
 
 def _ig_wanted(instagram, cfg, log=print):
@@ -218,7 +264,7 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
     if adhkar_cat is None and not (verse or "").strip() and style == "e":
         adhkar_cat = _slot_cat
     kind = "adhkar" if adhkar_cat is not None else "verse"
-    marker = KIND_MARKERS[kind]
+    marker = slot_marker()
     base_title = title or texts[0]
     job = {"title": base_title,
            "quote_text": ("%s\n\n%s" % (base_title, marker)).strip(),
