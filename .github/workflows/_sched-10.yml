@@ -228,4 +228,5 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git add -A
           git commit -m "schedule: 10 slots (Cairo) on the Worker, old 6:17/20:17 removed"
+          git pull --rebase --autostash origin main
           git push origin HEAD:main
