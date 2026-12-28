@@ -170,17 +170,13 @@ class RecordFreshnessTests(unittest.TestCase):
         return prep.latest("video", PUBLISH_AT, base=self.base)
 
     def test_stale_tracked_video_is_not_marked_ready(self):
-        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "GITHUB_RUN_ID": "12345"}), \\
-             mock.patch("autovideo.publish.fresh.is_fresh", return_value=False), \\
-             mock.patch("autovideo.prep.stage_record", return_value=False):
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "GITHUB_RUN_ID": "12345"}), mock.patch("autovideo.publish.fresh.is_fresh", return_value=False), mock.patch("autovideo.prep.stage_record", return_value=False):
             rec = self._record()
         self.assertEqual(rec["status"], "failed")
         self.assertTrue(any("مش موجود" in p for p in rec["problems"]))
 
     def test_video_marked_by_current_run_can_be_ready(self):
-        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "GITHUB_RUN_ID": "12345"}), \\
-             mock.patch("autovideo.publish.fresh.is_fresh", return_value=True), \\
-             mock.patch("autovideo.prep.stage_record", return_value=False):
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "GITHUB_RUN_ID": "12345"}), mock.patch("autovideo.publish.fresh.is_fresh", return_value=True), mock.patch("autovideo.prep.stage_record", return_value=False):
             rec = self._record()
         self.assertEqual(rec["status"], "ready")
         self.assertEqual(rec["problems"], [])
