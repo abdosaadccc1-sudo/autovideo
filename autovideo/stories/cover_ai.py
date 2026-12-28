@@ -12,27 +12,34 @@ from autovideo import config
 
 # مفردات القصة العربية -> وصف إنجليزي للمشهد. الترتيب مهم: الأخص الأول.
 SCENE_WORDS = [
-    (("كهف", "الكهف", "cave"), "ancient rock cave with a wide opening"),
+    (("سليمان", "الهدهد", "النملة", "ملكة سبأ", "بلقيس", "الجن"), "Prophet Solomon's legendary ancient kingdom, grand golden palace terraces, a hoopoe bird and a tiny ant in the foreground, distant jinn as mysterious silhouettes, majestic Arabian landscape"),
+    (("موسى", "فرعون", "البحر", "العصا", "بني إسرائيل"), "a humble robed figure seen from behind facing a miraculous parted sea, towering turquoise water walls, distant ancient Egyptian silhouettes"),
+    (("يوسف", "البئر", "القافلة", "يعقوب"), "an ancient desert well beside a caravan of camels, a young robed figure seen from behind, warm desert sunset"),
+    (("كهف", "الكهف", "cave"), "ancient rock cave with a wide opening and warm rays of sunlight"),
     (("صحراء", "رمال", "desert", "sand"), "vast desert with rippled sand dunes"),
-    (("بحر", "محيط", "سفينة", "نهر", "بحيرة"), "calm water and a distant shoreline"),
-    (("جبل", "جبال", "صخر"), "sandstone rock formations and distant mountains"),
-    (("نخيل", "نخل"), "tall date palm trees"),
-    (("بيوت", "بيت", "قرية", "مدينة", "قصر"), "mud-brick village houses with domed roofs"),
-    (("جمال", "جمل", "إبل"), "a herd of resting camels"),
-    (("غنم", " sheep", "خراف"), "a flock of sheep"),
-    (("بقر", " cows"), "grazing cattle"),
-    (("ليل", "نجوم", "قمر"), "deep blue night sky full of stars"),
-    (("فجر", "شروق"), "soft pink dawn light"),
-    (("غروب", "شمس", "أصيل"), "golden sunset light"),
+    (("بحر", "محيط", "سفينة", "نهر", "بحيرة"), "dramatic sea or river landscape with sparkling water"),
+    (("جبل", "جبال", "صخر"), "majestic sandstone rock formations and distant mountains"),
+    (("نخيل", "نخل"), "tall date palm trees around an ancient Arabian settlement"),
+    (("بيوت", "بيت", "قرية", "مدينة", "قصر"), "beautiful ancient Arabian city with ornate palace architecture"),
+    (("جمال", "جمل", "إبل"), "a caravan of camels crossing a golden desert"),
+    (("غنم", " sheep", "خراف"), "a flock of sheep in a peaceful pastoral valley"),
+    (("ليل", "نجوم", "قمر"), "deep blue night sky full of sparkling stars"),
+    (("فجر", "شروق"), "soft pink dawn light over an ancient landscape"),
+    (("غروب", "شمس", "أصيل"), "dramatic golden sunset light"),
     (("نور", "ضوء"), "warm sunbeams cutting through the air"),
-    (("ماء", "بئر", "عين"), "a small spring of water"),
-    (("رجال", "ثلاثة", "فتية", "شباب"), "robed figures standing with their backs to the camera"),
-    (("نام", "نائم", "رقود"), "figures sleeping on the ground wrapped in wool blankets"),
+    (("ماء", "بئر", "عين"), "a small spring of crystal clear water"),
+    (("رجال", "ثلاثة", "فتية", "شباب"), "robed faceless figures standing with their backs to the camera"),
+    (("نام", "نائم", "رقود"), "figures sleeping peacefully on the ground wrapped in wool blankets"),
 ]
 
-TAIL = ("cinematic wide shot, epic composition, dramatic rim lighting, long shadows, "
-        "dust motes in the light, rich amber and teal color grading, ultra detailed, "
-        "photorealistic, 35mm film, shallow depth of field, no text, no letters, no watermark")
+TAIL = ("premium cinematic storybook cartoon illustration, subtly stylized 3D animation look, " 
+        "vibrant rich colors, warm golden rim lighting, dramatic blue sky, detailed expressive scenery, " 
+        "beautiful polished family-friendly animated movie art direction, epic wide composition, " 
+        "Arabian historical fantasy atmosphere, all human characters shown from behind or in profile " 
+        "with completely featureless smooth faces, no eyes nose or mouth, modest historically inspired robes, " 
+        "strong clear focal subject, foreground-midground-background depth, crisp high detail, " 
+        "no text, no letters, no typography, no watermark, 16:9 landscape")
+
 
 TIME_WORDS = [
     (("ليل", "نجوم", "قمر"), "at night under a starry sky"),
