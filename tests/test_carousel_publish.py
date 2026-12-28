@@ -11,6 +11,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 from autovideo.carousel import auto as carousel_auto
 from autovideo import history
