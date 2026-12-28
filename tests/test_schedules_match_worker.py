@@ -52,6 +52,13 @@ class WorkerMatchTests(unittest.TestCase):
         self.assertEqual([s["t"] for s in adhkar], ["05:30", "17:00", "22:00"])
         self.assertEqual([s["c"] for s in adhkar], [0, 0, 1])
 
+    def test_legacy_panel_quran_and_quote_times_follow_the_worker_now(self):
+        quran = schedules.slots("quran")["days"]
+        quotes = schedules.slots("quotes")["days"]
+        for day in "0123456":
+            self.assertEqual((quran[day]["h"], quran[day]["m"]), (6, 30))
+            self.assertEqual((quotes[day]["h"], quotes[day]["m"]), (7, 30))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
