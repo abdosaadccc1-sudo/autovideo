@@ -7,7 +7,7 @@ import base64, binascii, os, time
 import requests
 
 API_BASE = "https://aihorde.net/api/v2"
-CLIENT_AGENT = "AutoVideo/optional-ai-horde-provider"
+CLIENT_AGENT = "AutoVideo:1.0:https://github.com/abdosaadccc1-sudo/autovideo"
 SUBMIT_TIMEOUT = 20
 POLL_TIMEOUT = 15
 MAX_WAIT = 120
@@ -22,9 +22,12 @@ def _enabled(cfg):
     return bool((cfg or {}).get("ai_horde_enabled") is True)
 
 
+def _api_key(cfg):
+    return str((cfg or {}).get("ai_horde_api_key") or os.environ.get("AI_HORDE_API_KEY") or "").strip()
+
+
 def _headers(cfg):
-    key = str((cfg or {}).get("ai_horde_api_key") or os.environ.get("AI_HORDE_API_KEY") or "0000000000").strip()
-    return {"apikey": key, "Client-Agent": CLIENT_AGENT, "Accept": "application/json"}
+    return {"apikey": _api_key(cfg), "Client-Agent": CLIENT_AGENT, "Accept": "application/json"}
 
 
 def _decode_image(value):
@@ -66,6 +69,9 @@ def generate(prompt, path, width, height, cfg=None, log=print):
     cfg = cfg or {}
     if not _enabled(cfg):
         return False
+    if not _api_key(cfg) or _api_key(cfg) == "0000000000":
+        log("AI Horde skipped: configure a registered API key; anonymous prompts are shared publicly")
+        return False
 
     submission_may_exist = False
     try:
@@ -85,7 +91,7 @@ def generate(prompt, path, width, height, cfg=None, log=print):
             "prompt": str(prompt or "")[:1800],
             "params": {"width": gen_w, "height": gen_h, "steps": 20, "n": 1,
                        "sampler_name": "k_euler", "cfg_scale": 7.0, "karras": True},
-            "nsfw": False, "censor_nsfw": True,
+            "nsfw": False, "censor_nsfw": True, "shared": False,
             "models": ["stable_diffusion"], "r2": False,
         }
         # A timeout here is ambiguous: the server may have accepted the request.
