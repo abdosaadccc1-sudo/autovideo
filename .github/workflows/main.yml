@@ -62,6 +62,10 @@ on:
         description: "تعديل المستخدم اللي اتنفذ في النسخة دي (اختياري)"
         type: string
         default: ""
+      topic:
+        description: "موضوع يدوي للفيديو (فاضي = تلقائي). للتشغيل اليدوي بس"
+        type: string
+        default: ""
 
 env:
   # prep مرحلة تالتة في البناء نفسه: بيبني ويقف قبل أي رفع.
@@ -199,6 +203,7 @@ jobs:
           PRIVACY: ${{ github.event_name == 'schedule' && 'public' || inputs.privacy }}
           DRIVE: ${{ inputs.mode == 'prep' && 'true' || inputs.drive }}
           SCENES: ${{ inputs.scenes }}
+          TOPIC: ${{ inputs.topic }}
         run: |
           printf '%s' "$CONFIG_JSON" > config.json
           if [ "$PUBLISH" != "true" ]; then
@@ -218,6 +223,11 @@ jobs:
           # رمى نص السكربت، والفيديو طلع دقيقتين من تلاتة ونص. القص بقى
           # بيحصل بس لما حد يطلب عدد مشاهد بالنص.
           printf '{"mode":"auto","topic":"","minutes":3.5,"save_local":false,"upload_yt":%s,"upload_facebook":%s,"upload_tiktok":false,"upload_instagram":false}' "$PUBLISH" "$PUBLISH" > custom_settings.json
+          # موضوع يدوي: بيوصل من input topic في التشغيل اليدوي بس
+          if [ -n "${TOPIC:-}" ]; then
+            jq --arg t "$TOPIC" '.topic=$t' custom_settings.json > c.json && mv c.json custom_settings.json
+            echo "TOPIC (manual): $TOPIC"
+          fi
           # وضع سريع: أول N مشاهد بنفس المراحل كلها (صور، ترجمة، علامة، VERIFY،
           # درايف) - الفاضي معناه التشغيل الكامل زي ما هو.
           if [ -n "${SCENES:-}" ]; then
