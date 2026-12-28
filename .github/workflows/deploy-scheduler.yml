@@ -6,6 +6,7 @@ name: deploy-scheduler
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - "ops/scheduler/**"
       - ".github/workflows/deploy-scheduler.yml"
