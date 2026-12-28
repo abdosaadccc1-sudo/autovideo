@@ -11,7 +11,9 @@ FileNotFoundError والسطر بيتكتب في اللوج وخلاص. المس
 import os
 import subprocess
 import time
+import urllib.request
 
+from autovideo import config
 from autovideo.upload_log import log_upload_error
 
 _dedupe_cache = {}
@@ -33,11 +35,46 @@ def notify(title, msg, level="info", dedupe_key=None, cooldown=600):
         subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True
     except Exception as e:
-        # مفيش termux (رنر جيت هاب): بنوصّل الإشعار بالطريق اللي بيشتغل هناك
+        # على GitHub Actions أو أي بيئة بعيدة: ابعت ntfy لو اتحدد topic اختياري.
+        if ntfy_notice(title, msg, level):
+            return True
+        # fallback الحالي يفضل موجود حتى لو ntfy مش متظبط.
         if runner_notice(title, msg, level):
             return True
         print("notification failed (%s): %s" % (type(e).__name__, str(e)[:120]))
     return True
+
+
+def ntfy_notice(title, msg, level="info", opener=None):
+    """إرسال إشعار اختياري إلى ntfy.sh. لا يطبع الموضوع أو أي بيانات سرية."""
+    topic = str(config.get("ntfy_topic") or os.environ.get("NTFY_TOPIC") or "").strip()
+    if not topic:
+        return False
+    # topic جزء من عنوان URL ويعمل ككلمة سر؛ نرفض أي محارف غير متوقعة.
+    if not topic.replace("-", "").replace("_", "").isalnum():
+        print("ntfy skipped: topic contains unsupported characters")
+        return False
+    server = str(config.get("ntfy_server") or "https://ntfy.sh").strip().rstrip("/")
+    if not server.startswith("https://"):
+        print("ntfy skipped: HTTPS server required")
+        return False
+    url = server + "/" + topic
+    safe_title = str(title or "AutoVideo").encode("ascii", "replace").decode("ascii")[:64]
+    headers = {
+        "Title": safe_title,
+        "Priority": "4" if level == "error" else "3",
+        "Content-Type": "text/plain; charset=utf-8",
+    }
+    request = urllib.request.Request(
+        url, data=str(msg or "").encode("utf-8")[:3500], headers=headers, method="POST"
+    )
+    try:
+        (opener or urllib.request.urlopen)(request, timeout=8).close()
+        return True
+    except Exception as exc:
+        print("ntfy delivery failed (%s)" % type(exc).__name__)
+        return False
+
 
 
 def runner_notice(title, msg, level="info"):
