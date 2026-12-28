@@ -172,7 +172,8 @@ class TrimmedHistoryTests(unittest.TestCase):
         orig = history.HIST_FILE
         history.HIST_FILE = os.path.join(self.repo, "history.json")
         try:
-            self.assertTrue(history.published_today(slot))
+            with mock.patch.dict(os.environ, {"AV_NO_SLOT_GUARD": ""}):
+                self.assertTrue(history.published_today(slot))
         finally:
             history.HIST_FILE = orig
 
