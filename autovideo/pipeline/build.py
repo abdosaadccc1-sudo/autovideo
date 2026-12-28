@@ -1175,6 +1175,13 @@ def cli():
 
     # تشغيل أخضر اللي بيخلّي منصة مطلوبة من غير نشر هو بالظبط اللي مينفعش
     # يعدّي: منصة مش مطلوبة بتتخطى وبتفضل خضرا، والمطلوبة بتفشل التشغيل.
+    if result == "SUCCESS" and (os.environ.get("AV_STAGE") or "").strip().lower() == "prep":
+        # main() can return SUCCESS early when this slot was already published today.
+        # In prep mode that is not a newly rendered video; fail before fresh.mark
+        # can bless the tracked work/final.mp4 left by checkout.
+        print("PREP SKIP: slot already published or no new render occurred; no fresh artifact",
+              flush=True)
+        return 1
     if result == "PREP_READY":
         # تجهيز ناجح: مفيش رفع عن قصد، وده مش فشل ولا نشر ناقص.
         return 0
