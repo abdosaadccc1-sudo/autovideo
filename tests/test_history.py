@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import helpers  # noqa: F401
@@ -38,6 +39,31 @@ class HistoryTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@05:30"}):
             self.assertEqual(history.slot_key("adhkar"), "adhkar@05:30")
             self.assertNotEqual(history.slot_key("quotes"), "adhkar@05:30")
+
+    def test_same_explicit_slot_is_blocked_but_other_slot_is_allowed(self):
+        with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@05:30"}):
+            data = [{"id": 1, "kind": "adhkar", "slot_key": "adhkar@05:30",
+                     "date": "2026-12-28 05:30"}]
+            Path(self.path).write_text(json.dumps(data), encoding="utf-8")
+            self.assertTrue(history.published_today("adhkar", day="2026-12-28",
+                                                     path=self.path))
+        with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@17:00"}):
+            self.assertFalse(history.published_today("adhkar", day="2026-12-28",
+                                                      path=self.path))
+
+    def test_legacy_same_kind_record_conservatively_blocks(self):
+        data = [{"id": 1, "kind": "adhkar", "date": "2026-12-28 05:30"}]
+        Path(self.path).write_text(json.dumps(data), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@17:00"}):
+            self.assertTrue(history.published_today("adhkar", day="2026-12-28",
+                                                    path=self.path))
+
+    def test_history_save_records_explicit_slot_key(self):
+        with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@17:00"}):
+            job = self.job()
+            job["kind"] = "adhkar"
+            self.assertTrue(self.add(job))
+            self.assertEqual(history.load(self.path)[0]["slot_key"], "adhkar@17:00")
 
     def test_history_save_success(self):
         job = self.job()
