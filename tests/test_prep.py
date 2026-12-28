@@ -17,6 +17,20 @@ PUBLISH_AT = "2026-12-28 08:30"
 PREP_AT = prep.parse_publish_at(PUBLISH_AT) - timedelta(hours=10)
 
 
+class CairoTimezoneTests(unittest.TestCase):
+    def test_winter_publish_time_uses_utc_plus_two(self):
+        dt = prep.parse_publish_at("2026-01-15 08:30")
+        self.assertEqual(dt.utcoffset(), timedelta(hours=2))
+
+    def test_summer_publish_time_uses_utc_plus_three(self):
+        dt = prep.parse_publish_at("2026-05-01 08:30")
+        self.assertEqual(dt.utcoffset(), timedelta(hours=3))
+
+    def test_explicit_iso_offset_is_preserved(self):
+        dt = prep.parse_publish_at("2026-05-01T08:30:00+03:00")
+        self.assertEqual(dt.utcoffset(), timedelta(hours=3))
+
+
 def _job(**kw):
     job = {
         "title": "فتية ناموا ٣٠٩ سنين",
