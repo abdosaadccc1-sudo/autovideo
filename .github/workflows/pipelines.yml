@@ -22,6 +22,10 @@ on:
         description: "ذكر واحد بس (رقمه، اختياري)"
         type: string
         default: ""
+      slot_key:
+        description: "مفتاح الموعد القادم من المجدول لمنع التكرار عند تأخر التشغيل"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -33,6 +37,8 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
+    env:
+      AV_SLOT_KEY: ${{ inputs.slot_key }}
     timeout-minutes: 90
     steps:
       - name: Checkout
