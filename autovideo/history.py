@@ -92,11 +92,19 @@ def published_today(kind, day=None, path=None):
     if not kind or os.environ.get("AV_NO_SLOT_GUARD") == "1":
         return False
     match = re.match(r"^(.*)@(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$", str(kind))
+    legacy_records = []
     if match:
-        legacy_kind = "%s@%s" % (match.group(1), match.group(3))
-        target_day = match.group(2)
+        base_kind, target_day, cairo_hhmm = match.group(1), match.group(2), match.group(3)
+        legacy_records.append(("%s@%s" % (base_kind, cairo_hhmm), target_day))
+        # النسخة القديمة كانت تستخدم time.localtime() على runner UTC؛ لذلك
+        # سجل الموعد القديم قد يحمل ساعة/تاريخ UTC لا ساعة/تاريخ القاهرة.
+        cairo_dt = datetime.strptime(target_day + " " + cairo_hhmm,
+                                     "%Y-%m-%d %H:%M").replace(
+                                         tzinfo=ZoneInfo("Africa/Cairo"))
+        utc_dt = cairo_dt.astimezone(ZoneInfo("UTC"))
+        legacy_records.append(("%s@%s" % (base_kind, utc_dt.strftime("%H:%M")),
+                               utc_dt.strftime("%Y-%m-%d")))
     else:
-        legacy_kind = str(kind)
         target_day = str(day or time.strftime("%Y-%m-%d"))[:10]
     path = path or HIST_FILE
     try:
@@ -113,10 +121,11 @@ def published_today(kind, day=None, path=None):
         saved_kind = x.get("kind") or nested.get("kind")
         if saved_kind == kind:
             return True
-        # توافق مع سجلات ما قبل slot_at، بشرط نفس يوم القاهرة ونفس ساعة السلوت.
-        if match and saved_kind == legacy_kind:
-            if str(x.get("date") or "")[:10] == target_day:
-                return True
+        # توافق مع السجلات القديمة سواء سجلت ساعة القاهرة أو ساعة UTC للـrunner.
+        saved_day = str(x.get("date") or "")[:10]
+        if any(saved_kind == old_kind and saved_day == old_day
+               for old_kind, old_day in legacy_records):
+            return True
     return False
 
 
