@@ -40,7 +40,8 @@ def speak(doc, work, cfg=None, log=print):
     for si, (_head, lines) in enumerate(doc.sections, 1):
         row = []
         for li, line in enumerate(lines, 1):
-            path = media_audio.make_audio(n, {"tts": line}, work=work, cfg=cfg)
+            path = media_audio.make_audio(n, {"tts": line}, work=work, cfg=cfg,
+                                          kind="story")
             sec = float(duration(path) or 0)
             if sec <= 0.05:
                 raise scriptdoc.StoryBlocked("سطر %d.%d طلع صوته %.2f ثانية" % (si, li, sec))
