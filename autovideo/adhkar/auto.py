@@ -171,7 +171,7 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
     # حزام أمان على مستوى السلوت: نفس موعد الأذكار مايتنفذش مرتين في نفس اليوم
     # (الـWorker وجدولة جيت هاب كانوا بيضربوا نفس الموعد). موعد تاني بيعدّي.
     slot_key = history.slot_key("adhkar")
-    if history.published_today(slot_key):
+    if history.published_today("adhkar"):
         log("already published today, skipped (%s)" % slot_key)
         return
     category = category_name(cat, raw_path)
@@ -274,7 +274,7 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
     # بيتكتب بس لو حاجة اتنشرت فعلاً، عشان التشغيل اللي مابينشرش مايقفلش السلوت.
     if published:
         try:
-            history.add({"kind": slot_key,
+            history.add({"kind": "adhkar", "slot_key": slot_key,
                          "title": "%s - الذكر %s" % (category, record_id),
                          "topic": category,
                          "tiktok_done": bool(outcome["tt_ok"]),
