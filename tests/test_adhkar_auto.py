@@ -201,6 +201,17 @@ class RunTests(Base):
         super().setUp()
         self.calls = []
 
+    def test_explicit_scheduled_slot_key_survives_late_runner_start(self):
+        seen = []
+        with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@2026-12-28 05:30"}), \
+             mock.patch.object(history, "published_today",
+                               side_effect=lambda key: seen.append(key) or True):
+            auto.run(0, False, True, cfg={"adhkar_dir": self.out},
+                     runner=self._runner, out_dir=self.out,
+                     raw_path=self.raw, state_path=self.state)
+        self.assertEqual(seen, ["adhkar@2026-12-28 05:30"])
+        self.assertEqual(self.calls, [])
+
     def _runner(self, cmd, **kw):
         Path(os.path.join(self.out, "adhkar_20261217_180000.mp4")).write_bytes(b"x" * 20000)
         self.calls.append(("gen", cmd))
