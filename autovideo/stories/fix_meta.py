@@ -27,6 +27,27 @@ def build_description(lead, series=SERIES_LINE, tags=TAGS):
     return "\n\n".join(p for p in parts if p)
 
 
+def check_cover(path, log=print):
+    """شروط يوتيوب للغلاف: صورة، 16:9، 1280x720 على الأقل، وأقل من 2MB."""
+    import os
+    size = os.path.getsize(path)
+    if size > 2 * 1024 * 1024:
+        raise SystemExit("::error::الغلاف أكبر من 2MB (%d بايت)" % size)
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            width, height = im.size
+            fmt = im.format
+    except Exception as exc:
+        raise SystemExit("::error::الغلاف مش صورة مقروءة: %s" % repr(exc)[:120])
+    if width < 1280 or height < 720:
+        raise SystemExit("::error::الغلاف أصغر من 1280x720 (%dx%d)" % (width, height))
+    if abs((width / float(height)) - (16 / 9.0)) > 0.02:
+        raise SystemExit("::error::نسبة الغلاف مش 16:9 (%dx%d)" % (width, height))
+    log("COVER OK: %dx%d %s %d بايت" % (width, height, fmt, size))
+    return path
+
+
 def update_youtube(video_id, title, description, thumb=None, cfg=None, log=print):
     """يعدّل عنوان ووصف فيديو موجود. بيرجع True لو يوتيوب قبل التعديل."""
     from autovideo.publish import youtube as yt_mod
@@ -86,7 +107,9 @@ def main(argv=None):
     ap.add_argument("--yt-id", default="")
     ap.add_argument("--fb-id", default="")
     ap.add_argument("--thumb", default="",
-                    help="صورة غلاف جاهزة (فاضي = منغيّرش الغلاف)")
+                    help="صورة غلاف جاهزة على القرص (فاضي = منغيّرش الغلاف)")
+    ap.add_argument("--cover-drive-id", default="",
+                    help="ملف الغلاف في درايف (خاص) - بيتنزّل ويتحقق منه الأول")
     ap.add_argument("--platforms", default="youtube,facebook")
     a = ap.parse_args(argv)
     mp4 = pathlib.Path(a.mp4)
@@ -106,6 +129,16 @@ def main(argv=None):
     platforms = [p.strip() for p in a.platforms.split(",") if p.strip()]
     out = {}
     thumb = None
+    if str(a.cover_drive_id or "").strip():
+        from autovideo.publish import drive as drive_mod
+        out = pathlib.Path("work/fix/cover.jpg")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            drive_mod.download(a.cover_drive_id, str(out), cfg=config.CFG)
+        except Exception as exc:
+            raise SystemExit("::error::مش قادر أنزّل الغلاف من درايف: %s"
+                             % repr(exc)[:160])
+        thumb = check_cover(str(out))
     if "youtube" in platforms:
         if str(a.thumb or "").strip():
             thumb = str(a.thumb)
