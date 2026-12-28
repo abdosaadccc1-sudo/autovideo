@@ -59,10 +59,15 @@ def published_today(kind, day=None, path=None):
     if not kind or os.environ.get("AV_NO_SLOT_GUARD") == "1":
         return False
     day = str(day or time.strftime("%Y-%m-%d"))[:10]
+    path = path or HIST_FILE
     try:
         h = load(path)
-    except Exception:
-        return False
+    except Exception as exc:
+        # ملف سجل موجود لكنه تالف يعني إن حالة النشر مجهولة؛ السماح بالنشر
+        # هنا ممكن يكرر منشورًا سابقًا. نفشل مغلقًا ونطلب إصلاح السجل.
+        print("SLOT GUARD: history unreadable; refusing publish (%s)" % repr(exc)[:160],
+              flush=True)
+        return True
     for x in h:
         if not isinstance(x, dict):
             continue
