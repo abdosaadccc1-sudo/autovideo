@@ -37,7 +37,7 @@ class SilentMp3Tests(unittest.TestCase):
         shutil.rmtree(self.work, ignore_errors=True)
 
     def _edge(self, silent_first, silent_second=True):
-        def fake(i, scene, work=None, voice=None, cfg=None):
+        def fake(i, scene, work=None, voice=None, cfg=None, **kw):
             self.calls.append(voice)
             path = os.path.join(self.work, "%d.mp3" % i)
             first = len(self.calls) == 1
@@ -84,7 +84,7 @@ class SilentMp3Tests(unittest.TestCase):
     def test_the_fallback_voice_only_runs_after_the_same_voice_gives_up(self):
         calls = []
 
-        def fake(i, scene, work=None, voice=None, cfg=None):
+        def fake(i, scene, work=None, voice=None, cfg=None, **kw):
             calls.append(voice)
             path = os.path.join(self.work, "%d.mp3" % i)
             # نفس الصوت: ساكت دايمًا. البديل: سليم.
