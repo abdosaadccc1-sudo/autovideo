@@ -1,0 +1,12 @@
+name = "autovideo-manager"
+main = "src/index.js"
+compatibility_date = "2026-12-29"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "autovideo-manager-db"
+database_id = "445da62d-8590-4a3a-8c91-1c50fd1c0cf0"
+
+# Intentionally no [triggers] / crons. This Worker must never consume
+# the account-wide Cron Trigger quota used by autovideo-scheduler.
