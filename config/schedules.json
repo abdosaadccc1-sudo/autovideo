@@ -384,11 +384,11 @@
       {
         "utc": "13:00",
         "cairo": "15:00",
-        "label": "كاروسيل معتمد",
+        "label": "كاروسيل (محتوى جديد بانتظار الاعتماد)",
         "workflow": "pipelines.yml",
         "inputs": {
           "pipeline": "carousel",
-          "publish": "true"
+          "publish": "false"
         }
       },
       {
