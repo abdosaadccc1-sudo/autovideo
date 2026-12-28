@@ -704,7 +704,7 @@ def ai_shots(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
         for _attempt in (1, 2):
             if cf_image_fn(base + SHOT_SUFFIX[k], names[k]) and img_ok(names[k]):
                 ok = True
-                print("Valid image saved (Cloudflare): %s | prompt: %s"
+                print("Valid image saved (AI provider): %s | prompt: %s"
                       % (names[k], base + SHOT_SUFFIX[k]), flush=True)
                 break
         if ok:
@@ -741,7 +741,7 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
     vw, vh = video_size(cfg)
 
     if cf_image_fn is not None and cf_image_fn(prompt, path):
-        print("Valid image saved (Cloudflare): %s | prompt: %s" % (path, prompt),
+        print("Valid image saved (AI provider): %s | prompt: %s" % (path, prompt),
               flush=True)
         return path
 
@@ -935,7 +935,7 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
                    log=lambda m: print(m, flush=True))
         try:
             if ai_shots(i, scene, work, cfg, style, cf, anchor=anchor):
-                print("✅ Scene %d: AI shots (Cloudflare)" % (i + 1))
+                print("✅ Scene %d: AI shots (configured image provider)" % (i + 1))
                 return _still(why)
         except Exception as e:
             print("AI shots failed, falling back:", repr(e)[:80])
