@@ -74,6 +74,17 @@ class RoutesTests(unittest.TestCase):
         self.assertTrue(d["platforms"]["youtube"]["uncertain"])
         self.assertFalse(d["platforms"]["tiktok"]["done"])
 
+    def test_tiktok_inbox_draft_is_not_reported_as_public_publish(self):
+        state.save({"job": {"title": "فيديو", "tiktok_done": True,
+                            "tiktok_draft_id": "draft_123"}})
+        _, body = self._get("/api/upload_status")
+        d = json.loads(body)
+        tt = d["platforms"]["tiktok"]
+        self.assertTrue(tt["done"], "delivery to Inbox is complete")
+        self.assertEqual(tt["status"], "draft_pending_app_approval")
+        self.assertEqual(tt["draft_id"], "draft_123")
+        self.assertIsNone(tt["public_id"])
+
     def test_upload_errors_page(self):
         with mock.patch.object(server, "tail_errors", create=True):
             pass
