@@ -92,7 +92,9 @@ def find_playlist(name, headers, http=None, log=print):
         token = data.get("nextPageToken")
         if not token:
             return None
-    return None
+    # خلصنا السقف ولسه فيه صفحات: مش معروف إن القائمة موجودة ولا لأ،
+    # والإنشاء على الشك بيعمل قائمة مكررة على القناة.
+    raise LookupFailed("playlists.list: still more pages after %d" % MAX_PAGES)
 
 
 def create_playlist(name, headers, http=None, log=print):
