@@ -38,7 +38,7 @@ const man=(x,o={})=>{const y=o.y||1650,w=o.from===undefined?1:c((o.st||0)/(o.dur
  <path d="M-42-240Q0-265 42-240L${70+sin(T*3)*4}-40H${-70+sin(T*3)*4}Z" fill="${o.robe}"/><path d="M-60-90H60" stroke="#ffd47a" stroke-width="10" opacity="${o.rich?1:0}"/>
  ${o.stick?`<path d="M-30-200L-90-160" stroke="#c98e62" stroke-width="20" stroke-linecap="round"/><path d="M-90-180L${-130+sin(T*4)*(walk?25:6)} 0" stroke="#e2c08a" stroke-width="12" stroke-linecap="round"/>`
  :`<path d="M-28-210Q-60-160 ${-85+arm/3} ${-150-arm}" stroke="${o.robe}" stroke-width="28" fill="none" stroke-linecap="round"/><circle cx="${-85+arm/3}" cy="${-150-arm}" r="14" fill="#c98e62"/>`}
- <g transform="rotate(${sin(T*1.1+x)*1.2} 0 -250)"><circle cy="-290" r="46" fill="#c98e62"/><path d="M-44-280Q-35-225 5-235Q30-245 28-270Q-5-248-44-280Z" fill="#4a2f1f"/>${
+ <g transform="rotate(${sin(T*1.1+x)*1.2} 0 -250)"><circle cy="-290" r="46" fill="#c98e62"/>${o.beard===0?'':'<path d="M-44-280Q-35-225 5-235Q30-245 28-270Q-5-248-44-280Z" fill="#4a2f1f"/>'}${o.hat?'<path d="M-50-330L0-438L50-330Z" fill="#3a2a5a"/><circle cy="-330" r="11" fill="#f2c14e"/>':''}${o.blind?'<rect x="-48" y="-308" width="96" height="24" rx="6" fill="#e8e2d0"/>':''}${
  o.bald?'':o.hair?'<path d="M-48-295Q-40-355 10-345Q58-330 46-270Q30-320-48-295Z" fill="#2b1a10"/>':`<path d="M-52-290Q-50-355 0-352Q55-350 54-285L${66+sin(T*2)*6}-210L28-245Q45-320-5-320Q-40-320-52-290Z" fill="#f3e6cc"/>`}${
  o.spots?'<g fill="#f4d9c4"><circle cx="-18" cy="-300" r="10"/><circle cx="14" cy="-272" r="8"/><circle cx="20" cy="-312" r="6"/></g>':''}</g></g>`};
 const beast=(k,x,y,s=1,o={})=>{const col={camel:'#d8a860',cow:'#efe6d6',sheep:'#f7f1e3'}[k],ph=x*.07,walk=o.walk,l=walk?sin(T*7+ph)*20:0,nod=sin(T*2.2+ph)*9,
@@ -59,14 +59,19 @@ const bg=(kind)=>{const P={dawn:['#2b467f','#f0a062','#c9854d','#9a5c34'],villag
  e+=`<path d="M-200 1360Q250 1180 640 1340T1280 1270V1920H-200Z" fill="${P[2]}"/>`;
  if(kind=='village')e+=house(20,1420,220,250)+house(270,1400,180,190)+house(800,1430,260,300)+palm(520,1440,.9)+palm(740,1430,.7);
  if(kind=='valley'||kind=='dawn')e+=palm(90,1470)+palm(990,1450,.85);
- if(kind=='dusk')e+=`<path d="M620 1470L850 1150L1080 1470Z" fill="#7a2f3a"/><path d="M850 1150L790 1470H910Z" fill="#2a1420"/>`+palm(100,1460);
+ if(kind=='dusk')e+=`<path d="M700 1470L900 1180L1120 1470Z" fill="#6b4436"/><path d="M900 1180L860 1470H940Z" fill="#54342a"/>`+palm(100,1460);
  e+=`<path d="M-200 1520Q380 1420 700 1520T1280 1490V1920H-200Z" fill="${P[3]}"/>`;
  if(kind=='valley')e+=Array.from({length:40},(_,i)=>`<path d="M${(i*83)%1080} ${1560+(i*47)%330}q${sin(T*2+i)*8}-30 ${sin(T*2+i)*14}-42" stroke="#3f6b2c" stroke-width="6" fill="none"/>`).join('');
  return [P,e]};
 /* مكتبة عناصر إضافية: صخرة، شيخ، صحن، خلفية كهف */
 const rock=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse rx="300" ry="60" fill="#0006"/><path d="M-300 0Q-330-330-90-430Q160-520 300-230Q380-40 300 0Z" fill="#4a3b33"/><path d="M-230-60Q-250-300-70-370Q120-430 240-200" stroke="#5d4a40" stroke-width="26" fill="none" opacity=".8"/><path d="M-160-250q40-60 100-40t60 90" stroke="#3a2d26" stroke-width="14" fill="none"/></g>`;
-const elder=(x,y,o={})=>`<g transform="translate(${x} ${y})"><ellipse rx="120" ry="18" fill="#0004"/><path d="M-110-40Q0-90 110-40V0H-110Z" fill="${o.robe||'#6b5a8a'}"/><circle cy="-105" r="42" fill="#c98e62"/><path d="M-44-110Q-30-160 20-150Q60-140 42-100Q10-140-44-110Z" fill="#e8e2d0"/></g>`;
+const elder=(x,y,o={})=>`<g transform="translate(${x} ${y})"><ellipse rx="70" ry="14" fill="#0004"/><path d="M-58-6Q-70-150-34-196H34Q70-150 58-6Z" fill="${o.robe||'#6b5a8a'}"/><rect x="52" y="-208" width="7" height="200" rx="3" fill="#8a6a4a"/><circle cy="-232" r="40" fill="#c98e62"/><path d="M-40-238Q-30-286 18-278Q58-270 40-228Q8-266-40-238Z" fill="#e8e2d0"/><path d="M-26-206Q0-186 26-206Q18-170 0-166Q-18-170-26-206Z" fill="#e8e2d0"/></g>`;
 const bowl=(x,y)=>`<g transform="translate(${x} ${y})"><ellipse rx="46" ry="14" fill="#e8e2d0"/><path d="M-46 0Q0 46 46 0Z" fill="#d8cdb4"/><ellipse cy="-6" rx="30" ry="8" fill="#fff8e6"/></g>`;
+const throne=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse rx="120" ry="18" fill="#0005"/><path d="M-90 0V-150Q0-190 90-150V0Z" fill="#7a4a2c"/><path d="M-90-150Q0-215 90-150" stroke="#f2c14e" stroke-width="12" fill="none"/><rect x="-96" y="-40" width="192" height="40" fill="#8a5a34"/><circle cx="-70" cy="-175" r="12" fill="#f2c14e"/><circle cx="70" cy="-175" r="12" fill="#f2c14e"/></g>`;
+const fire=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse rx="300" ry="46" fill="#2a1408"/><path d="M-300 0Q0-70 300 0V40Q0-20-300 40Z" fill="#3a1c0c"/>${[0,1,2,3,4,5].map(i=>`<path d="M${-210+i*84} 0q${18+sin(T*3+i)*10}-${90+((i*37)%60)} ${6+sin(T*2+i)*8}-${140+((i*53)%70)}q${-14+sin(T*4+i)*10} ${70+((i*29)%40)} ${-6+sin(T*1.5+i)*6} ${80+((i*43)%50)}Z" fill="${i%2?'#ff8c2b':'#ffcf5c'}" opacity="${0.75+0.2*Math.abs(sin(T*3+i))}"/>`).join('')}<ellipse cy="10" rx="260" ry="26" fill="#ff7a1a" opacity=".35"/></g>`;
+const sea=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M-700 0Q-350-26 0 0T700 0V260H-700Z" fill="#2f6f8f"/><path d="M-700 26Q-350 0 0 26T700 26" stroke="#8fd0e6" stroke-width="8" fill="none" opacity=".55"/>${[0,1,2,3,4,5,6].map(i=>`<path d="M${-620+i*200} ${90+((i*37)%90)}q40-${18+sin(T*2+i)*8} 90 0" stroke="#bfe6f2" stroke-width="7" fill="none" opacity=".5"/>`).join('')}</g>`;
+const boat=(x,y,s=1)=>`<g transform="translate(${x} ${y+sin(T*1.6)*8}) scale(${s})"><path d="M-150 0Q0 60 150 0Z" fill="#8a5a34"/><path d="M0-6V-190" stroke="#6b4326" stroke-width="10"/><path d="M6-180L120-40H6Z" fill="#f4ead2"/><path d="M-6-180L-110-50H-6Z" fill="#e8dcc0"/></g>`;
+const crown=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M-46 0L-46 -34L-22 -12L0 -46L22 -12L46 -34L46 0Z" fill="#f2c14e" stroke="#8a6a1e" stroke-width="5"/><circle cy="-52" r="7" fill="#ffe9a0"/></g>`;
 const caveBg=()=>`<rect x="-200" width="1480" height="1920" fill="url(#cave)"/>`;
 
 /* ===== غلاف سينمائي: مشهد مستقل بطبقات عمق وإضاءة منخفضة ===== */
@@ -133,7 +138,7 @@ window.draw=(s,line,p,lt,t,spec,words)=>{
  if(window._tl){window._tl.time(Math.max(0,lt))}
  const dur=p>0?t/p:30, kind=['','dawn','village','village','dusk','dawn','valley','night','night','dusk','valley','village','valley'][s];
  let e='',main=540,side=540;const st=t;
- const PRIM={man:it=>man(it.x,it.o||{}),beast:it=>beast(it.kind||'sheep',it.x,it.y||1750,it.s||1,it.o||{}),palm:it=>palm(it.x,it.y||1470,it.s||1),house:it=>house(it.x,it.y||1420,it.w||220,it.h||250),light:it=>light(it.x,st),herd:it=>herd(it.kind||'sheep',it.y||1780,it.p===undefined?p:it.p,it.n||6),rock:it=>rock(it.x,it.y||1500,it.s||1),elder:it=>elder(it.x,it.y||1560,it.o||{}),bowl:it=>bowl(it.x,it.y||1450)};
+ const PRIM={man:it=>man(it.x,it.o||{}),beast:it=>beast(it.kind||'sheep',it.x,it.y||1750,it.s||1,it.o||{}),palm:it=>palm(it.x,it.y||1470,it.s||1),house:it=>house(it.x,it.y||1420,it.w||220,it.h||250),light:it=>light(it.x,st),herd:it=>herd(it.kind||'sheep',it.y||1780,it.p===undefined?p:it.p,it.n||6),rock:it=>rock(it.x,it.y||1500,it.s||1),elder:it=>elder(it.x,it.y||1560,it.o||{}),bowl:it=>bowl(it.x,it.y||1450),crown:it=>crown(it.x,it.y||1500,it.s||1),throne:it=>throne(it.x,it.y||1700,it.s||1),fire:it=>fire(it.x,it.y||1760,it.s||1),sea:it=>sea(it.x,it.y||1560,it.s||1),boat:it=>boat(it.x,it.y||1540,it.s||1)};
  if(spec&&spec.cast){for(const it of (spec.cast||[])){try{e+=PRIM[it.k](it)}catch(err){}}main=spec.main||540;side=spec.side||540}
  else{
  const three=o=>man(830,{robe:A,spots:!o,from:1250,st,dur:4,talk:shot%3==0})+man(540,{robe:B,bald:true,from:1400,st,dur:5.5})+man(260,{robe:C,stick:true,from:-200,st,dur:5,flip:true});
