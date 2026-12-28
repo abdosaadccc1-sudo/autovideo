@@ -11,6 +11,7 @@
 media/ ما يعرفش حاجة عن باقي المشروع.
 """
 import difflib
+import hashlib
 import os
 import random
 import shutil
