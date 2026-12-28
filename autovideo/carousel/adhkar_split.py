@@ -43,6 +43,22 @@ _EVENING_SAID = re.compile(r"قال\s*:\s*([^\]]+)\]")
 #   16 - «أمسينا على فطرة الإسلام...»
 _COMPLETE_EVENING = frozenset({4, 15})
 
+# نصوص المساء اللي مش كاملة في القوس، مكتوبة هنا من حصن المسلم على
+# sunnah.com بالحرف. الـ16: الموقع بيطبع الصيغتين في نفس السطر
+# «أَصْبَحْنا[أَمْسَينا] على فطرة الإسلام...» فالصيغة المسائية هي نفس
+# الذكر بالكلمة اللي المصدر حددها، والباقي ما اتغيّرش.
+EVENING_SOURCE = {
+    16: ("أمسينا على فطرة الإسلام، وعلى كلمة الإخلاص، وعلى دين نبينا محمد "
+         "وعلى ملة أبينا إبراهيم حنيفاً مسلماً وما كان من المشركين"),
+}
+
+# مصدر كل نص مساء على sunnah.com (حصن المسلم) - للتوثيق ولينك الـPR.
+EVENING_SOURCE_URL = {
+    4: "https://sunnah.com/hisn:78",
+    15: "https://sunnah.com/hisn:89",
+    16: "https://sunnah.com/hisn:90",
+}
+
 
 def has_evening_variant(text):
     return bool(_EVENING_NOTE.search(str(text or "")))
@@ -56,12 +72,16 @@ def _item_id(item):
 
 
 def evening_text(item):
-    """نص المساء الكامل من القوس، أو None لو المصدر مش معطي نص كامل.
+    """نص المساء الكامل، أو None لو المصدر مش معطي نص كامل.
 
-    مفيش أي تأليف: النص بيتقرأ من القوس اللي في `adhkar_raw_1.json` نفسه
-    (نفس مصدر التصنيف - حصن المسلم)، والقوس اللي فيه «...» بيترفض.
+    مفيش أي تأليف: إما من `EVENING_SOURCE` (حصن المسلم على sunnah.com)،
+    أو من القوس اللي في `adhkar_raw_1.json` نفسه. القوس اللي فيه «...»
+    بيترفض.
     """
-    if _item_id(item) not in _COMPLETE_EVENING:
+    did = _item_id(item)
+    if did in EVENING_SOURCE:
+        return EVENING_SOURCE[did]
+    if did not in _COMPLETE_EVENING:
         return None
     note = _EVENING_NOTE.search(str(item.get("text") or ""))
     if not note:
@@ -86,6 +106,11 @@ def unresolved_evening(items):
         if has_evening_variant(it.get("text")) and evening_text(it) is None:
             out.append(_item_id(it))
     return out
+
+
+def source_url(item):
+    """لينك النص في حصن المسلم، أو None لو النص جاي من القوس نفسه."""
+    return EVENING_SOURCE_URL.get(_item_id(item))
 
 
 def for_slot(items, hour):

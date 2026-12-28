@@ -44,23 +44,45 @@ class EveningTextTests(unittest.TestCase):
                              did)
 
     def test_truncated_notes_are_reported_not_invented(self):
-        # 3 قوسه جزئين، و6 و7 و16 مقصوصين بـ«...»: مفيش نص مساء كامل.
+        # 3 قوسه جزئين، و6 و7 مقصوصين بـ«...» في المصدر: مفيش نص مساء كامل.
         self.assertEqual(sorted(adhkar_split.unresolved_evening(self.items)),
-                         [3, 6, 7, 16])
+                         [3, 6, 7])
         got = {i["id"] for i in adhkar_split.for_slot(self.items, 17)}
         for did in adhkar_split.unresolved_evening(self.items):
             self.assertNotIn(did, got)
 
     def test_a_truncated_note_never_yields_a_text(self):
-        item = {"id": 16, "text": "((أصبحنا على فطرة الإسلام)). [وإذا أمسى قال: أمسينا على فطرة الإسلام...]"}
+        item = {"id": 3, "text": "((أصبحنا على فطرة الإسلام)). [وإذا أمسى قال: أمسينا على فطرة الإسلام...]"}
         self.assertIsNone(adhkar_split.evening_text(item))
 
     def test_an_item_without_a_note_has_no_evening_text(self):
         self.assertIsNone(adhkar_split.evening_text({"id": 4, "text": "((ذكر مشترك))"}))
 
     def test_the_evening_slot_keeps_more_than_before(self):
-        # كان 15 من 24 (الستة اللي ليهم قوس كانوا بيتسقطوا كلهم)، بقى 17.
-        self.assertEqual(len(adhkar_split.for_slot(self.items, 17)), 17)
+        # كان 15 من 24 (الستة اللي ليهم قوس كانوا بيتسقطوا كلهم)، بقى 18.
+        self.assertEqual(len(adhkar_split.for_slot(self.items, 17)), 18)
+
+    def test_every_text_from_sunnah_has_its_link(self):
+        # كل نص مساء مصدره sunnah.com لازم يكون معاه لينكه.
+        for did in adhkar_split.EVENING_SOURCE:
+            self.assertIn(did, adhkar_split.EVENING_SOURCE_URL, did)
+            self.assertTrue(adhkar_split.EVENING_SOURCE_URL[did].startswith(
+                "https://sunnah.com/hisn:"), did)
+            self.assertTrue(adhkar_split.EVENING_SOURCE[did].strip(), did)
+
+    def test_the_sunnah_text_reaches_the_evening_slot(self):
+        got = {i["id"]: i["text"] for i in adhkar_split.for_slot(self.items, 17)}
+        for did, text in adhkar_split.EVENING_SOURCE.items():
+            self.assertEqual(got.get(did), text, did)
+            self.assertNotIn(did, adhkar_split.unresolved_evening(self.items), did)
+
+    def test_links_only_point_at_texts_we_actually_emit(self):
+        # مفيش لينك لذكر مش خارج في المساء، ومفيش لينك لذكر مش في المكتبة.
+        got = {i["id"] for i in adhkar_split.for_slot(self.items, 17)}
+        for did in adhkar_split.EVENING_SOURCE_URL:
+            self.assertIn(did, got, did)
+        self.assertIsNone(adhkar_split.source_url({"id": 3, "text": "((ذكر))"}))
+        self.assertIsNone(adhkar_split.source_url({"id": 999, "text": "((ذكر))"}))
 
 
 class SplitTests(unittest.TestCase):
