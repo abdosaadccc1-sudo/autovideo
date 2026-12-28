@@ -39,6 +39,9 @@ jobs:
     env:
       PYTHONUNBUFFERED: "1"
       PYTHONPATH: ${{ github.workspace }}
+      # الفيديو جاي من artifact تشغيل الرندر، فحارس .run-id لازم يقبل ده
+      # صراحةً بدل ما يتخطى الرفع في صمت.
+      AV_ALLOW_ARTIFACT_PUBLISH: "1"
     steps:
       - uses: actions/checkout@v4
         with:
