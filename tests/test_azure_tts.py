@@ -132,7 +132,7 @@ class ProviderChoiceTests(unittest.TestCase):
         self.calls = []
         self._orig = audio.make_audio_edge
 
-        def fake_edge(i, scene, work=None, cfg=None):
+        def fake_edge(i, scene, work=None, cfg=None, **kw):
             self.calls.append("edge")
             p = os.path.join(self.dir, "%d.mp3" % i)
             open(p, "wb").write(b"x" * 2000)
