@@ -277,23 +277,4 @@ export default {
     const fired = new Date(event.scheduledTime);
     ctx.waitUntil(runSlot(slotKey(event.scheduledTime), fired, env));
   },
-
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    if (url.pathname === "/run") {
-      const at = url.searchParams.get("at") ? new Date(url.searchParams.get("at")) : new Date();
-      const key = url.searchParams.get("slot") || slotKey(at);
-      const result = await runSlot(key, at, env);
-      return new Response(
-        JSON.stringify({ ok: true, now: at.toISOString(), token_present: !!env.GITHUB_TOKEN,
-                         token_length: env.GITHUB_TOKEN ? String(env.GITHUB_TOKEN).length : 0,
-                         ...result }, null, 2),
-        { headers: { "content-type": "application/json" } },
-      );
-    }
-    return new Response(
-      JSON.stringify({ ok: true, slots: SCHEDULE.map((e) => ({ cairo: e.cairo, utc: e.utc, label: e.label, workflow: e.workflow })) }, null, 2),
-      { headers: { "content-type": "application/json" } },
-    );
-  },
-};
+};;
