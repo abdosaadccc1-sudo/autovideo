@@ -24,7 +24,7 @@ def cfg():
     except Exception:
         return rj(os.path.join(BASE, "config.json"), {})
 def scfg():
-    d = {"auto_fix": True, "interval_min": 30}; d.update(rj(SCFG, {})); return d
+    d = {"auto_fix": False, "interval_min": 30}; d.update(rj(SCFG, {})); return d
 def iso(t):
     try: return datetime.datetime.fromisoformat(str(t).replace("Z", "+00:00").replace("+0000", "+00:00")).astimezone()
     except Exception: return None
