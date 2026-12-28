@@ -26,9 +26,12 @@ PUBLISH_ID_RX = re.compile(r"publish_id:\s*(\S+)")
 
 
 def direct_post_requested():
-    """النشر المباشر بيتفتح بمتغير البيئة، بنفس شرط tiktok_cli بالظبط."""
-    return os.environ.get("TIKTOK_DIRECT_POST", "").strip().lower() in (
+    """النشر العام يحتاج تصريح التطبيق ومفتاح تشغيل منفصلين معًا."""
+    enabled = os.environ.get("TIKTOK_DIRECT_POST", "").strip().lower() in (
         "1", "true", "yes")
+    approved = os.environ.get("TIKTOK_APP_APPROVED", "").strip().lower() in (
+        "1", "true", "yes")
+    return enabled and approved
 
 
 def publish_id_from(output):
