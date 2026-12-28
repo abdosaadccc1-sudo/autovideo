@@ -22,6 +22,10 @@ on:
         description: "ذكر واحد بس (رقمه، اختياري)"
         type: string
         default: ""
+      slot_hour:
+        description: "ساعة السلوت بتوقيت القاهرة (17 لسلوت 17:00) - النوع بيتحدد منها مش من وقت بدء التشغيل"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -212,12 +216,15 @@ jobs:
             python -m autovideo.quran.auto
           fi
 
-      # الكاروسيل: شرائح مرسومة محليًا + ألبوم فيسبوك. إنستجرام لسه TODO
-      # (محتاج instagram_content_publish واستضافة عامة للصور).
+      # الكاروسيل: شرائح مرسومة محليًا + ألبوم فيسبوك + كاروسيل إنستجرام
+      # (الشرائح بتترفع على carousel-assets وبتتحوّل لروابط عامة).
       - name: Carousel
         if: steps.pick.outputs.pipeline == 'carousel'
         env:
           PUBLISH: ${{ steps.pick.outputs.publish }}
+          # ساعة السلوت من الـWorker. من غيرها auto.py بيرجع لساعة بدء
+          # التشغيل، وساعتها تأخير الكيو بيغيّر النوع (17:00 يبقى آية).
+          SLOT_HOUR: ${{ inputs.slot_hour }}
         run: |
           if [ "${PUBLISH}" != "true" ]; then
             python -m autovideo.carousel.auto --dry-run
