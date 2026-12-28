@@ -182,51 +182,6 @@ async function alertDispatchFailure(entry, result, stage, env) {
   }
 }
 
-// فحص ما بعد المعاد: تحقق وتنبيه فقط؛ لا إعادة إرسال تلقائية.
-// Post-dispatch verification is alert-only. A missing artifact can mean that
-// GitHub is still creating the run or the artifact is delayed; redispatching
-// here could create a duplicate public upload.
-async function verifyAndAlert(entry, env) {
-  const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const list = await gh(
-    `/repos/${OWNER}/${REPO}/actions/workflows/${entry.verify.workflow}/runs?per_page=20`,
-    env,
-  );
-  const runs = ((list.data || {}).workflow_runs || []).filter(
-    (r) => r.created_at >= since,
-  );
-  const active = runs.filter((r) => r.status !== "completed");
-  if (active.length) {
-    console.log(`VERIFY ${entry.verify.label}: ${active.length} run(s) still active; no redispatch`);
-    return;
-  }
-  for (const run of runs) {
-    if (run.status !== "completed" || run.conclusion !== "success") continue;
-    const arts = await gh(
-      `/repos/${OWNER}/${REPO}/actions/runs/${run.id}/artifacts`,
-      env,
-    );
-    if (((arts.data || {}).total_count || 0) > 0) {
-      console.log(`VERIFY ${entry.verify.label}: run ${run.id} succeeded with artifacts`);
-      return;
-    }
-  }
-  const body = [
-    `المعاد ${entry.verify.label} فات: مفيش تشغيل ناجح عنده artifact في آخر ساعة.`,
-    "",
-    `آخر تشغيلات ${entry.verify.workflow}:`,
-    ...runs.slice(0, 5).map((r) => `- #${r.run_number} ${r.status} ${r.conclusion || ""}`),
-    "",
-    "تنبيه فقط: لم تتم إعادة الإرسال تلقائيًا لتجنب تكرار النشر.",
-    "افحص Actions وتأكد من عدم وجود تشغيل أو نشر قائم قبل أي إعادة يدوية.",
-  ].join("\n");
-  const issue = await gh(`/repos/${OWNER}/${REPO}/issues`, env, {
-    method: "POST",
-    body: { title: `المعاد ${entry.verify.label} فات بدون artifact`, body },
-  });
-  console.log(`VERIFY ${entry.verify.label}: alert issue status ${issue.status}`);
-}
-
 async function runSlot(key, fired, env) {
   const result = { slot_cairo: key, fired_at: fired.toISOString(), action: null,
                    slot: null, inputs: null, dispatch_status: null, dispatch_body: null, alert_status: null };
@@ -238,7 +193,6 @@ async function runSlot(key, fired, env) {
       console.warn(`SKIP ${due.cairo} ${due.label}: no production workflow is configured; nothing was published.`);
       return result;
     }
-    if (due.verify) { result.action = "verify"; await verifyAndAlert(due, env); return result; }
     const entry = { ...due, inputs: { ...(due.inputs || {}) } };
     if (due.workflow === "main.yml") {
       entry.inputs.mode = "publish";
