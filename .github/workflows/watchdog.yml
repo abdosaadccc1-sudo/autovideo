@@ -39,9 +39,11 @@ jobs:
           echo "pipeline_recent=$pipeline_recent" >> "$GITHUB_OUTPUT"
           echo "main_active=$main_active" >> "$GITHUB_OUTPUT"
           echo "pipeline_active=$pipeline_active" >> "$GITHUB_OUTPUT"
+          echo "main_total=$((main_recent + main_active))" >> "$GITHUB_OUTPUT"
+          echo "pipeline_total=$((pipeline_recent + pipeline_active))" >> "$GITHUB_OUTPUT"
 
       - name: Alert - scheduled activity is missing
-        if: (steps.check.outputs.main_recent == '0' && steps.check.outputs.main_active == '0') || (steps.check.outputs.pipeline_recent < '6' && steps.check.outputs.pipeline_active == '0')
+        if: fromJSON(steps.check.outputs.main_total) < 1 || fromJSON(steps.check.outputs.pipeline_total) < 6
         run: |
           {
             echo "## ⚠️ AutoVideo schedule alert"
@@ -56,9 +58,9 @@ jobs:
           echo "::warning::AutoVideo scheduled workflow activity is below the expected 24-hour threshold. Alert only; no publishing was triggered."
 
       - name: Scheduled activity looks present
-        if: steps.check.outputs.main_recent != '0' || steps.check.outputs.main_active != '0'
+        if: fromJSON(steps.check.outputs.main_total) >= 1 && fromJSON(steps.check.outputs.pipeline_total) >= 6
         run: |
-          if [ "${{ steps.check.outputs.pipeline_recent }}" -ge 6 ] || [ "${{ steps.check.outputs.pipeline_active }}" != "0" ]; then
+          if [ "${{ steps.check.outputs.pipeline_total }}" -ge 6 ]; then
             echo "WATCHDOG: recent activity detected for the main video and pipeline workflows."
           else
             echo "::notice::main.yml ran recently; pipelines.yml activity is below the expected count and is reported in the alert step when applicable."
