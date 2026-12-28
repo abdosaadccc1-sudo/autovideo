@@ -24,6 +24,40 @@ class SlotModeTests(unittest.TestCase):
             self.assertEqual(self._at(h), ("verse", None), h)
 
 
+class SlotHourInputTests(unittest.TestCase):
+    """الساعة تيجي من السلوت، مش من وقت بدء التشغيل.
+
+    الباگ: تشغيل سلوت 17:00 اتأخر في طابور جيت هاب وبدأ 18:05، فالساعة
+    الحالية (18) حوّلت النوع لآية، والماركر بقى #وقفة_مع_آية_18 فحارس
+    التكرار ميلاقيش بوست النهاردة. الساعة الصح هي ساعة السلوت (17).
+    """
+
+    LATE = datetime(2026, 12, 28, 18, 5)
+
+    def test_a_late_run_keeps_the_slot_type(self):
+        self.assertEqual(auto.slot_mode(self.LATE, slot_hour=17), ("adhkar", 0))
+
+    def test_a_late_run_keeps_the_slot_marker(self):
+        self.assertEqual(auto.slot_marker(self.LATE, slot_hour="17"), "#أذكار_17")
+
+    def test_the_input_accepts_hh_mm(self):
+        self.assertEqual(auto.slot_mode(self.LATE, slot_hour="17:00"), ("adhkar", 0))
+
+    def test_the_verse_slot_keeps_its_own_hour(self):
+        self.assertEqual(auto.slot_mode(self.LATE, slot_hour=15), ("verse", None))
+        self.assertEqual(auto.slot_marker(self.LATE, slot_hour=15),
+                         "#وقفة_مع_آية_15")
+
+    def test_without_the_input_the_run_hour_is_the_fallback(self):
+        self.assertEqual(auto.slot_mode(self.LATE), ("verse", None))
+        self.assertEqual(auto.slot_marker(self.LATE), "#وقفة_مع_آية_18")
+
+    def test_a_bad_input_falls_back_instead_of_crashing(self):
+        for bad in ("xyz", "99", "-1", ""):
+            self.assertEqual(auto.slot_mode(self.LATE, slot_hour=bad),
+                             ("verse", None), bad)
+
+
 class MarkerGuardTests(unittest.TestCase):
     POSTS = [
         {"id": "1", "created_time": "2026-12-28T06:00:00+0000",
