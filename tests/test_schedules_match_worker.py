@@ -68,6 +68,16 @@ class WorkerMatchTests(unittest.TestCase):
             self.assertFalse(missing, "%s %s sends undeclared inputs: %s" %
                              (slot["cairo"], workflow, sorted(missing)))
 
+    def test_carousel_slot_hour_reaches_the_carousel_cli(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github" / "workflows" / "pipelines.yml").read_text(
+            encoding="utf-8")
+        self.assertIn('slot_hour:', workflow)
+        self.assertIn('SLOT_HOUR: ${{ inputs.slot_hour }}', workflow)
+        self.assertIn('slot_hour=os.environ.get("SLOT_HOUR", "")', 
+                      (root / "autovideo" / "carousel" / "auto.py").read_text(
+                          encoding="utf-8"))
+
     def test_the_legacy_panel_times_follow_the_worker_now(self):
         adhkar = schedules.slots("adhkar")["days"]["0"]
         self.assertEqual([s["t"] for s in adhkar], ["05:30", "17:00", "22:00"])
