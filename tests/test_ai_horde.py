@@ -41,6 +41,18 @@ class AIHordeTests(unittest.TestCase):
         with mock.patch.object(ai_horde.requests, "post", return_value=Response(429)) as post:
             self.assertFalse(ai_horde.generate("test", self.path, 512, 512, self.cfg, log=lambda *_: None)); self.assertEqual(post.call_count, 1)
 
+    def test_submit_server_error_is_uncertain(self):
+        for status in (408, 425, 500, 502, 503):
+            with self.subTest(status=status), mock.patch.object(ai_horde.requests, "post", return_value=Response(status)) as post:
+                with self.assertRaises(ai_horde.AIHordeUncertain):
+                    ai_horde.generate("test", self.path, 512, 512, self.cfg, log=lambda *_: None)
+                self.assertEqual(post.call_count, 1)
+
+    def test_submit_payload_does_not_pin_a_nonexistent_model_alias(self):
+        with mock.patch.object(ai_horde.requests, "post", return_value=Response(429)) as post:
+            ai_horde.generate("test", self.path, 512, 512, self.cfg, log=lambda *_: None)
+            self.assertNotIn("models", post.call_args.kwargs["json"])
+
     def test_faulted_job_does_not_resubmit(self):
         with mock.patch.object(ai_horde.requests, "post", return_value=Response(202, {"id": "job-2"})) as post, mock.patch.object(ai_horde.requests, "get", return_value=Response(200, {"faulted": True})), mock.patch.object(ai_horde.time, "sleep"):
             self.assertFalse(ai_horde.generate("test", self.path, 512, 512, self.cfg, log=lambda *_: None)); self.assertEqual(post.call_count, 1)
