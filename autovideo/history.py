@@ -38,8 +38,10 @@ def slot_of(when=None, size=30):
     """
     t = when if when is not None else time.localtime()
     # datetime-like objects expose attributes but are not necessarily subscriptable.
-    hour = int(t.tm_hour if hasattr(t, "tm_hour") else t[3])
-    minute = int(t.tm_min if hasattr(t, "tm_min") else t[4])
+    hour = int(t.tm_hour if hasattr(t, "tm_hour") else
+                t.hour if hasattr(t, "hour") else t[3])
+    minute = int(t.tm_min if hasattr(t, "tm_min") else
+                  t.minute if hasattr(t, "minute") else t[4])
     return "%02d:%02d" % (hour, (minute // size) * size)
 
 
@@ -59,13 +61,11 @@ def slot_key(kind, when=None):
 
 
 def published_today(kind, day=None, path=None):
-    """True لو السلوت ده اتنشر النهاردة.
+    """True when this kind/slot may already have been delivered today.
 
-    المفتاح هو "kind@HH:MM" (شوف slot_key): نفس النوع في سلوت تاني في نفس
-    اليوم مسموح، ونفس السلوت مايتكررش. القفل ده هو اللي بيمنع الـWorker وجدولة
-    جيت هاب من إنهم ينشروا نفس الموعد مرتين. ملف تالف أو مفتاح فاضي بيرجع
-    False: الشك مش سبب لمنع النشر. الاختبارات بتقفله بـAV_NO_SLOT_GUARD عشان
-    سجل الإنتاج مايأثرش على تشغيل وهمي.
+    Explicit scheduler keys distinguish two slots of the same kind. Legacy rows
+    without a key conservatively block same-kind delivery for that day. A corrupt
+    or unreadable history also fails closed; AV_NO_SLOT_GUARD is test-only.
     """
     if not kind or os.environ.get("AV_NO_SLOT_GUARD") == "1":
         return False
@@ -149,7 +149,11 @@ def add(job, saved=None, tt_file=None, build_desc_fn=None, want=None, custom=Non
             print("platform_copy build failed:", repr(_e)[:100], flush=True)
         rec = {
             "id": rid, "kind": job.get("kind"),
-            "slot_key": explicit_slot_key(job.get("kind")) if job.get("kind") else None,
+            "slot_key": ((job.get("slot_key") if isinstance(job.get("slot_key"), str)
+                          and re.fullmatch(r"%s@(?:[01]\\d|2[0-3]):[0-5]\\d" %
+                                           re.escape(str(job.get("kind"))), job.get("slot_key"))
+                          else explicit_slot_key(job.get("kind")))
+                         if job.get("kind") else None),
             "date": time.strftime("%Y-%m-%d %H:%M"),
             "title": job.get("title", ""), "topic": job.get("topic", ""),
             "scenes": len(job.get("scenes", [])),
