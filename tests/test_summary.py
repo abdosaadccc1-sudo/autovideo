@@ -16,6 +16,8 @@ class PrepRecordTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.old_prep = s.PREP_DIR
         self.old_history = s.HISTORY
+        self.old_root = s.ROOT
+        s.ROOT = self.tmp.name
         s.PREP_DIR = os.path.join(self.tmp.name, "prep")
         s.HISTORY = os.path.join(self.tmp.name, "history.json")
         os.makedirs(s.PREP_DIR)
@@ -23,6 +25,7 @@ class PrepRecordTests(unittest.TestCase):
     def tearDown(self):
         s.PREP_DIR = self.old_prep
         s.HISTORY = self.old_history
+        s.ROOT = self.old_root
 
     def _write(self, name, payload):
         with open(os.path.join(self.tmp.name, name), "w", encoding="utf-8") as f:
@@ -81,6 +84,47 @@ class PrepRecordTests(unittest.TestCase):
         self.assertIn("إنستجرام ig999", line)
         self.assertIn("فيسبوك —", line, "True مش معرّف منصة")
 
+    def test_a_missing_source_file_says_not_available(self):
+        self.assertIn("مش متاح", s.line_for("2026-12-28", "adhkar"))
+        self.assertIn("مش متاح", s.line_for("2026-12-28", "quran"))
+
+    def test_adhkar_counts_the_slots_of_the_day(self):
+        self._write("adhkar_done.json", {
+            "2026-12-28|08:00|1": {"status": "success"},
+            "2026-12-28|20:00|1": {"status": "success"},
+            "2026-12-28|22:00|1": {"status": "failed"},
+            "2026-12-27|20:00|1": {"status": "success"},
+        })
+        line = s.line_for("2026-12-28", "adhkar")
+        self.assertIn("3 مواعيد", line)
+        self.assertIn("نجح 2", line)
+        self.assertIn("آخر 22:00", line)
+
+    def test_a_source_with_no_rows_today_is_not_a_failure(self):
+        self._write("adhkar_done.json", {"2026-12-27|20:00|1": {"status": "success"}})
+        line = s.line_for("2026-12-28", "adhkar")
+        self.assertIn("مفيش تشغيل النهاردة", line)
+
+    def test_quran_counts_the_segments(self):
+        self._write("quran_history.json", [
+            {"surah": 16, "t": "2026-12-28 07:47"},
+            {"surah": 18, "t": "2026-12-28 09:10"},
+            {"surah": 2, "t": "2026-12-27 07:47"},
+        ])
+        line = s.line_for("2026-12-28", "quran")
+        self.assertIn("2 مقاطع", line)
+        self.assertIn("آخر 09:10", line)
+
+    def test_quotes_show_the_platforms_of_the_day(self):
+        self._write("history.json", [
+            {"date": "2026-12-28 05:31", "type": "quote", "fb": "ok", "ig": "skipped"},
+            {"date": "2026-12-27 05:31", "type": "quote", "fb": "old"},
+        ])
+        line = s.line_for("2026-12-28", "quote")
+        self.assertIn("1 ·", line)
+        self.assertIn("فيسبوك ✓", line)
+        self.assertIn("إنستجرام —", line, "skipped مش منشور")
+
     def test_a_broken_history_file_does_not_raise(self):
         self._write("prep/2026-12-28-video.json", self._record(published={}))
         with open(s.HISTORY, "w", encoding="utf-8") as f:
@@ -98,7 +142,7 @@ class PrepRecordTests(unittest.TestCase):
         lines = s.summary("2026-12-28", ["video", "adhkar", "quran"])
         self.assertEqual(len(lines), 3)
         self.assertIn("adhkar", lines[1])
-        self.assertIn("مفيش سجل تجهيز", lines[2])
+        self.assertIn("quran", lines[2])
 
 
 if __name__ == "__main__":
