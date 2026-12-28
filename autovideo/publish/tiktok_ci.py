@@ -429,6 +429,29 @@ def check():
             out["user_info"] = (r.json().get("data") or {})
         except Exception as e:
             out["user_info"] = {"error": repr(e)[:200]}
+    # اللي اتنشر فعلًا على الحساب (مش مسودات الإنبوكس): video/list بيرجع
+    # البوستات اللي على البروفايل، عامة أو خاصة. صفر = مفيش حاجة اتنشرت.
+    if at:
+        try:
+            r = requests.post(
+                "https://open.tiktokapis.com/v2/video/list/"
+                "?fields=id,title,create_time,share_url,video_duration",
+                timeout=30, json={"max_count": 20},
+                headers={"Authorization": "Bearer " + str(at),
+                         "Content-Type": "application/json; charset=UTF-8"})
+            j = r.json()
+            vids = (j.get("data") or {}).get("videos") or []
+            out["published_videos"] = {
+                "http": r.status_code,
+                "error": (j.get("error") or {}).get("code"),
+                "count": len(vids),
+                "sample": [{"id": v.get("id"),
+                            "title": str(v.get("title") or "")[:60],
+                            "create_time": v.get("create_time"),
+                            "share_url": v.get("share_url")} for v in vids[:5]],
+            }
+        except Exception as e:
+            out["published_videos"] = {"error": repr(e)[:200]}
     out["direct_post_possible"] = "video.publish" in str(out.get("scope") or "")
     try:
         os.makedirs(os.path.join(ROOT, "docs"), exist_ok=True)
