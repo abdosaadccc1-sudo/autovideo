@@ -55,6 +55,20 @@ class HistoryTests(unittest.TestCase):
             self.assertFalse(history.published_today("adhkar", day="2026-12-28",
                                                       path=self.path))
 
+    def test_legacy_composite_record_blocks_same_explicit_slot(self):
+        data = [{"id": 1, "kind": "adhkar@05:30", "date": "2026-12-28 05:30"}]
+        Path(self.path).write_text(json.dumps(data), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@05:30"}):
+            self.assertTrue(history.published_today("adhkar", day="2026-12-28",
+                                                    path=self.path))
+
+    def test_legacy_composite_record_allows_different_explicit_slot(self):
+        data = [{"id": 1, "kind": "adhkar@05:30", "date": "2026-12-28 05:30"}]
+        Path(self.path).write_text(json.dumps(data), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@17:00"}):
+            self.assertFalse(history.published_today("adhkar", day="2026-12-28",
+                                                     path=self.path))
+
     def test_legacy_same_kind_record_conservatively_blocks(self):
         data = [{"id": 1, "kind": "adhkar", "date": "2026-12-28 05:30"}]
         Path(self.path).write_text(json.dumps(data), encoding="utf-8")
