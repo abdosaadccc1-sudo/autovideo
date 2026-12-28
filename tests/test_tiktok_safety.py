@@ -9,13 +9,26 @@ import unittest
 
 import helpers  # noqa: F401
 
-from autovideo import state_commit, upload_log
+from autovideo import history, state_commit, upload_log
 from autovideo.errors import PermanentError
 from autovideo.publish import tiktok as ttk
 from autovideo.publish import tiktok_cli as cli
 
 
 class TikTokStateLabelTests(unittest.TestCase):
+
+    def test_history_distinguishes_uncertain_delivery_from_not_sent(self):
+        self.assertEqual(history.tiktok_delivery_status({
+            "tiktok_upload_uncertain": True
+        }), "uncertain")
+        self.assertEqual(history.tiktok_delivery_status({}), "not_sent")
+        self.assertEqual(history.tiktok_delivery_status({
+            "tiktok_draft_id": "draft_123", "tiktok_upload_uncertain": True
+        }), "draft_pending_app_approval")
+        self.assertEqual(history.tiktok_delivery_status({
+            "tiktok_id": "pub_123", "tiktok_draft_id": "draft_123"
+        }), "published")
+
     def test_inbox_draft_is_not_written_as_a_public_publish(self):
         ids = state_commit.published_ids({"job": {
             "tiktok_done": True,
