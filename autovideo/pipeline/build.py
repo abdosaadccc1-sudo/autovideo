@@ -215,6 +215,16 @@ def _discard_stale_job(st, work):
     return True
 
 
+def _default_thumb_bg(topic):
+    """غلاف موضوعي تلقائي؛ لو فشل Cloudflare يظل قالب المشاهد المحلي متاحًا."""
+    try:
+        from autovideo.media.thumbnails import generate_thumb_bg
+        return generate_thumb_bg(topic, cfg=config.CFG, work=config.WORK)
+    except Exception as e:
+        print("THUMB-AI: background generation skipped:", repr(e)[:140], flush=True)
+        return None
+
+
 class Hooks:
     """الأجزاء اللي لسه بتتبني (الصور المصغرة، الحفظ المحلي، تنظيف work).
 
@@ -230,7 +240,7 @@ class Hooks:
         self.set_thumbnail = set_thumbnail or set_youtube_thumbnail
         self.make_thumb_fb = make_thumb_fb or _fb_thumbnail
         self.image_providers = image_providers or {}
-        self.thumb_bg = thumb_bg
+        self.thumb_bg = thumb_bg or _default_thumb_bg
 
 
 def _save(st):
