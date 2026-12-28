@@ -582,6 +582,9 @@ def mark_published(rec, job, base=None, log=print):
         # تيك توك: المعرّف الحقيقي اللي رجع من تيك توك. tiktok_done لوحده
         # بيقول "الخطوة خلصت" ومش دليل نشر (المسودة في الإنبوكس بتخليه True).
         "tiktok": bool(job.get("tiktok_id")),
+        "tiktok_status": ("published" if job.get("tiktok_id") else
+                          "draft_pending_app_approval" if job.get("tiktok_draft_id") else
+                          "not_sent"),
         "tiktok_id": job.get("tiktok_id") or "",
         "tiktok_draft_id": job.get("tiktok_draft_id") or "",
         "ig_media_id": job.get("ig_media_id") or "",
