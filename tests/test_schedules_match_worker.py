@@ -22,18 +22,22 @@ class WorkerMatchTests(unittest.TestCase):
         cairo = [s["cairo"] for s in slots]
         self.assertEqual(cairo, sorted(cairo, key=lambda t: (int(t[:2]), int(t[3:]))))
         for s in slots:
-            self.assertTrue(s["workflow"], s)
-            self.assertTrue(s["inputs"], s)
+            if s["workflow"] is None:
+                self.assertFalse(s["inputs"], s)
+            else:
+                self.assertTrue(s["inputs"], s)
 
-    def test_the_adhkar_slots_run_the_carousel(self):
+    def test_adhkar_slots_use_the_adhkar_pipeline_and_explicit_categories(self):
         by_cairo = {s["cairo"]: s for s in schedules.worker_slots()}
-        for cairo in ("05:30", "17:00", "22:00"):
-            self.assertEqual(by_cairo[cairo]["inputs"].get("pipeline"), "carousel", cairo)
+        for cairo, category in (("05:30", "0"), ("17:00", "0"), ("22:00", "1")):
+            self.assertEqual(by_cairo[cairo]["inputs"].get("pipeline"), "adhkar", cairo)
+            self.assertEqual(by_cairo[cairo]["inputs"].get("adhkar_category"), category, cairo)
             self.assertEqual(by_cairo[cairo]["inputs"].get("publish"), "true", cairo)
 
-    def test_the_verse_slot_is_still_the_carousel_at_15(self):
+    def test_the_carousel_slot_is_build_only_until_approved(self):
         by_cairo = {s["cairo"]: s for s in schedules.worker_slots()}
         self.assertEqual(by_cairo["15:00"]["inputs"].get("pipeline"), "carousel")
+        self.assertEqual(by_cairo["15:00"]["inputs"].get("publish"), "false")
 
     def test_the_video_slot_and_its_prep_lead(self):
         data = schedules.load()
