@@ -92,13 +92,20 @@ def generate(prompt, path, width, height, cfg=None, log=print):
             "params": {"width": gen_w, "height": gen_h, "steps": 20, "n": 1,
                        "sampler_name": "k_euler", "cfg_scale": 7.0, "karras": True},
             "nsfw": False, "censor_nsfw": True, "shared": False,
-            "models": ["stable_diffusion"], "r2": False,
+            # Leave models unrestricted: Horde model names are dynamic and
+            # "stable_diffusion" is not a guaranteed worker model identifier.
+            "r2": False,
         }
         # A timeout here is ambiguous: the server may have accepted the request.
         submission_may_exist = True
         response = requests.post(API_BASE + "/generate/async", headers=_headers(cfg),
                                  json=payload, timeout=SUBMIT_TIMEOUT)
         if response.status_code != 202:
+            # A gateway/server timeout can happen after the service accepted
+            # the job. Do not classify these as a definite rejection or allow
+            # another scene retry to enqueue duplicate work.
+            if response.status_code in (408, 425) or response.status_code >= 500:
+                raise AIHordeUncertain("submit returned ambiguous HTTP %s" % response.status_code)
             submission_may_exist = False
             log("AI Horde submit rejected (HTTP %s)" % response.status_code)
             return False
