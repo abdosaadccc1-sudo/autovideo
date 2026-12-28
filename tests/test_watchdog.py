@@ -27,6 +27,9 @@ class WatchdogTests(unittest.TestCase):
         self.assertNotIn('gh workflow run', self.source)
         self.assertIn('actions: read', self.source)
         self.assertIn('Alert - scheduled activity is missing', self.source)
+        healthy = next(line for line in self.source.splitlines() if line.startswith("        if: fromJSON(steps.check.outputs.main_total) >= 1"))
+        self.assertIn("main_failed) == 0", healthy)
+        self.assertIn("pipeline_failed) == 0", healthy)
 
 
 if __name__ == "__main__":
