@@ -266,7 +266,10 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
     record_id = done_ids[-1] if done_ids else last_dhikr
     if record_id is not None:
         save_state(record_id, state_path, category=cat)
-    published = outcome["yt_ok"] + outcome["fb_ok"] + outcome["ig_ok"]
+    # مسودة TikTok الناجحة تسليم مكتمل لصندوق الوارد؛ لازم تقفل نفس السلوت
+    # ضد إعادة الرفع، حتى لو مفيش منصة عامة تانية نجحت.
+    published = (outcome["yt_ok"] + outcome["fb_ok"] + outcome["ig_ok"]
+                 + outcome["tt_ok"])
     # سجل السلوت: هو اللي بيخلي حزام الأمان يعرف إن الموعد ده اتنفذ النهاردة.
     # بيتكتب بس لو حاجة اتنشرت فعلاً، عشان التشغيل اللي مابينشرش مايقفلش السلوت.
     if published:
@@ -274,6 +277,7 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
             history.add({"kind": slot_key,
                          "title": "%s - الذكر %s" % (category, record_id),
                          "topic": category,
+                         "tiktok_done": bool(outcome["tt_ok"]),
                          "hist_id": int(time.time() * 1000)}, custom={})
         except Exception as e:
             log("⚠️ فشل تسجيل الأذكار في السجل: %s" % str(e)[:120])
