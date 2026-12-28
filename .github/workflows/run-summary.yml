@@ -1,5 +1,5 @@
 # سطر ملخص لكل تشغيل — ملف مستقل، مفيش أي لمس لـmain.yml
 name: run-summary
-"on": {workflow_run: {workflows: [autovideo], types: [completed]}}
+"on": {workflow_run: {workflows: [autovideo], types: [completed]}, workflow_dispatch: null}
 permissions: {contents: read}
 jobs: {summary: {runs-on: ubuntu-latest, steps: [{uses: actions/checkout@v4}, {run: bash scripts/run-summary.sh}]}}
