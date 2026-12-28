@@ -252,6 +252,35 @@ def _cairo_stamp(dt=None):
 CAROUSEL_WORKFLOWS = ("pipelines",)
 
 
+def dispatch_inputs():
+    """مدخلات الـworkflow_dispatch من ملف الحدث اللي جيت هب بيحطه لكل تشغيل."""
+    path = str(os.environ.get("GITHUB_EVENT_PATH") or "").strip()
+    if not path:
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    inputs = data.get("inputs") if isinstance(data, dict) else None
+    return inputs if isinstance(inputs, dict) else {}
+
+
+def carousel_slot():
+    """ساعة السلوت اللي الـWorker بعتها في الـdispatch، أو None لو مش موجودة.
+
+    النوع كان بيتحدد من ساعة **بدء التشغيل**، وده اللي ضيّع سلوت 05:30 لما
+    اتأخر في الطابور. عشان كده السجل بيسجّل ساعة السلوت زي ما وصلت، ولو مش
+    موجودة بيكتب null - التخمين من وقت التشغيل هو نفس الباگ.
+    """
+    raw = dispatch_inputs().get("slot_hour")
+    if raw is None:
+        raw = os.environ.get("SLOT_HOUR")
+    if raw is None:
+        return None
+    return str(raw).strip() or None
+
+
 def carousel_result_source():
     """الملف المؤقت اللي الخطوة بتسيب فيه النتيجة، أو None لو إحنا مش في مكانه."""
     explicit = os.environ.get("CAROUSEL_RESULT_FILE")
@@ -301,6 +330,7 @@ def save_carousel_result(base=None, log=print):
             media_id = m_ig.group(1)
     rec = {
         "line": line,
+        "slot": carousel_slot(),
         "post_id": str(ids.get("post_id") or ids.get("id") or ""),
         "permalink": str(ids.get("permalink") or ids.get("permalink_url") or ""),
         "media_id": media_id,
