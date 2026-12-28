@@ -32,13 +32,13 @@ window._setLine=(line,words)=>{const d=document.getElementById('t');if(!d)return
 const A='#2f7f78',B='#8a4a6b',C='#3f5f9a';
 /* person: walks from o.from to x during the first o.dur seconds of the line-independent scene time */
 const man=(x,o={})=>{const y=o.y||1650,w=o.from===undefined?1:c((o.st||0)/(o.dur||4)),X=o.from===undefined?x:o.from+(x-o.from)*w,walk=w<1&&w>0,
- leg=walk?sin(T*9)*32:0,bob=walk?-Math.abs(sin(T*9))*10:sin(T*2+x)*3,arm=o.talk?sin(T*3+x)*28:walk?sin(T*9)*20:sin(T*1.5+x)*6,flip=o.flip?-1:1;
+ leg=walk?sin(T*9)*32:0,bob=walk?-Math.abs(sin(T*9))*7:sin(T*1.3+x)*1.5,arm=o.talk?sin(T*2.2+x)*16:walk?sin(T*9)*16:sin(T*1.1+x)*3,flip=o.flip?-1:1;
  return `<g transform="translate(${X} ${y+bob}) scale(${(o.s||1.3)*flip} ${o.s||1.3})"><ellipse cy="${2-bob}" rx="80" ry="14" fill="#0004"/>
  <path d="M-18-50L${-18-leg} 0M18-50L${18+leg} 0" stroke="#3d2416" stroke-width="24" stroke-linecap="round"/>
  <path d="M-42-240Q0-265 42-240L${70+sin(T*3)*4}-40H${-70+sin(T*3)*4}Z" fill="${o.robe}"/><path d="M-60-90H60" stroke="#ffd47a" stroke-width="10" opacity="${o.rich?1:0}"/>
  ${o.stick?`<path d="M-30-200L-90-160" stroke="#c98e62" stroke-width="20" stroke-linecap="round"/><path d="M-90-180L${-130+sin(T*4)*(walk?25:6)} 0" stroke="#e2c08a" stroke-width="12" stroke-linecap="round"/>`
  :`<path d="M-28-210Q-60-160 ${-85+arm/3} ${-150-arm}" stroke="${o.robe}" stroke-width="28" fill="none" stroke-linecap="round"/><circle cx="${-85+arm/3}" cy="${-150-arm}" r="14" fill="#c98e62"/>`}
- <g transform="rotate(${sin(T*1.7+x)*3} 0 -250)"><circle cy="-290" r="46" fill="#c98e62"/><path d="M-44-280Q-35-225 5-235Q30-245 28-270Q-5-248-44-280Z" fill="#4a2f1f"/>${
+ <g transform="rotate(${sin(T*1.1+x)*1.2} 0 -250)"><circle cy="-290" r="46" fill="#c98e62"/><path d="M-44-280Q-35-225 5-235Q30-245 28-270Q-5-248-44-280Z" fill="#4a2f1f"/>${
  o.bald?'':o.hair?'<path d="M-48-295Q-40-355 10-345Q58-330 46-270Q30-320-48-295Z" fill="#2b1a10"/>':`<path d="M-52-290Q-50-355 0-352Q55-350 54-285L${66+sin(T*2)*6}-210L28-245Q45-320-5-320Q-40-320-52-290Z" fill="#f3e6cc"/>`}${
  o.spots?'<g fill="#f4d9c4"><circle cx="-18" cy="-300" r="10"/><circle cx="14" cy="-272" r="8"/><circle cx="20" cy="-312" r="6"/></g>':''}</g></g>`};
 const beast=(k,x,y,s=1,o={})=>{const col={camel:'#d8a860',cow:'#efe6d6',sheep:'#f7f1e3'}[k],ph=x*.07,walk=o.walk,l=walk?sin(T*7+ph)*20:0,nod=sin(T*2.2+ph)*9,
@@ -52,7 +52,7 @@ const light=(x,st)=>`<g transform="translate(${x} ${1360+sin(T*1.8)*18})" opacit
 const herd=(k,y,p,n=7)=>Array.from({length:n},(_,i)=>{const a=c((p-i/(n+3))*5);return a?beast(k,110+i*145+(i%2)*20+(1-a)*500,y+(i%2)*45,.62,a<1?{walk:1,from:110+i*145+(1-a)*500,st:9}:{}):''}).join('');
 const palm=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0Q14-150-6-290" stroke="#5a3a22" stroke-width="26" fill="none"/><g transform="translate(-6 -290) rotate(${sin(T*1.4+x)*5})" fill="#2f6b3f"><path d="M0 0Q-80-70-170 20Q-80-20 0 0Q80-80 170 10Q80-25 0 0Q-40-110-110-90Q-40-60 0 0Q50-120 120-90Q45-60 0 0"/></g></g>`;
 const house=(x,y,w,hh)=>`<g transform="translate(${x} ${y})"><rect y="${-hh}" width="${w}" height="${hh}" fill="#c48a5a"/><path d="M0 ${-hh}h${w}" stroke="#7a4a2c" stroke-width="22"/><path d="M${w/2-35} 0v-90q35-45 70 0v90Z" fill="#4a2c1c"/><rect x="28" y="${-hh+45}" width="50" height="60" fill="#ffd47a" opacity="${.7+sin(T*3+x)*.2}"/></g>`;
-const bg=(kind)=>{const P={dawn:['#27407a','#f0a062','#c9854d','#9a5c34'],village:['#3b7bc0','#f6d7a0','#d9a566','#a9703f'],valley:['#4d9bd6','#cdebf2','#7fae55','#55843c'],dusk:['#2a1f52','#e07a4f','#9a5b45','#6d3d2c'],night:['#060a1f','#2c2a55','#4b3b52','#33273a']}[kind];
+const bg=(kind)=>{const P={dawn:['#2b467f','#f0a062','#c9854d','#9a5c34'],village:['#3b7bc0','#f6d7a0','#d9a566','#a9703f'],valley:['#4d9bd6','#cdebf2','#7fae55','#55843c'],dusk:['#2f2f5e','#e07a4f','#9a5b45','#6d3d2c'],night:['#121b3a','#2c2a55','#4b3b52','#33273a']}[kind];
  let e=`<rect x="-200" width="1480" height="1920" fill="url(#sky)"/>`;
  if(kind=='night')e+=Array.from({length:50},(_,i)=>`<circle cx="${(i*211)%1080}" cy="${(i*137)%1150}" r="${1.5+2*Math.abs(sin(T*1.5+i))}" fill="#fff"/>`).join('')+'<circle cx="850" cy="950" r="65" fill="#e8ecff"/><circle cx="822" cy="932" r="58" fill="#1b1b42"/>';
  else e+=`<circle cx="${880-T*3}" cy="${950+T*4}" r="75" fill="#ffd47a"/>`+[0,1,2].map(i=>`<g transform="translate(${((T*(18+i*7)+i*430)%1500)-200} ${820+i*130})" fill="#ffffff" opacity=".28"><ellipse rx="110" ry="30"/><circle cx="-30" cy="-20" r="38"/><circle cx="35" cy="-12" r="30"/></g>`).join('');
@@ -151,13 +151,15 @@ window.draw=(s,line,p,lt,t,spec,words)=>{
  const backFinal=window.COVER?coverArt(window.COVER_V||1):back;
  const eFinal=window.COVER?'':e;
  /* camera: a different move for every line */
- const k=sm(lt/6),m=shot%4;let z,fx;
+ const k=sm(lt/6),m=shot%3;let z,fx;
  if(window.COVER){z=0.85;fx=540}
- else if(m==0){z=1+.12*k;fx=540}else if(m==1){z=1.55+.15*k;fx=main}else if(m==2){z=1.3;fx=main+(side-main)*sm(lt/4)}else{z=1.45-.35*k;fx=side}
+ else if(m==0){z=1+.05*k;fx=main}
+ else if(m==1){z=1.16+.05*k;fx=main}
+ else{z=1.07;fx=main+(side-main)*.3*sm(lt/5)}
  fx=Math.max(540/z-60,Math.min(1140-540/z,fx));
  const fade=Math.max(1-t/.5,1-(dur-t)/.5,0);
  if(window.COVER){var g0=document.getElementById('g');g0.setAttribute('viewBox','0 '+window.COVER_Y+' 1080 607.5')}
- document.getElementById('g').innerHTML=`<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P[0]}"/><stop offset=".72" stop-color="${P[1]}"/></linearGradient><linearGradient id="cave" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b0a12"/><stop offset=".6" stop-color="#241d22"/><stop offset="1" stop-color="#3a2b26"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="#fff3b0"/><stop offset="1" stop-color="#fff3b0" stop-opacity="0"/></radialGradient><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".65"/><stop offset=".65" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs><g transform="translate(540 1450) scale(${z}) translate(${-fx} -1450)">${backFinal}<g opacity="${(0.12+0.88*window.ENTR.v).toFixed(3)}" transform="translate(0 ${((1-window.ENTR.v)*46).toFixed(1)})">${eFinal}</g></g>${window.COVER?'':'<rect width="1080" height="900" fill="url(#shade)"/><rect width="1080" height="1920" fill="#000" opacity="'+fade+'"/>'}`;
+ document.getElementById('g').innerHTML=`<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P[0]}"/><stop offset=".72" stop-color="${P[1]}"/></linearGradient><linearGradient id="cave" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b0a12"/><stop offset=".6" stop-color="#241d22"/><stop offset="1" stop-color="#3a2b26"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="#fff3b0"/><stop offset="1" stop-color="#fff3b0" stop-opacity="0"/></radialGradient><radialGradient id="grade" cx=".5" cy=".45" r=".95"><stop offset=".72" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#120a06" stop-opacity=".13"/></radialGradient><linearGradient id="warm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb877" stop-opacity=".03"/><stop offset=".55" stop-color="#ffb877" stop-opacity="0"/></linearGradient><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".65"/><stop offset=".65" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs><g transform="translate(540 1450) scale(${z}) translate(${-fx} -1450)">${backFinal}<g opacity="${(0.12+0.88*window.ENTR.v).toFixed(3)}" transform="translate(0 ${((1-window.ENTR.v)*46).toFixed(1)})">${eFinal}</g></g>${window.COVER?'':'<rect width="1080" height="1920" fill="url(#warm)" pointer-events="none"/><rect width="1080" height="1920" fill="url(#grade)" pointer-events="none"/><rect width="1080" height="900" fill="url(#shade)"/><rect width="1080" height="1920" fill="#000" opacity="'+fade+'"/>'}`;
  const d=document.getElementById('t');if(d){d.style.opacity=1;d.style.transform='none'}
 };
 </script></body></html>
