@@ -119,12 +119,16 @@ def published_today(kind, day=None, path=None):
             continue
         nested = x.get("job") if isinstance(x.get("job"), dict) else {}
         saved_kind = x.get("kind") or nested.get("kind")
-        if saved_kind == kind:
-            return True
-        # توافق مع السجلات القديمة سواء سجلت ساعة القاهرة أو ساعة UTC للـrunner.
         saved_day = str(x.get("date") or "")[:10]
-        if any(saved_kind == old_kind and saved_day == old_day
-               for old_kind, old_day in legacy_records):
+        if match:
+            # المفتاح الكامل يحمل تاريخ الموعد؛ السجلات القديمة تحتاج مطابقة
+            # التاريخ أيضًا حتى لا يقفل نشر اليوم بسبب نشر نفس الساعة أمس.
+            if saved_kind == kind:
+                return True
+            if any(saved_kind == old_kind and saved_day == old_day
+                   for old_kind, old_day in legacy_records):
+                return True
+        elif saved_kind == kind and saved_day == target_day:
             return True
     return False
 
