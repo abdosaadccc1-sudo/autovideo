@@ -1,22 +1,20 @@
 {
   "drive_error": "",
-  "drive_link": "",
+  "drive_link": "https://drive.google.com/file/d/17MYOKRkBhNgH0jjJiXBvDGLvJPVmLMzj/view?usp=drivesdk",
   "duration_secs": null,
   "edit_note": "",
-  "lead_hours": 8.71,
-  "prep_at": "2026-12-28T23:47:29+0200",
-  "problems": [
-    "الفيديو ما اكتملش (final مش متسجل في الحالة)"
-  ],
+  "lead_hours": 8.22,
+  "prep_at": "2026-12-29T00:16:43+0200",
+  "problems": [],
   "publish_at": "2026-12-29 08:30",
   "publish_at_iso": "2026-12-29T08:30:00+02:00",
   "published": null,
   "revision": 1,
-  "run_id": "52388357647",
+  "run_id": "52393396241",
   "schema": 1,
   "slot": "video",
-  "status": "failed",
-  "title": "خاتمة سيف النبي محمد: الأسطورة والحقيقة التاريخية",
-  "topic": "خاتمة سيف النبي محمد (Prophet Muhammad Sword Seal)",
-  "video_bytes": 20185136
+  "status": "ready",
+  "title": "كيف تمسح على خفيك في السفر والحضر؟",
+  "topic": "فقه مسح الخفين مبسط (Simplified Fiqh of Wiping over Khuffs)",
+  "video_bytes": 57323405
 }
