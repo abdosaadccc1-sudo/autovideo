@@ -57,7 +57,7 @@ class TikTokWrapperTests(unittest.TestCase):
         # المسار الافتراضي: مسودة في الإنبوكس. publish_id موجود، بس مش نشر.
         job, saved, raised = self.run_with_rc(0, "publish_id: v_draft_9\n")
         self.assertEqual(job.get("tiktok_draft_id"), "v_draft_9")
-        self.assertFalse(job.get("tiktok_done", False))
+        self.assertTrue(job.get("tiktok_done"), "draft handoff is complete, not a public post")
         self.assertNotIn("tiktok_id", job)
         self.assertNotIn("tiktok_upload_uncertain", job)
         self.assertIsNone(raised)
