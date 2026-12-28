@@ -41,6 +41,13 @@ class SchedulerRoutingTests(unittest.TestCase):
         self.assertIn('publish: "false"', row)
         self.assertNotIn('publish: "true"', row)
 
+    def test_worker_uses_iana_cairo_timezone_for_runtime_matching(self):
+        self.assertIn('const CAIRO_TZ = "Africa/Cairo"', self.source)
+        self.assertIn('timeZone: CAIRO_TZ', self.source)
+        self.assertIn('SCHEDULE.find((e) => e.cairo === key)', self.source)
+        self.assertIn('keyOf(minutesOf(e.cairo) - PREP_LEAD_MIN) === key', self.source)
+        self.assertIn('return cairoStamp(firedAt, slot.cairo)', self.source)
+
     def test_unavailable_story_and_clip_slots_are_not_misrouted(self):
         self.assertIn('utc: "18:00"', self.source)
         self.assertIn('utc: "19:00"', self.source)
