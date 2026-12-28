@@ -1,0 +1,114 @@
+name: tiktok-auth
+
+# ربط حساب تيك توك بصلاحية video.publish. مرحلتين، كل واحدة تشغيل يدوي:
+#   mode=link  -> يطبع لينك الموافقة (مابيغيّرش أي حاجة)
+#   mode=code  -> بياخد رابط الصفحة اللي رجعت بعد الموافقة ويحوّله لتوكن
+# التوكن الجديد بيتحفظ في كاش التشغيل (مش في الريبو).
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "link = طلع لينك الموافقة، code = استبدل الكود بتوكن"
+        type: choice
+        options:
+          - link
+          - code
+        default: link
+      redirect:
+        description: "في وضع code: الصق رابط الصفحة كامل بعد الموافقة"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: autovideo-state
+  cancel-in-progress: false
+
+jobs:
+  auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: install deps
+        run: pip install requests
+
+      - name: restore the TikTok token from the cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .state-cache
+          key: autovideo-state-${{ github.run_id }}
+          restore-keys: autovideo-state-
+
+      - name: seed the token and keys
+        env:
+          TIKTOK_TOKEN: ${{ secrets.TIKTOK_TOKEN }}
+          TIKTOK_KEYS: ${{ secrets.TIKTOK_KEYS }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+        run: |
+          mkdir -p .state-cache
+          if [ -s .state-cache/tiktok_token.json ]; then
+            cp -f .state-cache/tiktok_token.json tiktok_token.json
+            chmod 600 tiktok_token.json || true
+          fi
+          rm -rf .state-cache
+          python -m autovideo.publish.tiktok_ci refresh || true
+
+      - name: build the consent link
+        if: inputs.mode == 'link'
+        run: python -m autovideo.publish.tiktok_ci auth-link || true
+
+      - name: exchange the code for a token
+        if: inputs.mode == 'code'
+        env:
+          REDIRECT: ${{ inputs.redirect }}
+        run: python -m autovideo.publish.tiktok_ci auth-code "$REDIRECT" || true
+
+      - name: persist the token
+        if: always()
+        run: |
+          mkdir -p .state-cache
+          if [ -s tiktok_token.json ]; then cp -f tiktok_token.json .state-cache/tiktok_token.json; fi
+
+      - name: save the token cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .state-cache
+          key: autovideo-state-${{ github.run_id }}
+
+      # الـstate لازم يتحفظ في الريبو عشان تشغيل وضع code يتأكد منه.
+      - name: commit the consent state
+        if: always() && inputs.mode == 'link'
+        continue-on-error: true
+        run: |
+          git config user.name autovideo-bot
+          git config user.email autovideo@users.noreply.github.com
+          git add -f docs/tiktok-auth-state.json
+          git diff --cached --quiet || git commit -m "tiktok: consent state"
+          git push origin HEAD:main || (git fetch origin main && git rebase origin/main && git push origin HEAD:main) || true
+
+      - name: report the result as an issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -s .tiktok_result.json ]; then
+            echo "no result file"
+            exit 0
+          fi
+          cp .tiktok_result.json docs/tiktok-status.json
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "TikTok auth (${{ inputs.mode }})" \
+            --body-file docs/tiktok-status.json || echo "::warning::could not open the issue"
