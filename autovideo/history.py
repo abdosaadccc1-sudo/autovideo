@@ -74,6 +74,18 @@ def published_today(kind, day=None, path=None):
     return False
 
 
+
+def tiktok_delivery_status(job):
+    """حالة تسليم TikTok: مسودة/نشر عام/نتيجة غير مؤكدة/لم يُرسل."""
+    if job.get("tiktok_id"):
+        return "published"
+    if job.get("tiktok_draft_id"):
+        return "draft_pending_app_approval"
+    if job.get("tiktok_upload_uncertain"):
+        return "uncertain"
+    return "not_sent"
+
+
 def add(job, saved=None, tt_file=None, build_desc_fn=None, want=None, custom=None,
         path=None):
     """يسجل المهمة بمعرّف ثابت (hist_id) بدل ما يكررها لو اتنادت مرتين.
@@ -132,8 +144,7 @@ def add(job, saved=None, tt_file=None, build_desc_fn=None, want=None, custom=Non
             "yt": job.get("video_id") or None,
             "fb": job.get("fb_video_id") or None,
             "tt": bool(job.get("tiktok_done")),  # legacy: delivery handed to TikTok, not necessarily public
-            "tt_status": ("published" if job.get("tiktok_id") else
-                          "draft_pending_app_approval" if job.get("tiktok_draft_id") else "not_sent"),
+            "tt_status": tiktok_delivery_status(job),
             "tt_draft_id": job.get("tiktok_draft_id") or None,
             "tt_public_id": job.get("tiktok_id") or None,
             "ig": job.get("ig_media_id") or None,
