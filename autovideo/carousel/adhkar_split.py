@@ -14,8 +14,10 @@
 - كل سلوت بيبدأ من مكان مختلف في القايمة، فالشرائح الستة اللي بتظهر
   في ٠٥:٣٠ مش هي هي اللي في ١٧:٠٠.
 
-اللي البيانات ما بتسمحش بيه: نص كامل بصيغة المساء. الملاحظة في القوس
-جزء من الذكر مش الذكر كله، فتأليف النص الكامل مش شغل كود.
+نص المساء الكامل: بيتاخد **من القوس نفسه** لما القوس فيه الذكر كامل
+(`evening_text`). الأقواس اللي فيها «...» مقصوصة في المصدر، والذكر 3 قوسه
+جزئين (بداية + وسط) فمحتاج تركيب - دول ما بيتعرضوش في المساء وبيتبلّغ
+عنهم بـ`unresolved_evening`، لأن تأليف نص ديني ممنوع.
 """
 import re
 
@@ -30,8 +32,60 @@ def strip_notes(text):
     return re.sub(r"\s+", " ", _EVENING_NOTE.sub(" ", str(text or ""))).strip()
 
 
+# نص المساء بعد «قال:» جوه القوس.
+_EVENING_SAID = re.compile(r"قال\s*:\s*([^\]]+)\]")
+
+# الأذكار اللي قوس المساء بتاعها فيه الذكر **كامل** (مش بداية ولا وسط،
+# ومش مقصوص بـ«...»). اللي مش هنا بيتسقط في المساء زي الأول:
+#   3  - قوسه جزئين: «أمسينا وأمسى الملك لله» + «رب أسألك خير ما في هذه الليلة…»
+#   6  - «اللهم إني أمسيت...»
+#   7  - «اللهم ما أمسى بي...»
+#   16 - «أمسينا على فطرة الإسلام...»
+_COMPLETE_EVENING = frozenset({4, 15})
+
+
 def has_evening_variant(text):
     return bool(_EVENING_NOTE.search(str(text or "")))
+
+
+def _item_id(item):
+    try:
+        return int(item.get("id"))
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def evening_text(item):
+    """نص المساء الكامل من القوس، أو None لو المصدر مش معطي نص كامل.
+
+    مفيش أي تأليف: النص بيتقرأ من القوس اللي في `adhkar_raw_1.json` نفسه
+    (نفس مصدر التصنيف - حصن المسلم)، والقوس اللي فيه «...» بيترفض.
+    """
+    if _item_id(item) not in _COMPLETE_EVENING:
+        return None
+    note = _EVENING_NOTE.search(str(item.get("text") or ""))
+    if not note:
+        return None
+    said = _EVENING_SAID.search(note.group(0))
+    if not said:
+        return None
+    body = re.sub(r"\s+", " ", said.group(1)).strip()
+    if not body or "..." in body or "…" in body:
+        return None
+    return body
+
+
+def unresolved_evening(items):
+    """ids الأذكار اللي ليها صيغة مساء في المصدر ومفيش لها نص كامل.
+
+    دي اللي بتسقط من كاروسيل المساء، ومحتاجة قرار: إما مصدر تاني للنص
+    الكامل، أو تفضل صبح فقط.
+    """
+    out = []
+    for it in items or []:
+        if has_evening_variant(it.get("text")) and evening_text(it) is None:
+            out.append(_item_id(it))
+    return out
 
 
 def for_slot(items, hour):
@@ -40,12 +94,22 @@ def for_slot(items, hour):
     out = []
     for it in items or []:
         text = str(it.get("text") or "")
+        note = has_evening_variant(text)
         evening_only = (_EVENING_ONLY in text and _MORNING_ONLY not in text
-                        and not has_evening_variant(text))
+                        and not note)
         morning_only = _MORNING_ONLY in text and _EVENING_ONLY not in text
+        if not morning and note:
+            # القوس فيه صيغة المساء: نعرض الذكر بصيغة المساء لو النص كامل،
+            # وإلا ما نعرضهوش خالص بدل ما نعرض صيغة الصبح في سلوت المساء.
+            evening = evening_text(it)
+            if evening:
+                item = dict(it)
+                item["text"] = evening
+                out.append(item)
+            continue
         if morning and evening_only:
             continue
-        if not morning and (morning_only or has_evening_variant(text)):
+        if not morning and morning_only:
             continue
         item = dict(it)
         item["text"] = strip_notes(text)

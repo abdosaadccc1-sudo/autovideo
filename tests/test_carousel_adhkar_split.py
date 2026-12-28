@@ -12,6 +12,57 @@ EVENING_ONLY = {"text": "((أعوذ بكلمات الله التامات من ش
 ITEMS = [SHARED, MORNING_NOTE, MORNING_ONLY, EVENING_ONLY]
 
 
+class EveningTextTests(unittest.TestCase):
+    """صيغة المساء بتتقرا من القوس نفسه، من غير أي تأليف."""
+
+    def setUp(self):
+        from autovideo.adhkar import library
+        self.items = library.items(0)["items"]
+        self.by_id = {i["id"]: i for i in self.items}
+
+    def _note(self, did):
+        return adhkar_split._EVENING_NOTE.search(self.by_id[did]["text"])
+
+    def test_every_evening_text_is_verbatim_from_its_source_note(self):
+        for did in adhkar_split._COMPLETE_EVENING:
+            text = adhkar_split.evening_text(self.by_id[did])
+            self.assertTrue(text, did)
+            self.assertIn(text, self._note(did).group(0),
+                          "%s: نص المساء مش حرفي من القوس" % did)
+
+    def test_the_complete_evening_dhikr_reaches_the_evening_slot(self):
+        got = {i["id"]: i["text"] for i in adhkar_split.for_slot(self.items, 17)}
+        for did in adhkar_split._COMPLETE_EVENING:
+            self.assertEqual(got.get(did), adhkar_split.evening_text(self.by_id[did]),
+                             did)
+
+    def test_the_same_dhikr_keeps_its_morning_text_in_the_morning(self):
+        got = {i["id"]: i["text"] for i in adhkar_split.for_slot(self.items, 5)}
+        for did in adhkar_split._COMPLETE_EVENING:
+            self.assertEqual(got[did],
+                             adhkar_split.strip_notes(self.by_id[did]["text"]),
+                             did)
+
+    def test_truncated_notes_are_reported_not_invented(self):
+        # 3 قوسه جزئين، و6 و7 و16 مقصوصين بـ«...»: مفيش نص مساء كامل.
+        self.assertEqual(sorted(adhkar_split.unresolved_evening(self.items)),
+                         [3, 6, 7, 16])
+        got = {i["id"] for i in adhkar_split.for_slot(self.items, 17)}
+        for did in adhkar_split.unresolved_evening(self.items):
+            self.assertNotIn(did, got)
+
+    def test_a_truncated_note_never_yields_a_text(self):
+        item = {"id": 16, "text": "((أصبحنا على فطرة الإسلام)). [وإذا أمسى قال: أمسينا على فطرة الإسلام...]"}
+        self.assertIsNone(adhkar_split.evening_text(item))
+
+    def test_an_item_without_a_note_has_no_evening_text(self):
+        self.assertIsNone(adhkar_split.evening_text({"id": 4, "text": "((ذكر مشترك))"}))
+
+    def test_the_evening_slot_keeps_more_than_before(self):
+        # كان 15 من 24 (الستة اللي ليهم قوس كانوا بيتسقطوا كلهم)، بقى 17.
+        self.assertEqual(len(adhkar_split.for_slot(self.items, 17)), 17)
+
+
 class SplitTests(unittest.TestCase):
     def test_evening_notes_never_reach_a_slide(self):
         for hour in (5, 17):
