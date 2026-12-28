@@ -15,10 +15,13 @@ from autovideo import history
 
 class HistoryTests(unittest.TestCase):
     def setUp(self):
+        self._no_guard = os.environ.pop("AV_NO_SLOT_GUARD", None)
         self.tmp = tempfile.TemporaryDirectory()
         self.path = os.path.join(self.tmp.name, "history.json")
 
     def tearDown(self):
+        if self._no_guard is not None:
+            os.environ["AV_NO_SLOT_GUARD"] = self._no_guard
         self.tmp.cleanup()
 
     def job(self):
