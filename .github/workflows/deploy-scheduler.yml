@@ -6,6 +6,10 @@ name: deploy-scheduler
 on:
   workflow_dispatch:
   push:
+    # main بس: الدفعة على أي فرع كانت بتنشر الـWorker على الإنتاج فورًا،
+    # ففرع تجريبي كان بيغيّر جدول النشر الحقيقي. ده اللي حصل ٢٨ ديسمبر:
+    # دفع فرع شال/غيّر بند ساعة فبقى الجدول الحقيقي هو بتاع الفرع.
+    branches: [main]
     paths:
       - "ops/scheduler/**"
       - ".github/workflows/deploy-scheduler.yml"
