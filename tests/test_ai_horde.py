@@ -37,10 +37,11 @@ class AIHordeTests(unittest.TestCase):
             self.assertFalse(ai_horde.generate("test", self.path, 512, 512, self.cfg, log=lambda *_: None)); self.assertEqual(post.call_count, 1)
 
     def test_timeout_after_acceptance_is_explicitly_uncertain(self):
-        with mock.patch.object(ai_horde.requests, "post", return_value=Response(202, {"id": "job-timeout"})) as post, mock.patch.object(ai_horde.time, "monotonic", side_effect=[0.0, 2.0]), mock.patch.object(ai_horde.time, "sleep"):
+        with mock.patch.object(ai_horde.requests, "post", return_value=Response(202, {"id": "job-timeout"})) as post, mock.patch.object(ai_horde.requests, "get") as get, mock.patch.object(ai_horde, "MAX_WAIT", 0):
             with self.assertRaises(ai_horde.AIHordeUncertain):
                 ai_horde.generate("test", self.path, 512, 512, self.cfg, log=lambda *_: None)
             self.assertEqual(post.call_count, 1)
+            get.assert_not_called()
 
     def test_submit_transport_timeout_is_uncertain(self):
         with mock.patch.object(ai_horde.requests, "post", side_effect=ai_horde.requests.Timeout("lost")) as post:
