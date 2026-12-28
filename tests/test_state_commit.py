@@ -110,7 +110,7 @@ class TrimmedHistoryTests(unittest.TestCase):
 
     def _full_history(self):
         return [
-            {"id": "h1", "date": "2026-12-23 09:00", "kind": "adhkar@2026-12-23 05:30", "topic": "الأهرامات",
+            {"id": "h1", "date": "2026-12-23 09:00", "kind": "adhkar-2026-12-23-0530", "topic": "الأهرامات",
              "title": "سر الأهرامات", "yt": "v1", "fb": None, "tt": True,
              "want": {"yt": True, "fb": False},
              "saved": "/data/data/com.termux/files/home/storage/video.mp4",
@@ -134,7 +134,7 @@ class TrimmedHistoryTests(unittest.TestCase):
         rows = json.loads(blob)
         self.assertEqual(rows[0]["topic"], "الأهرامات")
         self.assertEqual(rows[0]["id"], "h1")
-        self.assertEqual(rows[0]["kind"], "adhkar@2026-12-23 05:30")
+        self.assertEqual(rows[0]["kind"], "adhkar-2026-12-23-0530")
         self.assertEqual(rows[0]["yt"], "v1")
         self.assertEqual(rows[1]["video_id"], "v2")
         self.assertNotIn("job", rows[0])
@@ -163,7 +163,7 @@ class TrimmedHistoryTests(unittest.TestCase):
     def test_slot_dedupe_kind_survives_the_trimmed_commit(self):
         from autovideo import history
         today = __import__("time").strftime("%Y-%m-%d")
-        slot = "adhkar@" + today + " 05:30"
+        slot = "adhkar-" + today + "-0530"
         rows = [{"id": "adhkar1", "date": today + " 05:31",
                  "kind": slot, "title": "ذكر الصباح"}]
         with open(os.path.join(self.repo, "history.json"), "w", encoding="utf-8") as f:
