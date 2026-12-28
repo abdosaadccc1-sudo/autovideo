@@ -43,14 +43,19 @@ def slot_of(when=None, size=30):
     return "%02d:%02d" % (hour, (minute // size) * size)
 
 
-def slot_key(kind, when=None):
-    """مفتاح السلوت: استخدم مفتاح المجدول الصريح لو نوعه وتنسيقه صحيحين."""
+def explicit_slot_key(kind):
+    """مفتاح موثوق مرسل صراحة من المجدول؛ لا نخمنه من ساعة runner."""
     explicit = (os.environ.get("AV_SLOT_KEY") or "").strip()
     prefix, sep, hhmm = explicit.partition("@")
     if (sep and prefix == str(kind)
             and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", hhmm)):
         return explicit
-    return "%s@%s" % (kind, slot_of(when))
+    return None
+
+
+def slot_key(kind, when=None):
+    """مفتاح السلوت؛ fallback محلي للتشخيص فقط، وليس هوية جدولة موثوقة."""
+    return explicit_slot_key(kind) or ("%s@%s" % (kind, slot_of(when)))
 
 
 def published_today(kind, day=None, path=None):
@@ -77,15 +82,15 @@ def published_today(kind, day=None, path=None):
             continue
         if str(x.get("date") or "")[:10] != day:
             continue
-        current_key = slot_key(kind)
+        current_key = explicit_slot_key(kind)
         recorded_key = x.get("slot_key") or nested.get("slot_key")
-        if recorded_key:
+        if current_key and recorded_key:
             if recorded_key == current_key:
                 return True
             # A different, explicitly recorded slot of this kind is independent.
             continue
-        # Legacy history has no slot identity. Conservatively block same-kind
-        # repeats for that day rather than risk a duplicate publication.
+        # Without an explicit scheduler key (or on a legacy record), conservatively
+        # block same-kind repeats for that day rather than guess from runner timezone.
     return False
 
 
@@ -141,7 +146,7 @@ def add(job, saved=None, tt_file=None, build_desc_fn=None, want=None, custom=Non
             print("platform_copy build failed:", repr(_e)[:100], flush=True)
         rec = {
             "id": rid, "kind": job.get("kind"),
-            "slot_key": slot_key(job.get("kind")) if job.get("kind") else None,
+            "slot_key": explicit_slot_key(job.get("kind")) if job.get("kind") else None,
             "date": time.strftime("%Y-%m-%d %H:%M"),
             "title": job.get("title", ""), "topic": job.get("topic", ""),
             "scenes": len(job.get("scenes", [])),
