@@ -108,7 +108,9 @@ class TwentySceneTests(Base):
         self.assertIn("IMAGE variety scene 2:", self.out.getvalue(),
                       "التكرار لازم يبان في اللوج بالسبب")
 
-    def test_a_stuck_provider_fails_the_scene_instead_of_copying_a_neighbour(self):
+    def test_a_stuck_provider_never_copies_a_neighbour(self):
+        # المزود بيرجّع نفس الصورة دايمًا: المشهد ياخد صورة مختلفة (تدرّج) أو
+        # ماياخدش حاجة، ومستحيل ياخد نسخة من صورة مشهد تاني.
         same = detailed(os.path.join(self.work, "one.jpg"), (90, 110, 130))
 
         def cf(prompt, path):
@@ -119,11 +121,12 @@ class TwentySceneTests(Base):
             self._scene(i)
         self._run(0, {"cf_image": cf})
         for i in (1, 2):
-            with self.assertRaises(Exception):
-                self._run(i, {"cf_image": cf})
-        left = [os.path.join(self.work, "%d.jpg" % i) for i in (1, 2)]
-        self.assertFalse(any(os.path.isfile(p) for p in left),
-                         "مشهد من غير صورة جديدة أحسن من مشهد بياخد صورة مشهد تاني")
+            self._run(i, {"cf_image": cf})
+        files = [os.path.join(self.work, "%d.jpg" % i) for i in range(3)]
+        hashes = [sha(p) for p in files if os.path.isfile(p)]
+        self.assertEqual(len(hashes), len(set(hashes)),
+                         "مفيش صورتين متطابقتين حتى لما المزود عالق")
+        self.assertEqual(self.scenes[1].get("image_source"), "backdrop")
 
 
 class PollinationsCopyTests(Base):
@@ -151,17 +154,16 @@ class PollinationsCopyTests(Base):
         I.requests = Fake()
         I.time.sleep = lambda s: None
         try:
-            self._scene(0)
-            self._run(0, {"cf_image": None}, cfg)
-            for i in (1, 2):
+            for i in range(3):
                 self._scene(i)
-                with self.assertRaises(Exception):
-                    self._run(i, {"cf_image": None}, cfg)
+                self._run(i, {"cf_image": None}, cfg)
         finally:
             I.requests, I.time.sleep = orig
-        files = [p for p in (os.path.join(self.work, "%d.jpg" % i) for i in (1, 2))
-                 if os.path.isfile(p)]
-        self.assertEqual(files, [], "مفيش نسخة حرفية من صورة مشهد تاني")
+        files = [os.path.join(self.work, "%d.jpg" % i) for i in range(3)]
+        hashes = [sha(p) for p in files if os.path.isfile(p)]
+        self.assertEqual(len(hashes), len(set(hashes)),
+                         "مفيش نسخة حرفية من صورة مشهد تاني")
+        self.assertEqual(self.scenes[1].get("image_source"), "backdrop")
 
 
 class PromptVarietyTests(Base):
@@ -183,7 +185,8 @@ class PromptVarietyTests(Base):
 
 
 class VerifyImagesTests(Base):
-    def test_identical_frames_fail_the_check(self):
+    def test_identical_frames_warn_but_do_not_stop_the_publish(self):
+        # قاعدة عبود: النشر ميتوقفش. التكرار البصري تحذير، مش فشل.
         detailed(os.path.join(self.work, "0.jpg"), (60, 80, 100))
         shutil.copyfile(os.path.join(self.work, "0.jpg"),
                         os.path.join(self.work, "1.jpg"))
@@ -192,8 +195,22 @@ class VerifyImagesTests(Base):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             ok = verify.check_scene_images(job, self.work, self.cfg)
+        out = buf.getvalue()
+        self.assertTrue(ok, "التكرار مايوقفش النشر افتراضيًا")
+        self.assertIn("same picture", out)
+        self.assertIn("WARN", out)
+        self.assertNotIn("FAIL", out)
+
+    def test_the_check_can_be_made_a_failure(self):
+        detailed(os.path.join(self.work, "0.jpg"), (60, 80, 100))
+        shutil.copyfile(os.path.join(self.work, "0.jpg"),
+                        os.path.join(self.work, "1.jpg"))
+        job = {"scenes": [{}, {}]}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            ok = verify.check_scene_images(
+                job, self.work, dict(self.cfg, image_duplicate_fail=True))
         self.assertFalse(ok)
-        self.assertIn("same picture", buf.getvalue())
         self.assertIn("FAIL", buf.getvalue())
 
     def test_different_frames_pass_and_report_the_sources(self):
@@ -209,6 +226,24 @@ class VerifyImagesTests(Base):
         self.assertIn("cloudflare=1", out)
         self.assertIn("pollinations=1", out)
         self.assertIn("no two the same", out)
+
+
+class WorstCaseTests(Base):
+    """كل المزوّدين واقعين: المشهد لازم يطلع بصورة، والفيديو ينشر."""
+
+    def test_a_scene_always_gets_an_image_even_when_every_provider_is_down(self):
+        cfg = dict(self.cfg, image_fallback="none", image_stock_fallback=False)
+        kinds = []
+        for i in range(3):
+            self._scene(i)
+            kinds.append(self._run(i, {"cf_image": lambda p, x: False}, cfg))
+        self.assertEqual(kinds, ["image", "image", "image"])
+        files = [os.path.join(self.work, "%d.jpg" % i) for i in range(3)]
+        self.assertTrue(all(os.path.isfile(p) for p in files))
+        self.assertEqual(self.scenes[0].get("image_source"), "backdrop")
+        hashes = [sha(p) for p in files]
+        self.assertEqual(len(set(hashes)), 3, "التدرّج بيتغير من مشهد للتاني")
+        self.assertIn("plain backdrop", self.out.getvalue())
 
 
 class RegistryTests(unittest.TestCase):

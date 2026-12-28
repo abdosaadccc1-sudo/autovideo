@@ -924,7 +924,7 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
 
 # ---------- صورة محايدة: لما مفيش مرشح مطابق ----------
 
-# تدرّجات الصورة الاحتياطية: مشهد مالوش صورة خالص بياخد لون مختلف عن اللي قبله،
+# تدرّجات الصورة الاحتياطية: مشهد مالوش صورة خالص بياخد تدرّج مختلف،
 # عشان الصفحة اللي مافيهاش موضوع ماتطلعش هي هي في كل مشهد.
 BACKDROP_PALETTES = (
     ((26, 34, 52), (198, 152, 98)),     # ليل ورمال
@@ -936,14 +936,23 @@ BACKDROP_PALETTES = (
 
 
 def plain_backdrop(path, cfg=None, index=0):
-    """آخر حل: تدرّج هادي بلون القناة. مافيهوش موضوع، فمافيهوش غلط."""
+    """آخر حل: تدرّج هادي بلون القناة. مافيهوش موضوع، فمافيهوش غلط.
+
+    ده اللي يضمن إن المشهد **مايفشلش أبدًا** لما كل المزوّدين يقعوا: الصورة
+    فاضية من الموضوع، بس الفيديو بينشر. شكلها بيتغير من مشهد للتاني (لون
+    ومنحدر)، عشان مايبقاش نفس الإطار مكرر.
+    """
     from PIL import Image
     cfg = config.CFG if cfg is None else cfg
     vw, vh = video_size(cfg)
     top, bottom = BACKDROP_PALETTES[int(index) % len(BACKDROP_PALETTES)]
-    strip = Image.new("RGB", (1, 2))
-    strip.putpixel((0, 0), top)
-    strip.putpixel((0, 1), bottom)
+    rows = 6
+    shift = 0.17 * (int(index) % 5)
+    strip = Image.new("RGB", (1, rows))
+    for y in range(rows):
+        t = (y / float(rows - 1) + shift) % 1.0
+        strip.putpixel((0, y), tuple(int(top[c] + (bottom[c] - top[c]) * t)
+                                     for c in range(3)))
     im = strip.resize((vw, vh))
     im.save(path, format="JPEG", quality=92)
     return path
@@ -1101,10 +1110,21 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
                 return _still("stock photo (both AI providers failed)")
             if _ready_image(i, scene, work, cfg, log):
                 return _still("ready image from the pending folder")
-            # آخر حل مش مزود: ميديا مشهد جار بقص/حركة مختلفة
-            if not reuse_neighbour(i, work, cfg):
+            # ميديا مشهد جار بقص/حركة مختلفة (اختيار صريح، مقفول افتراضيًا)
+            if reuse_neighbour(i, work, cfg):
+                return _still("reused a neighbour's media")
+            # آخر حلقة: تدرّج بلون المشهد. المشهد مايفشلش عشان صورة مكررة
+            # أحسن من فيديو ماينشرش، والتكرار بقى تحذير في الفحص مش فشل.
+            path = os.path.join(work, "%d.jpg" % i)
+            try:
+                plain_backdrop(path, cfg, index=i)
+                scene["image_source"] = "backdrop"
+                scene["fallback_image"] = "backdrop"
+                print("Scene %d media: every provider failed - plain backdrop, "
+                      "publishing anyway" % (i + 1), flush=True)
+                return _still("plain backdrop (every provider failed)")
+            except Exception:
                 raise
-            return _still("reused a neighbour's media")
         return _still(why)
 
     photo = None

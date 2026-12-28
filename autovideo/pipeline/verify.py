@@ -383,10 +383,18 @@ def check_scene_images(job, work=None, cfg=None):
             elif d <= near_limit:
                 near.append((i, j, d))
     if identical:
-        print("VERIFY images: %d pair(s) of scenes use the same picture: %s FAIL"
+        # القاعدة اللي عبود حددها: النشر ميتوقفش. التكرار البصري مش كارثة،
+        # فهو تحذير افتراضيًا (image_duplicate_fail=true بيرجّعه فشل).
+        fail = str(cfg.get("image_duplicate_fail", False)).strip().lower() in (
+            "1", "true", "yes", "on")
+        print("VERIFY images: %d pair(s) of scenes use the same picture: %s %s"
               % (len(identical),
                  "; ".join("scene %d == scene %d (%s)" % (i + 1, j + 1, why)
-                           for i, j, why in identical[:5])), flush=True)
+                           for i, j, why in identical[:5]),
+                 "FAIL" if fail else "WARN (image_duplicate_fail=false: publishing anyway)"),
+              flush=True)
+        if fail:
+            return False
     if near:
         print("VERIFY images: %d pair(s) are nearly the same shot (different crop): %s"
               % (len(near),
@@ -395,7 +403,7 @@ def check_scene_images(job, work=None, cfg=None):
     if not identical and items:
         print("VERIFY images: %d scene image(s), no two the same OK" % len(items),
               flush=True)
-    return not identical
+    return True
 
 
 def verify_final(path, job=None, work=None, cfg=None):

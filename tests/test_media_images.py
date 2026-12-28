@@ -241,13 +241,21 @@ class ReuseTests(unittest.TestCase):
         return kind, buf.getvalue()
 
     def test_reuse_is_off_by_default(self):
+        # الاستدانة مقفولة: المشهد ماياخدش صورة مشهد تاني. آخر حلقة بقت تدرّج
+        # بلون المشهد (النشر ميتوقفش)، مش فشل ومش نسخة من الجار.
         self.cfg = {"ai_first": True, "image_fallback": "none", "image_reuse_wait": 0,
                     "pending_images_dir": self.pending}
-        make_jpg(os.path.join(self.work, "0.jpg"), size=(1280, 720))
-        with self.assertRaises(Exception):
-            self._run(1)
-        self.assertFalse(os.path.exists(os.path.join(self.work, "1.jpg")),
-                         "ممنوع استدانة صورة مشهد تاني من غير ما الطلب يبان")
+        src = make_jpg(os.path.join(self.work, "0.jpg"), size=(1280, 720))
+        with open(src, "rb") as f:
+            before = f.read()
+        kind, _text = self._run(1)
+        self.assertEqual(kind, "image")
+        out = os.path.join(self.work, "1.jpg")
+        self.assertTrue(os.path.exists(out))
+        with open(out, "rb") as f:
+            self.assertNotEqual(f.read(), before,
+                                "ممنوع استدانة صورة مشهد تاني من غير ما الطلب يبان")
+        self.assertEqual(self.scene.get("image_source"), "backdrop")
 
     def test_scene_without_media_reuses_the_previous_still(self):
         src = make_jpg(os.path.join(self.work, "0.jpg"), size=(1280, 720))
@@ -268,9 +276,13 @@ class ReuseTests(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(self.work, "0.jpg")))
         self.assertIn("reusing the still from scene 2", text)
 
-    def test_no_media_at_all_still_stops(self):
-        with self.assertRaises(Exception):
-            self._run(0)
+    def test_no_media_at_all_still_yields_a_backdrop(self):
+        # كل المزوّدين واقعين ومفيش ميديا: المشهد بياخد تدرّج، والفيديو بينشر.
+        kind, text = self._run(0)
+        self.assertEqual(kind, "image")
+        self.assertTrue(os.path.exists(os.path.join(self.work, "0.jpg")))
+        self.assertIn("plain backdrop", text)
+
 
 class ClimateRuleTests(unittest.TestCase):
     """قاعدة الثلج ثابتة في آخر البرومبت، وبتتفتح بس لما المشهد نفسه بارد."""
