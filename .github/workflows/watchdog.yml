@@ -1,28 +1,17 @@
 name: catch-up
 
-# شبكة أمان للجدول اليومي. GitHub بيسقط أحداث الـschedule أحيانًا لما الحمل
-# يبقى عالي (خصوصًا أول الساعة)، وفي 25 ديسمبر 2026 التشغيل اليومي ماجاش خالص.
-# الوركفلو ده بيبص الساعة 08:43 UTC (10:43 القاهرة): لو مفيش أي تشغيل لـmain.yml
-# بدأ في آخر 24 ساعة ومفيش تشغيل في الطابور أو شغال دلوقتي، بيطلق main.yml
-# بنفس افتراضيات المجدول: publish=true وprivacy=public - يعني بينشر عام زي
-# التشغيل المجدول بالظبط. ده مقصود: المستخدم طلب كل النشر عام والتشغيل اليومي
-# يمشي عادي، فاليوم اللي الجدول بيسقطه بيتعوّض بنشر عام زي اليوم العادي.
-# الحمايتين ضد النشر المكرر: (1) أي تشغيل لـmain.yml في آخر 24 ساعة = مفيش
-# إطلاق. (2) أي تشغيل queued/in_progress/waiting = مفيش إطلاق.
+# تنبيه فقط: لو مفيش أي تشغيل لـmain.yml بدأ خلال آخر 24 ساعة،
+# سجّل تحذيرًا واضحًا في ملخص GitHub Actions. لا يطلق نشرًا ولا يشغّل main.yml.
 on:
   schedule:
-    # 08:43 UTC = 10:43 القاهرة. بعيد عن أول الساعة، وبعد ميعاد main.yml
-    # (06:17 UTC) بوقت كافي إن تشغيله يبقى بدأ.
+    # 08:43 UTC = 10:43 القاهرة.
     - cron: "43 8 * * *"
   workflow_dispatch:
 
 permissions:
-  actions: write      # قراءة تشغيلات main.yml وإطلاقها
+  actions: read
   contents: read
 
-# نفس مجموعة main.yml: كل الوركفلو اللي بيلمس حالة التشغيل بيقف في نفس
-# الطابور (اختبار test_state_commit بيفرض ده)، والcatch-up كمان بيستفيد منه:
-# لو main.yml شغال، الwatchdog يستنى بدل ما يطلق واحد تاني.
 concurrency:
   group: autovideo-state
   cancel-in-progress: false
@@ -32,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Did anything run in the last 24 hours?
+      - name: Check recent main workflow runs
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
@@ -42,25 +31,25 @@ jobs:
           runs=$(gh api "repos/$REPO/actions/workflows/main.yml/runs?per_page=100")
           recent=$(printf '%s' "$runs" | jq '[.workflow_runs[] | select((.created_at | fromdateiso8601) > (now - 86400))] | length')
           active=$(printf '%s' "$runs" | jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress" or .status == "waiting" or .status == "requested" or .status == "pending")] | length')
-          echo "CATCH-UP: main.yml runs in the last 24h = $recent, active now = $active"
+          echo "WATCHDOG: main.yml runs in the last 24h = $recent, active now = $active"
           echo "recent=$recent" >> "$GITHUB_OUTPUT"
           echo "active=$active" >> "$GITHUB_OUTPUT"
 
-      - name: Nothing ran today - dispatch main.yml with the scheduled defaults
+      - name: Alert - no recent scheduled run
         if: steps.check.outputs.recent == '0' && steps.check.outputs.active == '0'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail
-          echo "CATCH-UP: مفيش تشغيل لـmain.yml في آخر 24 ساعة - بطلق واحد بافتراضيات المجدول (نشر عام)"
-          gh workflow run main.yml --repo "$REPO" --ref main \
-            -f publish=true -f privacy=public -f stage=full -f drive=false
-          sleep 10
-          gh run list --repo "$REPO" --workflow main.yml --limit 1 \
-            --json databaseId,status,createdAt,event
+          {
+            echo "## ⚠️ AutoVideo schedule alert"
+            echo ""
+            echo "لم يتم العثور على أي تشغيل لـmain.yml خلال آخر 24 ساعة، ولا يوجد تشغيل في الطابور أو قيد التنفيذ."
+            echo ""
+            echo "**الإجراء:** تنبيه فقط. لم يتم تشغيل main.yml ولم يتم نشر أي محتوى."
+            echo ""
+            echo "يرجى مراجعة GitHub Actions والجدولة يدويًا."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::AutoVideo main.yml has no run in the last 24 hours. Alert only; no publishing was triggered."
 
-      - name: A run already covers today
+      - name: A recent or active run exists
         if: steps.check.outputs.recent != '0' || steps.check.outputs.active != '0'
         run: |
-          echo "CATCH-UP: مفيش إطلاق - فيه تشغيل حديث (${{ steps.check.outputs.recent }}) أو شغال دلوقتي (${{ steps.check.outputs.active }})"
+          echo "WATCHDOG: يوجد تشغيل حديث أو نشط؛ لا حاجة لتنبيه فقدان الجدولة."
