@@ -52,7 +52,8 @@ jobs:
         run: zizmor --no-exit-codes --format plain .github/workflows
       - name: Lint GitHub Actions syntax
         run: |
-          docker run --rm -v "${{ github.workspace }}:/repo" rhysd/actionlint:latest -color /repo/.github/workflows/*.yml
+          find .github/workflows -name '*.yml' -print0 |
+            xargs -0 -I{} docker run --rm -v "${{ github.workspace }}:/repo" rhysd/actionlint:latest -color "/repo/{}"
 
   python-dependencies:
     name: pip-audit
