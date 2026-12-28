@@ -41,6 +41,14 @@ class ProviderRoutingTests(TestCase):
             self.assertTrue(generate("prompt", "/tmp/out.jpg"))
             cf.assert_called_once()
 
+    def test_build_exposes_media_ledger_callback(self):
+        callback = lambda asset: None
+        result = providers.build(
+            cfg={"gemini_model": "test"}, work="/tmp",
+            scenes=[], asset_callback=callback,
+            use_stock=False, use_commons=False)
+        self.assertIs(result.get("asset_callback"), callback)
+
     def test_ambiguous_horde_submission_is_not_repeated_across_image_retries(self):
         with patch.object(providers.ai_horde, "generate",
                           side_effect=ai_horde.AIHordeUncertain("unknown")) as horde, \
