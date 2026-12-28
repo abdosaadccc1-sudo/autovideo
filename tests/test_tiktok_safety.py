@@ -15,6 +15,24 @@ from autovideo.publish import tiktok as ttk
 from autovideo.publish import tiktok_cli as cli
 
 
+class TikTokStateLabelTests(unittest.TestCase):
+    def test_inbox_draft_is_not_written_as_a_public_publish(self):
+        ids = state_commit.published_ids({"job": {
+            "tiktok_done": True,
+            "tiktok_draft_id": "draft_123",
+        }})
+        self.assertIn("tt_draft=draft_123", ids)
+        self.assertNotIn("tt=done", ids)
+
+    def test_public_tiktok_id_is_recorded_as_a_publish(self):
+        ids = state_commit.published_ids({"job": {
+            "tiktok_done": True,
+            "tiktok_id": "pub_123",
+        }})
+        self.assertIn("tt=pub_123", ids)
+        self.assertFalse(any(x.startswith("tt_draft=") for x in ids))
+
+
 class TikTokWrapperTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
