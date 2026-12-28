@@ -218,6 +218,51 @@ def best_scene(job=None, work=None):
     return best
 
 
+def generate_thumb_bg(topic, cfg=None, work=None, log=print):
+    """يولّد خلفية غلاف مخصصة للموضوع عبر Cloudflare؛ الفشل يرجع للقطات الفيديو."""
+    cfg = config.CFG if cfg is None else cfg
+    work = work or config.WORK
+    # لا نستهلك أي طلب صور لو إعدادات Cloudflare غير متاحة.
+    has_provider = bool(
+        cfg.get("cf_pool") or
+        (cfg.get("cf_ai_token") and cfg.get("cf_account")) or
+        (cfg.get("cf_token") and cfg.get("cf_account"))
+    )
+    if not has_provider:
+        log("THUMB-AI: no Cloudflare image credentials; using local scene fallback")
+        return None
+    os.makedirs(work, exist_ok=True)
+    out = os.path.join(work, "thumb_bg.jpg")
+    prompt = (
+        "Create a premium cinematic YouTube thumbnail BACKGROUND about: %s. "
+        "Show the single most recognizable visual idea of this exact topic, "
+        "with a strong clear focal subject, rich but tasteful colors, dramatic "
+        "professional lighting, layered depth, and a clean uncluttered composition. "
+        "Reserve readable negative space on the left third for a large Arabic title "
+        "that will be added later. No text, no letters, no numbers, no logos, "
+        "no watermark, no borders. Wide 16:9 landscape, polished editorial "
+        "illustration, crisp details, suitable for a trusted educational channel."
+    ) % str(topic or "educational story")
+    try:
+        from autovideo.media import cf_image
+        ok = cf_image.generate(prompt, out, 1280, 720, cfg, None, log=log)
+        if not ok or not os.path.isfile(out) or os.path.getsize(out) < 8000:
+            raise RuntimeError("Cloudflare returned no usable thumbnail background")
+        from PIL import Image
+        with Image.open(out) as im:
+            im.verify()
+        log("THUMB-AI: generated topic background")
+        return out
+    except Exception as e:
+        try:
+            if os.path.exists(out):
+                os.remove(out)
+        except OSError:
+            pass
+        log("THUMB-AI: failed; using local scene fallback (%s)" % str(e)[:140])
+        return None
+
+
 def panel_thumbnail(job, platform="youtube", out_path=None, work=None):
     """التصميم الاحتياطي: صورة مشهد من الفيديو + قالب الغلاف الثابت."""
     work = work or config.WORK
