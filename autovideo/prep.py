@@ -25,6 +25,12 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 
+try:
+    from zoneinfo import ZoneInfo
+    CAIRO = ZoneInfo("Africa/Cairo")
+except Exception:  # fallback للبيئات اللي مافيهاش tzdata
+    CAIRO = timezone(timedelta(hours=2))
+
 from autovideo import config
 
 SCHEMA = 1
@@ -32,7 +38,6 @@ RECORDS_DIR = "prep"
 MIN_BYTES = 100 * 1024          # أقل من كده مش فيديو
 EARLY_TOLERANCE = timedelta(hours=1)   # نشر قبل المعاد بساعة مسموح (تشغيل بدري)
 LATE_TOLERANCE = timedelta(hours=6)    # بعده بـ٦ ساعات لسه معاد النهاردة
-CAIRO = timezone(timedelta(hours=2))   # القاهرة في الشتاء (EET). الصيف +3.
 
 
 class Refused(Exception):
