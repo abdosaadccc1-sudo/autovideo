@@ -30,9 +30,9 @@ const SCHEDULE = [
   { utc: "08:00", cairo: "10:00", label: "أسماء الله", workflow: null },
   // 15:00 كاروسيل: مسار autovideo.carousel.auto - شرائح محلية + ألبوم فيسبوك.
   // إنستجرام لسه TODO (محتاج instagram_content_publish + استضافة عامة للصور).
-  // publish:false لحد ما عبود يشوف أول كاروسيل (قاعدته: عيّنة قبل التعميم).
-  // العينة لم تعتمد للنشر بعد: نبنيها فقط ونترك النشر مقفولًا حتى موافقة المستخدم.
-  { utc: "13:00", cairo: "15:00", label: "كاروسيل (عينة فقط)", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "false" } },
+  // المستخدم اعتمد آخر عينة كاروسيل مع Instinct؛ النشر التلقائي مسموح لهذا المسار.
+  // آخر عينة كاروسيل معتمدة من المستخدم؛ انشرها تلقائيًا في موعدها.
+  { utc: "13:00", cairo: "15:00", label: "كاروسيل معتمد", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true" } },
   { utc: "15:00", cairo: "17:00", label: "أذكار المساء", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", adhkar_category: "0", publish: "true" } },
   // 20:00 قصة: المسار موجود بس فيديو تاني كامل في اليوم = كوتة؛ يتأجل لحد ما البناء يستقر.
   { utc: "18:00", cairo: "20:00", label: "قصة", workflow: null },
