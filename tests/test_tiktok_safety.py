@@ -9,7 +9,7 @@ import unittest
 
 import helpers  # noqa: F401
 
-from autovideo import upload_log
+from autovideo import state_commit, upload_log
 from autovideo.errors import PermanentError
 from autovideo.publish import tiktok as ttk
 from autovideo.publish import tiktok_cli as cli
