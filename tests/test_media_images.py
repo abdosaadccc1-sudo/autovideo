@@ -102,6 +102,27 @@ class AiShotsTests(unittest.TestCase):
         p = I.prompt_for({"image_prompt": "a desert"}, "STYLE", anchor="TOPIC")
         self.assertTrue(p.startswith("TOPIC. a desert"))
 
+    def test_generated_image_provenance_is_review_required_and_prompt_is_not_saved(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = os.path.join(tmp.name, "scene.jpg")
+        make_jpg(path)
+        recorded = []
+        ok = I._record_generated_image(
+            {"asset_callback": recorded.append},
+            {"ai_horde_enabled": True, "image_provider_order": "horde_first",
+             "image_fallback": "none"},
+            2, path, "ai_shots")
+        self.assertTrue(ok)
+        self.assertEqual(len(recorded), 1)
+        asset = recorded[0]
+        self.assertEqual(asset["license_status"], "review_required")
+        self.assertEqual(asset["role"], "scene_background")
+        self.assertEqual(asset["scene"], 3)
+        self.assertEqual(asset["provider_candidates"], ["ai_horde", "cloudflare"])
+        self.assertTrue(asset["source_id"].startswith("sha256:"))
+        self.assertNotIn("prompt", asset)
+
 
 class ImageRetryCapTests(unittest.TestCase):
     """صورة واحدة ما تقدرش تعلّق التشغيل كله: محاولتين بمهلة قصيرة."""
