@@ -974,7 +974,7 @@ def _upload_all(job, required, final, st, cfg, hooks):
     elif not required.get("fb"):
         print("Facebook not required for this job")
 
-    if required.get("tt") and not job.get("tiktok_done"):
+    if required.get("tt") and not (job.get("tiktok_done") or job.get("tiktok_draft_id") or job.get("tiktok_id")):
         if job.get("tiktok_upload_uncertain"):
             print("TikTok upload remains uncertain; automatic retry blocked")
         else:
@@ -1132,6 +1132,9 @@ def publish_gaps(job):
         if not required.get(platform):
             continue
         if job.get(PLATFORM_ID[platform]):
+            continue
+        # مسودة تيك توك تسليم مقبول مؤقتًا لحين موافقة التطبيق، وليست نشرًا عامًا.
+        if platform == "tt" and job.get("tiktok_draft_id"):
             continue
         if job.get(PLATFORM_UNCERTAIN[platform]):
             why = "الرفع ممكن يكون نجح - راجع المنصة قبل أي إعادة"
