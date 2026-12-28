@@ -71,7 +71,8 @@ def build(cfg=None, work=None, scenes=None, style=None, ref_path=None, with_stoc
     work = work or config.WORK
     scenes = scenes or []
     model = cfg.get("gemini_model", "gemini-3.6-flash")
-    out = {"cf_image": cf_generate(cfg, ref_path=ref_path)}
+    out = {"cf_image": cf_generate(cfg, ref_path=ref_path),
+           "asset_callback": asset_callback}
     anchor = depiction.safe_anchor(topic, topic_en, scenes, cfg)
     out["anchor"] = anchor
     out["used_stock"] = used_stock if isinstance(used_stock, list) else []
