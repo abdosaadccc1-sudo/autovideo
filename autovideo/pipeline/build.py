@@ -756,16 +756,6 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         # الفحص اللي بيقرا الفيديو نفسه: المدة، الصوت، الترجمة المحروقة، العلامة
         verify.verify_final(final, job, work, cfg)
         job["final"] = True
-        # نقل سجل الوسائط من pending إلى records بعد نجاح فحص الفيديو النهائي.
-        try:
-            media_licenses.finalize_video(ledger_id, {
-                "title": str(job.get("title") or job.get("topic") or "")[:200],
-                "topic": str(job.get("topic") or "")[:200],
-                "final_file": "final.mp4",
-            })
-        except Exception as e:
-            # فشل السجل لا يغيّر صلاحية الفيديو ولا يسمح بتجاوز مراجعة الحقوق.
-            print("MEDIA LICENSES: finalization pending:", repr(e)[:160], flush=True)
         _save(st)
         scenes.stage_end("concat", t0)
         # علامة التشغيل: work/final.mp4 متسجل في الريبو، فمن غير العلامة دي
@@ -775,6 +765,20 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
             fresh_mark.mark(final)
         except Exception as e:
             print("FRESH: مش قادر أكتب علامة التشغيل:", repr(e)[:120], flush=True)
+
+    # أعد محاولة إغلاق سجل الحقوق حتى لو كان الفيديو النهائي موجودًا من تشغيل سابق.
+    # هذا يغطي فشل الكتابة المؤقت بعد نجاح QA؛ ولا يحوّل أي أصل review_required إلى verified.
+    if job.get("final") and os.path.isfile(final):
+        try:
+            media_licenses.finalize_video(ledger_id, {
+                "title": str(job.get("title") or job.get("topic") or "")[:200],
+                "topic": str(job.get("topic") or "")[:200],
+                "final_file": "final.mp4",
+            })
+        except Exception as e:
+            print("MEDIA LICENSES: finalization pending:", repr(e)[:160], flush=True)
+        else:
+            _save(st)
 
     # مقاطع قصيرة (ريلز/شورتس/تيك توك) من الفيديو النهائي: بتتعمل بعد الفحص
     # وقبل أي رفع، وبتنسجّل في job["clips"]. المرحلة دي مابتعرفش المنصات -
