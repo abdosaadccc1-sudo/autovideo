@@ -241,6 +241,19 @@ class RunTests(Base):
         tt_calls = [c for _k, c in self.calls if any("tiktok_upload.py" in str(x) for x in c)]
         self.assertEqual(len(tt_calls), 1, "لازم ينادي tiktok_upload.py مرة واحدة")
 
+    def test_tiktok_inbox_draft_counts_as_delivered_and_blocks_duplicate_slot(self):
+        with mock.patch.object(auto, "log", lambda *a, **kw: None), \
+             mock.patch.object(history, "slot_key", return_value="adhkar@05:30"):
+            auto.run(1, fb=False, dhikr=12, cfg={"upload_tiktok": True},
+                     runner=self._runner, out_dir=self.out, raw_path=self.raw,
+                     state_path=self.state)
+        rows = history.load(self.hist)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["kind"], "adhkar@05:30")
+        self.assertTrue(rows[0]["tt"])
+        with mock.patch.object(history, "slot_key", return_value="adhkar@05:30"):
+            self.assertTrue(history.published_today("adhkar@05:30", path=self.hist))
+
     def test_one_dhikr_per_slot(self):
         # قرار المستخدم ٢٧ ديسمبر ٢٠٢٦: فيديو واحد في كل موعد، مش ٣.
         with mock.patch.object(auto.adhkar_publish, "publish_youtube",
