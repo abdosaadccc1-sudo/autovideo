@@ -11,9 +11,7 @@ FileNotFoundError والسطر بيتكتب في اللوج وخلاص. المس
 import os
 import subprocess
 import time
-import urllib.request
-
-from autovideo import config
+from autovideo import healthchecks
 from autovideo.upload_log import log_upload_error
 
 _dedupe_cache = {}
@@ -62,23 +60,6 @@ def runner_notice(title, msg, level="info"):
     return True
 
 
-def healthchecks_failure(opener=None):
-    """Send an optional Healthchecks.io failure ping; never logs the secret URL."""
-    url = str(config.get("healthchecks_failure_url") or
-              os.environ.get("HEALTHCHECKS_FAILURE_URL") or "").strip()
-    if not url:
-        return False
-    if not url.startswith("https://hc-ping.com/"):
-        print("Healthchecks failure ping skipped: HTTPS hc-ping.com URL required")
-        return False
-    try:
-        response = (opener or urllib.request.urlopen)(url + "/fail", timeout=8)
-        response.close()
-        return True
-    except Exception as exc:
-        print("Healthchecks failure ping failed (%s)" % type(exc).__name__)
-        return False
-
 def notify_upload_failure(platform, title, reason):
     """سطر في اللوج + سطر في upload_errors.jsonl + إشعار واحد.
 
@@ -91,7 +72,7 @@ def notify_upload_failure(platform, title, reason):
         log_upload_error(platform, {"title": title}, None, "upload_failed", reason)
     except Exception as e:
         print("upload_log write failed: %s" % (type(e).__name__,))
-    healthchecks_failure()
+    healthchecks.ping("fail", reason)
     return notify(
         "فشل رفع %s" % platform,
         "الفيديو: %s\nالسبب: %s" % (title, reason),
