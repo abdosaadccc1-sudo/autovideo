@@ -49,6 +49,10 @@ class SlotGuardTests(unittest.TestCase):
         self.assertFalse(history.published_today("adhkar@17:30", path=self.path))
         self.assertFalse(history.published_today("adhkar@21:30", path=self.path))
 
+    def test_corrupt_existing_history_fails_closed(self):
+        Path(self.path).write_text("{broken json", encoding="utf-8")
+        self.assertTrue(history.published_today("adhkar@05:30", path=self.path))
+
     def test_nothing_published_today_is_false(self):
         self.write([])
         self.assertFalse(history.published_today("adhkar@05:30", path=self.path))
