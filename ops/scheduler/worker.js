@@ -182,11 +182,11 @@ async function alertDispatchFailure(entry, result, stage, env) {
   }
 }
 
-// فحص ما بعد المعاد: run ناجح عنده artifact، وإلا إعادة إطلاق، وإلا تنبيه.
+// فحص ما بعد المعاد: تحقق وتنبيه فقط؛ لا إعادة إرسال تلقائية.
 // Post-dispatch verification is alert-only. A missing artifact can mean that
 // GitHub is still creating the run or the artifact is delayed; redispatching
 // here could create a duplicate public upload.
-async function verifyAndRetry(entry, env) {
+async function verifyAndAlert(entry, env) {
   const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const list = await gh(
     `/repos/${OWNER}/${REPO}/actions/workflows/${entry.verify.workflow}/runs?per_page=20`,
@@ -238,7 +238,7 @@ async function runSlot(key, fired, env) {
       console.warn(`SKIP ${due.cairo} ${due.label}: no production workflow is configured; nothing was published.`);
       return result;
     }
-    if (due.verify) { result.action = "verify"; await verifyAndRetry(due, env); return result; }
+    if (due.verify) { result.action = "verify"; await verifyAndAlert(due, env); return result; }
     const entry = { ...due, inputs: { ...(due.inputs || {}) } };
     if (due.workflow === "main.yml") {
       entry.inputs.mode = "publish";
@@ -277,4 +277,4 @@ export default {
     const fired = new Date(event.scheduledTime);
     ctx.waitUntil(runSlot(slotKey(event.scheduledTime), fired, env));
   },
-};;
+};
