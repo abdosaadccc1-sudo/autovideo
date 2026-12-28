@@ -1,31 +1,59 @@
 """مزوّدو الميديا اللي المسار الرئيسي بيوصلهم لـ media/.
 
-المزودون هنا بس؛ القرار إنهم يتنادوا إمتى في images.py. أي مزود مش
-موجود بيسيب مساره مقفول من غير ما يوقف التشغيل.
+المزودون هنا بس؛ ترتيبهم قابل للضبط محليًا. أي مزود غير مفعّل يفضل مغلقًا.
 """
 import os
 
 from autovideo import config
 from autovideo.media import depiction
-from autovideo.media import cf_image, commons_pick, images, stock_pick
+from autovideo.media import ai_horde, cf_image, commons_pick, images, stock_pick
 
 
 def cf_generate(cfg=None, vw=None, vh=None, ref_path=None):
-    """دالة توليد Cloudflare بنفس توقيع images: (prompt, path) -> bool."""
+    """مولّد موحّد يوجّه الطلب بين Horde وCloudflare حسب الإعداد الصريح."""
     cfg = config.CFG if cfg is None else cfg
     if vw is None or vh is None:
         vw, vh = images.video_size(cfg)
     if ref_path is None:
         ref_path = os.path.join(config.BASE, "assets", "owl_reference.jpg")
+    horde_enabled = cfg.get("ai_horde_enabled") is True
+    order = str(cfg.get("image_provider_order") or "cloudflare_first").strip().lower()
+    if order not in ("cloudflare_first", "horde_first"):
+        order = "cloudflare_first"
+
+    def _horde(prompt, path):
+        if not horde_enabled:
+            return False
+        try:
+            ok = ai_horde.generate(prompt, path, vw, vh, cfg, log=print)
+            if ok:
+                print("Image provider: AI Horde (generated at low resolution, upscaled locally)")
+            return bool(ok)
+        except Exception as e:
+            print("AI Horde image failed:", repr(e)[:100])
+            return False
+
+    def _cloudflare(prompt, path):
+        try:
+            ok = cf_image.generate(prompt, path, vw, vh, cfg,
+                                   ref_path if os.path.isfile(ref_path) else None,
+                                   log=print)
+            if ok:
+                print("Image provider: Cloudflare")
+            return bool(ok)
+        except Exception as e:
+            print("Cloudflare image failed:", repr(e)[:100])
+            return False
 
     def _gen(prompt, path):
-        try:
-            return cf_image.generate(prompt, path, vw, vh, cfg,
-                                     ref_path if os.path.isfile(ref_path) else None,
-                                     log=print)
-        except Exception as e:
-            print("Cloudflare image failed:", repr(e)[:80])
-            return False
+        # Horde-first is opt-in and lets users preserve Cloudflare daily quota.
+        # Cloudflare-first remains the default for backwards compatibility.
+        if horde_enabled and order == "horde_first":
+            return _horde(prompt, path) or _cloudflare(prompt, path)
+        if _cloudflare(prompt, path):
+            return True
+        return _horde(prompt, path)
+
     return _gen
 
 
@@ -42,12 +70,8 @@ def build(cfg=None, work=None, scenes=None, style=None, ref_path=None, with_stoc
     scenes = scenes or []
     model = cfg.get("gemini_model", "gemini-3.6-flash")
     out = {"cf_image": cf_generate(cfg, ref_path=ref_path)}
-    # مرساة الموضوع لكل برومبت صورة: تمنع الانحراف لمنطقة/مناخ تاني
-    # المرساة: اسم الموضوع لو ما فيهوش نبي/صحابي، وإلا مرساة محايدة بلا أسماء.
-    # كل صورة في الفيديو كانت بتحمل اسم النبي ﷺ في أول البرومبت (تشغيل #37).
     anchor = depiction.safe_anchor(topic, topic_en, scenes, cfg)
     out["anchor"] = anchor
-    # قايمة معرفات المقاطع المستخدمة: عايشة على المهمة في state.json
     out["used_stock"] = used_stock if isinstance(used_stock, list) else []
     out["topic_en"] = str(topic_en or "")
     if with_stock is not None:
@@ -64,11 +88,10 @@ def build(cfg=None, work=None, scenes=None, style=None, ref_path=None, with_stoc
             asset_callback=asset_callback, used=out["used_stock"])
 
     def _ai_fallback(i):
-        """بديل المشهد اللي فيديو الستوك بتاعه اترفض: لقطات AI."""
         if i >= len(scenes):
             return False
         return images.ai_shots(i, scenes[i], work, cfg, style, out["cf_image"])
 
     out["ai_shots_fallback"] = _ai_fallback
-    out["image"] = None  # صورة الغلاف المولّدة (تتبني مع fact_check/الغلاف)
+    out["image"] = None
     return out
