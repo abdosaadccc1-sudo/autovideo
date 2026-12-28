@@ -58,7 +58,17 @@ def generate(prompt, path, width, height, cfg=None, log=print):
         if not (256 <= width <= 2048 and 256 <= height <= 2048):
             log("AI Horde skipped: dimensions outside safe bounds")
             return False
-        payload = {"prompt": str(prompt or "")[:1800], "params": {"width": width, "height": height, "steps": 20, "n": 1, "sampler_name": "k_euler", "cfg_scale": 7.0, "karras": True}, "nsfw": False, "censor_nsfw": True, "models": ["stable_diffusion"], "r2": False}
+        # Horde dimensions should be modest and aligned to 64px. Upscaling/cropping
+        # to the requested video frame happens locally after the result is validated.
+        scale = min(1.0, 768.0 / max(width, height))
+        gen_w = max(256, int(round((width * scale) / 64.0)) * 64)
+        gen_h = max(256, int(round((height * scale) / 64.0)) * 64)
+        while gen_w * gen_h > 786432:
+            if gen_w >= gen_h:
+                gen_w -= 64
+            else:
+                gen_h -= 64
+        payload = {"prompt": str(prompt or "")[:1800], "params": {"width": gen_w, "height": gen_h, "steps": 20, "n": 1, "sampler_name": "k_euler", "cfg_scale": 7.0, "karras": True}, "nsfw": False, "censor_nsfw": True, "models": ["stable_diffusion"], "r2": False}
         response = requests.post(API_BASE + "/generate/async", headers=_headers(cfg), json=payload, timeout=SUBMIT_TIMEOUT)
         if response.status_code != 202:
             log("AI Horde submit rejected (HTTP %s)" % response.status_code)
