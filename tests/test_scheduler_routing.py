@@ -41,6 +41,14 @@ class SchedulerRoutingTests(unittest.TestCase):
         self.assertIn('publish: "false"', row)
         self.assertNotIn('publish: "true"', row)
 
+    def test_main_video_slot_uses_two_phase_prep_then_publish(self):
+        # The 08:30 trigger must consume the artifact prepared 10 hours earlier,
+        # not silently fall back to the legacy build-and-publish mode.
+        self.assertIn('entry.inputs.mode = "publish"', self.source)
+        self.assertIn('entry.inputs.publish_at = publishAtFor(due, fired)', self.source)
+        self.assertIn('entry.inputs.mode = "prep"', self.source)
+        self.assertIn('keyOf(minutesOf(e.cairo) - PREP_LEAD_MIN) === key', self.source)
+
     def test_worker_uses_iana_cairo_timezone_for_runtime_matching(self):
         self.assertIn('const CAIRO_TZ = "Africa/Cairo"', self.source)
         self.assertIn('timeZone: CAIRO_TZ', self.source)
