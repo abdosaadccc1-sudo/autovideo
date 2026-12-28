@@ -211,7 +211,7 @@ jobs:
           # فيسبوك بقى مفتوح: المستخدم وافق على النشر العلني، ورمز الصفحة
           # معاه pages_manage_posts (اتأكد من debug_token). العلم بيجي من PUBLISH زي باقي المنصات.
           jq '.image_fallback="crop"' config.json > c.json && mv c.json config.json
-          jq '.voice="ar-SA-HamedNeural" | .voice_rate="-8%" | .words_per_scene=16' config.json > c.json && mv c.json config.json
+          jq '.voice="ar-AE-HamdanNeural" | .azure_voice="ar-AE-HamdanNeural" | .voice_rate="-8%" | .words_per_scene=16' config.json > c.json && mv c.json config.json
           cat pace_history.json 2>/dev/null || echo "pace_history: none"
           # مفيش "scenes" في الإعدادات الافتراضية: الفاضي معناه كامل. التشغيل
           # 69 كتب 21 مشهد لهدف 210 ثانية، وبعدين القص الافتراضي (scenes=10)
@@ -488,7 +488,7 @@ jobs:
           jq '.upload_youtube=true' config.json > c.json && mv c.json config.json
           jq --arg p "$PRIVACY" '.privacy=$p' config.json > c.json && mv c.json config.json
           jq '.image_fallback="crop"' config.json > c.json && mv c.json config.json
-          jq '.voice="ar-SA-HamedNeural" | .voice_rate="-8%" | .words_per_scene=16' config.json > c.json && mv c.json config.json
+          jq '.voice="ar-AE-HamdanNeural" | .azure_voice="ar-AE-HamdanNeural" | .voice_rate="-8%" | .words_per_scene=16' config.json > c.json && mv c.json config.json
           printf '{"mode":"auto","topic":"","minutes":3.5,"save_local":false,"upload_yt":true,"upload_facebook":true,"upload_tiktok":false,"upload_instagram":false}' > custom_settings.json
           python -c "import json;json.load(open('config.json'));json.load(open('custom_settings.json'));print('config ok')"
 
