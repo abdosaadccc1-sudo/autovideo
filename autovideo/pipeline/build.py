@@ -600,13 +600,34 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         _save(st)
 
     style = job.get("style")
+    # سجل مصادر الوسائط ثابت على المهمة؛ أي صورة AI جديدة تدخل pending
+    # بحالة review_required لحد ما الحقوق تتراجع، ومش بنسجل البرومبت نفسه.
+    from autovideo import media_licenses
+    ledger_id = str(job.get("media_ledger_id") or "").strip()
+    if not ledger_id:
+        ledger_id = media_licenses.new_video_id()
+        job["media_ledger_id"] = ledger_id
+        _save(st)
+
+    def _record_media_asset(asset):
+        media_licenses.record_asset(ledger_id, asset)
+
     # مزودو الميديا: لو محدش وصّلهم، بنبني الافتراضيين (Cloudflare + بديل AI).
     if not hooks.image_providers:
         hooks.image_providers = media_providers.build(
             cfg=cfg, work=work, scenes=job["scenes"], style=style,
             topic_en=job.get("topic_en", ""), topic=job.get("topic", ""),
-            used_stock=job.setdefault("used_stock", []))
+            used_stock=job.setdefault("used_stock", []),
+            asset_callback=_record_media_asset)
     providers = hooks.image_providers
+    # حافظ على أي callback اختباري/مخصص، وسجّل كل أصل في سجل المهمة أيضًا.
+    previous_asset_callback = providers.get("asset_callback")
+    if previous_asset_callback is not _record_media_asset:
+        def _combined_asset_callback(asset):
+            if callable(previous_asset_callback):
+                previous_asset_callback(asset)
+            _record_media_asset(asset)
+        providers["asset_callback"] = _combined_asset_callback
     # مزود الصور بيرمي 429 على الطلبات المتوازية كتير، فالسقف 6 وبيتظبط من
     # config.json (image_workers) لو احتاجنا ننزّله.
     try:
@@ -735,6 +756,16 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
         # الفحص اللي بيقرا الفيديو نفسه: المدة، الصوت، الترجمة المحروقة، العلامة
         verify.verify_final(final, job, work, cfg)
         job["final"] = True
+        # نقل سجل الوسائط من pending إلى records بعد نجاح فحص الفيديو النهائي.
+        try:
+            media_licenses.finalize_video(ledger_id, {
+                "title": str(job.get("title") or job.get("topic") or "")[:200],
+                "topic": str(job.get("topic") or "")[:200],
+                "final_file": "final.mp4",
+            })
+        except Exception as e:
+            # فشل السجل لا يغيّر صلاحية الفيديو ولا يسمح بتجاوز مراجعة الحقوق.
+            print("MEDIA LICENSES: finalization pending:", repr(e)[:160], flush=True)
         _save(st)
         scenes.stage_end("concat", t0)
         # علامة التشغيل: work/final.mp4 متسجل في الريبو، فمن غير العلامة دي
