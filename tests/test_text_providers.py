@@ -14,13 +14,14 @@ import contextlib
 import io
 import json
 import os
+import tempfile
 import time
 import unittest
 from unittest import mock
 
 import helpers  # noqa: F401
 
-from autovideo import config, errors
+from autovideo import config, errors, upload_log
 from autovideo.errors import GeminiTransientError, PermanentError, QuotaStop
 from autovideo.script import providers, writer
 
@@ -153,6 +154,22 @@ class GeminiFirstTests(Base):
         self.assertEqual(second.urls("gemini"), [],
                          "المزوّد واقع في التشغيل ده: مفيش محاولات فاشلة تانية")
         self.assertEqual(len(second.urls("openrouter")), 1)
+
+    def test_the_rotation_is_recorded_in_upload_errors(self):
+        # لازم يبان بعدين إن الفيديو ده اتكتب بموديل تاني مش بموديل Gemini.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = os.path.join(tmp.name, "upload_errors.jsonl")
+        http = Routed(gemini=[Resp(503, text="busy")] * (len(writer.RETRY_DELAYS) + 1),
+                      openrouter=[or_ok()])
+        with mock.patch.object(upload_log, "UPLOAD_LOG", path):
+            self.call(http)
+        with open(path, encoding="utf-8") as f:
+            rows = [json.loads(x) for x in f if x.strip()]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["reason"], "SCRIPT VIA OPENROUTER \u2014 Gemini 503")
+        self.assertEqual(rows[0]["http_code"], 503)
+        self.assertEqual(rows[0]["platform"], "script")
 
     def test_a_gemini_5xx_without_openrouter_still_fails_transient(self):
         # مفيش مزوّد بديل: نفس الخطأ المؤقت القديم، مش QuotaStop.

@@ -211,6 +211,26 @@ def _mark_gemini_down(why=""):
     _GEMINI_DOWN["why"] = str(why or "")[:160]
 
 
+def _note_script_via_openrouter(exc):
+    """يسجل في upload_errors.jsonl إن السكربت اتكتب بـOpenRouter بسبب عطل Gemini.
+
+    اللوحة والتقرير اليومي بيقروا الملف ده، ولازم يبان إن الفيديو ده اتكتب
+    بموديل تاني مش بموديل Gemini: النبرة والجودة بيختلفوا.
+    """
+    msg = str(exc or "")
+    found = re.search(r"HTTP (\d{3})", msg)
+    code = int(found.group(1)) if found else 0
+    label = "Gemini %s" % code if code else "Gemini transient error"
+    try:
+        from autovideo import upload_log
+        upload_log.log_upload_error(
+            "script", {}, code, "SCRIPT VIA OPENROUTER \u2014 %s" % label,
+            msg[:600])
+    except Exception as e:
+        print("TEXT: could not write the script fallback line (%s)"
+              % type(e).__name__, flush=True)
+
+
 def reset_down():
     """بداية تشغيل جديد: OpenRouter وGemini يبدأوا من الأول."""
     _DOWN.clear()
@@ -912,6 +932,7 @@ def text(prompt, cfg=None, http=requests, sleep_fn=None, log=print, role=None):
         if not key:
             raise
         _mark_gemini_flaky(e)
+        _note_script_via_openrouter(e)
         log("TEXT: gemini server error (%s) - rotating to openrouter instead of "
             "killing the run (after %.1fs)"
             % (str(e)[:120], time.monotonic() - t_gem), flush=True)
