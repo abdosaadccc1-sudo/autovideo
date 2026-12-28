@@ -30,27 +30,34 @@ jobs:
           set -euo pipefail
           main_runs=$(gh api "repos/$REPO/actions/workflows/main.yml/runs?per_page=100")
           pipeline_runs=$(gh api "repos/$REPO/actions/workflows/pipelines.yml/runs?per_page=100")
-          main_recent=$(printf '%s' "$main_runs" | jq '[.workflow_runs[] | select((.created_at | fromdateiso8601) > (now - 86400))] | length')
-          pipeline_recent=$(printf '%s' "$pipeline_runs" | jq '[.workflow_runs[] | select((.created_at | fromdateiso8601) > (now - 86400))] | length')
-          main_active=$(printf '%s' "$main_runs" | jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress" or .status == "waiting" or .status == "requested" or .status == "pending")] | length')
-          pipeline_active=$(printf '%s' "$pipeline_runs" | jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress" or .status == "waiting" or .status == "requested" or .status == "pending")] | length')
-          echo "WATCHDOG: main.yml recent=$main_recent active=$main_active; pipelines.yml recent=$pipeline_recent active=$pipeline_active"
-          echo "main_recent=$main_recent" >> "$GITHUB_OUTPUT"
-          echo "pipeline_recent=$pipeline_recent" >> "$GITHUB_OUTPUT"
+          # Count completed successes plus currently active runs. These sets are disjoint;
+          # failed/cancelled runs must not make a missing successful slot look healthy.
+          active_filter='.status == "queued" or .status == "in_progress" or .status == "waiting" or .status == "requested" or .status == "pending"'
+          main_success=$(printf '%s' "$main_runs" | jq '[.workflow_runs[] | select((.created_at | fromdateiso8601) > (now - 86400) and .status == "completed" and .conclusion == "success")] | length')
+          pipeline_success=$(printf '%s' "$pipeline_runs" | jq '[.workflow_runs[] | select((.created_at | fromdateiso8601) > (now - 86400) and .status == "completed" and .conclusion == "success")] | length')
+          main_failed=$(printf '%s' "$main_runs" | jq '[.workflow_runs[] | select((.created_at | fromdateiso8601) > (now - 86400) and .status == "completed" and .conclusion != "success")] | length')
+          pipeline_failed=$(printf '%s' "$pipeline_runs" | jq '[.workflow_runs[] | select((.created_at | fromdateiso8601) > (now - 86400) and .status == "completed" and .conclusion != "success")] | length')
+          main_active=$(printf '%s' "$main_runs" | jq "[.workflow_runs[] | select($active_filter)] | length")
+          pipeline_active=$(printf '%s' "$pipeline_runs" | jq "[.workflow_runs[] | select($active_filter)] | length")
+          echo "WATCHDOG: main success=$main_success failed=$main_failed active=$main_active; pipelines success=$pipeline_success failed=$pipeline_failed active=$pipeline_active"
+          echo "main_success=$main_success" >> "$GITHUB_OUTPUT"
+          echo "pipeline_success=$pipeline_success" >> "$GITHUB_OUTPUT"
+          echo "main_failed=$main_failed" >> "$GITHUB_OUTPUT"
+          echo "pipeline_failed=$pipeline_failed" >> "$GITHUB_OUTPUT"
           echo "main_active=$main_active" >> "$GITHUB_OUTPUT"
           echo "pipeline_active=$pipeline_active" >> "$GITHUB_OUTPUT"
-          echo "main_total=$((main_recent + main_active))" >> "$GITHUB_OUTPUT"
-          echo "pipeline_total=$((pipeline_recent + pipeline_active))" >> "$GITHUB_OUTPUT"
+          echo "main_total=$((main_success + main_active))" >> "$GITHUB_OUTPUT"
+          echo "pipeline_total=$((pipeline_success + pipeline_active))" >> "$GITHUB_OUTPUT"
 
       - name: Alert - scheduled activity is missing
-        if: fromJSON(steps.check.outputs.main_total) < 1 || fromJSON(steps.check.outputs.pipeline_total) < 6
+        if: fromJSON(steps.check.outputs.main_total) < 1 || fromJSON(steps.check.outputs.pipeline_total) < 6 || fromJSON(steps.check.outputs.main_failed) > 0 || fromJSON(steps.check.outputs.pipeline_failed) > 0
         run: |
           {
             echo "## ⚠️ AutoVideo schedule alert"
             echo ""
             echo "مراجعة آخر 24 ساعة:"
-            echo "- main.yml: ${{ steps.check.outputs.main_recent }} تشغيل حديث، ${{ steps.check.outputs.main_active }} نشط (المتوقع تشغيل واحد على الأقل)."
-            echo "- pipelines.yml: ${{ steps.check.outputs.pipeline_recent }} تشغيل حديث، ${{ steps.check.outputs.pipeline_active }} نشط (المتوقع 6 تشغيلات على الأقل)."
+            echo "- main.yml: ${{ steps.check.outputs.main_success }} ناجح، ${{ steps.check.outputs.main_failed }} فاشل، ${{ steps.check.outputs.main_active }} نشط (المتوقع نجاح/نشاط واحد على الأقل ومن غير فشل)."
+            echo "- pipelines.yml: ${{ steps.check.outputs.pipeline_success }} ناجح، ${{ steps.check.outputs.pipeline_failed }} فاشل، ${{ steps.check.outputs.pipeline_active }} نشط (المتوقع 6 نجاحات/تشغيلات نشطة ومن غير فشل)."
             echo ""
             echo "**الإجراء:** تنبيه فقط. لم يتم تشغيل أي workflow آخر ولم يتم نشر أي محتوى تعويضي."
             echo "يرجى مراجعة Cloudflare Cron Events وGitHub Actions."
