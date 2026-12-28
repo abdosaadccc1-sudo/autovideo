@@ -72,11 +72,27 @@ class FilingTests(unittest.TestCase):
         self.assertTrue(res["ok"], res)
         self.assertNotIn(("post", P.API + "/playlistItems"), self.http.calls)
 
-    def test_quota_error_never_raises(self):
+    def test_list_read_failure_writes_nothing(self):
+        # مش عارفين القائمة موجودة ولا لأ: مفيش إنشاء ومفيش إضافة
         self.http.get_fn = lambda url, **k: helpers.FakeResponse(403, {"error": "quota"})
         res = self._file()
         self.assertFalse(res["ok"])
-        self.assertEqual(res["reason"], "no_playlist")
+        self.assertTrue(res["reason"].startswith("list_failed"), res)
+        self.assertEqual([c for c in self.http.calls if c[0] == "post"], [])
+
+    def test_item_check_failure_writes_nothing(self):
+        # القائمة معروفة، بس فحص «الفيديو موجود؟» فشل: مفيش إضافة على شك
+        def get(url, **k):
+            if url.endswith("/playlists"):
+                return helpers.FakeResponse(200, {"items": [{"id": "PL1",
+                                                            "snippet": {"title": "أذكار المسلم"}}]})
+            return helpers.FakeResponse(500, {})
+        self.http.get_fn = get
+        self.http.post_fn = lambda url, **k: helpers.FakeResponse(200, {"id": "PI1"})
+        res = self._file()
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["reason"], "insert_failed")
+        self.assertEqual([c for c in self.http.calls if c[0] == "post"], [])
 
     def test_network_exception_never_raises(self):
         def boom(url, **k):
