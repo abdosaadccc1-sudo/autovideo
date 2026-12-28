@@ -313,11 +313,12 @@ def post_status(publish_id):
 
 
 def publish(video, wait=8, gap=15):
-    """نشر على تيك توك من غير ما يوقف أي منصة تانية.
-
-    مباشر لو التوكن معاه video.publish؛ وإلا مسودة في الإنبوكس زي الأول.
-    النتيجة بتتكتب في .tiktok_result.json ومعاها publish_id وحالة الرفع.
-    """
+    """يرفع مسودة TikTok إلى صندوق الوارد فقط؛ النشر العام مقفول."""
+    if (os.environ.get("AV_STAGE") or "").strip().lower() == "prep":
+        say("مرحلة التجهيز: تم تأجيل مسودة TikTok إلى موعد النشر")
+        result(stage="publish", ok=True, skipped=True,
+               why="prep mode; draft deferred until scheduled publish")
+        return 0
     if not os.path.isfile(video):
         say("مفيش فيديو في التشغيل ده - مفيش نشر على TikTok")
         result(stage="publish", ok=False, reason="no video file")
@@ -334,9 +335,10 @@ def publish(video, wait=8, gap=15):
         say("مفيش توكن - مفيش نشر على TikTok")
         result(stage="publish", ok=False, reason="no token")
         return 1
-    direct = "video.publish" in _scope()
-    say("وضع النشر: %s" % ("مباشر" if direct else
-                           "مسودة في الإنبوكس (مفيش صلاحية video.publish)"))
+    # لا نستخدم صلاحية video.publish حتى لو كانت ممنوحة للتطبيق؛ قرار المستخدم
+    # أن TikTok يظل Draft/Inbox إلى أن تتم الموافقة على النشر العام.
+    direct = False
+    say("وضع النشر: مسودة في الإنبوكس فقط (النشر العام مقفول)")
     dpath = os.path.join(ROOT, "tiktok_desc.txt")
     try:
         with open(dpath, "w", encoding="utf-8") as f:
@@ -344,10 +346,7 @@ def publish(video, wait=8, gap=15):
     except OSError:
         dpath = None
     env = dict(os.environ)
-    if direct:
-        env["TIKTOK_DIRECT_POST"] = "1"
-    else:
-        env.pop("TIKTOK_DIRECT_POST", None)
+    env.pop("TIKTOK_DIRECT_POST", None)
     args = [sys.executable, "-u", CLI, video]
     if dpath:
         args.append(dpath)
@@ -355,15 +354,14 @@ def publish(video, wait=8, gap=15):
         p = subprocess.run(args, capture_output=True, text=True, timeout=1800, env=env)
     except subprocess.TimeoutExpired:
         say("الرفع عدّى المهلة - النتيجة غير مؤكدة")
-        result(stage="publish", ok=False, reason="timeout",
-               mode="direct" if direct else "draft")
+        result(stage="publish", ok=False, reason="timeout", mode="draft")
         return 1
     out = ((p.stdout or "") + (p.stderr or "")).strip()
     m = re.search(r"publish_id:\s*(\S+)", out)
     pid = m.group(1) if m else None
     if p.returncode != 0 or not pid:
         say("فشل النشر (rc=%d): %s" % (p.returncode, out[-300:].replace("\n", " ")))
-        result(stage="publish", ok=False, mode="direct" if direct else "draft",
+        result(stage="publish", ok=False, mode="draft",
                reason="rc=%d" % p.returncode, tail=out[-300:])
         return 1
     st = {}
@@ -376,7 +374,7 @@ def publish(video, wait=8, gap=15):
                                           st.get("fail_reason") or ""))
     ok = st.get("status") != "FAILED" and not st.get("error")
     result(stage="publish", ok=ok, publish_id=pid,
-           mode="direct" if direct else "draft", status=st.get("status"),
+           mode="draft", status=st.get("status"),
            post_ids=st.get("post_ids"), fail_reason=st.get("fail_reason"),
            status_error=st.get("error"))
     return 0 if ok else 1
