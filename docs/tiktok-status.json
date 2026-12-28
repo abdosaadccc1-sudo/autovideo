@@ -1,6 +1,6 @@
 {
-  "at": "2026-12-27T18:29:23Z",
-  "run": "52152586093",
+  "at": "2026-12-28T11:30:56Z",
+  "run": "52285814740",
   "token_source": "repo",
   "keys_ok": true,
   "has_refresh_token": true,
@@ -16,5 +16,11 @@
     "max_video_post_duration_sec": null
   },
   "user_info": {},
+  "published_videos": {
+    "http": 400,
+    "error": "invalid_params",
+    "count": 0,
+    "sample": []
+  },
   "direct_post_possible": false
 }
