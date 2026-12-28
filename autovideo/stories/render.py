@@ -87,6 +87,7 @@ def render(doc, audio, out, work, fps=FPS, gap=GAP, budget=None, log=print, spec
         specs = specs or [None] * len(doc.sections)
         for s, ((head, lines), row) in enumerate(zip(doc.sections, audio), 1):
             spec = specs[s - 1] if s - 1 < len(specs) else None
+            per_line = isinstance(spec, (list, tuple))
             part = parts / ("%02d.mp4" % s)
             if part.exists() and part.stat().st_size > 10000:
                 log("RENDER: part %d موجود (%d بايت) - بيتخطى" % (s, part.stat().st_size))
@@ -103,12 +104,13 @@ def render(doc, audio, out, work, fps=FPS, gap=GAP, budget=None, log=print, spec
                 stdin=subprocess.PIPE)
             done = 0
             try:
-                for entry, n, line in zip(row, frames, lines):
+                for j, (entry, n, line) in enumerate(zip(row, frames, lines)):
+                    spec_j = (spec[j] if per_line and j < len(spec) else spec)
                     for i in range(n):
                         page.evaluate("draw(%d, %s, %r, %r, %r, %s, %s)" % (
                             s, json.dumps(line), (done + i) / float(total),
                             i / float(fps), (done + i) / float(fps),
-                            json.dumps(spec), json.dumps(entry.get("words") or [])))
+                            json.dumps(spec_j), json.dumps(entry.get("words") or [])))
                         enc.stdin.write(page.screenshot(type="jpeg", quality=88))
                     done += n
                     if done % 240 == 0:

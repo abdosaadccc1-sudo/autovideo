@@ -142,13 +142,19 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
     log("VOICE: %.1fs (%s، التزامن %s)" % (time.time() - t0, engine, syncs))
 
     t0 = time.time()
-    specs = compose.specs_for(doc)
+    # قاعدة عبود: مفيش تكرار لموضوع اتعمل قبل كده
+    from autovideo.stories import topic_guard
+    topic_guard.assert_new(doc.title, log=log)
+    specs = compose.specs_for_each_line(doc, compose.beats_for(doc))
+    # قاعدة عبود (٢٨ ديسمبر): مشهد مفيهوش الشخصية اللي النص بيذكرها = مرفوض
+    _flat = [s[0] if isinstance(s, (list, tuple)) else s for s in specs]
+    compose.assert_scenes_match(doc, _flat)
     log("SCENES: " + ", ".join(compose.beat(h, l) for h, l in doc.sections))
     doc_for_render = doc
     if title_card and doc.title:
         secs = 2.6
         mp3 = _silent_mp3(work / "title.mp3", secs)
-        first_bg = (specs[0] or {}).get("bg", "dawn") if specs else "dawn"
+        first_bg = ((specs[0][0] if isinstance(specs[0], (list, tuple)) else specs[0]) or {}).get("bg", "dawn") if specs else "dawn"
         audio = [[{"mp3": mp3, "seconds": secs, "words": [], "sync": "silent"}]] + audio
         specs = [{"title": doc.title, "bg": first_bg, "cast": []}] + specs
         doc_for_render = _WithSections([("0. العنوان", [doc.title])] + doc.sections)
@@ -176,7 +182,7 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
     if not cover:
         try:
             t0 = time.time()
-            cover = render.render_cover(doc_for_render, specs, out.with_name("cover.jpg"), work,
+            cover = render.render_cover(doc_for_render, _flat, out.with_name("cover.jpg"), work,
                                             section=None, log=log)
             cover_source = "flat"
             log("COVER: %.1fs" % (time.time() - t0))
@@ -204,6 +210,7 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
         "size_mb": round(out.stat().st_size / 1048576.0, 2),
         "total_seconds": round(time.time() - started, 1),
         "out": str(out),
+        "voice_id": str(voice.project_cfg(config.CFG).get("voice") or ""),
         "cover": str(cover) if cover else "",
         "cover_source": cover_source,
         "cover_note": cover_note,
