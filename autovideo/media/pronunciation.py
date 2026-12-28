@@ -14,6 +14,10 @@
 النطاق: نص الـTTS فقط. الترجمة المحروقة والنص المعروض على الشاشة
 مالهمش علاقة بالملف ده، فالتصحيح مش بيغيّر شكل الفيديو.
 
+**مين يقدر يستخدمه:** السرد العام بس (`video` و`story`). أي عائلة تانية —
+قرآن، أذكار، أو نوع مش معروف — القاموس مايشتغلش عليها خالص، والافتراضي
+(من غير نوع) هو المنع. ده مش إعداد بيتقفل، ده شرط في الكود.
+
 **حماية النص المقدّس:** القاموس مابيلمسش أي نص فيه قرآن أو حديث. لو النص فيه
 قوس قرآني (﴿﴾)، أو علامة وقف عثمانية، أو صيغة إسناد («قال تعالى»، «قال رسول
 الله»، «رواه»، «أخرجه») — النص كله بيعدي زي ما هو، حتى الكلمات العادية اللي
@@ -32,6 +36,10 @@ from autovideo import config
 from autovideo.media.text import strip_tashkeel
 
 LEXICON_FILE = os.path.join(config.BASE, "pronunciation.json")
+# العائلات اللي القاموس مسموح فيها: السرد العام بس. قرآن وأذكار لأ، وأي
+# عائلة مش معروفة لأ كمان (الافتراضي منع، مش سماح).
+ALLOWED_KINDS = ("video", "story", "stories")
+
 MAX_ENTRIES = 500          # سقف: ملف اتخربش أو اتضاف فيه ألف سطر مش قاموس
 MAX_KEY = 60               # أطول مفتاح معقول لكلمة أو جملة قصيرة
 
@@ -103,6 +111,16 @@ def load(path=None):
     return out
 
 
+def family(kind):
+    """عائلة المحتوى من مفتاح السلوت: "adhkar@05:30" -> "adhkar"."""
+    return str(kind or "").split("@")[0].strip().lower()
+
+
+def allowed(kind):
+    """القاموس مسموح للنوع ده؟ المجهول = لأ."""
+    return family(kind) in ALLOWED_KINDS
+
+
 def protected(text):
     """النص فيه قرآن أو حديث؟ ساعتها القاموس مايشتغلش عليه خالص."""
     t = str(text or "")
@@ -137,10 +155,12 @@ def _compile(entries):
     return out
 
 
-def apply(text, entries=None, path=None):
-    """النص بعد تصحيحات القاموس. مفيش قاموس = النص زي ما هو بالحرف."""
+def apply(text, entries=None, path=None, kind=None):
+    """النص بعد تصحيحات القاموس. مفيش قاموس أو نوع غير مسموح = النص زي ما هو."""
     t = str(text or "")
     if not t:
+        return t
+    if not allowed(kind):
         return t
     if protected(t):
         return t
