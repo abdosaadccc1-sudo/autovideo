@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import datetime
 from unittest import mock
 from pathlib import Path
 
@@ -34,6 +35,9 @@ class HistoryTests(unittest.TestCase):
     def add(self, job):
         return history.add(job, build_desc_fn=lambda j, p=None: "desc", custom={},
                            path=self.path)
+
+    def test_slot_of_accepts_datetime_objects(self):
+        self.assertEqual(history.slot_of(datetime(2026, 12, 28, 17, 24)), "17:00")
 
     def test_explicit_scheduler_slot_key_survives_delayed_workflow_start(self):
         with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@05:30"}):
