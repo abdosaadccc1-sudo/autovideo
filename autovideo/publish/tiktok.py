@@ -4,8 +4,9 @@
 إعادة محاولة تلقائية. أي كود تاني معناه رفض نهائي.
 
 النجاح مش كود الخروج لوحده: لازم معرّف نشر حقيقي من تيك توك (publish_id).
-المسار الافتراضي بيرفع مسودة للإنبوكس، والمسودة مش نشر: بتتسجل في
-``tiktok_draft_id`` وبس، والمنصة تفضل ناقصة لحد ما يبقى فيه نشر بمعرّف.
+المسار الافتراضي بيرفع مسودة للإنبوكس بسبب عدم اعتماد صلاحية النشر المباشر.
+المسودة تسليم مقبول مؤقتًا وتتسجل في ``tiktok_draft_id``، لكنها لا تُسجل
+كنشر عام؛ لا نعيد رفعها في كل تشغيل.
 """
 import os
 import re
@@ -86,13 +87,13 @@ def upload_tiktok(job, video_path, st=None, save_callback=None, build_desc_fn=No
     elif rc == 0:
         # مسودة في الإنبوكس: معرّف حقيقي، بس لمسودة مش لفيديو منشور.
         job["tiktok_draft_id"] = publish_id
-        job.pop("tiktok_done", None)
+        # tiktok_done يعني إن خطوة التسليم للإنبوكس تمت، وليس أن الفيديو
+        # أصبح منشورًا عامًا. المعرّف العام يظل حصريًا في tiktok_id.
+        job["tiktok_done"] = True
+        job.pop("tiktok_id", None)
         clear_uncertain(job, "tiktok_upload_uncertain", st, save_callback)
-        log_upload_error("tiktok", job, None, "draft_only",
-                         "publish_id %s is an inbox draft, not a published video"
-                         % publish_id)
-        print("TikTok: مسودة في الإنبوكس (publish_id %s) - مش نشر، والتوكن "
-              "مالوش صلاحية video.publish" % publish_id)
+        print("TikTok: تم تسليم المسودة للإنبوكس (publish_id %s) - "
+              "بانتظار تصريح التطبيق للنشر المباشر" % publish_id)
     elif rc == 75:
         mark_uncertain(job, "tiktok_upload_uncertain", st, save_callback)
         log_upload_error("tiktok", job, None, "rc=75_uncertain",
