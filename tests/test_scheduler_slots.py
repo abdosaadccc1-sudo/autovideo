@@ -34,14 +34,14 @@ class SlotContentTests(unittest.TestCase):
 
     def test_morning_adhkar_is_a_carousel_with_the_morning_category(self):
         slot = self.slots["05:30"]
-        self.assertIn('pipeline: "carousel"', slot["inputs"])
+        self.assertIn('pipeline: "adhkar"', slot["inputs"])
         self.assertIn('publish: "true"', slot["inputs"])
         self.assertEqual(auto.SLOT_HOURS.get(5), ("adhkar", 0),
                          "05:30 = أذكار الصباح (تصنيف 0)")
 
     def test_bedtime_dua_is_the_sleep_category(self):
         slot = self.slots["22:00"]
-        self.assertIn('pipeline: "carousel"', slot["inputs"])
+        self.assertIn('pipeline: "adhkar"', slot["inputs"])
         self.assertIn('publish: "true"', slot["inputs"])
         self.assertEqual(auto.SLOT_HOURS.get(22), ("adhkar", 1),
                          "22:00 دعاء قبل النوم = تصنيف 1")
@@ -51,7 +51,7 @@ class SlotContentTests(unittest.TestCase):
 
     def test_evening_adhkar_has_a_category_too(self):
         slot = self.slots["17:00"]
-        self.assertIn('pipeline: "carousel"', slot["inputs"])
+        self.assertIn('pipeline: "adhkar"', slot["inputs"])
         self.assertIn('publish: "true"', slot["inputs"])
         self.assertEqual(auto.SLOT_HOURS.get(17), ("adhkar", 0),
                          "17:00 أذكار المساء = تصنيف 0")
@@ -95,9 +95,8 @@ class SlotContentTests(unittest.TestCase):
         slot = self.slots["15:00"]
         self.assertEqual(slot["workflow"], '"pipelines.yml"')
         self.assertIn('pipeline: "carousel"', slot["inputs"])
-        # publish:true من 2026-12-27 — عبود وافق على الشكل الجديد (ستايل e)
-        # وقال «من التشغيل الجاي»، فالبوابة اتشالت.
-        self.assertIn('publish: "true"', slot["inputs"])
+        # العينة تُبنى فقط إلى أن يراجعها المستخدم ويعتمد النشر.
+        self.assertIn('publish: "false"', slot["inputs"])
 
     def test_unbuilt_slots_stay_null_with_a_reason(self):
         for cairo in ("10:00", "20:00", "21:00"):
