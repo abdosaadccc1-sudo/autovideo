@@ -7,6 +7,7 @@
 
 الملفات دي في .gitignore، فبنستخدم git add -f.
 """
+import glob
 import json
 import os
 import re
@@ -226,6 +227,135 @@ def _push_after_fetch(base, present, ident, msg, branch, log=print):
     return True
 
 
+# نتيجة الكاروسيل: خطوة Carousel بتطبع السطر وتكتبه في /tmp وبس، فبيتشال مع
+# الرنر ومحدش يقدر يثبت بعدها إن البوست اتنشر. هنا بناخد الملف المؤقت ونحفظه
+# في الريبو كسجل دائم: السطر، ومعرّف البوست، ومعرّف ميديا إنستجرام.
+RESULT_DIR = "carousel"
+
+# سطر النتيجة بيكتب معرّف ميديا إنستجرام جوه النص ("IG ok=True id=…")، والملف
+# المؤقت مش فيه حقل منفصل ليه، فبنقراه من السطر.
+_IG_LINE_RX = re.compile(r"IG ok=(?:True|true) id=([^\s]+)")
+
+
+def _cairo_stamp(dt=None):
+    """طابع القاهرة YYYY-MM-DD-HHMM (زي باقي طوابع الريبو: UTC+2)."""
+    import datetime
+    d = (dt or datetime.datetime.utcnow()) + datetime.timedelta(hours=2)
+    return "%04d-%02d-%02d-%02d%02d" % (d.year, d.month, d.day, d.hour, d.minute)
+
+
+# الـworkflow الوحيد اللي بينشر كاروسيل وبيحفظ حالة. الملف المؤقت بيتبعت من
+# خطوة Carousel جوه نفس الـjob، فلو الحفظ اشتغل في workflow تاني (أو في
+# الاختبارات) الملف اللي في /tmp ممكن يكون بقايا تشغيل قديم - وده بيزوّد سطر
+# كاروسيل على commit مالوش علاقة بيه. عشان كده بنقبل الملف في الـworkflow ده بس،
+# أو لما حد يحدد CAROUSEL_RESULT_FILE بنفسه.
+CAROUSEL_WORKFLOWS = ("pipelines",)
+
+
+def dispatch_inputs():
+    """مدخلات الـworkflow_dispatch من ملف الحدث اللي جيت هب بيحطه لكل تشغيل."""
+    path = str(os.environ.get("GITHUB_EVENT_PATH") or "").strip()
+    if not path:
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    inputs = data.get("inputs") if isinstance(data, dict) else None
+    return inputs if isinstance(inputs, dict) else {}
+
+
+def carousel_slot():
+    """ساعة السلوت اللي الـWorker بعتها في الـdispatch، أو None لو مش موجودة.
+
+    النوع كان بيتحدد من ساعة **بدء التشغيل**، وده اللي ضيّع سلوت 05:30 لما
+    اتأخر في الطابور. عشان كده السجل بيسجّل ساعة السلوت زي ما وصلت، ولو مش
+    موجودة بيكتب null - التخمين من وقت التشغيل هو نفس الباگ.
+    """
+    raw = dispatch_inputs().get("slot_hour")
+    if raw is None:
+        raw = os.environ.get("SLOT_HOUR")
+    if raw is None:
+        return None
+    return str(raw).strip() or None
+
+
+def carousel_result_source():
+    """الملف المؤقت اللي الخطوة بتسيب فيه النتيجة، أو None لو إحنا مش في مكانه."""
+    explicit = os.environ.get("CAROUSEL_RESULT_FILE")
+    if explicit:
+        return explicit
+    workflow = str(os.environ.get("GITHUB_WORKFLOW") or "").strip()
+    if workflow not in CAROUSEL_WORKFLOWS:
+        return None
+    import tempfile
+    return os.path.join(tempfile.gettempdir(), "carousel_result.json")
+
+
+def result_files(base):
+    """سجلات الكاروسيل الموجودة في الريبو، نسبية للـbase."""
+    return sorted(os.path.relpath(p, base)
+                  for p in glob.glob(os.path.join(base, RESULT_DIR, "*.json")))
+
+
+def save_carousel_result(base=None, log=print):
+    """يحفظ نتيجة الكاروسيل من الملف المؤقت كسجل دائم في الريبو.
+
+    بيرجع المسار النسبي للملف اللي اتكتب، أو None لو مفيش نتيجة.
+    """
+    base = base or config.BASE
+    src = carousel_result_source()
+    if not src or not os.path.exists(src):
+        return None
+    try:
+        with open(src, encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception as e:
+        log("STATE COMMIT: نتيجة الكاروسيل مقروشة (%r)" % (e,))
+        return None
+    if not isinstance(data, dict):
+        return None
+    rep = data.get("publish") if isinstance(data.get("publish"), dict) else {}
+    already = (data.get("already_published")
+               if isinstance(data.get("already_published"), dict) else {})
+    ids = already or rep
+    ig = data.get("instagram") or []
+    ig_first = ig[0] if ig and isinstance(ig[0], dict) else {}
+    line = str(data.get("line") or "")
+    media_id = str(ig_first.get("media_id") or "")
+    if not media_id:
+        m_ig = _IG_LINE_RX.search(line)
+        if m_ig and m_ig.group(1) not in ("-", "None"):
+            media_id = m_ig.group(1)
+    rec = {
+        "line": line,
+        "slot": carousel_slot(),
+        "post_id": str(ids.get("post_id") or ids.get("id") or ""),
+        "permalink": str(ids.get("permalink") or ids.get("permalink_url") or ""),
+        "media_id": media_id,
+        "already_published": bool(already),
+        "slides": len(data.get("slides") or []),
+        "written_at": _cairo_stamp(),
+    }
+    stamp = _cairo_stamp()
+    rel = os.path.join(RESULT_DIR, "%s.json" % stamp)
+    n = 1
+    while os.path.exists(os.path.join(base, rel)):
+        n += 1
+        rel = os.path.join(RESULT_DIR, "%s-%d.json" % (stamp, n))
+    try:
+        os.makedirs(os.path.join(base, RESULT_DIR), exist_ok=True)
+        with open(os.path.join(base, rel), "w", encoding="utf-8") as f:
+            json.dump(rec, f, ensure_ascii=False, indent=1)
+    except Exception as e:
+        log("STATE COMMIT: مش قدرت أكتب سجل الكاروسيل (%r)" % (e,))
+        return None
+    log("STATE COMMIT: سجل الكاروسيل %s (post %s)"
+        % (rel, rec["post_id"] or "-"))
+    return rel
+
+
 def commit(base=None, log=print, push=True, trim=True, branch="main"):
     """يحفظ الحالة في commit ويحاول يرفعها. بيرجع الحالة كنص.
 
@@ -234,7 +364,11 @@ def commit(base=None, log=print, push=True, trim=True, branch="main"):
     """
     base = base or config.BASE
     st = _read_state(base)
+    result = save_carousel_result(base, log=log)
     present = [f for f in FILES if os.path.exists(os.path.join(base, f))]
+    for rel in result_files(base):
+        if rel not in present:
+            present.append(rel)
     if not present:
         log("STATE COMMIT: مفيش ملفات حالة تحفظها (%s)" % ", ".join(FILES))
         return "no-files"
@@ -257,6 +391,8 @@ def commit(base=None, log=print, push=True, trim=True, branch="main"):
         return "no-change"
     ident = ["-c", "user.name=autovideo-bot", "-c", "user.email=autovideo@users.noreply.github.com"]
     msg = message(st)
+    if result:
+        msg = "%s + %s" % (msg, result)
     ok, out = _git(ident + ["commit", "-m", msg], base)
     if not ok:
         log("STATE COMMIT: git commit فشل: %s" % out)
