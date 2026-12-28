@@ -70,7 +70,14 @@ def scene_for(doc, section=None):
     """وصف المشهد من القصة: عنوان + أقوى قسم (أو قسم محدد)."""
     rows = list(getattr(doc, "sections", []) or [])
     head = str(getattr(doc, "title", "") or "")
-    body = " ".join(str(x) for row in rows[:2] for x in (row[1] if isinstance(row, (list, tuple)) else [row]))
+    # اقرأ القصة كلها لا أول قسمين فقط؛ المشهد الأهم قد يظهر لاحقًا.
+    chunks = []
+    for row in rows:
+        if isinstance(row, (list, tuple)):
+            chunks.extend(str(x) for x in row)
+        else:
+            chunks.append(str(row))
+    body = " ".join(chunks)
     if section:
         try:
             body += " " + " ".join(str(x) for x in rows[int(section) - 1][1])
