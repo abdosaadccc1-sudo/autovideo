@@ -67,12 +67,8 @@ def publish_at_iso(value):
 
 
 def now_cairo():
-    """الوقت الحالي بتوقيت القاهرة، من غير الاعتماد على tz للرنر (UTC)."""
-    try:
-        from zoneinfo import ZoneInfo
-        return datetime.now(ZoneInfo("Africa/Cairo"))
-    except Exception:
-        return datetime.now(CAIRO)
+    """الوقت الحالي بتوقيت القاهرة مع قواعد التوقيت الصيفي من IANA tzdata."""
+    return datetime.now(CAIRO)
 
 
 def _stamp(dt):
