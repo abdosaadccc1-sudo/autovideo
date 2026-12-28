@@ -51,6 +51,8 @@ jobs:
           print("GITLEAKS_AFFECTED_FILES=%d" % len(files))
           for name in files:
               print("GITLEAKS_FILE=%s" % name)
+          for item in findings:
+              print("GITLEAKS_MATCH=%s:%s rule=%s" % (item.get("File", "unknown"), item.get("StartLine", 0), item.get("RuleID", "unknown")))
           if findings:
               raise SystemExit("Gitleaks found current-tree matches; review the redacted file/rule report.")
           PY
