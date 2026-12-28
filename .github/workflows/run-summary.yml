@@ -1,5 +1,5 @@
 # سطر ملخص لكل تشغيل — ملف مستقل، مفيش أي لمس لـmain.yml
 name: run-summary
-"on": {workflow_run: {workflows: ["autovideo"], types: [completed]}}
+"on": {workflow_run: {workflows: [autovideo], types: [completed]}}
 permissions: {contents: read}
-jobs: {summary: {runs-on: ubuntu-latest, timeout-minutes: 10, steps: [{uses: actions/checkout@v4, with: {ref: main}}, {uses: actions/setup-python@v5, with: {python-version: "3.11"}}, {name: summary, run: "day=$(TZ=Africa/Cairo date +%F); echo \"## ملخص التشغيل $day\" >> \"$GITHUB_STEP_SUMMARY\"; for slot in video adhkar quran quote; do python -m autovideo.report.summary --date \"$day\" --slot \"$slot\" | tee -a \"$GITHUB_STEP_SUMMARY\"; done"}]}}
+jobs: {summary: {runs-on: ubuntu-latest, steps: [{uses: actions/checkout@v4}, {run: bash scripts/run-summary.sh}]}}
