@@ -1179,10 +1179,13 @@ def cli():
         # تجهيز ناجح: مفيش رفع عن قصد، وده مش فشل ولا نشر ناقص.
         return 0
     if result == "SCRIPT":
-        # تشغيل مجدول واقف على بوابة نصوص: مايمرّش أخضر عشان محدش يفتكره نجح
-        if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
-            print("SCRIPT GATE: scheduled run refused - unsourced citations with no human "
-                  "approval; nothing is built and nothing is published", flush=True)
+        # In prep mode, a script-only result is not a prepared video. Returning
+        # success would let the workflow mark yesterday's tracked final.mp4 fresh.
+        # Scheduled builds and the two-phase prep workflow must fail closed here.
+        if (os.environ.get("GITHUB_EVENT_NAME") == "schedule"
+                or (os.environ.get("AV_STAGE") or "").strip().lower() == "prep"):
+            print("SCRIPT GATE: prep/scheduled run refused - no fresh video was built; "
+                  "nothing is published", flush=True)
             return 1
         return 0
     if result == "INCOMPLETE":
