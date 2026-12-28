@@ -1,0 +1,216 @@
+{
+  "schema_version": 1,
+  "document_type": "autovideo_post_performance_snapshot",
+  "purpose": "One record per published post, with cumulative snapshots at T+1h, T+24h, and T+7d. This is a recording format only: it does not change publishing volume, slots, scheduler, permissions, tokens, or platform integrations.",
+  "timezone": "Africa/Cairo",
+  "capture_windows": {
+    "T+1h": {"target_after_publish_minutes": 60, "allowed_lateness_minutes": 15},
+    "T+24h": {"target_after_publish_minutes": 1440, "allowed_lateness_minutes": 30},
+    "T+7d": {"target_after_publish_minutes": 10080, "allowed_lateness_minutes": 60}
+  },
+  "recording_rules": [
+    "Create one post record using the real platform post/video ID. Never infer an ID from title or caption.",
+    "Each snapshot stores cumulative values as displayed by the platform, the actual capture timestamp, and the exact source used.",
+    "A missing or inaccessible metric is null, never zero. Set status to not_available, permission_not_verified, not_returned, request_failed, or not_applicable and explain why.",
+    "Do not compare raw view counts across platforms; view definitions differ. Compare within the same platform and comparable content type.",
+    "T+1h, T+24h, and T+7d are measured from the actual platform publish timestamp, not from a planned slot.",
+    "Historical posts can be added as baseline records, but do not fabricate historical T+1h/T+24h snapshots that were not captured at those times.",
+    "TikTok posts in Inbox Draft state are drafts, not public posts; record their state but do not include them in public-performance rankings.",
+    "Store source evidence as a dashboard screen/export reference or API endpoint and response timestamp; never store access tokens, secrets, or personal data."
+  ],
+  "post_record_template": {
+    "post_identity": {
+      "platform": "youtube | facebook | instagram | tiktok",
+      "platform_post_id": null,
+      "post_url": null,
+      "publish_status": "public | private | unlisted | inbox_draft | failed | unknown",
+      "published_at": null,
+      "slot_id": null,
+      "content_kind": "story | quran | adhkar | wisdom | carousel | short_video | long_video | other",
+      "title": null,
+      "caption_version": null,
+      "hook_first_3_seconds": null,
+      "thumbnail_variant": null,
+      "duration_seconds": null,
+      "language": "ar",
+      "rights_and_source_note": null
+    },
+    "snapshots": [
+      {
+        "checkpoint": "T+1h | T+24h | T+7d",
+        "target_at": null,
+        "captured_at": null,
+        "lateness_minutes": null,
+        "overall_status": "complete | partial | unavailable",
+        "metrics": {
+          "views_or_plays": {"value": null, "unit": "count", "source": null, "status": "not_returned", "captured_at": null, "notes": null},
+          "reach_or_unique_viewers": {"value": null, "unit": "accounts_or_people", "source": null, "status": "not_available", "captured_at": null, "notes": null},
+          "impressions": {"value": null, "unit": "count", "source": null, "status": "not_available", "captured_at": null, "notes": null},
+          "impressions_ctr": {"value": null, "unit": "percent", "source": null, "status": "not_available", "captured_at": null, "notes": null},
+          "watch_time": {"value": null, "unit": "seconds_or_minutes_as_reported", "source": null, "status": "not_available", "captured_at": null, "notes": null},
+          "average_view_duration": {"value": null, "unit": "seconds", "source": null, "status": "not_available", "captured_at": null, "notes": null},
+          "average_viewed_percent": {"value": null, "unit": "percent", "source": null, "status": "not_available", "captured_at": null, "notes": null},
+          "completion_rate": {"value": null, "unit": "percent", "source": null, "status": "not_available", "captured_at": null, "notes": null},
+          "likes_or_reactions": {"value": null, "unit": "count", "source": null, "status": "not_available", "captured_at": null, "notes": null},
+          "comments": {"value": null, "unit": "count", "source": null, "status": "not_available", "captured_at": null, "notes": null},
+          "shares": {"value": null, "unit": "count", "source": null, "status": "not_available", "captured_at": null, "notes": null},
+          "saves_or_favorites": {"value": null, "unit": "count", "source": null, "status": "not_available", "captured_at": null, "notes": null},
+          "followers_gained": {"value": null, "unit": "count", "source": null, "status": "not_available", "captured_at": null, "notes": null},
+          "qualified_views": {"value": null, "unit": "count", "source": null, "status": "not_applicable", "captured_at": null, "notes": null},
+          "non_qualified_views": {"value": null, "unit": "count", "source": null, "status": "not_applicable", "captured_at": null, "notes": null},
+          "earnings_rate_per_1000_qualified_views": {"value": null, "unit": "currency_per_1000_views", "source": null, "status": "not_applicable", "captured_at": null, "notes": null},
+          "estimated_earnings": {"value": null, "unit": "account_currency", "source": null, "status": "not_available", "captured_at": null, "notes": null}
+        },
+        "platform_specific_metrics": {},
+        "source_evidence": [
+          {
+            "source_name": null,
+            "source_type": "platform_dashboard | official_api | exported_report | manual_entry",
+            "source_url_or_screen_reference": null,
+            "endpoint_or_dashboard_section": null,
+            "api_permission_state": "not_checked | confirmed | denied | not_required",
+            "response_or_export_timestamp": null,
+            "notes": null
+          }
+        ]
+      }
+    ],
+    "derived_metrics": {
+      "views_delta_1h_to_24h": null,
+      "views_delta_24h_to_7d": null,
+      "engagement_rate_over_reach_percent": null,
+      "share_rate_over_reach_percent": null,
+      "save_rate_over_reach_percent": null,
+      "followers_per_1000_reach": null,
+      "calculation_notes": "Calculate only when numerator and denominator are both present and comparable. If reach is missing, leave rates null; do not silently substitute views."
+    }
+  },
+  "platform_source_map": {
+    "youtube": {
+      "currently_verified_in_project": [
+        "YouTube Data API v3 videos.list: viewCount, likeCount, commentCount, title, publishedAt, privacyStatus, duration and thumbnail URLs, subject to the existing token/API response.",
+        "YouTube Analytics API watch metrics are not currently verified: the project documentation says yt-analytics.readonly and a separate yt_analytics_refresh_token are required; neither should be requested in this phase.",
+        "Impressions and impressions CTR are not currently wired automatically; use a Studio export/Reporting API report only if already available, otherwise leave null."
+      ],
+      "metric_sources": {
+        "views_likes_comments_metadata": "YouTube Data API v3 videos.list; fallback/evidence: YouTube Studio > Content > Analytics",
+        "watch_time_average_duration_average_percentage_subscribers_gained": "YouTube Analytics API reports or YouTube Studio Analytics; project API integration is currently scope_missing",
+        "impressions_ctr": "YouTube Studio Reach tab or YouTube Reporting API exported report; currently not_configured in the project"
+      },
+      "platform_specific_metrics": ["subscribers_gained", "estimated_minutes_watched", "average_view_duration_seconds", "average_view_percentage", "impressions", "impressions_ctr"],
+      "project_status_reference": "autovideo/analytics/README.md"
+    },
+    "facebook": {
+      "currently_verified_in_project": [
+        "Publishing to the Facebook Page exists.",
+        "No working Insights collection or current read_insights/ANALYZE permission was verified during this review. Do not assume reach or watch metrics are API-accessible."
+      ],
+      "metric_sources": {
+        "views_reach_watch_time_engagement_follows": "Meta Business Suite > Insights / Content, or Facebook Professional Dashboard",
+        "qualified_views_earnings_rate_non_qualified_views_estimated_earnings": "Professional Dashboard > Monetization > Content Monetization, only if the account is admitted and those fields are displayed",
+        "api": "No API source is marked active in this schema; use dashboard/export evidence only"
+      },
+      "platform_specific_metrics": ["qualified_views", "non_qualified_views", "earnings_rate_per_1000_qualified_views"]
+    },
+    "instagram": {
+      "currently_verified_in_project": [
+        "The current publishing analytics helper requests media /insights with metric=plays only.",
+        "Other Reel insights fields and their availability for this account have not been verified. Capture them manually from the Professional Dashboard if displayed."
+      ],
+      "metric_sources": {
+        "plays": "Instagram Graph API media /insights metric=plays; record API error/status if unavailable",
+        "reach_likes_comments_shares_saves_follows_watch_time": "Instagram Professional Dashboard > Insights / Reel insights, where the account UI exposes each metric",
+        "earnings": "Professional Dashboard > Monetization and Payouts, only for tools enabled on this account"
+      },
+      "platform_specific_metrics": ["plays", "accounts_reached", "total_interactions", "profile_activity", "reel_watch_time", "average_watch_time"]
+    },
+    "tiktok": {
+      "currently_verified_in_project": [
+        "The latest project diagnostic records video.list returning HTTP 200 with 20 items.",
+        "The same diagnostic records creator_info returning 401 scope_not_authorized and direct_post_possible=false.",
+        "Do not treat the existence of video.list scope as proof that performance metric fields were returned or stored. Verify actual fields in each API response or use TikTok Studio.",
+        "Inbox Draft is not a public post and must not be ranked as one."
+      ],
+      "metric_sources": {
+        "views_likes_comments_shares": "TikTok Studio > Analytics / Content, or TikTok API video list response only for fields actually returned",
+        "watch_time_average_watch_time_completion": "TikTok Studio video analytics where displayed",
+        "favorites_followers": "TikTok Studio analytics where displayed",
+        "qualified_views_rpm_rewards": "Creator Rewards dashboard only if the account and region are eligible"
+      },
+      "platform_specific_metrics": ["video_view_count", "like_count", "comment_count", "share_count", "favorite_count", "average_watch_time", "total_play_time", "watched_full_video_rate"]
+    }
+  },
+  "monetization_official_references": [
+    {
+      "platform": "YouTube",
+      "program": "Expanded YPP - early fan-funding/shopping features, where each feature is available",
+      "requirements": [
+        {"value": "500 subscribers", "window": "channel threshold", "official_source": "https://support.google.com/youtube/answer/13429240"},
+        {"value": "3 valid public uploads", "window": "last 90 days", "official_source": "https://support.google.com/youtube/answer/13429240"},
+        {"value": "3,000 valid public watch hours", "window": "last 12 months", "alternative_to": "3 million valid public Shorts views in the last 90 days", "official_source": "https://support.google.com/youtube/answer/13429240"},
+        {"value": "3 million valid public Shorts views", "window": "last 90 days", "alternative_to": "3,000 valid public watch hours in the last 12 months", "official_source": "https://support.google.com/youtube/answer/13429240"}
+      ],
+      "ads_revenue_sharing_requirements": [
+        {"value": "1,000 subscribers", "official_source": "https://support.google.com/youtube/answer/13429240"},
+        {"value": "4,000 valid public watch hours", "window": "last 12 months", "alternative_to": "10 million valid public Shorts views in the last 90 days", "official_source": "https://support.google.com/youtube/answer/13429240"},
+        {"value": "10 million valid public Shorts views", "window": "last 90 days", "alternative_to": "4,000 valid public watch hours in the last 12 months", "official_source": "https://support.google.com/youtube/answer/13429240"}
+      ],
+      "country_note": "Egypt is explicitly listed among expanded YPP countries on the official page. Check the channel's Earn tab for its actual eligibility and qualifying metrics.",
+      "additional_official_source": "https://support.google.com/youtube/answer/72851"
+    },
+    {
+      "platform": "Facebook",
+      "program": "Facebook Content Monetization",
+      "requirements": [
+        {"value": "Currently invite-only; creators may express interest from Professional Dashboard > Monetization > Content Monetization", "official_source": "https://about.fb.com/news/2026/03/creator-fast-track-grow-your-audience-earn-money-on-facebook/"},
+        {"value": "Earnings performance includes qualified views; dashboard metrics include earnings rate per 1,000 qualified views and non-qualified views", "official_source": "https://about.fb.com/news/2026/03/creator-fast-track-grow-your-audience-earn-money-on-facebook/"}
+      ],
+      "country_note": "Do not infer availability or invitation status for this Page from global announcements; check the Page's Professional Dashboard/Meta Business Suite.",
+      "eligibility_check": "https://business.facebook.com/business/learn/lessons/understand-monetization-eligibility-status"
+    },
+    {
+      "platform": "Instagram",
+      "program": "Feature-specific monetization (for example Gifts and Subscriptions); no universal follower/view threshold",
+      "requirements": [
+        {"value": "Must reside in an eligible country for the specific monetization feature; follow Partner Monetization Policies and Content Monetization Policies; maintain authentic engagement and established presence", "official_source": "https://www.facebook.com/help/instagram/512371932629820"},
+        {"value": "Gifts availability is country-specific; the official list currently displayed on the Help page does not include Egypt", "official_source": "https://www.facebook.com/help/instagram/523408036294825"},
+        {"value": "Subscriptions are feature/creator eligibility dependent; check whether Subscriptions appears in the Professional Dashboard", "official_source": "https://www.facebook.com/help/instagram/856296695055001"},
+        {"value": "Payouts require an eligible professional account, compliance with monetization policies, payout account setup, and the tool's minimum threshold", "official_source": "https://www.facebook.com/help/instagram/217939383051653"}
+      ],
+      "country_note": "Do not assume Gifts or Subscriptions are enabled for this account in Egypt; the live Professional Dashboard is authoritative."
+    },
+    {
+      "platform": "TikTok",
+      "program": "Creator Rewards Program",
+      "requirements": [
+        {"value": "At least 18 years old", "official_source": "https://newsroom.tiktok.com/introducing-the-new-creator-rewards-program"},
+        {"value": "At least 10,000 followers", "official_source": "https://newsroom.tiktok.com/introducing-the-new-creator-rewards-program"},
+        {"value": "At least 100,000 video views in the last 30 days", "official_source": "https://newsroom.tiktok.com/introducing-the-new-creator-rewards-program"},
+        {"value": "Personal account in good standing and located in a region where the program is available", "official_source": "https://newsroom.tiktok.com/introducing-the-new-creator-rewards-program"},
+        {"value": "Eligible reward videos must be original, high-quality, and longer than one minute", "official_source": "https://newsroom.tiktok.com/introducing-the-new-creator-rewards-program"}
+      ],
+      "country_note": "The official source makes regional availability a condition; do not assert Egypt eligibility without confirmation in TikTok Studio > Monetization. The account's own Monetization module is the live eligibility check.",
+      "additional_official_source": "https://support.tiktok.com/en/business-and-creator/tiktok-creator-rewards-program/creator-rewards-program"
+    }
+  ],
+  "status_values": {
+    "available": "Metric returned by the stated source.",
+    "not_available": "The platform/account does not expose this metric in the checked view.",
+    "permission_not_verified": "Permission or API access has not been confirmed; no new permission is requested in this phase.",
+    "scope_missing": "The project documentation confirms the required API scope is absent.",
+    "not_configured": "No project integration/export is configured for this metric.",
+    "not_returned": "The request succeeded but the field/row was absent.",
+    "request_failed": "The source request failed; preserve the error summary without credentials.",
+    "manual_entry": "Entered from a platform dashboard/export; include evidence reference and capture time.",
+    "not_applicable": "This metric/program does not apply to this post/account."
+  },
+  "privacy_and_governance": {
+    "no_new_permissions": true,
+    "no_tokens_or_secrets_in_file": true,
+    "no_scheduler_or_worker_changes": true,
+    "no_schedule_changes_or_post_volume_changes": true,
+    "no_publication_retry_or_republish": true,
+    "no_assumption_of_monetization_eligibility": true,
+    "note": "This file is a data dictionary/template only. It does not authorize OAuth changes, new API scopes, account changes, monetization enrollment, or publishing changes."
+  }
+}
