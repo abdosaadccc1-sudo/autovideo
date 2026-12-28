@@ -55,6 +55,37 @@ def find_uploaded(headers, title):
     return None
 
 
+
+def verify_youtube_video(headers, video_id, expected_privacy=None, http=None):
+    """Read-only post-upload check. Never changes privacy or retries an upload."""
+    http = http or requests
+    try:
+        response = http.get(
+            "https://www.googleapis.com/youtube/v3/videos",
+            params={"part": "status,processingDetails", "id": video_id},
+            headers=headers, timeout=30)
+        response.raise_for_status()
+        items = (response.json() or {}).get("items") or []
+        if not items:
+            return {"status": "unknown", "reason": "video_not_returned"}
+        status = items[0].get("status") or {}
+        upload_status = str(status.get("uploadStatus") or "").lower()
+        privacy = str(status.get("privacyStatus") or "").lower()
+        result = {"status": "pending", "upload_status": upload_status,
+                  "privacy_status": privacy}
+        if upload_status in ("failed", "rejected", "deleted"):
+            result.update(status="mismatch", reason="upload_" + upload_status)
+        elif upload_status == "processed":
+            if expected_privacy and privacy != str(expected_privacy).lower():
+                result.update(status="mismatch", reason="privacy_mismatch")
+            else:
+                result["status"] = "verified"
+        return result
+    except Exception as exc:
+        return {"status": "unknown", "reason": type(exc).__name__}
+
+
+
 def set_thumbnail(job, video_id, make_thumb_fn, headers_fn=None, cfg=None, http=None):
     """يرفع صورة الغلاف لفيديو على يوتيوب. بيرجع True/False.
 
@@ -142,8 +173,10 @@ def upload_youtube(job, path, st=None, save_callback=None, build_desc_fn=None,
             print("WARNING: upload finished but id unknown; verify YouTube Studio")
             return None
         job["video_id"] = vid
+        # Read-only verification: failures never undo the upload or trigger retry.
+        job["yt_verification"] = verify_youtube_video(h, vid, expected_privacy=privacy)
         clear_uncertain(job, "yt_upload_uncertain", st, save_callback)
-        print("Uploaded:", vid)
+        print("Uploaded:", vid, "verification:", job["yt_verification"].get("status"))
         return vid
     except QuotaStop:
         raise
