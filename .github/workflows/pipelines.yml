@@ -26,6 +26,10 @@ on:
         description: "ساعة السلوت بتوقيت القاهرة (17 لسلوت 17:00) - النوع بيتحدد منها مش من وقت بدء التشغيل"
         type: string
         default: ""
+      slot_at:
+        description: "التوقيت الأصلي للسلوت بصيغة ISO-8601 UTC من Worker؛ ثابت حتى لو تأخر الـrunner"
+        type: string
+        default: ""
 
 permissions:
   contents: write
