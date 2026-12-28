@@ -1,0 +1,18 @@
+title = "AutoVideo Gitleaks configuration"
+
+[[allowlists]]
+description = "Deterministic SHA-256 identifiers in the media-license ledger and generated thumbnail metadata; these are content identifiers, not credentials."
+paths = [
+  "^media_licenses/records/.*\\.json$",
+  "^work/thumb_art_meta\\.json$",
+]
+regexTarget = "match"
+regexes = [
+  "^[a-fA-F0-9]{32,64}$",
+]
+
+[[allowlists]]
+description = "Unit tests intentionally contain fake credential-shaped strings to verify redaction; they are not live credentials."
+paths = [
+  "^tests/test_logs_secrets\\.py$",
+]
