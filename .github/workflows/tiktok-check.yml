@@ -4,6 +4,9 @@ name: tiktok-check
 # مسموح له ينشر مباشر ولا لأ؟ النتيجة بتتدفع في docs/tiktok-status.json عشان
 # تتقرا من الريبو بدل لوج الرنر.
 on:
+  # فحص يومي: بيقول لنا أول ما صلاحية video.publish تظهر.
+  schedule:
+    - cron: "5 7 * * *"   # 07:05 UTC = 09:05 القاهرة
   workflow_dispatch:
 
 permissions:
@@ -94,6 +97,11 @@ jobs:
             echo "no status file"
             exit 0
           fi
+          notify=$(python -c "import json;d=json.load(open('docs/tiktok-status.json',encoding='utf-8'));print('1' if (d.get('scope_changed') or d.get('direct_post_possible')) else '0')" || echo 0)
+          if [ "$notify" != "1" ]; then
+            echo "لا تغيير في الصلاحيات - مفيش issue"
+            exit 0
+          fi
           gh issue create --repo "$GITHUB_REPOSITORY" \
-            --title "tiktok-check: نتيجة الفحص" \
+            --title "tiktok-check: تغيّرت صلاحيات تيك توك" \
             --body-file docs/tiktok-status.json || echo "::warning::could not open the issue"
