@@ -74,26 +74,19 @@ function keyOf(mins) {
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }
 
-// طابع القاهرة (UTC+2) بالشكل اللي الـworkflow بيستناه: YYYY-MM-DD HH:MM
-function cairoStamp(date) {
-  const d = new Date(date.getTime() + 2 * 3600 * 1000);
-  const p = (n) => String(n).padStart(2, "0");
-  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+// التاريخ المحلي في القاهرة + وقت السلوت، بصيغة workflow: YYYY-MM-DD HH:MM.
+function cairoStamp(date, slotTime) {
+  const p = cairoParts(date);
+  const day = new Date(Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day)));
+  const currentMinutes = minutesOf(`${p.hour}:${p.minute}`);
+  if (minutesOf(slotTime) < currentMinutes) day.setUTCDate(day.getUTCDate() + 1);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${day.getUTCFullYear()}-${pad(day.getUTCMonth() + 1)}-${pad(day.getUTCDate())} ${slotTime}`;
 }
 
-// المعاد اللي بيتبعت في publish_at: نفس لحظة السلوت بتوقيت القاهرة.
-// المقارنة بـ< مش <=: لو لحظة الإطلاق هي السلوت بالظبط (وده الطبيعي، لأن
-// fired = event.scheduledTime)، السلوت النهاردة مش بكرة. بـ<= كان بيزوّد يوم
-// كامل، فالسجل يتكتب ٢٠٢٦-١٢-٢٩ بدل ٢٠٢٦-١٢-٢٨ والبوابة ماتلاقيهوش.
+// publish_at يظل توقيتًا محليًا للقاهرة؛ prep.py يفسره باستخدام Africa/Cairo.
 function publishAtFor(slot, firedAt) {
-  // السلوت النهاردة لو لسه مجاش، وإلا بكرة (الحالة دي بتحصل في التجهيز بس)
-  const base = new Date(firedAt);
-  base.setUTCHours(0, 0, 0, 0);
-  const target = new Date(base.getTime() + minutesOf(slot.utc) * 60 * 1000);
-  if (target.getTime() < firedAt.getTime()) {
-    target.setUTCDate(target.getUTCDate() + 1);
-  }
-  return cairoStamp(target);
+  return cairoStamp(firedAt, slot.cairo);
 }
 
 // أي سلوت أذكار لازم يحدد adhkar_category صريح. الافتراضي في pipelines.yml هو "2"
