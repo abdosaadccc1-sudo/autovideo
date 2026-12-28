@@ -17,9 +17,8 @@ const REF = "main";
 // واضح من غير dispatch.
 const SCHEDULE = [
   // 30 3,4,5,6 * * *
-  // adhkar_category لازم يتحدد صريح: الافتراضي في pipelines.yml هو "2"، ورقم 2
-  // في adhkar/auto.py:33-50 هو «أذكار الاستيقاظ من النوم»، فكان سلوت الصبح
-  // بينشر أذكار الاستيقاظ. 0 = أذكار الصباح والمساء، 1 = أذكار النوم.
+  // الصبح والمساء يوجهان لمسار الأذكار صراحةً مع التصنيف 0؛ لا نستخدم الكاروسيل.
+  // هوية السلوت تُضاف وقت dispatch حتى تظل ثابتة لو بدأ الـrunner متأخرًا.
   { utc: "03:30", cairo: "05:30", label: "أذكار الصباح", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", adhkar_category: "0", publish: "true" } },
   { utc: "04:30", cairo: "06:30", label: "قرآن", workflow: "pipelines.yml", inputs: { pipeline: "quran", publish: "true" } },
   // 07:30 حكم: نفس مسار quotes اللي كان شغال قبل كده.
@@ -84,8 +83,7 @@ function publishAtFor(slot, firedAt) {
   return cairoStamp(target);
 }
 
-// أي سلوت أذكار لازم يحدد adhkar_category صريح. الافتراضي في pipelines.yml هو "2"
-// = أذكار الاستيقاظ، فسلوت من غير تصنيف كان بينشر محتوى غلط في صمت (باگ 05:30).
+// أي سلوت أذكار لازم يحدد adhkar_category صريح؛ الـworkflow لا يملك تصنيفًا افتراضيًا للنشر.
 // هنا بنرفض الإرسال ونسجل خطأ واضح بدل ما ناخد الافتراضي الغلط.
 function missingAdhkarCategory(entry) {
   const inputs = entry.inputs || {};
