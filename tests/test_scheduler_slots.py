@@ -95,8 +95,8 @@ class SlotContentTests(unittest.TestCase):
         slot = self.slots["15:00"]
         self.assertEqual(slot["workflow"], '"pipelines.yml"')
         self.assertIn('pipeline: "carousel"', slot["inputs"])
-        # العينة تُبنى فقط إلى أن يراجعها المستخدم ويعتمد النشر.
-        self.assertIn('publish: "false"', slot["inputs"])
+        # آخر عينة اعتمدها المستخدم؛ النشر التلقائي مسموح.
+        self.assertIn('publish: "true"', slot["inputs"])
 
     def test_unbuilt_slots_stay_null_with_a_reason(self):
         for cairo in ("10:00", "20:00", "21:00"):
