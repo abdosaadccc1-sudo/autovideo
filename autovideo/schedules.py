@@ -89,10 +89,13 @@ def worker_slots(base=None):
     start = src.index("const SCHEDULE = [")
     block = src[start:src.index("];", start)]
     out = []
-    for m in re.finditer(r'\{ utc: "([\d:]+)", cairo: "([\d:]+)", label: "([^"]+)", '
-                         r'workflow: (null|"[^"]+"), inputs: \{([^}]*)\} \}', block):
+    # Slots without a configured workflow intentionally omit the inputs object.
+    # Parse both shapes so disabled slots remain visible in the source-of-truth check.
+    pattern = (r'\{ utc: "([\d:]+)", cairo: "([\d:]+)", label: "([^"]+)", '
+               r'workflow: (null|"[^"]+")(?:, inputs: \{([^}]*)\})? \}')
+    for m in re.finditer(pattern, block):
         utc, cairo, label, wf, inp = m.groups()
-        inputs = dict(re.findall(r'(\w+): "([^"]*)"', inp))
+        inputs = dict(re.findall(r'(\w+): "([^"]*)"', inp or ""))
         out.append({"utc": utc, "cairo": cairo, "label": label,
                     "workflow": (None if wf == "null" else wf.strip('"')),
                     "inputs": inputs})
