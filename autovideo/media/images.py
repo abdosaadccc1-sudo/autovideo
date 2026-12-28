@@ -881,6 +881,43 @@ def neutral_image(i, scene=None, work=None, cfg=None, style=None, cf_image_fn=No
 
 # ---------- اختيار مصدر المشهد ----------
 
+
+def _record_generated_image(providers, cfg, scene_index, path, method):
+    """سجّل أصل الصورة المولّدة بحقوق غير محسومة، من غير حفظ البرومبت."""
+    callback = (providers or {}).get("asset_callback")
+    if not callable(callback) or not os.path.isfile(path):
+        return False
+    try:
+        digest = hashlib.sha256()
+        with open(path, "rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        order = str((cfg or {}).get("image_provider_order") or "cloudflare_first")
+        candidates = (["ai_horde", "cloudflare"] if order == "horde_first"
+                      else ["cloudflare", "ai_horde"])
+        if (cfg or {}).get("ai_horde_enabled") is not True:
+            candidates = ["cloudflare"]
+        if str((cfg or {}).get("image_fallback") or "none") != "none":
+            candidates.append("pollinations")
+        callback({
+            "asset_type": "image",
+            "role": "scene_background",
+            "provider": "configured_ai_image_provider_chain",
+            "source_id": "sha256:" + digest.hexdigest(),
+            "scene": int(scene_index) + 1,
+            "license_status": "review_required",
+            "generated": True,
+            "generation_method": str(method),
+            "provider_candidates": candidates,
+            "rights_note": "Generated image; verify provider terms and commercial-use eligibility before reuse.",
+        })
+        return True
+    except Exception as exc:
+        print("media ledger record failed for generated image:", repr(exc)[:160],
+              flush=True)
+        return False
+
+
 def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
     """يجهّز ميديا المشهد: مقطع ستوك لو نوعه مسموح، وإلا صورة مولّدة.
 
@@ -936,11 +973,14 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
         try:
             if ai_shots(i, scene, work, cfg, style, cf, anchor=anchor):
                 print("✅ Scene %d: AI shots (configured image provider)" % (i + 1))
+                _record_generated_image(providers, cfg, i,
+                                        os.path.join(work, "%d.jpg" % i), "ai_shots")
                 return _still(why)
         except Exception as e:
             print("AI shots failed, falling back:", repr(e)[:80])
         try:
-            ai_image(i, scene, work, cfg, style, cf, anchor=anchor)
+            generated_path = ai_image(i, scene, work, cfg, style, cf, anchor=anchor)
+            _record_generated_image(providers, cfg, i, generated_path, "ai_image")
         except Exception:
             # Cloudflare وPollinations وقعوا: صور جاهزة من المجلد الثابت
             if pending_images.use(i, work, cfg, log=log):
@@ -968,7 +1008,8 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
         log_prompt(i, prompt_for(scene, style, anchor, cfg), work,
                    log=lambda m: print(m, flush=True))
         try:
-            ai_image(i, scene, work, cfg, style, cf)
+            generated_path = ai_image(i, scene, work, cfg, style, cf)
+            _record_generated_image(providers, cfg, i, generated_path, "ai_image")
         except Exception as e:
             if not vid and reuse_neighbour(i, work, cfg):
                 return _still("reused a neighbour's media")
