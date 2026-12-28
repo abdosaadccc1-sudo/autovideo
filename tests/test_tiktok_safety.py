@@ -43,15 +43,29 @@ class TikTokWrapperTests(unittest.TestCase):
 
     def test_direct_post_records_the_real_publish_id(self):
         os.environ["TIKTOK_DIRECT_POST"] = "1"
+        os.environ["TIKTOK_APP_APPROVED"] = "1"
         try:
             job, saved, raised = self.run_with_rc(0, "publish_id: v_pub_123\n")
         finally:
             os.environ.pop("TIKTOK_DIRECT_POST", None)
+            os.environ.pop("TIKTOK_APP_APPROVED", None)
         self.assertEqual(job.get("tiktok_id"), "v_pub_123")
         self.assertTrue(job.get("tiktok_done"))
         self.assertNotIn("tiktok_upload_uncertain", job)
         self.assertIsNone(raised)
         self.assertGreaterEqual(len(saved), 2, "state is saved before and after the subprocess")
+
+    def test_direct_post_flag_alone_cannot_bypass_app_approval(self):
+        os.environ["TIKTOK_DIRECT_POST"] = "1"
+        os.environ.pop("TIKTOK_APP_APPROVED", None)
+        try:
+            self.assertFalse(ttk.direct_post_requested())
+            job, saved, raised = self.run_with_rc(0, "publish_id: v_draft_safe\n")
+        finally:
+            os.environ.pop("TIKTOK_DIRECT_POST", None)
+        self.assertEqual(job.get("tiktok_draft_id"), "v_draft_safe")
+        self.assertNotIn("tiktok_id", job)
+        self.assertIsNone(raised)
 
     def test_an_inbox_draft_is_not_a_publish(self):
         # المسار الافتراضي: مسودة في الإنبوكس. publish_id موجود، بس مش نشر.
