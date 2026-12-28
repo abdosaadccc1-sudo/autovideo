@@ -23,7 +23,7 @@ FILES = ("state.json", "history.json", "pace_history.json",
 # واللي بيتدفع للريبو نسخة مقلّمة: اللي منع التكرار والاستكمال محتاجه بس.
 # الجسم الكامل للمهمة (نص كل مشهد، أوصاف، وسوم، كابشنات) وعشرات المسارات
 # المحلية مش لازمة في الريبو، وبتخلي الملف نص ميجا.
-HISTORY_KEEP = ("id", "date", "topic", "title", "type", "want",
+HISTORY_KEEP = ("id", "date", "kind", "topic", "title", "type", "want",
                 "yt", "fb", "tt", "ig", "ig_media_id",
                 "video_id", "fb_video_id", "tiktok_id")
 
