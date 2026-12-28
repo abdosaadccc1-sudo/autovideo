@@ -762,8 +762,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
                             "uncertain": bool(job.get("yt_upload_uncertain"))},
                 "facebook": {"done": bool(job.get("fb_video_id")),
                              "uncertain": bool(job.get("fb_upload_uncertain"))},
-                "tiktok": {"done": bool(job.get("tiktok_done")),
-                           "uncertain": bool(job.get("tiktok_upload_uncertain"))},
+                "tiktok": {
+                    # done = تسليم إلى Inbox اكتمل، وليس بالضرورة نشرًا عامًا.
+                    "done": bool(job.get("tiktok_done")),
+                    "status": ("published" if job.get("tiktok_id") else
+                               "draft_pending_app_approval" if job.get("tiktok_draft_id") else
+                               "uncertain" if job.get("tiktok_upload_uncertain") else "not_sent"),
+                    "draft_id": job.get("tiktok_draft_id"),
+                    "public_id": job.get("tiktok_id"),
+                    "uncertain": bool(job.get("tiktok_upload_uncertain")),
+                },
                 "instagram": {"done": bool(job.get("ig_media_id")),
                               "uncertain": bool(job.get("ig_publish_uncertain"))},
             },
