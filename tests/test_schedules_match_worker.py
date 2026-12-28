@@ -6,6 +6,9 @@
 بتعبير واحد كل نص ساعة. أي حد يقرا الملف كان هيبني على جدول مش موجود.
 """
 import unittest
+from pathlib import Path
+
+import yaml
 
 import helpers  # noqa: F401
 
@@ -46,6 +49,23 @@ class WorkerMatchTests(unittest.TestCase):
         self.assertEqual(by_cairo["08:30"]["workflow"], "main.yml")
         # التجهيز ١٠ ساعات قبل 08:30 = 22:30 القاهرة
         self.assertEqual(data["executor"]["worker_crons_utc"], ["0,30 * * * *"])
+
+    def test_worker_dispatch_inputs_exist_in_target_workflow_contract(self):
+        root = Path(__file__).resolve().parents[1]
+        contracts = {}
+        for workflow in ("pipelines.yml", "main.yml"):
+            data = yaml.load((root / ".github" / "workflows" / workflow).read_text(
+                encoding="utf-8"), Loader=yaml.BaseLoader)
+            contracts[workflow] = set(
+                (((data or {}).get("on") or {}).get("workflow_dispatch") or {})
+                .get("inputs", {}).keys())
+        for slot in schedules.worker_slots():
+            workflow = slot["workflow"]
+            if not workflow:
+                continue
+            missing = set((slot.get("inputs") or {}).keys()) - contracts[workflow]
+            self.assertFalse(missing, "%s %s sends undeclared inputs: %s" %
+                             (slot["cairo"], workflow, sorted(missing)))
 
     def test_the_legacy_panel_times_follow_the_worker_now(self):
         adhkar = schedules.slots("adhkar")["days"]["0"]
