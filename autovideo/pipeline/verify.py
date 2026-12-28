@@ -14,6 +14,10 @@ from autovideo.errors import PermanentError
 from autovideo.media import scene_variety
 
 BAND = 0.22        # آخر 22% من الصورة: شريط الترجمة
+# الكابشن بيترسم متمركز عند 0.76 من الارتفاع (media/captions.py)، فآخر 22%
+# بيقطّع نصّه العلوي ويقيس الجزء السفلي بس: تشغيل 52379610964 وقع وrows=29
+# مقابل 33 مطلوبة والكابشن محروق فعلًا. الشريط الأوسع بيضم الكابشن كامل.
+CAPTION_BAND = 0.30
 CORNER_W = 0.28    # عرض ركن العلامة المائية (يمين تحت)
 CORNER_H = 0.16     # 115 بكسل في 720p: العلامة بقت فوق شريط الترجمة (y=h-th-72)
 # مقاس على فيديو حقيقي: العلامة (fontsize 28، أبيض@0.7 على صندوق أسود@0.4)
@@ -240,9 +244,11 @@ def check_captions(path, job, work, cfg):
         return False
     w = int(cfg.get("_vw") or 1280)
     h = int(cfg.get("_vh") or 720)
-    band = int(h * BAND)
+    band = int(h * CAPTION_BAND)
     need = max(6, int(band * 0.08))
-    times = sample_times(total, 16, 0.08, 0.97)
+    # أوقات الكيوبات نفسها: الشبكة الثابتة بتقع في الفواصل بين الكيوبات،
+    # فبتعدّ غياب كابشن مش متوقع أصلًا على إنه فشل. الشبكة احتياطي بس.
+    times = cue_times(job, work, 16) or sample_times(total, 16, 0.08, 0.97)
     hits, edges = 0, []
     misses = []
     for t in times:
