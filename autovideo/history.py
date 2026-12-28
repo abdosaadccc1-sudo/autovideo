@@ -73,7 +73,9 @@ def published_today(kind, day=None, path=None):
     try:
         h = load(path)
     except Exception:
-        return False
+        # An unreadable history cannot prove that this slot was not already delivered.
+        # Fail closed to prevent duplicate public uploads.
+        return True
     for x in h:
         if not isinstance(x, dict):
             continue
@@ -89,8 +91,9 @@ def published_today(kind, day=None, path=None):
                 return True
             # A different, explicitly recorded slot of this kind is independent.
             continue
-        # Without an explicit scheduler key (or on a legacy record), conservatively
-        # block same-kind repeats for that day rather than guess from runner timezone.
+        # Missing identity on either side (legacy record or unkeyed current run):
+        # conservatively block; never infer a slot from the runner timezone.
+        return True
     return False
 
 
