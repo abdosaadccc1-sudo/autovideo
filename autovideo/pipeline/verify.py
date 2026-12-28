@@ -353,5 +353,25 @@ def verify_final(path, job=None, work=None, cfg=None):
     if bad:
         raise PermanentError("فيديو ناقص: " + "، ".join(bad)
                              + " (راجع سطور VERIFY فوق)")
+    # فحوص إضافية تشخيصية فقط: لا توقف النشر تلقائيًا بسبب black/freeze
+    # المحتملين في مشهد مقصود (مثل انتقال أو لقطة ثابتة).
+    if cfg.get("media_quality_diagnostics", True):
+        try:
+            from autovideo.media.quality import analyze_video
+            report = analyze_video(path)
+            if report.get("ok"):
+                print("VERIFY media-quality: black=%d freeze=%d (diagnostic only)"
+                      % (len(report.get("black_segments", [])),
+                         len(report.get("freeze_segments", []))), flush=True)
+                for item in (report.get("black_segments", []) +
+                             report.get("freeze_segments", []))[:8]:
+                    print("VERIFY media-quality: %s %.2f-%.2fs"
+                          % (item["kind"], item["start"], item["end"]), flush=True)
+            else:
+                print("VERIFY media-quality: unavailable: %s"
+                      % report.get("error", "unknown"), flush=True)
+        except Exception as exc:
+            print("VERIFY media-quality: diagnostic error: %s" % str(exc)[:180],
+                  flush=True)
     print("VERIFY: all checks passed (%dx%d)" % (w, h), flush=True)
     return True
