@@ -20,15 +20,23 @@ def cf_generate(cfg=None, vw=None, vh=None, ref_path=None):
     order = str(cfg.get("image_provider_order") or "cloudflare_first").strip().lower()
     if order not in ("cloudflare_first", "horde_first"):
         order = "cloudflare_first"
+    horde_submission_uncertain = False
 
     def _horde(prompt, path):
-        if not horde_enabled:
+        nonlocal horde_submission_uncertain
+        if not horde_enabled or horde_submission_uncertain:
             return False
         try:
             ok = ai_horde.generate(prompt, path, vw, vh, cfg, log=print)
             if ok:
                 print("Image provider: AI Horde (generated at low resolution, upscaled locally)")
             return bool(ok)
+        except ai_horde.AIHordeUncertain as e:
+            # ai_shots may invoke the callback more than once. Never submit another
+            # Horde job for this build after an accepted/ambiguous submission.
+            horde_submission_uncertain = True
+            print("AI Horde outcome uncertain; further Horde submissions blocked for this build:", str(e)[:120])
+            return False
         except Exception as e:
             print("AI Horde image failed:", repr(e)[:100])
             return False
@@ -46,8 +54,6 @@ def cf_generate(cfg=None, vw=None, vh=None, ref_path=None):
             return False
 
     def _gen(prompt, path):
-        # Horde-first is opt-in and lets users preserve Cloudflare daily quota.
-        # Cloudflare-first remains the default for backwards compatibility.
         if horde_enabled and order == "horde_first":
             return _horde(prompt, path) or _cloudflare(prompt, path)
         if _cloudflare(prompt, path):
@@ -60,11 +66,7 @@ def cf_generate(cfg=None, vw=None, vh=None, ref_path=None):
 def build(cfg=None, work=None, scenes=None, style=None, ref_path=None, with_stock=None,
           with_commons=None, topic_en="", asset_callback=None, use_stock=True,
           use_commons=True, used_stock=None, topic=""):
-    """dict المزودين اللي بيتوصل لـ images.make_image و build.py.
-
-    with_stock / with_commons: دوال جاهزة (query, out_path) -> bool، وبتحل
-    محل الافتراضيين لو اتبعتت.
-    """
+    """dict المزودين اللي بيتوصل لـ images.make_image و build.py."""
     cfg = config.CFG if cfg is None else cfg
     work = work or config.WORK
     scenes = scenes or []
