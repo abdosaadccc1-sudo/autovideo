@@ -41,6 +41,10 @@ on:
         description: "ملف الغلاف في Google Drive (خاص) - بيتنزّل ويتحقق منه قبل الرفع"
         type: string
         default: ""
+      cover_b64:
+        description: "مسار ملف نصي فيه الغلاف base64 في الريبو (بديل درايف)"
+        type: string
+        default: ""
 
 permissions:
   actions: read
@@ -111,4 +115,5 @@ jobs:
             --fb-id "${{ inputs.fb_id }}" \
             --thumb "${{ inputs.thumb }}" \
             --cover-drive-id "${{ inputs.cover_drive_id }}" \
+            --cover-b64 "${{ inputs.cover_b64 }}" \
             --platforms "${{ inputs.platforms }}"
