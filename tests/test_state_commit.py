@@ -110,7 +110,7 @@ class TrimmedHistoryTests(unittest.TestCase):
 
     def _full_history(self):
         return [
-            {"id": "h1", "date": "2026-12-23 09:00", "topic": "الأهرامات",
+            {"id": "h1", "date": "2026-12-23 09:00", "kind": "adhkar@05:30", "topic": "الأهرامات",
              "title": "سر الأهرامات", "yt": "v1", "fb": None, "tt": True,
              "want": {"yt": True, "fb": False},
              "saved": "/data/data/com.termux/files/home/storage/video.mp4",
@@ -134,6 +134,7 @@ class TrimmedHistoryTests(unittest.TestCase):
         rows = json.loads(blob)
         self.assertEqual(rows[0]["topic"], "الأهرامات")
         self.assertEqual(rows[0]["id"], "h1")
+        self.assertEqual(rows[0]["kind"], "adhkar@05:30")
         self.assertEqual(rows[0]["yt"], "v1")
         self.assertEqual(rows[1]["video_id"], "v2")
         self.assertNotIn("job", rows[0])
@@ -158,6 +159,10 @@ class TrimmedHistoryTests(unittest.TestCase):
         finally:
             history.HIST_FILE = orig
         self.assertIn("الأهرامات", topics)
+            self.assertTrue(history.published_today("adhkar@05:30", day="2026-12-23",
+                                                    path=os.path.join(self.repo, "history.json")))
+            self.assertFalse(history.published_today("adhkar@17:30", day="2026-12-23",
+                                                     path=os.path.join(self.repo, "history.json")))
         self.assertIn("النيل", topics)
 
     def test_a_failed_push_marks_the_run_as_failed(self):
