@@ -32,6 +32,10 @@ SECRET_PATTERNS = (
 # في البايتات العشوائية "توكن" وهمي، فالمجلد مستثنى صريح.
 ALLOWED = ("tests/", "docs/", "bg/")
 
+# ملفات .b64 = صور متشفّرة base64 (خلفيات الكروت وغلاف الحلقة). البايتات
+# العشوائية بتطابق أشكال التوكنات وهي مش أسرار، فالإمتداد ده مستثنى صريح.
+ALLOWED_SUFFIX = (".b64",)
+
 
 def _git(*args):
     return subprocess.run(("git",) + args, cwd=ROOT, capture_output=True,
@@ -56,7 +60,7 @@ class NoSecretsInRepoTests(unittest.TestCase):
     def test_no_tracked_file_holds_a_real_looking_token(self):
         hits = []
         for path in _tracked():
-            if path.startswith(ALLOWED):
+            if path.startswith(ALLOWED) or path.endswith(ALLOWED_SUFFIX):
                 continue
             full = os.path.join(ROOT, path)
             try:
