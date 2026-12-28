@@ -7,7 +7,13 @@
   "problems": [],
   "publish_at": "2026-12-28 08:30",
   "publish_at_iso": "2026-12-28T08:30:00+02:00",
-  "published": null,
+  "published": {
+    "at": "2026-12-28T08:36:38+0200",
+    "fb_video_id": "1144475871731385",
+    "ig_media_id": "",
+    "tiktok": false,
+    "video_id": "dVaeNShQtTI"
+  },
   "revision": 1,
   "run_id": "52167268849",
   "schema": 1,
