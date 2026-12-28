@@ -62,7 +62,7 @@ class SchedulerRoutingTests(unittest.TestCase):
         self.assertIn('label: "كليب", workflow: null', self.source)
 
     def test_post_dispatch_verification_never_redispatches(self):
-        start = self.source.index("async function verifyAndRetry(entry, env) {")
+        start = self.source.index("async function verifyAndAlert(entry, env) {")
         end = self.source.index("async function runSlot(key, fired, env) {", start)
         verifier = self.source[start:end]
         self.assertNotIn("dispatch(", verifier)
