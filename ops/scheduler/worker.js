@@ -184,6 +184,9 @@ async function alertDispatchFailure(entry, result, stage, env) {
 }
 
 // فحص ما بعد المعاد: run ناجح عنده artifact، وإلا إعادة إطلاق، وإلا تنبيه.
+// Post-dispatch verification is alert-only. A missing artifact can mean that
+// GitHub is still creating the run or the artifact is delayed; redispatching
+// here could create a duplicate public upload.
 async function verifyAndRetry(entry, env) {
   const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const list = await gh(
@@ -193,6 +196,11 @@ async function verifyAndRetry(entry, env) {
   const runs = ((list.data || {}).workflow_runs || []).filter(
     (r) => r.created_at >= since,
   );
+  const active = runs.filter((r) => r.status !== "completed");
+  if (active.length) {
+    console.log(`VERIFY ${entry.verify.label}: ${active.length} run(s) still active; no redispatch`);
+    return;
+  }
   for (const run of runs) {
     if (run.status !== "completed" || run.conclusion !== "success") continue;
     const arts = await gh(
@@ -200,29 +208,24 @@ async function verifyAndRetry(entry, env) {
       env,
     );
     if (((arts.data || {}).total_count || 0) > 0) {
-      console.log(`VERIFY ${entry.verify.label}: run ${run.id} ok with artifacts`);
+      console.log(`VERIFY ${entry.verify.label}: run ${run.id} succeeded with artifacts`);
       return;
     }
-  }
-  const target = SCHEDULE.find(
-    (e) => e.cairo === entry.verify.label && e.workflow === entry.verify.workflow,
-  );
-  if (entry.verify.attempt < 2 && target) {
-    const status = await dispatch(target, env);
-    console.log(`VERIFY ${entry.verify.label}: no good run, re-dispatched (${status})`);
-    return;
   }
   const body = [
     `المعاد ${entry.verify.label} فات: مفيش تشغيل ناجح عنده artifact في آخر ساعة.`,
     "",
     `آخر تشغيلات ${entry.verify.workflow}:`,
     ...runs.slice(0, 5).map((r) => `- #${r.run_number} ${r.status} ${r.conclusion || ""}`),
+    "",
+    "تنبيه فقط: لم تتم إعادة الإرسال تلقائيًا لتجنب تكرار النشر.",
+    "افحص Actions وتأكد من عدم وجود تشغيل أو نشر قائم قبل أي إعادة يدوية.",
   ].join("\n");
   const issue = await gh(`/repos/${OWNER}/${REPO}/issues`, env, {
     method: "POST",
-    body: { title: `المعاد ${entry.verify.label} فات بدون فيديو`, body },
+    body: { title: `المعاد ${entry.verify.label} فات بدون artifact`, body },
   });
-  console.log(`VERIFY ${entry.verify.label}: opened issue ${issue.status}`);
+  console.log(`VERIFY ${entry.verify.label}: alert issue status ${issue.status}`);
 }
 
 async function runSlot(key, fired, env) {
