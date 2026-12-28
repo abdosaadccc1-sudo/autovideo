@@ -38,9 +38,9 @@ If `ai_horde_enabled` is absent or not exactly `true`, the Horde adapter makes n
 
 ## API key and privacy
 
-An optional API key can be supplied as `ai_horde_api_key` in the private local config or through the `AI_HORDE_API_KEY` environment variable. Do not commit either value. The adapter uses the anonymous key if no key is configured.
+A registered API key must be supplied as `ai_horde_api_key` in the private local config or through the `AI_HORDE_API_KEY` environment variable. Do not commit either value. The adapter deliberately refuses the anonymous key: AI Horde terms state that anonymous text-to-image generations and their metadata (including prompts) are shared with LAION. For registered users, the adapter explicitly sends `shared: false`; review the current privacy policy before use.
 
-Prompts and generated requests are sent to the community AI Horde service and may be processed by volunteer workers. Do not send confidential, personal, or unpublished sensitive material. Community worker availability, speed, model choice, and output rights may vary; review the applicable service/model terms before commercial reuse.
+Prompts and generated requests are sent to the community AI Horde service and may be processed by volunteer workers. Do not send confidential, personal, or unpublished sensitive material. Community worker availability, speed, model choice, and output rights may vary; review the applicable service/model terms before commercial reuse. The current service terms describe model outputs under CreativeML Open RAIL-M and place responsibility for compliant use on the requester.
 
 ## Resource limits and safety
 
