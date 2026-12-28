@@ -71,7 +71,8 @@ class SummaryTests(unittest.TestCase):
     def test_platform_ids_fall_back_to_the_history_row(self):
         self._write("prep/2026-12-28-video.json",
                     self._record(title="عنوان في التاريخ", published={}))
-        self._write("history.json", [{"title": "عنوان في التاريخ", "yt": "abc123",
+        self._write("history.json", [{"title": "عنوان في التاريخ", "date": "2026-12-28 08:36",
+                                      "kind": "video@08:30", "yt": "abc123",
                                       "fb": True, "ig": "ig999", "tt": False}])
         line = s.line_for("2026-12-28", "video")
         self.assertIn("يوتيوب abc123", line)
@@ -115,6 +116,51 @@ class SummaryTests(unittest.TestCase):
         self._write("history.json", [])
         self.assertIn("مفيش تشغيل النهاردة", s.line_for("2026-12-28", "quran"))
         self.assertIn("مفيش تشغيل النهاردة", s.line_for("2026-12-28", "quote"))
+
+    # ---------- استكمال المعرّفات من سطر التاريخ ----------
+
+    def _record_without_ids(self, **extra):
+        rec = self._record()
+        rec["published"] = {"at": "2026-12-28T08:36:38+0200", "video_id": "dVaeNShQtTI"}
+        rec.update(extra)
+        return rec
+
+    def test_a_matching_row_on_the_same_day_fills_the_missing_id(self):
+        self._write("prep/2026-12-28-video.json", self._record_without_ids())
+        self._write("history.json", [{
+            "id": "h1", "date": "2026-12-28 08:36", "kind": "video@08:30",
+            "title": "كيف تُصلح صلاتك عند السهو؟", "fb": "1144475871731385"}])
+        line = s.line_for("2026-12-28", "video")
+        self.assertIn("فيسبوك 1144475871731385", line)
+
+    def test_the_same_title_on_another_day_does_not_lend_its_ids(self):
+        self._write("prep/2026-12-28-video.json", self._record_without_ids())
+        self._write("history.json", [{
+            "id": "h1", "date": "2026-12-20 08:36", "kind": "video@08:30",
+            "title": "كيف تُصلح صلاتك عند السهو؟", "fb": "999999999"}])
+        line = s.line_for("2026-12-28", "video")
+        self.assertIn("فيسبوك —", line)
+        self.assertNotIn("999999999", line)
+
+    def test_two_rows_for_the_same_title_are_not_guessed(self):
+        self._write("prep/2026-12-28-video.json", self._record_without_ids())
+        self._write("history.json", [
+            {"id": "h1", "date": "2026-12-28 08:36", "kind": "video@08:30",
+             "title": "كيف تُصلح صلاتك عند السهو؟", "fb": "111"},
+            {"id": "h2", "date": "2026-12-28 09:10", "kind": "video@09:00",
+             "title": "كيف تُصلح صلاتك عند السهو؟", "fb": "222"}])
+        line = s.line_for("2026-12-28", "video")
+        self.assertIn("فيسبوك —", line)
+        self.assertNotIn("111", line)
+        self.assertNotIn("222", line)
+
+    def test_a_row_from_another_slot_is_ignored(self):
+        self._write("prep/2026-12-28-video.json", self._record_without_ids())
+        self._write("history.json", [{
+            "id": "h1", "date": "2026-12-28 05:30", "kind": "adhkar@05:30",
+            "title": "كيف تُصلح صلاتك عند السهو؟", "fb": "777"}])
+        line = s.line_for("2026-12-28", "video")
+        self.assertIn("فيسبوك —", line)
 
     # ---------- التجميع ----------
 
