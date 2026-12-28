@@ -19,7 +19,7 @@ const SCHEDULE = [
   // adhkar_category لازم يتحدد صريح: الافتراضي في pipelines.yml هو "2"، ورقم 2
   // في adhkar/auto.py:33-50 هو «أذكار الاستيقاظ من النوم»، فكان سلوت الصبح
   // بينشر أذكار الاستيقاظ. 0 = أذكار الصباح والمساء، 1 = أذكار النوم.
-  { utc: "03:30", cairo: "05:30", label: "كاروسيل أذكار الصباح", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true", slot_hour: "05", slot_key: "carousel@05:30" } },
+  { utc: "03:30", cairo: "05:30", label: "أذكار الصباح", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", adhkar_category: "0", publish: "true", slot_key: "adhkar@05:30" } },
   { utc: "04:30", cairo: "06:30", label: "قرآن", workflow: "pipelines.yml", inputs: { pipeline: "quran", publish: "true", slot_key: "quran@06:30" } },
   // 07:30 حكم: نفس مسار quotes اللي كان شغال قبل كده.
   { utc: "05:30", cairo: "07:30", label: "حكم", workflow: "pipelines.yml", inputs: { pipeline: "quotes", publish: "true", slot_key: "quotes@07:30" } },
