@@ -58,6 +58,37 @@ class WorkerMatchTests(unittest.TestCase):
         self.assertIn('supplied !== `Bearer ${expected}`', source)
         self.assertNotIn("token_length:", source)
 
+
+    def test_worker_maps_scheduled_utc_to_cairo_with_dst(self):
+        import json, shutil, subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node مش متاح")
+        script = (
+            "const fs=require('fs');const src=fs.readFileSync(process.argv[1],'utf8');"
+            "const cut=src.indexOf('async function dispatch');"
+            "const api=eval(src.slice(0,cut)+'; ({slotKey,cairoStamp})');"
+            "const dates=['2026-01-01T03:30:00Z','2026-07-01T02:30:00Z'];"
+            "console.log(JSON.stringify(dates.map(x=>api.slotKey(x))));")
+        out = subprocess.check_output([node, "-e", script,
+                                       "ops/scheduler/worker.js"], text=True)
+        self.assertEqual(json.loads(out), ["05:30", "05:30"])
+
+    def test_publish_at_uses_cairo_calendar_date_in_summer(self):
+        import json, shutil, subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node مش متاح")
+        script = (
+            "const fs=require('fs');const src=fs.readFileSync(process.argv[1],'utf8');"
+            "const cut=src.indexOf('async function dispatch');"
+            "const api=eval(src.slice(0,cut)+'; ({SCHEDULE,publishAtFor})');"
+            "const slot=api.SCHEDULE.find(x=>x.cairo==='08:30');"
+            "console.log(api.publishAtFor(slot,new Date('2026-06-27T19:30:00Z')));")
+        out = subprocess.check_output([node, "-e", script,
+                                       "ops/scheduler/worker.js"], text=True).strip()
+        self.assertEqual(out, "2026-06-28 08:30")
+
     def test_the_legacy_panel_times_follow_the_worker_now(self):
         adhkar = schedules.slots("adhkar")["days"]["0"]
         self.assertEqual([s["t"] for s in adhkar], ["05:30", "17:00", "22:00"])
