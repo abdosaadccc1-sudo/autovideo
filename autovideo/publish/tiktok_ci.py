@@ -8,7 +8,7 @@ refresh بيلغي الـrefresh token القديم - من غير الرجوع �
 
   python -m autovideo.publish.tiktok_ci refresh
   python -m autovideo.publish.tiktok_ci post work/final.mp4
-  python -m autovideo.publish.tiktok_ci publish work/final.mp4   # نشر تلقائي
+  python -m autovideo.publish.tiktok_ci publish work/final.mp4   # مسودة في الإنبوكس فقط
   python -m autovideo.publish.tiktok_ci check                   # فحص بدون نشر
   python -m autovideo.publish.tiktok_ci verdict
 """
@@ -337,7 +337,6 @@ def publish(video, wait=8, gap=15):
         return 1
     # لا نستخدم صلاحية video.publish حتى لو كانت ممنوحة للتطبيق؛ قرار المستخدم
     # أن TikTok يظل Draft/Inbox إلى أن تتم الموافقة على النشر العام.
-    direct = False
     say("وضع النشر: مسودة في الإنبوكس فقط (النشر العام مقفول)")
     dpath = os.path.join(ROOT, "tiktok_desc.txt")
     try:
