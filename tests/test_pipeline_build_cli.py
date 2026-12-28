@@ -13,6 +13,12 @@ class PrepBuildCliTests(unittest.TestCase):
         }), mock.patch.object(build, "main", return_value="SCRIPT"):
             self.assertEqual(build.cli(), 1)
 
+    def test_already_published_early_success_fails_in_prep_mode(self):
+        with mock.patch.dict(os.environ, {
+            "AV_STAGE": "prep", "GITHUB_EVENT_NAME": "workflow_dispatch"
+        }), mock.patch.object(build, "main", return_value="SUCCESS"):
+            self.assertEqual(build.cli(), 1)
+
     def test_manual_script_review_mode_remains_nonfatal(self):
         with mock.patch.dict(os.environ, {
             "AV_STAGE": "full", "GITHUB_EVENT_NAME": "workflow_dispatch"
