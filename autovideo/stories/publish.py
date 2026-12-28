@@ -22,8 +22,8 @@ def description_for(title, topic="", note=""):
 
 
 def publish_episode(mp4, title, topic="", tags=None, privacy="public",
-                    cfg=None, log=print):
-    """يرفع الحلقة على يوتيوب ويرجع المعرّف، أو None لو الرفع مش معروف."""
+                    cfg=None, log=print, cover_path=None, thumbnail_status=None):
+    """يرفع الحلقة ويطبّق الغلاف الذي أنتجه مسار القصص على يوتيوب."""
     from autovideo.publish import youtube
     cfg = config.CFG if cfg is None else cfg
     if not cfg.get("yt_refresh_token"):
@@ -39,8 +39,23 @@ def publish_episode(mp4, title, topic="", tags=None, privacy="public",
         build_desc_fn=lambda j, plat: j["description"], cfg=cfg)
     if vid:
         log("PUBLISH: https://youtu.be/%s" % vid)
+        thumb_ok = False
+        if cover_path:
+            # الغلاف اتولد قبل النشر؛ ارفعه بعد الحصول على video_id.
+            # فشل الغلاف لا يعيد رفع الفيديو ولا يحوّل نشره الناجح إلى فشل.
+            thumb_ok = bool(youtube.set_thumbnail(
+                job, vid, lambda _job: str(cover_path), cfg=cfg))
+            log("THUMBNAIL: %s" % ("uploaded" if thumb_ok else "failed"))
+        else:
+            log("THUMBNAIL: no generated cover; YouTube default retained")
+        if thumbnail_status is not None:
+            thumbnail_status["attempted"] = bool(cover_path)
+            thumbnail_status["uploaded"] = thumb_ok
     else:
         log("PUBLISH: الرفع خلص من غير معرّف - راجع يوتيوب ستوديو")
+        if thumbnail_status is not None:
+            thumbnail_status["attempted"] = bool(cover_path)
+            thumbnail_status["uploaded"] = False
     return vid
 
 # كل حلقة جديدة بتتنشر public من غير أي مدخلات يدوية.
