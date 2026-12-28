@@ -11,8 +11,10 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 from autovideo.carousel import auto as carousel_auto
+from autovideo import history
 from autovideo.carousel import publish as carousel_publish
 
 
@@ -142,13 +144,61 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(res["publish"]["dry_run"])
         self.assertEqual(http.posts, [])
 
-    def test_run_publishes_when_not_dry(self):
+    @mock.patch.object(carousel_auto.publish_dupe, "recent_posts",
+                        return_value={"ok": True, "posts": []})
+    @mock.patch.object(carousel_auto.history, "published_today", return_value=False)
+    @mock.patch.object(carousel_auto.history, "add", return_value=True)
+    def test_run_publishes_and_records_shared_slot_guard(self, add, published, recent):
         http = FakeHttp()
         res = carousel_auto.run(dry_run=False, slides=2, lines=["أ", "ب"],
                                 work=self.dir, cfg=CFG, render=self._render,
                                 http=http, log=lambda *a: None, style="cards")
         self.assertTrue(res["publish"]["ok"])
         self.assertEqual(res["publish"]["post_id"], "post1")
+        self.assertTrue(res["slot_guard_recorded"])
+        saved = add.call_args.args[0]
+        self.assertTrue(saved["kind"].startswith("verse@"))
+        self.assertEqual(saved["fb_video_id"], "post1")
+
+    @mock.patch.object(carousel_auto.publish_dupe, "recent_posts",
+                        return_value={"ok": True, "posts": []})
+    @mock.patch.object(carousel_auto.history, "published_today", return_value=False)
+    @mock.patch.object(carousel_auto.history, "add", return_value=False)
+    def test_run_fails_visibly_when_confirmed_publish_lock_cannot_be_saved(
+            self, add, published, recent):
+        http = FakeHttp()
+        res = carousel_auto.run(dry_run=False, slides=2, lines=["أ", "ب"],
+                                work=self.dir, cfg=CFG, render=self._render,
+                                http=http, log=lambda *a: None, style="cards")
+        self.assertFalse(res["publish"]["ok"])
+        self.assertTrue(res["publish"]["published_but_unlocked"])
+        self.assertEqual(res["publish"]["post_id"], "post1")
+        self.assertIn("slot lock was not persisted", res["publish"]["error"]["message"])
+        add.assert_called_once()
+
+    @mock.patch.object(carousel_auto.publish_dupe, "recent_posts",
+                        return_value={"ok": True, "posts": []})
+    @mock.patch.object(carousel_auto.history, "published_today", return_value=True)
+    def test_run_skips_when_legacy_pipeline_already_claimed_the_slot(self, published, recent):
+        http = FakeHttp()
+        res = carousel_auto.run(dry_run=False, slides=2, lines=["أ", "ب"],
+                                work=self.dir, cfg=CFG, render=self._render,
+                                http=http, log=lambda *a: None, style="cards")
+        self.assertTrue(res["publish"]["skipped"])
+        self.assertTrue(res["slot_guard_skipped"].startswith("verse@"))
+        self.assertEqual(http.posts, [])
+
+    @mock.patch.object(carousel_auto.publish_dupe, "recent_posts",
+                        return_value={"ok": False, "error": "Graph timeout"})
+    @mock.patch.object(carousel_auto.history, "published_today", return_value=False)
+    def test_run_fails_closed_when_duplicate_check_is_unavailable(self, published, recent):
+        http = FakeHttp()
+        res = carousel_auto.run(dry_run=False, slides=2, lines=["أ", "ب"],
+                                work=self.dir, cfg=CFG, render=self._render,
+                                http=http, log=lambda *a: None, style="cards")
+        self.assertFalse(res["publish"]["ok"])
+        self.assertIn("duplicate check unavailable", res["publish"]["error"]["message"])
+        self.assertEqual(http.posts, [])
 
     def test_cli_returns_zero_on_success(self):
         with contextlib.redirect_stdout(io.StringIO()):

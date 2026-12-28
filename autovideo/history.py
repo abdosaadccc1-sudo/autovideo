@@ -6,6 +6,8 @@ import json
 import os
 import re
 import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from autovideo import config
 from autovideo.publish.desc import build_desc
@@ -42,35 +44,82 @@ def slot_of(when=None, size=30):
     return "%02d:%02d" % (hour, (minute // size) * size)
 
 
+class HistoryUnreadableError(RuntimeError):
+    """حالة النشر مجهولة لأن history.json موجود لكنه غير قابل للقراءة."""
+
+
+def _scheduled_slot_datetime():
+    """اقرأ هوية الموعد الأصلية من workflow_dispatch، لا ساعة بدء الـrunner."""
+    event_path = os.environ.get("GITHUB_EVENT_PATH")
+    if not event_path:
+        return None
+    try:
+        with open(event_path, encoding="utf-8") as fh:
+            event = json.load(fh)
+        inputs = event.get("inputs") or {}
+        raw = str(inputs.get("slot_at") or "").strip()
+        if raw:
+            value = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            if value.tzinfo is None:
+                value = value.replace(tzinfo=ZoneInfo("UTC"))
+            return value.astimezone(ZoneInfo("Africa/Cairo"))
+        # main.yml يرسل publish_at بصيغة القاهرة المحلية YYYY-MM-DD HH:MM.
+        raw = str(inputs.get("publish_at") or "").strip()
+        if raw:
+            value = datetime.strptime(raw, "%Y-%m-%d %H:%M")
+            return value.replace(tzinfo=ZoneInfo("Africa/Cairo"))
+    except Exception as exc:
+        raise ValueError("تعذر قراءة هوية الموعد من GITHUB_EVENT_PATH: %s" %
+                         repr(exc)[:160]) from exc
+    return None
+
+
 def slot_key(kind, when=None):
-    """مفتاح السلوت اللي بيتحفظ في السجل: "kind@HH:MM" (مثال adhkar@17:30)."""
+    """مفتاح السلوت. dispatch المجدول يحمل تاريخ/وقت الموعد الأصلي بصيغة Cairo."""
+    if when is None:
+        scheduled = _scheduled_slot_datetime()
+        if scheduled is not None:
+            return "%s@%s" % (kind, scheduled.strftime("%Y-%m-%dT%H:%M"))
     return "%s@%s" % (kind, slot_of(when))
 
 
 def published_today(kind, day=None, path=None):
-    """True لو السلوت ده اتنشر النهاردة.
+    """True فقط إذا السجل يثبت أن نفس الموعد/السلوت اتنشر.
 
-    المفتاح هو "kind@HH:MM" (شوف slot_key): نفس النوع في سلوت تاني في نفس
-    اليوم مسموح، ونفس السلوت مايتكررش. القفل ده هو اللي بيمنع الـWorker وجدولة
-    جيت هاب من إنهم ينشروا نفس الموعد مرتين. ملف تالف أو مفتاح فاضي بيرجع
-    False: الشك مش سبب لمنع النشر. الاختبارات بتقفله بـAV_NO_SLOT_GUARD عشان
-    سجل الإنتاج مايأثرش على تشغيل وهمي.
+    المفاتيح الجديدة تحمل تاريخ ووقت الموعد الأصلي. المفاتيح القديمة
+    kind@HH:MM تظل مدعومة بمقارنة تاريخ سجل النشر.
     """
     if not kind or os.environ.get("AV_NO_SLOT_GUARD") == "1":
         return False
-    day = str(day or time.strftime("%Y-%m-%d"))[:10]
+    match = re.match(r"^(.*)@(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$", str(kind))
+    if match:
+        legacy_kind = "%s@%s" % (match.group(1), match.group(3))
+        target_day = match.group(2)
+    else:
+        legacy_kind = str(kind)
+        target_day = str(day or time.strftime("%Y-%m-%d"))[:10]
+    path = path or HIST_FILE
     try:
         h = load(path)
-    except Exception:
-        return False
+    except Exception as exc:
+        print("SLOT GUARD: history unreadable; refusing publish (%s)" % repr(exc)[:160],
+              flush=True)
+        raise HistoryUnreadableError(
+            "history.json غير مقروء؛ أوقفنا النشر لأن حالة الموعد غير مؤكدة") from exc
     for x in h:
         if not isinstance(x, dict):
             continue
         nested = x.get("job") if isinstance(x.get("job"), dict) else {}
-        if (x.get("kind") or nested.get("kind")) != kind:
-            continue
-        if str(x.get("date") or "")[:10] == day:
+        saved_kind = x.get("kind") or nested.get("kind")
+        if saved_kind == kind:
             return True
+        # توافق مع سجلات ما قبل slot_at، بشرط نفس يوم القاهرة ونفس ساعة السلوت.
+        if match and saved_kind == legacy_kind:
+            if str(x.get("date") or "")[:10] == target_day:
+                return True
+        elif not match and saved_kind == kind:
+            if str(x.get("date") or "")[:10] == target_day:
+                return True
     return False
 
 

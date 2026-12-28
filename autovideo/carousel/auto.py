@@ -9,7 +9,7 @@ import json
 import os
 import tempfile
 
-from autovideo import config
+from autovideo import config, history
 from autovideo.carousel import backgrounds as bgs
 from autovideo.carousel import publish as publish_mod
 from autovideo.carousel import publish_dupe
@@ -163,6 +163,15 @@ def write_result(out, path=None, log=print):
         line = "RESULT: CAROUSEL ALREADY PUBLISHED - %s - %s" % (_pid, _link)
     elif rep.get("dry_run"):
         line = "RESULT: CAROUSEL DRY RUN - %d شريحة" % len((out or {}).get("slides") or [])
+    elif (out or {}).get("slot_guard_skipped"):
+        line = "RESULT: CAROUSEL SLOT ALREADY HANDLED - %s" % (
+            (out or {}).get("slot_guard_skipped"),)
+    elif rep.get("ok") and rep.get("skipped"):
+        line = "RESULT: CAROUSEL SKIPPED - %s" % (rep.get("post_id") or rep.get("slot_guard"))
+    elif rep.get("published_but_unlocked"):
+        line = "RESULT: CAROUSEL PUBLISHED BUT SLOT LOCK FAILED - %s - %s | %s" % (
+            rep.get("post_id") or "-", rep.get("permalink") or "",
+            (rep.get("error") or {}).get("detail") or "unknown lock error")
     elif rep.get("ok"):
         line = "RESULT: CAROUSEL PUBLISHED - %s - %s" % (
             rep.get("post_id"), rep.get("permalink") or "")
@@ -323,6 +332,9 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
     if adhkar_cat is None and not (verse or "").strip() and style == "e":
         adhkar_cat = _slot_cat
     kind = "adhkar" if adhkar_cat is not None else "verse"
+    # نفس المفتاح اللي بيستخدمه مسار فيديو الأذكار القديم؛ كده الكاروسيل
+    # والفيديو بيتعاملوا كتنفيذ واحد للموعد، مش نوعين مستقلين.
+    slot_guard_key = history.slot_key(kind)
     marker = slot_marker(slot_hour=hour)
     base_title = title or texts[0]
     job = {"title": base_title,
@@ -383,42 +395,68 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
         except Exception as e:
             log("IG PROBE: %s" % (repr(e)[:120],))
     force = bool(force_republish or job.get("force_republish"))
+    if not dry_run and not force and history.published_today(slot_guard_key):
+        log("CAROUSEL: slot already handled by another pipeline - %s; skipping all platforms"
+            % slot_guard_key)
+        out["slot_guard_skipped"] = slot_guard_key
+        out["publish"] = {"ok": True, "dry_run": False, "skipped": True,
+                          "slot_guard": slot_guard_key, "error": None}
+        return out
     if not dry_run:
-        # idempotency: لو بوست كاروسيل النهاردة موجود، منعملش واحد تاني
+        # لا ننشر لو تعذر فحص فيسبوك؛ الفشل في قراءة المنشورات لا يثبت عدم وجود نسخة.
         seen = publish_dupe.recent_posts(cfg=cfg, log=log, **kw)
-        if seen.get("ok"):
-            dup = publish_dupe.find_today_carousel(seen.get("posts"), photos=len(paths),
-                                                  marker=marker,
-                                                  base=KIND_MARKERS[kind],
-                                                  hour=hour)
-            if dup and not force:
-                log("CAROUSEL: بوست كاروسيل النهاردة موجود بالفعل - %s" % dup.get("id"))
-                out["already_published"] = dup
-                out["publish"] = {"ok": True, "dry_run": False, "skipped": True,
-                                  "post_id": dup.get("id"),
-                                  "permalink": dup.get("permalink_url"),
-                                  "error": None}
-                if _ig_wanted(instagram, cfg, log=log):
-                    _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw,
-                    hour=hour)
-                return out
-            if dup and force:
-                # إعادة نشر مقصودة: نمسح بوست النهاردة (اللي الحارس لقاه) وبس
-                deleted = publish_dupe.delete_post(dup.get("id"), cfg=cfg, log=log, **kw)
-                out["deleted"] = deleted
-                if not deleted.get("ok"):
-                    out["publish"] = {"ok": False, "dry_run": False,
-                                      "error": {"message": "فشل مسح البوست القديم",
-                                                "detail": deleted.get("error")}}
-                    return out
-        else:
-            log("CAROUSEL: تحقق التكرار ماحصلش - %s" % (seen.get("error"),))
+        if not seen.get("ok"):
+            error = seen.get("error") or "تعذر التحقق من المنشورات السابقة"
+            log("CAROUSEL: فحص منع التكرار فشل؛ النشر مرفوض احتياطيًا - %s" % error)
+            out["publish"] = {"ok": False, "dry_run": False,
+                              "error": {"message": "duplicate check unavailable",
+                                        "detail": error}}
+            out["slot_guard_error"] = slot_guard_key
+            return out
+        dup = publish_dupe.find_today_carousel(seen.get("posts"), photos=len(paths),
+                                              marker=marker,
+                                              base=KIND_MARKERS[kind],
+                                              hour=hour)
+        if dup:
+            log("CAROUSEL: بوست موجود بالفعل - %s؛ تخطي فيسبوك وإنستجرام"
+                % dup.get("id"))
+            out["already_published"] = dup
+            out["publish"] = {"ok": True, "dry_run": False, "skipped": True,
+                              "post_id": dup.get("id"),
+                              "permalink": dup.get("permalink_url"),
+                              "error": None}
+            return out
     report = publish_mod.facebook_album(job, paths, cfg=cfg, dry_run=dry_run,
                                         log=log, caption=job.get("quote_text"), **kw)
     out["publish"] = report
     if _ig_wanted(instagram, cfg, log=log):
         _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw,
                     hour=hour)
+    if not dry_run:
+        ig_success = next((x for x in (out.get("instagram") or [])
+                           if isinstance(x, dict) and x.get("ok")), None)
+        fb_success = bool((report or {}).get("ok") and (report or {}).get("post_id"))
+        # أي منصة أكدت النشر تقفل الموعد أمام المسار القديم. لو حفظ السجل فشل،
+        # نوقف التشغيل برسالة واضحة بدل ما ندّعي إن الحماية اتسجلت.
+        if fb_success or ig_success:
+            saved_job = dict(job)
+            saved_job["kind"] = slot_guard_key
+            if fb_success:
+                saved_job["fb_video_id"] = report.get("post_id")
+            if ig_success:
+                saved_job["ig_media_id"] = ig_success.get("media_id")
+            saved = history.add(saved_job, custom=cfg)
+            out["slot_guard_recorded"] = bool(saved)
+            if not saved:
+                error = "تم تأكيد النشر لكن تعذر حفظ قفل السلوت %s" % slot_guard_key
+                log("CAROUSEL CRITICAL: %s" % error)
+                # النشر حصل بالفعل؛ نُظهر فشل حفظ القفل كفشل تشغيل صريح مع
+                # الاحتفاظ بمعرّفات النشر، حتى لا يبدو التشغيل نجاحًا كاملًا.
+                out["publish"]["ok"] = False
+                out["publish"]["published_but_unlocked"] = True
+                out["publish"]["slot_guard_error"] = error
+                out["publish"]["error"] = {"message": "published but slot lock was not persisted",
+                                           "detail": error}
     return out
 
 
