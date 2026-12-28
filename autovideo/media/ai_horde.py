@@ -14,6 +14,10 @@ MAX_WAIT = 120
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
 
 
+class AIHordeUncertain(Exception):
+    """A submit may have been accepted, but its final state is unknown."""
+
+
 def _enabled(cfg):
     return bool((cfg or {}).get("ai_horde_enabled") is True)
 
@@ -26,7 +30,6 @@ def _headers(cfg):
 def _decode_image(value):
     if not isinstance(value, str) or not value:
         return None
-    # Never fetch arbitrary worker URLs: only accept base64 image payloads.
     try:
         raw = base64.b64decode(value, validate=True)
     except (ValueError, binascii.Error):
@@ -41,17 +44,11 @@ def _save_image(raw, path, width, height):
     with Image.open(BytesIO(raw)) as source:
         source.verify()
     with Image.open(BytesIO(raw)) as source:
-        image = ImageOps.fit(
-            source.convert("RGB"),
-            (int(width), int(height)),
-            method=Image.Resampling.LANCZOS,
-        )
+        image = ImageOps.fit(source.convert("RGB"), (int(width), int(height)),
+                             method=Image.Resampling.LANCZOS)
         tmp = path + ".ai_horde.tmp.jpg"
         try:
             image.save(tmp, format="JPEG", quality=92, optimize=True)
-            # Small, valid images (e.g. flat-color test fixtures) can compress
-            # below 5 KB. Validate non-empty output rather than imposing a
-            # content-size heuristic that rejects legitimate images.
             if not os.path.isfile(tmp) or os.path.getsize(tmp) <= 0:
                 return False
             os.replace(tmp, path)
@@ -65,17 +62,17 @@ def _save_image(raw, path, width, height):
 
 
 def generate(prompt, path, width, height, cfg=None, log=print):
-    """Generate one image. False means disabled or provider/validation failure."""
+    """Generate one image. Raises AIHordeUncertain if a submission may still run."""
     cfg = cfg or {}
     if not _enabled(cfg):
         return False
+
+    submission_may_exist = False
     try:
         width, height = int(width), int(height)
         if not (256 <= width <= 2048 and 256 <= height <= 2048):
             log("AI Horde skipped: dimensions outside safe bounds")
             return False
-        # Horde dimensions should be modest and aligned to 64px. Upscaling/cropping
-        # to the requested video frame happens locally after the result is validated.
         scale = min(1.0, 768.0 / max(width, height))
         gen_w = max(256, int(round((width * scale) / 64.0)) * 64)
         gen_h = max(256, int(round((height * scale) / 64.0)) * 64)
@@ -86,76 +83,74 @@ def generate(prompt, path, width, height, cfg=None, log=print):
                 gen_h -= 64
         payload = {
             "prompt": str(prompt or "")[:1800],
-            "params": {
-                "width": gen_w,
-                "height": gen_h,
-                "steps": 20,
-                "n": 1,
-                "sampler_name": "k_euler",
-                "cfg_scale": 7.0,
-                "karras": True,
-            },
-            "nsfw": False,
-            "censor_nsfw": True,
-            "models": ["stable_diffusion"],
-            "r2": False,
+            "params": {"width": gen_w, "height": gen_h, "steps": 20, "n": 1,
+                       "sampler_name": "k_euler", "cfg_scale": 7.0, "karras": True},
+            "nsfw": False, "censor_nsfw": True,
+            "models": ["stable_diffusion"], "r2": False,
         }
-        response = requests.post(
-            API_BASE + "/generate/async",
-            headers=_headers(cfg),
-            json=payload,
-            timeout=SUBMIT_TIMEOUT,
-        )
+        # A timeout here is ambiguous: the server may have accepted the request.
+        submission_may_exist = True
+        response = requests.post(API_BASE + "/generate/async", headers=_headers(cfg),
+                                 json=payload, timeout=SUBMIT_TIMEOUT)
         if response.status_code != 202:
+            submission_may_exist = False
             log("AI Horde submit rejected (HTTP %s)" % response.status_code)
             return False
         job_id = str((response.json() or {}).get("id") or "").strip()
         if not job_id or len(job_id) > 128:
-            log("AI Horde returned an invalid job id")
-            return False
+            raise AIHordeUncertain("accepted submission returned no usable job id")
+
         deadline = time.monotonic() + MAX_WAIT
         while time.monotonic() < deadline:
             time.sleep(min(3, max(0, deadline - time.monotonic())))
-            check = requests.get(
-                API_BASE + "/generate/check/" + job_id,
-                headers=_headers(cfg),
-                timeout=POLL_TIMEOUT,
-            )
+            check = requests.get(API_BASE + "/generate/check/" + job_id,
+                                 headers=_headers(cfg), timeout=POLL_TIMEOUT)
             if check.status_code != 200:
-                log("AI Horde status check failed (HTTP %s)" % check.status_code)
-                return False
+                raise AIHordeUncertain("status check failed after accepted submission")
             state = check.json() or {}
             if state.get("faulted"):
+                submission_may_exist = False
                 log("AI Horde generation faulted")
                 return False
             if state.get("done"):
                 break
         else:
-            log("AI Horde timed out; job left alone (no duplicate submission)")
-            return False
-        result = requests.get(
-            API_BASE + "/generate/status/" + job_id,
-            headers=_headers(cfg),
-            timeout=POLL_TIMEOUT,
-        )
+            raise AIHordeUncertain("generation still unresolved at queue deadline")
+
+        result = requests.get(API_BASE + "/generate/status/" + job_id,
+                              headers=_headers(cfg), timeout=POLL_TIMEOUT)
         if result.status_code != 200:
-            log("AI Horde result fetch failed (HTTP %s)" % result.status_code)
-            return False
+            raise AIHordeUncertain("result fetch failed after completion signal")
         generations = (result.json() or {}).get("generations") or []
         if not generations or not isinstance(generations[0], dict):
+            submission_may_exist = False
             log("AI Horde completed without an image")
             return False
         raw = _decode_image(generations[0].get("img"))
         if raw is None:
+            submission_may_exist = False
             log("AI Horde returned invalid or unsupported image data")
             return False
         if not _save_image(raw, path, width, height):
+            submission_may_exist = False
             log("AI Horde image validation/save failed")
             return False
+        submission_may_exist = False
         return True
-    except (requests.RequestException, ValueError, TypeError, OSError) as exc:
+    except AIHordeUncertain:
+        raise
+    except requests.RequestException as exc:
+        if submission_may_exist:
+            raise AIHordeUncertain("network outcome is ambiguous") from exc
+        log("AI Horde provider error: %s" % str(exc)[:160])
+        return False
+    except (ValueError, TypeError, OSError) as exc:
+        if submission_may_exist:
+            raise AIHordeUncertain("submission outcome could not be verified") from exc
         log("AI Horde provider error: %s" % str(exc)[:160])
         return False
     except Exception as exc:
+        if submission_may_exist:
+            raise AIHordeUncertain("submission outcome could not be verified") from exc
         log("AI Horde image rejected: %s" % str(exc)[:160])
         return False
