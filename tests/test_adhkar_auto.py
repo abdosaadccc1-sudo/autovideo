@@ -252,8 +252,15 @@ class RunTests(Base):
         self.assertEqual(rows[0]["kind"], "adhkar")
         self.assertEqual(rows[0]["slot_key"], "adhkar@05:30")
         self.assertTrue(rows[0]["tt"])
-        with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@05:30"}):
+        # helpers.py enables AV_NO_SLOT_GUARD globally for unrelated tests.
+        # Explicitly disable that test-only bypass for both slot assertions.
+        with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@05:30",
+                                          "AV_NO_SLOT_GUARD": ""}):
             self.assertTrue(history.published_today("adhkar", path=self.hist))
+        with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@17:00",
+                                          "AV_NO_SLOT_GUARD": ""}):
+            self.assertFalse(history.published_today("adhkar", path=self.hist),
+                             "a different explicit slot must remain independent")
 
     def test_one_dhikr_per_slot(self):
         # قرار المستخدم ٢٧ ديسمبر ٢٠٢٦: فيديو واحد في كل موعد، مش ٣.
