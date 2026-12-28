@@ -14,8 +14,10 @@ from autovideo.pipeline import build
 
 
 class PlatformCompleteTests(unittest.TestCase):
-    def test_a_tiktok_draft_does_not_count_as_published(self):
-        self.assertFalse(state.platform_complete({"tiktok_done": True}, {"tt": True}))
+    def test_a_tiktok_draft_is_an_accepted_handoff_but_not_a_public_post(self):
+        job = {"tiktok_draft_id": "v_draft_1", "tiktok_done": True}
+        self.assertTrue(state.platform_complete(job, {"tt": True}))
+        self.assertFalse(bool(job.get("tiktok_id")))
 
     def test_a_real_tiktok_publish_id_counts_as_published(self):
         self.assertTrue(state.platform_complete({"tiktok_id": "v_pub_1"}, {"tt": True}))
@@ -25,11 +27,10 @@ class PlatformCompleteTests(unittest.TestCase):
 
 
 class PublishGapsTests(unittest.TestCase):
-    def test_a_draft_only_shows_up_as_a_missing_platform(self):
+    def test_a_draft_is_not_reported_as_a_failed_delivery(self):
         job = {"required_uploads": {"tt": True}, "tiktok_done": True,
                "tiktok_draft_id": "v_draft_1"}
-        gaps = build.publish_gaps(job)
-        self.assertEqual([name for name, _why in gaps], ["TikTok"])
+        self.assertEqual(build.publish_gaps(job), [])
 
     def test_a_real_id_closes_the_gap(self):
         job = {"required_uploads": {"tt": True}, "tiktok_id": "v_pub_1"}
@@ -58,6 +59,7 @@ class MarkPublishedTests(unittest.TestCase):
         self.assertFalse(got["tiktok"])
         self.assertEqual(got["tiktok_id"], "")
         self.assertEqual(got["tiktok_draft_id"], "v_draft_1")
+        self.assertEqual(got["tiktok_status"], "draft_pending_app_approval")
 
 
 if __name__ == "__main__":
