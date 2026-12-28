@@ -55,7 +55,8 @@ def find_uploaded(headers, title):
     return None
 
 
-THUMB_WAITS = (5, 20)      # محاولتين: واحدة فورية، وتانية بعد ٥ ثواني
+THUMB_ATTEMPTS = 2          # محاولتين: واحدة فورية، وتانية بعد THUMB_RETRY_WAIT
+THUMB_RETRY_WAIT = 5        # ثواني بين المحاولتين
 THUMB_FINAL = (400, 401, 403, 404)   # صلاحية أو طلب غلط: إعادة المحاولة مش بتنفع
 
 
@@ -66,33 +67,35 @@ def set_thumbnail(job, video_id, make_thumb_fn, headers_fn=None, cfg=None, http=
 
     ليه محاولتين وتنبيه: الغلاف هو الفرق بين فيديو بيتشاف وفيديو بيعدي،
     وفشله مكانش بيطلع في أي مكان — سطر في اللوج بس، والفيديو بينشر بفريم
-    عشوائي. دلوقتي بنعيد مرة واحدة (خمس ثواني) على ٥xx/429/شبكة، وبنبعت
-    تنبيه واضح لو فشل في الآخر عشان يتصلح في التشغيل اللي بعده. النشر نفسه
-    مابيتوقفش: الغلاف الناقص أخف من موعد ضايع.
+    عشوائي. دلوقتي بنعيد مرة واحدة على الأخطاء المؤقتة (٥xx/429/شبكة)،
+    وبنبعت تنبيه فيه معرّف الفيديو لو فشل في الآخر، عشان يتصلح في التشغيل
+    اللي بعده. النشر نفسه مابيتوقفش: الغلاف الناقص أخف من موعد ضايع.
     """
     http = http or requests
     cfg = config.CFG if cfg is None else cfg
     headers_fn = headers_fn or (lambda: yt_headers(cfg))
     title = str(job.get("title") or "")
+    vid = str(video_id or "")
     try:
         thumb_path = make_thumb_fn(job)
     except Exception as e:
         print("Thumbnail generation failed:", repr(e)[:100])
         notify_upload_failure("YouTube thumbnail", title,
-                              "generation failed: " + repr(e)[:150])
+                              "video %s: generation failed: %s" % (vid, repr(e)[:120]))
         return False
     if not thumb_path or not os.path.isfile(thumb_path) or os.path.getsize(thumb_path) == 0:
         print("Thumbnail skipped: image file missing or empty")
-        notify_upload_failure("YouTube thumbnail", title, "image file missing or empty")
+        notify_upload_failure("YouTube thumbnail", title,
+                              "video %s: image file missing or empty" % vid)
         return False
     last = ""
-    for i, wait in enumerate(THUMB_WAITS):
+    for attempt in range(THUMB_ATTEMPTS):
         try:
             h = headers_fn()
             with open(thumb_path, "rb") as f:
                 tr = http.post(
                     "https://www.googleapis.com/upload/youtube/v3/thumbnails/set",
-                    params={"videoId": video_id, "uploadType": "media"},
+                    params={"videoId": vid, "uploadType": "media"},
                     headers={**h, "Content-Type": "image/jpeg"},
                     data=f.read(), timeout=120)
             if 200 <= tr.status_code < 300:
@@ -105,12 +108,11 @@ def set_thumbnail(job, video_id, make_thumb_fn, headers_fn=None, cfg=None, http=
         except Exception as e:
             last = "%s: %s" % (type(e).__name__, str(e)[:120])
             print("Thumbnail upload error:", last)
-        if i < len(THUMB_WAITS) - 1:
-            time.sleep(wait)
-    notify_upload_failure("YouTube thumbnail", title, last or "failed")
+        if attempt < THUMB_ATTEMPTS - 1:
+            time.sleep(THUMB_RETRY_WAIT)
+    notify_upload_failure("YouTube thumbnail", title,
+                          "video %s: %s" % (vid, last or "failed"))
     return False
-
-
 
 
 def upload_youtube(job, path, st=None, save_callback=None, build_desc_fn=None,
@@ -202,3 +204,4 @@ def upload_youtube(job, path, st=None, save_callback=None, build_desc_fn=None,
     except requests.RequestException as e:
         log_upload_error("youtube", job, None, type(e).__name__, str(e)[:300])
         raise
+
