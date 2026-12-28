@@ -8,6 +8,10 @@
 نتيجة فيها ok=False وسبب، وعمره ما بيرمي استثناء للـcaller، وعمره ما بيوقف
 نشر. الرفع نجح قبل ما نوصل هنا، والقائمة زيادة مش نقص.
 
+قاعدة الكتابة: بنكتب بس لما نبقى عارفين. لو قراءة يوتيوب فشلت (كوتا، شبكة،
+صلاحية) مش بننشئ قائمة ومش بنضيف فيديو، لأن الكتابة على شك بتعمل قوائم أو
+إضافات مكررة محدش بيعرف ينضفها.
+
 المفتاح `playlist_filing` في config.json (افتراضي True) عشان نقفلها من غير
 كود لو يوتيوب رفض أو القايمة بقت ضوضاء.
 """
@@ -28,6 +32,15 @@ DEFAULT_NAME = PLAYLIST_NAMES["video"]
 
 MAX_PAGES = 3          # ٣ صفحات × ٥٠ = ١٥٠ قائمة: أكتر من كده مش واقعي
 PAGE = 50
+
+
+class LookupFailed(Exception):
+    """قراءة يوتيوب فشلت، فمش معروف إن القائمة/الفيديو موجود ولا لأ.
+
+    الفرق مهم: «مش موجودة» معناها اكتب (أنشئ/أضف)، و«مش عارف» معناها ما
+    تكتبش. الكتابة على شك بتعمل قوائم مكررة أو إضافة مكررة، ومحدش بيعرف
+    ينضفها بعد كده.
+    """
 
 
 def family(kind):
@@ -59,7 +72,10 @@ def _http(http):
 
 
 def find_playlist(name, headers, http=None, log=print):
-    """معرّف قائمة بالاسم ده على القناة، أو None لو مفيش."""
+    """معرّف قائمة بالاسم ده، أو None لو القراءة نجحت والقائمة مش موجودة.
+
+    بيرمي LookupFailed لو القراءة نفسها فشلت: ساعتها مش عارفين حاجة.
+    """
     http = _http(http)
     token = None
     for _ in range(MAX_PAGES):
@@ -68,8 +84,7 @@ def find_playlist(name, headers, http=None, log=print):
             params["pageToken"] = token
         r = http.get(API + "/playlists", params=params, headers=headers, timeout=30)
         if r.status_code != 200:
-            log("playlists.list HTTP %s" % r.status_code)
-            return None
+            raise LookupFailed("playlists.list HTTP %s" % r.status_code)
         data = r.json() or {}
         for it in data.get("items") or []:
             if str((it.get("snippet") or {}).get("title") or "").strip() == name:
@@ -101,17 +116,21 @@ def has_video(playlist_id, video_id, headers, http=None, log=print):
                          "videoId": video_id, "maxResults": 1},
                  headers=headers, timeout=30)
     if r.status_code != 200:
-        log("playlistItems.list HTTP %s" % r.status_code)
-        return False
+        raise LookupFailed("playlistItems.list HTTP %s" % r.status_code)
     return bool((r.json() or {}).get("items"))
 
 
 def add_video(playlist_id, video_id, headers, http=None, log=print):
     """يضيف الفيديو للقائمة. بيرجع True لو الإضافة نجحت أو كانت موجودة."""
     http = _http(http)
-    if has_video(playlist_id, video_id, headers, http=http, log=log):
-        log("already in playlist %s" % playlist_id)
-        return True
+    try:
+        if has_video(playlist_id, video_id, headers, http=http, log=log):
+            log("already in playlist %s" % playlist_id)
+            return True
+    except LookupFailed as e:
+        # مش عارفين الفيديو موجود ولا لأ: الإضافة ممكن تكرره، فمفيش كتابة
+        log("playlist item check failed (%s) - not inserting" % e)
+        return False
     body = {"snippet": {"playlistId": playlist_id,
                         "resourceId": {"kind": "youtube#video", "videoId": video_id}}}
     r = http.post(API + "/playlistItems", params={"part": "snippet"},
@@ -145,7 +164,14 @@ def file_video(job, video_id=None, headers=None, headers_fn=None, cfg=None,
                 from autovideo.publish.youtube import yt_headers
                 headers_fn = yt_headers
             h = headers_fn(cfg) if cfg is not None else headers_fn()
-        pid = find_playlist(res["name"], h, http=http, log=log)
+        try:
+            pid = find_playlist(res["name"], h, http=http, log=log)
+        except LookupFailed as e:
+            # مش عارفين القائمة موجودة ولا لأ: إنشاء قائمة على الشك بيعمل
+            # نسخة مكررة على القناة، فبنقف هنا ونسيبها للتشغيل اللي بعده.
+            res["reason"] = "list_failed: %s" % e
+            log("playlist lookup failed (%s) - no write" % e)
+            return res
         if not pid:
             pid = create_playlist(res["name"], h, http=http, log=log)
         if not pid:
