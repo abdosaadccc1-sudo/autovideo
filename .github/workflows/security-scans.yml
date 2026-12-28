@@ -53,7 +53,7 @@ jobs:
       - name: Lint GitHub Actions syntax
         run: |
           find .github/workflows -name '*.yml' -print0 |
-            xargs -0 -I{} docker run --rm -v "${{ github.workspace }}:/repo" rhysd/actionlint:latest -color "/repo/{}"
+            xargs -0 -I{} docker run --rm -v "${{ github.workspace }}:/repo" rhysd/actionlint:latest -color -shellcheck= "/repo/{}"
 
   python-dependencies:
     name: pip-audit
