@@ -176,7 +176,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="سطر ملخص التشغيل")
     parser.add_argument("--date", default=None, help="YYYY-MM-DD (افتراضي: النهاردة في القاهرة)")
     parser.add_argument("--slot", action="append", default=None,
-                        help="video / adhkar / quran / quote (ممكن يتكرر)")
+                        help="video / quran / quote (ممكن يتكرر)")
     args = parser.parse_args(argv)
     lines = summary(args.date, args.slot)
     for line in lines:
