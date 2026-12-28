@@ -43,6 +43,21 @@ class WorkerMatchTests(unittest.TestCase):
         # التجهيز ١٠ ساعات قبل 08:30 = 22:30 القاهرة
         self.assertEqual(data["executor"]["worker_crons_utc"], ["0,30 * * * *"])
 
+
+    def test_worker_does_not_retry_dispatch_without_slot_identity(self):
+        from pathlib import Path
+        source = Path("ops/scheduler/worker.js").read_text(encoding="utf-8")
+        self.assertNotIn("res.status === 422", source)
+        self.assertIn("لا نعيد dispatch بمدخلات", source)
+
+    def test_manual_dispatch_endpoint_requires_private_post_authorization(self):
+        from pathlib import Path
+        source = Path("ops/scheduler/worker.js").read_text(encoding="utf-8")
+        self.assertIn("env.SCHEDULER_RUN_TOKEN", source)
+        self.assertIn('request.method !== "POST"', source)
+        self.assertIn('supplied !== `Bearer ${expected}`', source)
+        self.assertNotIn("token_length:", source)
+
     def test_the_legacy_panel_times_follow_the_worker_now(self):
         adhkar = schedules.slots("adhkar")["days"]["0"]
         self.assertEqual([s["t"] for s in adhkar], ["05:30", "17:00", "22:00"])
