@@ -154,7 +154,7 @@ UNCHECKED_PREFIX = "فحص الحقائق اتخطى"
 # الحالة اللي معناها: الفيديو اتبنى، والنص مااتدققش لأن الفحص نفسه ما اشتغلش
 # (كوتة موديلات أو شبكة). دي مش فشل محتوى: البوابة لسه قافلة، والفحص بيتعاد
 # تلقائي وقت النشر (retry_check) - ولو عدّى، السجل يبقى ready وينشر.
-PENDING_CHECK = "pending_check"
+PENDING_CHECK = "unchecked"
 
 
 def _is_unchecked(problem):
