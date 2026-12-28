@@ -25,7 +25,7 @@ FILES = ("state.json", "history.json", "pace_history.json",
 # المحلية مش لازمة في الريبو، وبتخلي الملف نص ميجا.
 HISTORY_KEEP = ("id", "date", "topic", "title", "type", "want",
                 "yt", "fb", "tt", "ig", "ig_media_id",
-                "video_id", "fb_video_id", "tiktok_id", "tiktok_draft_id")
+                "video_id", "fb_video_id", "tiktok_id", "tiktok_draft_id", "tt_status", "tt_draft_id", "tt_public_id")
 
 _PATH_RX = re.compile(r"^(?:/|[A-Za-z]:[\\/]|~/)")
 
@@ -34,7 +34,7 @@ _PATH_RX = re.compile(r"^(?:/|[A-Za-z]:[\\/]|~/)")
 # (اتصلحت في e1b316a). السطور دي مش نشر حقيقي، وبتتشال من النسخة المدفوعة.
 _NONE_TAIL_RX = re.compile(r"\s+-\s+None\s*$")
 _PLATFORM_KEYS = ("yt", "fb", "ig", "video_id", "fb_video_id", "ig_media_id",
-                  "tiktok_id")
+                  "tiktok_id", "tiktok_draft_id")
 
 
 def is_test_leftover(row):
