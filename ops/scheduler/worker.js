@@ -19,10 +19,10 @@ const SCHEDULE = [
   // adhkar_category لازم يتحدد صريح: الافتراضي في pipelines.yml هو "2"، ورقم 2
   // في adhkar/auto.py:33-50 هو «أذكار الاستيقاظ من النوم»، فكان سلوت الصبح
   // بينشر أذكار الاستيقاظ. 0 = أذكار الصباح والمساء، 1 = أذكار النوم.
-  { utc: "03:30", cairo: "05:30", label: "أذكار الصباح", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", adhkar_category: "0", publish: "true" } },
-  { utc: "04:30", cairo: "06:30", label: "قرآن", workflow: "pipelines.yml", inputs: { pipeline: "quran", publish: "true" } },
+  { utc: "03:30", cairo: "05:30", label: "أذكار الصباح", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", adhkar_category: "0", publish: "true", slot_key: "adhkar@05:30" } },
+  { utc: "04:30", cairo: "06:30", label: "قرآن", workflow: "pipelines.yml", inputs: { pipeline: "quran", publish: "true", slot_key: "quran@06:30" } },
   // 07:30 حكم: نفس مسار quotes اللي كان شغال قبل كده.
-  { utc: "05:30", cairo: "07:30", label: "حكم", workflow: "pipelines.yml", inputs: { pipeline: "quotes", publish: "true" } },
+  { utc: "05:30", cairo: "07:30", label: "حكم", workflow: "pipelines.yml", inputs: { pipeline: "quotes", publish: "true", slot_key: "quotes@07:30" } },
   { utc: "06:30", cairo: "08:30", label: "فيديو", workflow: "main.yml", inputs: { publish: "true", stage: "full" } },
 
   // 0 8,13,15,18,19,20 * * *
@@ -32,13 +32,13 @@ const SCHEDULE = [
   // إنستجرام لسه TODO (محتاج instagram_content_publish + استضافة عامة للصور).
   // الموافقة تخص العينات التي راجعها المستخدم؛ المولد الحالي ينشئ آية/محتوى جديدًا كل مرة.
   // لذلك لا ننشر محتوى مولّدًا جديدًا تلقائيًا قبل وجود مصدر عينات معتمدة مربوط بالسلوت.
-  { utc: "13:00", cairo: "15:00", label: "كاروسيل (محتوى جديد بانتظار الاعتماد)", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "false" } },
-  { utc: "15:00", cairo: "17:00", label: "أذكار المساء", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", adhkar_category: "0", publish: "true" } },
+  { utc: "13:00", cairo: "15:00", label: "كاروسيل (محتوى جديد بانتظار الاعتماد)", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "false", slot_key: "carousel@15:00" } },
+  { utc: "15:00", cairo: "17:00", label: "أذكار المساء", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", adhkar_category: "0", publish: "true", slot_key: "adhkar@17:00" } },
   // 20:00 قصة: المسار موجود بس فيديو تاني كامل في اليوم = كوتة؛ يتأجل لحد ما البناء يستقر.
   { utc: "18:00", cairo: "20:00", label: "قصة", workflow: null },
   // 21:00 كليب: المقاطع بتتعمل جوه البناء بس مفيش uploader ولا إخراج رأسي.
   { utc: "19:00", cairo: "21:00", label: "كليب", workflow: null },
-  { utc: "20:00", cairo: "22:00", label: "أذكار النوم", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", adhkar_category: "1", publish: "true" } },
+  { utc: "20:00", cairo: "22:00", label: "أذكار النوم", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", adhkar_category: "1", publish: "true", slot_key: "adhkar@22:00" } },
 ];
 
 // IANA timezone conversion keeps local slots correct in Egypt's winter and summer time.
