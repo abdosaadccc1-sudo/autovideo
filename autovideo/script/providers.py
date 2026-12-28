@@ -15,7 +15,7 @@ import time
 import requests
 
 from autovideo import config, errors
-from autovideo.errors import PermanentError, QuotaStop
+from autovideo.errors import GeminiTransientError, PermanentError, QuotaStop
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
@@ -173,6 +173,11 @@ _DOWN = set()
 # مرفوض، بيانات تالفة) بيفضل PermanentError زي ما هو.
 _GEMINI_DOWN = {"seen": False, "why": ""}
 
+# Gemini رد 5xx (503/502/500) في التشغيل ده: المفتاح سليم بس المزوّد نفسه واقع.
+# من غير العلامة دي، كل نداء بيحرق ٤ محاولات ومهل ٣+٨+٢٠ ثانية، وفي الآخر
+# التشغيل بيموت بـGeminiTransientError وفيه مزوّد تاني شغال (OpenRouter).
+_GEMINI_FLAKY = {"seen": False, "why": ""}
+
 # علامات رفض المفتاح في رسالة الخطأ: Gemini بيرجّع HTTP 400/401/403 مع
 # API_KEY_INVALID أو UNAUTHENTICATED، والرسالة العربية لما المفتاح مش موجود.
 AUTH_MARKERS = ("HTTP 401", "HTTP 403", "UNAUTHENTICATED", "PERMISSION_DENIED",
@@ -183,6 +188,16 @@ AUTH_MARKERS = ("HTTP 401", "HTTP 403", "UNAUTHENTICATED", "PERMISSION_DENIED",
 def gemini_down():
     """هل مفتاح Gemini اترفض في التشغيل ده؟"""
     return bool(_GEMINI_DOWN["seen"])
+
+
+def gemini_flaky():
+    """هل Gemini رجّع خطأ سيرفر (5xx) في التشغيل ده؟"""
+    return bool(_GEMINI_FLAKY["seen"])
+
+
+def _mark_gemini_flaky(why=""):
+    _GEMINI_FLAKY["seen"] = True
+    _GEMINI_FLAKY["why"] = str(why or "")[:160]
 
 
 def _is_auth_error(exc):
@@ -201,6 +216,8 @@ def reset_down():
     _DOWN.clear()
     _GEMINI_DOWN["seen"] = False
     _GEMINI_DOWN["why"] = ""
+    _GEMINI_FLAKY["seen"] = False
+    _GEMINI_FLAKY["why"] = ""
 
 
 def down_roles():
@@ -838,6 +855,8 @@ def text(prompt, cfg=None, http=requests, sleep_fn=None, log=print, role=None):
             _mark_down(role)
             log("TEXT: both providers out of quota (%s / %s) - continuing short"
                 % (str(gem_error)[:80], str(e2)[:80]), flush=True)
+            if reason == "transient":
+                raise gem_error
             raise
         except Exception as e2:
             _mark_down(role, permanent=isinstance(e2, PermanentError))
@@ -846,6 +865,10 @@ def text(prompt, cfg=None, http=requests, sleep_fn=None, log=print, role=None):
             if reason == "quota":
                 raise QuotaStop("OpenRouter failed after Gemini quota: %s"
                                 % str(e2)[:150])
+            if reason == "transient":
+                # المزوّدين واقعين: نفس نتيجة قبل التعديل (خطأ مؤقت)، بس بعد
+                # ما OpenRouter أخد فرصته.
+                raise gem_error
             raise PermanentError(
                 "Gemini مرفوض (%s) وOpenRouter فشل: %s"
                 % (str(gem_error)[:100], str(e2)[:120]))
@@ -855,6 +878,12 @@ def text(prompt, cfg=None, http=requests, sleep_fn=None, log=print, role=None):
         return rotated
 
     t_gem = time.monotonic()
+    if key and gemini_flaky():
+        log("TEXT: Gemini returned a server error earlier in this run (%s) - "
+            "using openrouter directly"
+            % (_GEMINI_FLAKY["why"] or "5xx"), flush=True)
+        return _rotate("transient", GeminiTransientError(
+            _GEMINI_FLAKY["why"] or "Gemini 5xx"))
     if key and gemini_down():
         log("TEXT: the Gemini key was rejected earlier in this run (%s) - "
             "using openrouter directly" % (_GEMINI_DOWN["why"] or "auth error"),
@@ -877,5 +906,15 @@ def text(prompt, cfg=None, http=requests, sleep_fn=None, log=print, role=None):
             "of stopping (after %.1fs)"
             % (str(e)[:120], time.monotonic() - t_gem), flush=True)
         return _rotate("auth", e)
+    except GeminiTransientError as e:
+        # 5xx من Gemini عطل مزوّد مش عيب في المحتوى: OpenRouter بياخد الدور.
+        # قبل كده كان التشغيل بيموت هنا وفيه مزوّد تاني شغال (28 ديسمبر 2026).
+        if not key:
+            raise
+        _mark_gemini_flaky(e)
+        log("TEXT: gemini server error (%s) - rotating to openrouter instead of "
+            "killing the run (after %.1fs)"
+            % (str(e)[:120], time.monotonic() - t_gem), flush=True)
+        return _rotate("transient", e)
     _answered("gemini")
     return result

@@ -6,7 +6,9 @@
 - 429 من Gemini = دوران على OpenRouter، وسطر لوج بيقول مين رد وبأنهي موديل.
 - 429 من الاتنين = QuotaStop زي النهارده (نكمل بالسكربت اللي معانا).
 - مفيش مفتاح OpenRouter = Gemini لوحده، ومفيش أي خطأ زيادة.
-- أي غلط غير الكوتة (مفتاح غلط، 400) مابيدوّرش على OpenRouter.
+- 5xx من Gemini (503/502/500) = عطل مزوّد: دوران على OpenRouter، ولو الاتنين
+  واقعين الخطأ المؤقت زي ما هو.
+- أي غلط غير الكوتة والـ5xx (محتوى مرفوض، 400) مابيدوّرش على OpenRouter.
 """
 import contextlib
 import io
@@ -19,7 +21,7 @@ from unittest import mock
 import helpers  # noqa: F401
 
 from autovideo import config, errors
-from autovideo.errors import PermanentError, QuotaStop
+from autovideo.errors import GeminiTransientError, PermanentError, QuotaStop
 from autovideo.script import providers, writer
 
 SCRIPT = {"topic": "موضوع", "title": "عنوان", "scenes": [{"narration": "نص"}]}
@@ -131,6 +133,33 @@ class GeminiFirstTests(Base):
         result, _out, _sleeps = self.call(http)
         self.assertEqual(result["topic"], "موضوع")
         self.assertEqual(len(http.urls("openrouter")), 1)
+
+    def test_a_gemini_5xx_rotates_to_openrouter_instead_of_killing_the_run(self):
+        # 28 ديسمبر 2026: Gemini رجّع 503 مرتين ورا بعض، والبناء وقف وفيه
+        # OpenRouter شغال وكوتته فاضية. 5xx عطل مزوّد مش عيب في المحتوى.
+        http = Routed(gemini=[Resp(503, text="busy")] * (len(writer.RETRY_DELAYS) + 1),
+                      openrouter=[or_ok()])
+        result, out, _sleeps = self.call(http)
+        self.assertEqual(result["topic"], "موضوع")
+        self.assertIn("rotating to openrouter", out)
+        self.assertEqual(len(http.urls("openrouter")), 1)
+
+    def test_after_a_gemini_5xx_the_next_call_skips_gemini(self):
+        first = Routed(gemini=[Resp(503, text="busy")] * (len(writer.RETRY_DELAYS) + 1),
+                       openrouter=[or_ok()])
+        self.call(first)
+        second = Routed(gemini=[gemini_ok()], openrouter=[or_ok()])
+        self.call(second)
+        self.assertEqual(second.urls("gemini"), [],
+                         "المزوّد واقع في التشغيل ده: مفيش محاولات فاشلة تانية")
+        self.assertEqual(len(second.urls("openrouter")), 1)
+
+    def test_a_gemini_5xx_without_openrouter_still_fails_transient(self):
+        # مفيش مزوّد بديل: نفس الخطأ المؤقت القديم، مش QuotaStop.
+        http = Routed(gemini=[Resp(503, text="busy")] * (len(writer.RETRY_DELAYS) + 1))
+        exc, _out = self.call_err(http, NO_KEY, exc=GeminiTransientError)
+        self.assertIn("Gemini", str(exc))
+        self.assertEqual(http.urls("openrouter"), [])
 
     def test_after_a_rejected_key_the_next_call_skips_gemini(self):
         # المفتاح مش هيرجع سليم في نص التشغيل: كل نداء بعده بيروح على
