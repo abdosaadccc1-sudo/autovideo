@@ -106,11 +106,11 @@ class AiShotsTests(unittest.TestCase):
 class ImageRetryCapTests(unittest.TestCase):
     """صورة واحدة ما تقدرش تعلّق التشغيل كله: محاولتين بمهلة قصيرة."""
 
-    def test_retries_are_capped_and_fall_back(self):
+    def test_retries_are_capped_and_a_failure_does_not_copy_a_neighbour(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         d = tmp.name
-        make_jpg(os.path.join(d, "0.jpg"))          # صورة المشهد السابق للاحتياطي
+        make_jpg(os.path.join(d, "0.jpg"))          # صورة المشهد السابق
 
         seen = []
 
@@ -123,17 +123,19 @@ class ImageRetryCapTests(unittest.TestCase):
             return R()
 
         sleeps = []
-        # وضع pollinations: هو الوضع الوحيد اللي بيسمح بصورة بديلة أو إعادة
-        # استخدام صورة المشهد السابق (none بيفشّل المشهد، وهو الافتراضي)
+        # نسخ صورة المشهد اللي قبله بالبايت اتشال: كان بيخلي نفس الصورة
+        # تظهر كذا مرة في الفيديو (تشغيل 144). المشهد بيفشل بدل التكرار.
         with mock.patch.object(I.requests, "get", fake_get), \
                 mock.patch.object(I.time, "sleep", sleeps.append):
-            path = I.ai_image(1, {"narration": "x"}, work=d,
-                              cfg={"image_fallback": "pollinations"})
+            with self.assertRaises(RuntimeError):
+                I.ai_image(1, {"narration": "x"}, work=d,
+                           cfg={"image_fallback": "pollinations"})
         # محاولة + 2 إعادة (image_fallback_retries=2)، وبينهم مهلة قصيرة
         self.assertEqual(len(seen), 3)
         self.assertTrue(all(t == I.IMAGE_TIMEOUT for t in seen))
         self.assertEqual(sleeps, [5.0, 5.0])
-        self.assertTrue(os.path.isfile(path))
+        self.assertFalse(os.path.exists(os.path.join(d, "1.jpg")),
+                         "مفيش نسخة حرفية من صورة مشهد تاني")
 
 
 class ImgOkTests(unittest.TestCase):
