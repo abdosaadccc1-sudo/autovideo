@@ -12,13 +12,15 @@ import unittest
 import helpers  # noqa: F401
 
 from autovideo.errors import PermanentError
-from autovideo.script import corpus, religious
+from autovideo.script import corpus, quran_corpus, religious
 
 REAL_QURAN = corpus.find_quran()
 HAVE_QURAN = bool(REAL_QURAN)
 MISSING = "the Quran text is not present - run python -m autovideo.script.corpus --fetch"
 REAL_HADITH = corpus.HADITH_FILE
-AYAH_QUOTE = "قال تعالى: ﴿إنا أعطيناك الكوثر﴾ سورة الكوثر 1."
+# آية 1 من سورة الإخلاص: أول آية وعليها البسملة في ملف Tanzil، ومن غير
+# ألف خنجرية، فبتتقارن بنفس الشكل اللي بيتكتب في السكربت.
+AYAH_QUOTE = "قال تعالى: ﴿قل هو الله أحد﴾ سورة الإخلاص 1."
 
 
 def tampered_copy(dest):
@@ -225,46 +227,101 @@ class HadithCorpusTests(unittest.TestCase):
         self.assertEqual(issues[0]["kind"], "hadith_unverified")
 
 
-@unittest.skipUnless(HAVE_QURAN, MISSING)
 class FailClosedIntegrationTests(unittest.TestCase):
-    """نص القرآن بايت غلط: الحارس بيفضل مقفول على لفظ الآية."""
+    """نص القرآن بايت غلط: الحارس بيفضل مقفول على لفظ الآية.
+
+    الحقن هنا في الموديول اللي الحارس بيقرا منه فعلًا: `quran_corpus.load()`.
+    النسخة القديمة كانت بتضبط `corpus.QURAN_FILE`، والحارس عمره ما قرا من
+    الموديول ده، فالاختبارات كانت بتقيس حاجة تانية خالص (وكانت بتتخطى في CI
+    أصلًا لأن نص القرآن مش في الريبو).
+    """
 
     def setUp(self):
-        corpus.reset_cache()
         self.tmp = tempfile.TemporaryDirectory()
-        self.old_file = corpus.QURAN_FILE
-        self.old_bundled = corpus.BUNDLED_FILE
+        self.real_load = quran_corpus.load
+        self.old_corpus = quran_corpus._CORPUS
+        self.old_tried = quran_corpus._TRIED
+        quran_corpus.reset()
 
     def tearDown(self):
-        corpus.QURAN_FILE = self.old_file
-        corpus.BUNDLED_FILE = self.old_bundled
-        corpus.reset_cache()
+        quran_corpus.load = self.real_load
+        quran_corpus._CORPUS = self.old_corpus
+        quran_corpus._TRIED = self.old_tried
         self.tmp.cleanup()
 
     def _use_tampered(self):
-        bad = tampered_copy(os.path.join(self.tmp.name, "quran.txt"))
-        corpus.QURAN_FILE = bad
-        corpus.BUNDLED_FILE = bad
-        corpus.reset_cache()
+        """ملف نص متلاعب في مجلد كاش مؤقت، والتنزيل بيرجّع نفس البايت الغلط."""
+        bad = os.path.join(self.tmp.name, quran_corpus.TEXT_FILE)
+        with open(bad, "wb") as f:
+            f.write("نص مش قرآن|1|1|كلام\n".encode("utf-8"))
+        with open(bad, "rb") as f:
+            payload = f.read()
+
+        class Resp(object):
+            status_code = 200
+
+            def __init__(self, content):
+                self.content = content
+
+        class FakeHttp(object):
+            def get(self, url, timeout=None):
+                return Resp(payload)
+
+        real_load = self.real_load
+        state = {"first": True}
+
+        def load(cfg=None, http=None, log=print, force=False):
+            # force مرة واحدة بس: بعدها `_TRIED` هو اللي بيمنع تكرار السطر،
+            # وده بالظبط اللي بنقيسه في اختبار «سطر واحد».
+            first = state["first"]
+            state["first"] = False
+            return real_load({"quran_corpus_dir": self.tmp.name},
+                             http=FakeHttp(), log=log, force=first)
+
+        quran_corpus.load = load
+        quran_corpus.reset()
 
     def test_a_bad_corpus_keeps_the_guard_closed_on_ayahs(self):
         self._use_tampered()
         issues = religious.issues_in_texts([AYAH_QUOTE])
         self.assertEqual(issues[0]["kind"], "verse_unverified")
         self.assertIn("no Quran text bundled", issues[0]["why"])
-        self.assertIn("sha256 mismatch", issues[0]["why"])
+
+    def test_the_sha_mismatch_is_what_closes_it(self):
+        self._use_tampered()
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            religious.issues_in_texts([AYAH_QUOTE])
+        out = buf.getvalue()
+        self.assertIn("sha256 mismatch", out)
+        self.assertIn("fail-closed", out)
 
     def test_the_failure_is_logged_once_not_per_sentence(self):
         self._use_tampered()
         buf = io.StringIO()
-        with contextlib.redirect_stderr(buf):
+        with contextlib.redirect_stdout(buf):
             religious.issues_in_texts([AYAH_QUOTE, AYAH_QUOTE, AYAH_QUOTE])
-        lines = [l for l in buf.getvalue().splitlines() if l.startswith("[corpus]")]
+        lines = [l for l in buf.getvalue().splitlines()
+                 if l.startswith("QURAN CORPUS:")]
         self.assertEqual(len(lines), 1, buf.getvalue())
 
     def test_a_good_corpus_lets_a_correct_ayah_through(self):
-        issues = religious.issues_in_texts([AYAH_QUOTE])
-        self.assertEqual(issues, [])
+        quran_corpus.set_corpus(quran_corpus.Corpus(
+            quran_corpus._parse_text(
+                ("1|1|بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ\n"
+                 "112|1|قُلْ هُوَ ٱللَّهُ أَحَدٌ\n").encode("utf-8")),
+            {1: {"name": "الفاتحة", "ayas": 7}, 112: {"name": "الإخلاص", "ayas": 4}}))
+        self.assertEqual(religious.issues_in_texts([AYAH_QUOTE]), [])
+
+    def test_a_wrong_word_is_still_rejected_with_a_good_corpus(self):
+        quran_corpus.set_corpus(quran_corpus.Corpus(
+            quran_corpus._parse_text(
+                ("1|1|بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ\n"
+                 "112|1|قُلْ هُوَ ٱللَّهُ أَحَدٌ\n").encode("utf-8")),
+            {1: {"name": "الفاتحة", "ayas": 7}, 112: {"name": "الإخلاص", "ayas": 4}}))
+        issues = religious.issues_in_texts(
+            ["قال تعالى: ﴿قل هو الله اثنان﴾ سورة الإخلاص 1."])
+        self.assertEqual(issues[0]["kind"], "verse")
 
 
 if __name__ == "__main__":
