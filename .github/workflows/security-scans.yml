@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Scan current repository files (redacted report)
         run: |
-          docker run --rm -v "${{ github.workspace }}:/repo" ghcr.io/gitleaks/gitleaks:latest dir /repo --redact --report-format json --report-path /tmp/gitleaks-current.json --exit-code 0
+          docker run --rm -v "${{ github.workspace }}:/repo" -v /tmp:/reports ghcr.io/gitleaks/gitleaks:latest dir /repo --redact --report-format json --report-path /reports/gitleaks-current.json --exit-code 0
           python - <<'PY'
           import json, os
           path = "/tmp/gitleaks-current.json"
