@@ -194,7 +194,7 @@ async function runSlot(key, fired, env) {
     // Preserve the scheduled Cairo slot identity across delayed/catch-up runs.
     if (String(entry.inputs.pipeline || "") === "adhkar") {
       const cairoDate = cairoStamp(fired).slice(0, 10);
-      entry.inputs.slot_key = `adhkar@${cairoDate} ${due.cairo}`;
+      entry.inputs.slot_key = `adhkar-${cairoDate}-${due.cairo.replace(":", "")}`;
     }
     if (due.workflow === "main.yml") {
       entry.inputs.mode = "publish";
