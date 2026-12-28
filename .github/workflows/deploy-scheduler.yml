@@ -6,6 +6,7 @@ name: deploy-scheduler
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - "ops/scheduler/**"
       - ".github/workflows/deploy-scheduler.yml"
@@ -15,6 +16,8 @@ permissions:
 
 jobs:
   deploy:
+    # Never deploy a scheduler from a feature branch or draft PR.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
