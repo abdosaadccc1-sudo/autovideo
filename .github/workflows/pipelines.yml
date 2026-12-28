@@ -26,6 +26,10 @@ on:
         description: "مفتاح الموعد القادم من المجدول لمنع التكرار عند تأخر التشغيل"
         type: string
         default: ""
+      slot_hour:
+        description: "ساعة الموعد بتوقيت القاهرة لمسار الكاروسيل"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -224,6 +228,7 @@ jobs:
         if: steps.pick.outputs.pipeline == 'carousel'
         env:
           PUBLISH: ${{ steps.pick.outputs.publish }}
+          SLOT_HOUR: ${{ inputs.slot_hour }}
         run: |
           if [ "${PUBLISH}" != "true" ]; then
             python -m autovideo.carousel.auto --dry-run
