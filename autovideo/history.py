@@ -117,9 +117,6 @@ def published_today(kind, day=None, path=None):
         if match and saved_kind == legacy_kind:
             if str(x.get("date") or "")[:10] == target_day:
                 return True
-        elif not match and saved_kind == kind:
-            if str(x.get("date") or "")[:10] == target_day:
-                return True
     return False
 
 
