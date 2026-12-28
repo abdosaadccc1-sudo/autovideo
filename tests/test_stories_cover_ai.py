@@ -26,6 +26,18 @@ class StoryCoverArtDirectionTests(unittest.TestCase):
         self.assertIn("miraculous parted sea", prompt)
         self.assertIn("subtly stylized 3D animation look", prompt)
 
+
+    def test_scene_in_later_story_section_is_used(self):
+        doc = SimpleNamespace(
+            title="حكاية طويلة",
+            sections=[
+                ("المقدمة", ["بدأت الحكاية في قرية قديمة."]),
+                ("الحدث", ["وصل موسى إلى البحر ووقف أمام الماء."]),
+            ],
+        )
+        prompt = cover_prompt(doc)
+        self.assertIn("miraculous parted sea", prompt)
+
     def test_fallback_still_uses_cartoon_direction(self):
         doc = SimpleNamespace(title="قصة جديدة", sections=[])
         prompt = cover_prompt(doc)
