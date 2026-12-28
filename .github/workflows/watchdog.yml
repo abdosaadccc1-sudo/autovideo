@@ -65,7 +65,7 @@ jobs:
           echo "::warning::AutoVideo scheduled workflow activity is below the expected 24-hour threshold. Alert only; no publishing was triggered."
 
       - name: Scheduled activity looks present
-        if: fromJSON(steps.check.outputs.main_total) >= 1 && fromJSON(steps.check.outputs.pipeline_total) >= 6
+        if: fromJSON(steps.check.outputs.main_total) >= 1 && fromJSON(steps.check.outputs.pipeline_total) >= 6 && fromJSON(steps.check.outputs.main_failed) == 0 && fromJSON(steps.check.outputs.pipeline_failed) == 0
         run: |
           if [ "${{ steps.check.outputs.pipeline_total }}" -ge 6 ]; then
             echo "WATCHDOG: recent activity detected for the main video and pipeline workflows."
