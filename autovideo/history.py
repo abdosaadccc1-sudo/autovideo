@@ -43,7 +43,12 @@ def slot_of(when=None, size=30):
 
 
 def slot_key(kind, when=None):
-    """مفتاح السلوت اللي بيتحفظ في السجل: "kind@HH:MM" (مثال adhkar@17:30)."""
+    """مفتاح السلوت: استخدم مفتاح المجدول الصريح لو نوعه وتنسيقه صحيحين."""
+    explicit = (os.environ.get("AV_SLOT_KEY") or "").strip()
+    prefix, sep, hhmm = explicit.partition("@")
+    if (sep and prefix == str(kind)
+            and re.fullmatch(r"(?:[01]\\d|2[0-3]):[0-5]\\d", hhmm)):
+        return explicit
     return "%s@%s" % (kind, slot_of(when))
 
 
