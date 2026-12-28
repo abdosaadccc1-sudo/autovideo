@@ -36,6 +36,18 @@ class AIHordeTests(unittest.TestCase):
         with mock.patch.object(ai_horde.requests, "post", return_value=Response(202, {"id": "job-2"})) as post, mock.patch.object(ai_horde.requests, "get", return_value=Response(200, {"faulted": True})), mock.patch.object(ai_horde.time, "sleep"):
             self.assertFalse(ai_horde.generate("test", self.path, 512, 512, self.cfg, log=lambda *_: None)); self.assertEqual(post.call_count, 1)
 
+    def test_timeout_after_acceptance_is_explicitly_uncertain(self):
+        with mock.patch.object(ai_horde.requests, "post", return_value=Response(202, {"id": "job-timeout"})) as post, mock.patch.object(ai_horde.time, "monotonic", side_effect=[0.0, 2.0]), mock.patch.object(ai_horde.time, "sleep"):
+            with self.assertRaises(ai_horde.AIHordeUncertain):
+                ai_horde.generate("test", self.path, 512, 512, self.cfg, log=lambda *_: None)
+            self.assertEqual(post.call_count, 1)
+
+    def test_submit_transport_timeout_is_uncertain(self):
+        with mock.patch.object(ai_horde.requests, "post", side_effect=ai_horde.requests.Timeout("lost")) as post:
+            with self.assertRaises(ai_horde.AIHordeUncertain):
+                ai_horde.generate("test", self.path, 512, 512, self.cfg, log=lambda *_: None)
+            self.assertEqual(post.call_count, 1)
+
     def test_rejects_remote_url_instead_of_fetching_it(self):
         self.assertIsNone(ai_horde._decode_image("https://example.com/image.png"))
 
