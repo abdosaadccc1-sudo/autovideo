@@ -34,10 +34,10 @@ class WorkerMatchTests(unittest.TestCase):
             self.assertEqual(by_cairo[cairo]["inputs"].get("adhkar_category"), category, cairo)
             self.assertEqual(by_cairo[cairo]["inputs"].get("publish"), "true", cairo)
 
-    def test_carousel_slot_stays_build_only_until_owner_approval(self):
+    def test_owner_approved_carousel_slot_publishes(self):
         by_cairo = {s["cairo"]: s for s in schedules.worker_slots()}
         self.assertEqual(by_cairo["15:00"]["inputs"].get("pipeline"), "carousel")
-        self.assertEqual(by_cairo["15:00"]["inputs"].get("publish"), "false")
+        self.assertEqual(by_cairo["15:00"]["inputs"].get("publish"), "true")
 
     def test_the_video_slot_and_its_prep_lead(self):
         data = schedules.load()
