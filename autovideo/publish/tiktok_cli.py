@@ -4,8 +4,8 @@
   python -m autovideo.publish.tiktok_cli auth          ربط الحساب (مرة واحدة)
   python autovideo/publish/tiktok_cli.py video.mp4     رفع فيديو
 
-المسار الافتراضي: مسودة في الإنبوكس. النشر المباشر على البروفايل متقفل
-افتراضيًا وبيتفتح بمتغير TIKTOK_DIRECT_POST=1.
+المسار الافتراضي: مسودة في الإنبوكس. النشر المباشر لا يُفتح إلا بعد
+موافقة التطبيق صراحةً عبر TIKTOK_APP_APPROVED=1 وبوابة TIKTOK_DIRECT_POST=1.
 منقول حرفياً من tiktok_upload.py القديم. ملفات tiktok.json و
 tiktok_token.json بتتقري من جذر المشروع زي الأول.
 """
@@ -135,8 +135,12 @@ def access_token():
 
 
 def direct_post():
-    """النشر المباشر متقفل افتراضيًا: TIKTOK_DIRECT_POST=1 هو اللي بيفتحه."""
-    return os.environ.get("TIKTOK_DIRECT_POST", "").strip().lower() in ("1", "true", "yes")
+    """النشر العام يتطلب موافقة التطبيق + تفعيلًا صريحًا منفصلًا."""
+    enabled = os.environ.get("TIKTOK_DIRECT_POST", "").strip().lower() in (
+        "1", "true", "yes")
+    approved = os.environ.get("TIKTOK_APP_APPROVED", "").strip().lower() in (
+        "1", "true", "yes")
+    return enabled and approved
 
 
 def caption(desc_file):
