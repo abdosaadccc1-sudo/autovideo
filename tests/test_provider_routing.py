@@ -2,7 +2,7 @@
 from unittest import TestCase
 from unittest.mock import patch
 
-from autovideo.media import providers
+from autovideo.media import providers, ai_horde
 
 
 class ProviderRoutingTests(TestCase):
@@ -40,3 +40,15 @@ class ProviderRoutingTests(TestCase):
                 720, 1280)
             self.assertTrue(generate("prompt", "/tmp/out.jpg"))
             cf.assert_called_once()
+
+    def test_ambiguous_horde_submission_is_not_repeated_across_image_retries(self):
+        with patch.object(providers.ai_horde, "generate",
+                          side_effect=ai_horde.AIHordeUncertain("unknown")) as horde, \
+             patch.object(providers.cf_image, "generate", return_value=True) as cf:
+            generate = providers.cf_generate(
+                {"ai_horde_enabled": True, "image_provider_order": "horde_first"},
+                720, 1280)
+            self.assertTrue(generate("prompt", "/tmp/first.jpg"))
+            self.assertTrue(generate("prompt", "/tmp/second.jpg"))
+            horde.assert_called_once()
+            self.assertEqual(cf.call_count, 2)
