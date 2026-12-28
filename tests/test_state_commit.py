@@ -156,13 +156,15 @@ class TrimmedHistoryTests(unittest.TestCase):
         history.HIST_FILE = os.path.join(self.repo, "history.json")
         try:
             topics = history.recent_topics(60)
+            self.assertTrue(history.published_today(
+                "adhkar@05:30", day="2026-12-23",
+                path=os.path.join(self.repo, "history.json")))
+            self.assertFalse(history.published_today(
+                "adhkar@17:30", day="2026-12-23",
+                path=os.path.join(self.repo, "history.json")))
         finally:
             history.HIST_FILE = orig
         self.assertIn("الأهرامات", topics)
-            self.assertTrue(history.published_today("adhkar@05:30", day="2026-12-23",
-                                                    path=os.path.join(self.repo, "history.json")))
-            self.assertFalse(history.published_today("adhkar@17:30", day="2026-12-23",
-                                                     path=os.path.join(self.repo, "history.json")))
         self.assertIn("النيل", topics)
 
     def test_a_failed_push_marks_the_run_as_failed(self):
