@@ -242,7 +242,7 @@ class RunTests(Base):
         self.assertEqual(len(tt_calls), 1, "لازم ينادي tiktok_upload.py مرة واحدة")
 
     def test_tiktok_inbox_draft_counts_as_delivered_and_blocks_duplicate_slot(self):
-        with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@05:30"}), \
+        with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@05:30", "AV_NO_SLOT_GUARD": ""}), \
              mock.patch.object(auto, "log", lambda *a, **kw: None):
             auto.run(1, fb=False, dhikr=12, cfg={"upload_tiktok": True},
                      runner=self._runner, out_dir=self.out, raw_path=self.raw,
