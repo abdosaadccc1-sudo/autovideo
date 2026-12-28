@@ -7,10 +7,9 @@ compatibility_date = "2026-12-01"
 workers_dev = true
 
 [triggers]
-# المواعيد بتوقيت UTC (القاهرة = UTC+2).
-# الحد بتاع الخطة المجانية ٥ cron triggers للحساب كله، فالسطور المعلّقة في
-# worker.js (أذكار ٠٥:٣٠ وفيديو ٠٨:١٧) مالهاش cron هنا: الـWorker بيلاقي
-# الحدث من غير بند ويسجّل «no entry for cron» — نفس النتيجة بصفر تكلفة.
+# الـcron triggers تعمل كل نصف ساعة UTC؛ الـWorker يحوّل كل حدث إلى Africa/Cairo
+# عبر IANA tzdata، لذلك تظل مواعيد القاهرة ثابتة عند UTC+2 شتاءً وUTC+3 صيفًا.
+# الحد بتاع الخطة المجانية ٥ cron triggers للحساب كله.
 crons = [
   # تعبير واحد بيغطي العشرة + تجهيز كل واحد قبلها بعشر ساعات.
   # كل المواعيد على :00 أو :30، والـWorker بيختار المعاد من event.scheduledTime.
