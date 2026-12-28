@@ -186,11 +186,12 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
     link = upload_drive(out, config.CFG, log=log) if drive_upload else None
 
     yt_id = ""
+    thumbnail_status = {"attempted": False, "uploaded": False}
     if publish:
         from autovideo.stories import publish as publish_mod
-        yt_id = publish_mod.publish_episode(out, doc.title, topic=topic,
-                                           privacy=privacy, cfg=config.CFG,
-                                           log=log) or ""
+        yt_id = publish_mod.publish_episode(
+            out, doc.title, topic=topic, privacy=privacy, cfg=config.CFG,
+            log=log, cover_path=cover, thumbnail_status=thumbnail_status) or ""
 
     manifest = {
         "mode": mode, "topic": topic, "engine": engine,
@@ -210,6 +211,8 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
         "drive": str(link) if link else "",
         "youtube": yt_id,
         "youtube_url": ("https://youtu.be/" + yt_id) if yt_id else "",
+        "thumbnail_attempted": bool(thumbnail_status["attempted"]),
+        "thumbnail_uploaded": bool(thumbnail_status["uploaded"]),
         "tashkeel": tashkeel or "",
         "privacy": privacy if publish else "",
     }
