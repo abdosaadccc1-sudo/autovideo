@@ -66,9 +66,17 @@ def outfit_for(text):
     return DEFAULT_OUTFIT
 
 
+def _arabic_only(text):
+    """نص الغلاف لازم عربي: الاسم اللاتيني اترسم على غلاف الحلقة وطلع مقطوع."""
+    raw = str(text or "").strip()
+    if any("\u0600" <= ch <= "\u06ff" for ch in raw):
+        return raw
+    return ""
+
+
 def thumb_split(job):
     """thumb_text -> (سطر أصفر، جملة خضراء) للتصميم الاحتياطي."""
-    raw = job.get("thumb_text") or job.get("title") or job.get("topic", "")
+    raw = _arabic_only(job.get("thumb_text") or job.get("title") or job.get("topic", ""))
     t = re.sub(r"[\(\[].*?[\)\]]", " ", str(raw))
     t = re.sub(r"[:|\-–—،,.!؟?\"']", " ", t)
     w = t.split()[:7] or str(job.get("topic", "")).split()[:5]
@@ -85,6 +93,7 @@ def thumb_title(job):
     """سطر الغلاف الكبير: thumb_text لو فيه 3 كلمات، وإلا العنوان."""
     tt = str(job.get("thumb_text") or "").strip()
     raw = tt if len(tt.split()) >= 3 else (job.get("title") or tt or job.get("topic", ""))
+    raw = _arabic_only(raw)
     t = re.sub(r"[\(\[].*?[\)\]]", " ", str(raw))
     t = re.sub(r"[:|\-–—،,.\"'«»]", " ", t)
     return " ".join(t.split()[:9]) or str(job.get("topic", ""))
@@ -92,7 +101,7 @@ def thumb_title(job):
 
 def cover_lines(job):
     """سطرين لنص الغلاف: أول جزء من العنوان قبل أي فاصل، وبحد أقصى ٤ كلمات."""
-    raw = str(job.get("thumb_text") or job.get("title") or job.get("topic", ""))
+    raw = _arabic_only(job.get("thumb_text") or job.get("title") or job.get("topic", ""))
     head = re.split(r"\.\.|…|\||:|—|–|،|,", raw)[0]
     head = re.sub(r"[\(\[].*?[\)\]]", " ", head)
     head = re.sub(r"[\"'«»]", " ", head)
