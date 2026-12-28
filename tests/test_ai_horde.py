@@ -13,7 +13,7 @@ class AIHordeTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.path = os.path.join(self.tmp.name, "out.jpg")
-        self.cfg = {"ai_horde_enabled": True}
+        self.cfg = {"ai_horde_enabled": True, "ai_horde_api_key": "test-registered-key"}
         src = os.path.join(self.tmp.name, "source.png")
         Image.new("RGB", (64, 64), (120, 80, 40)).save(src)
         with open(src, "rb") as f: self.image_b64 = base64.b64encode(f.read()).decode("ascii")
@@ -22,10 +22,19 @@ class AIHordeTests(unittest.TestCase):
         with mock.patch.object(ai_horde.requests, "post") as post:
             self.assertFalse(ai_horde.generate("test", self.path, 512, 512, {})); post.assert_not_called()
 
+    def test_missing_registered_key_means_no_network(self):
+        with mock.patch.object(ai_horde.requests, "post") as post:
+            self.assertFalse(ai_horde.generate("test", self.path, 512, 512,
+                                               {"ai_horde_enabled": True},
+                                               log=lambda *_: None))
+            post.assert_not_called()
+
     def test_success_submits_once_polls_and_saves_valid_image(self):
         with mock.patch.object(ai_horde.requests, "post", return_value=Response(202, {"id": "job-1"})) as post, mock.patch.object(ai_horde.requests, "get", side_effect=[Response(200, {"done": True}), Response(200, {"generations": [{"img": self.image_b64}]})]), mock.patch.object(ai_horde.time, "sleep"):
             self.assertTrue(ai_horde.generate("test", self.path, 512, 512, self.cfg, log=lambda *_: None))
             self.assertEqual(post.call_count, 1)
+            self.assertFalse(post.call_args.kwargs["json"]["shared"])
+            self.assertNotEqual(post.call_args.kwargs["headers"]["apikey"], "0000000000")
             with Image.open(self.path) as image: self.assertEqual(image.size, (512, 512))
 
     def test_submit_failure_does_not_retry(self):
