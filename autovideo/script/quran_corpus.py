@@ -106,6 +106,26 @@ def _fetch(url, want, path, http=requests):
     return data
 
 
+def _strip_basmala(sura, aya, text):
+    """البسملة الملزوقة في أول آية: ملف Tanzil بيحطها جوّه الآية 1 من كل سورة.
+
+    النتيجة إن الحارس كان بيقارن اقتباس «إنا أعطيناك الكوثر» بنص الآية اللي
+    بيبدأ بـ«بسم الله»، فيرفض اقتباسًا صحيحًا لأول آية في أي سورة. بنفصلها
+    هنا مرة واحدة، زي ما `corpus.load_quran` بيعمل:
+      * الفاتحة ١:١ هي البسملة نفسها، فبتفضل زي ما هي.
+      * التوبة مالهاش بسملة أصلًا، فمفيش حاجة تتشال.
+      * ٢:١ و١٠٨:١ وأمثالها: بيتشال منها أول أربع كلمات بس لو هما البسملة.
+    """
+    if aya != 1 or sura == 1:
+        return text
+    words = str(text or "").split()
+    if len(words) <= 4:
+        return text
+    if _norm(" ".join(words[:4])) != _norm(BASMALA):
+        return text
+    return " ".join(words[4:])
+
+
 def _parse_text(data):
     """{ (سورة، آية): نص } من ملف Tanzil بصيغة سورة|آية|نص."""
     ayat = {}
@@ -117,9 +137,10 @@ def _parse_text(data):
         if len(parts) != 3:
             continue
         try:
-            ayat[(int(parts[0]), int(parts[1]))] = parts[2].strip()
+            sura, aya = int(parts[0]), int(parts[1])
         except ValueError:
             continue
+        ayat[(sura, aya)] = _strip_basmala(sura, aya, parts[2].strip())
     return ayat
 
 
