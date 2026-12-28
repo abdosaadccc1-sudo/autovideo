@@ -34,6 +34,11 @@ class HistoryTests(unittest.TestCase):
         return history.add(job, build_desc_fn=lambda j, p=None: "desc", custom={},
                            path=self.path)
 
+    def test_explicit_scheduler_slot_key_survives_delayed_workflow_start(self):
+        with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@05:30"}):
+            self.assertEqual(history.slot_key("adhkar"), "adhkar@05:30")
+            self.assertNotEqual(history.slot_key("quotes"), "adhkar@05:30")
+
     def test_history_save_success(self):
         job = self.job()
         self.assertTrue(self.add(job))
