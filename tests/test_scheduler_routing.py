@@ -54,6 +54,44 @@ class SchedulerRoutingTests(unittest.TestCase):
         self.assertIn('label: "قصة", workflow: null', self.source)
         self.assertIn('label: "كليب", workflow: null', self.source)
 
+    def test_failed_dispatch_is_alerted_without_automatic_retry(self):
+        self.assertIn("async function alertDispatchFailure", self.source)
+        self.assertIn("لم تتم إعادة الإرسال تلقائيًا", self.source)
+        self.assertIn('alertDispatchFailure(entry, r, "publish", env)', self.source)
+        self.assertIn('alertDispatchFailure(entry, r, "prep", env)', self.source)
+        self.assertIn("transport outcome uncertain", self.source)
+
+    def test_iana_timezone_matches_winter_and_summer_cairo_slots(self):
+        import json
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node مش متاح")
+        script = (
+            "const fs=require('fs');const src=fs.readFileSync(process.argv[1],'utf8');"
+            "const cut=src.indexOf('async function dispatch');"
+            "const api=eval(src.slice(0,cut)+'; ({SCHEDULE,slotKey,publishAtFor})');"
+            "const slot=api.SCHEDULE.find(e=>e.workflow==='main.yml');"
+            "const inputs=JSON.parse(process.argv[2]);"
+            "console.log(JSON.stringify(inputs.map(x=>({key:api.slotKey(x.at),"
+            "publish:api.publishAtFor(slot,new Date(x.at))}))));"
+        )
+        cases = [
+            {"at": "2026-01-15T03:30:00Z"},
+            {"at": "2026-05-01T02:30:00Z"},
+            {"at": "2026-05-01T05:30:00Z"},
+            {"at": "2026-04-30T19:30:00Z"},
+        ]
+        out = subprocess.check_output(
+            [node, "-e", script, str(WORKER), json.dumps(cases)], text=True
+        )
+        rows = json.loads(out)
+        self.assertEqual(rows[0]["key"], "05:30")
+        self.assertEqual(rows[1]["key"], "05:30")
+        self.assertEqual(rows[2]["publish"], "2026-05-01 08:30")
+        self.assertEqual(rows[3]["publish"], "2026-05-01 08:30")
+
 
 if __name__ == "__main__":
     unittest.main()
