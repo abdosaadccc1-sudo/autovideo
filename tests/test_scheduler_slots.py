@@ -32,9 +32,9 @@ class SlotContentTests(unittest.TestCase):
     def setUp(self):
         self.src, self.slots = _slots()
 
-    def test_morning_adhkar_is_a_carousel_with_the_morning_category(self):
+    def test_morning_adhkar_uses_adhkar_pipeline_and_morning_category(self):
         slot = self.slots["05:30"]
-        self.assertIn('pipeline: "carousel"', slot["inputs"])
+        self.assertIn('pipeline: "adhkar"', slot["inputs"])
         self.assertIn('publish: "true"', slot["inputs"])
         self.assertEqual(auto.SLOT_HOURS.get(5), ("adhkar", 0),
                          "05:30 = أذكار الصباح (تصنيف 0)")
@@ -49,9 +49,9 @@ class SlotContentTests(unittest.TestCase):
     def test_0730_is_quotes(self):
         self.assertIn('pipeline: "quotes"', self.slots["07:30"]["inputs"])
 
-    def test_evening_adhkar_has_a_category_too(self):
+    def test_evening_adhkar_uses_adhkar_pipeline_and_evening_category(self):
         slot = self.slots["17:00"]
-        self.assertIn('pipeline: "carousel"', slot["inputs"])
+        self.assertIn('pipeline: "adhkar"', slot["inputs"])
         self.assertIn('publish: "true"', slot["inputs"])
         self.assertEqual(auto.SLOT_HOURS.get(17), ("adhkar", 0),
                          "17:00 أذكار المساء = تصنيف 0")
