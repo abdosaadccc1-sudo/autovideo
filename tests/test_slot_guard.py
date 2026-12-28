@@ -92,6 +92,27 @@ class SlotGuardTests(unittest.TestCase):
         finally:
             self._restore_event_inputs()
 
+    def test_slot_timestamp_uses_cairo_summer_time(self):
+        self._set_event_inputs({"slot_at": "2027-07-01T14:00:00Z"})
+        try:
+            # يوليو: القاهرة UTC+3، فيظل موعد 17:00 محليًا.
+            self.assertEqual(history.slot_key("adhkar"),
+                             "adhkar@2027-07-01T17:00")
+        finally:
+            self._restore_event_inputs()
+
+    def test_canonical_slot_matches_legacy_utc_runner_record(self):
+        # 17:00 القاهرة في ديسمبر = 15:00 UTC على الـrunner القديم.
+        self.write([{"kind": "adhkar@15:00", "date": "2026-12-28 15:01"}])
+        self.assertTrue(history.published_today(
+            "adhkar@2026-12-28T17:00", path=self.path))
+
+    def test_midnight_cairo_slot_matches_previous_utc_day_legacy_record(self):
+        # 00:30 القاهرة يوم 29 ديسمبر = 22:30 UTC يوم 28 ديسمبر.
+        self.write([{"kind": "adhkar@22:30", "date": "2026-12-28 22:30"}])
+        self.assertTrue(history.published_today(
+            "adhkar@2026-12-29T00:30", path=self.path))
+
     def test_canonical_slot_matches_legacy_record_for_same_cairo_day(self):
         self.write([{"kind": "adhkar@17:00", "date": "2026-12-28 15:01"}])
         self.assertTrue(history.published_today(
