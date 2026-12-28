@@ -231,7 +231,8 @@ def post(video):
     if why:
         # work/final.mp4 متسجل في الريبو: من غير الفحص ده تشغيل بيفشل قبل
         # الرندر بيبعت فيديو تشغيل قديم على TikTok.
-        say("%s - مش بنرفع (SKIPPED)" % why)
+        # ::warning:: عشان التخطي يبان في ملخص التشغيل والأنتيشنز، مش سطر في اللوج.
+        say("::warning::TIKTOK: %s - مش بنرفع (SKIPPED)" % why)
         result(stage="post", ok=True, skipped=True, why=why)
         return 0
     if not os.path.isfile(TOKEN):
