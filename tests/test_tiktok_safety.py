@@ -12,6 +12,7 @@ import helpers  # noqa: F401
 from autovideo import upload_log
 from autovideo.errors import PermanentError
 from autovideo.publish import tiktok as ttk
+from autovideo.publish import tiktok_cli as cli
 
 
 class TikTokWrapperTests(unittest.TestCase):
@@ -54,6 +55,17 @@ class TikTokWrapperTests(unittest.TestCase):
         self.assertNotIn("tiktok_upload_uncertain", job)
         self.assertIsNone(raised)
         self.assertGreaterEqual(len(saved), 2, "state is saved before and after the subprocess")
+
+    def test_cli_direct_post_requires_both_flags(self):
+        os.environ.pop("TIKTOK_DIRECT_POST", None)
+        os.environ.pop("TIKTOK_APP_APPROVED", None)
+        self.assertFalse(cli.direct_post())
+        os.environ["TIKTOK_DIRECT_POST"] = "1"
+        self.assertFalse(cli.direct_post())
+        os.environ["TIKTOK_APP_APPROVED"] = "1"
+        self.assertTrue(cli.direct_post())
+        os.environ.pop("TIKTOK_DIRECT_POST", None)
+        os.environ.pop("TIKTOK_APP_APPROVED", None)
 
     def test_direct_post_flag_alone_cannot_bypass_app_approval(self):
         os.environ["TIKTOK_DIRECT_POST"] = "1"
