@@ -638,6 +638,18 @@ def _record_cmd(args, log=print):
         log("PREP: الحالة مقروش (%r)" % (e,))
     job = (st or {}).get("job") or {}
     video = args.video or os.path.join(base, "work", "final.mp4")
+    # work/final.mp4 is tracked in the repository, so a failed build can leave
+    # yesterday's file in place. Never mark that stale file ready for today's
+    # publish slot: the workflow writes this marker only after a successful build.
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        try:
+            from autovideo.publish import fresh
+            if not fresh.is_fresh(video):
+                log("PREP: الفيديو ليس من تشغيل التجهيز الحالي - السجل سيتقفل")
+                video = os.path.join(base, ".autovideo-no-fresh-video.mp4")
+        except Exception as e:
+            log("PREP: فشل التحقق من علامة حداثة الفيديو (%r) - السجل سيتقفل" % (e,))
+            video = os.path.join(base, ".autovideo-no-fresh-video.mp4")
     if job.get("fact_check_skipped"):
         retry_fact_check(job, log=log)
     rec = build_record(args.slot, args.publish_at, revision=args.revision,
