@@ -1,0 +1,22 @@
+{
+  "drive_error": "",
+  "drive_link": "",
+  "duration_secs": null,
+  "edit_note": "",
+  "lead_hours": 9.49,
+  "prep_at": "2026-12-28T23:00:21+0200",
+  "problems": [
+    "الفيديو ما اكتملش (final مش متسجل في الحالة)"
+  ],
+  "publish_at": "2026-12-29 08:30",
+  "publish_at_iso": "2026-12-29T08:30:00+02:00",
+  "published": null,
+  "revision": 1,
+  "run_id": "52379610964",
+  "schema": 1,
+  "slot": "video",
+  "status": "failed",
+  "title": "خريطة طارق بن زياد المفقودة.. هل وُجدت حقاً؟",
+  "topic": "خريطة الأندلس المفقودة في عهد طارق بن زياد (Lost Andalusian Map of Tariq ibn Ziyad)",
+  "video_bytes": 80539924
+}
