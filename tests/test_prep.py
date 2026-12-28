@@ -146,6 +146,46 @@ class RecordTests(unittest.TestCase):
         self.assertIn("مش موجود", again["skipped"]["reason"])
 
 
+class RecordFreshnessTests(unittest.TestCase):
+    def setUp(self):
+        self.base = tempfile.mkdtemp()
+        self.video = os.path.join(self.base, "work", "final.mp4")
+        os.makedirs(os.path.dirname(self.video), exist_ok=True)
+        with open(self.video, "wb") as f:
+            f.write(b"x" * prep.MIN_BYTES)
+        with open(os.path.join(self.base, "state.json"), "w", encoding="utf-8") as f:
+            json.dump({"job": _job()}, f)
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.base, ignore_errors=True)
+
+    def _record(self):
+        from types import SimpleNamespace
+        args = SimpleNamespace(
+            base=self.base, video="", slot="video", publish_at=PUBLISH_AT,
+            revision=1, run_id="12345", edit_note=""
+        )
+        prep._record_cmd(args, log=lambda *a: None)
+        return prep.latest("video", PUBLISH_AT, base=self.base)
+
+    def test_stale_tracked_video_is_not_marked_ready(self):
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "GITHUB_RUN_ID": "12345"}), \\
+             mock.patch("autovideo.publish.fresh.is_fresh", return_value=False), \\
+             mock.patch("autovideo.prep.stage_record", return_value=False):
+            rec = self._record()
+        self.assertEqual(rec["status"], "failed")
+        self.assertTrue(any("مش موجود" in p for p in rec["problems"]))
+
+    def test_video_marked_by_current_run_can_be_ready(self):
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "GITHUB_RUN_ID": "12345"}), \\
+             mock.patch("autovideo.publish.fresh.is_fresh", return_value=True), \\
+             mock.patch("autovideo.prep.stage_record", return_value=False):
+            rec = self._record()
+        self.assertEqual(rec["status"], "ready")
+        self.assertEqual(rec["problems"], [])
+
+
 class GateTests(unittest.TestCase):
     def setUp(self):
         self.base = tempfile.mkdtemp()
