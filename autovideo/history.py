@@ -47,7 +47,7 @@ def slot_key(kind, when=None):
     explicit = (os.environ.get("AV_SLOT_KEY") or "").strip()
     prefix, sep, hhmm = explicit.partition("@")
     if (sep and prefix == str(kind)
-            and re.fullmatch(r"(?:[01]\\d|2[0-3]):[0-5]\\d", hhmm)):
+            and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", hhmm)):
         return explicit
     return "%s@%s" % (kind, slot_of(when))
 
