@@ -203,6 +203,23 @@ async function verifyAndRetry(entry, env) {
   console.log(`VERIFY ${entry.verify.label}: opened issue ${issue.status}`);
 }
 
+// لحظة السلوت نفسها بصيغة ISO UTC. pipelines.yml بيقراها من GITHUB_EVENT_PATH
+// (autovideo/history.py)، فمفتاح السلوت في السجل بيفضل هو الموعد الأصلي حتى لو
+// الـrunner اتأخر ساعات. التحويل Cairo -> UTC من قاعدة IANA مش UTC+2 ثابتة.
+function slotInstantIso(slot, fired) {
+  const p = cairoParts(fired);
+  const wall = `${p.year}-${p.month}-${p.day}T${slot.cairo}:00Z`;
+  const target = Date.parse(wall);
+  let guess = target;
+  for (let i = 0; i < 2; i++) {
+    const q = cairoParts(new Date(guess));
+    const seen = Date.UTC(Number(q.year), Number(q.month) - 1, Number(q.day),
+                          Number(q.hour), Number(q.minute));
+    guess -= seen - target;
+  }
+  return new Date(guess).toISOString();
+}
+
 async function runSlot(key, fired, env) {
   const result = { slot_cairo: key, fired_at: fired.toISOString(), action: null,
                    slot: null, inputs: null, dispatch_status: null, dispatch_body: null };
@@ -215,6 +232,9 @@ async function runSlot(key, fired, env) {
     if (due.workflow === "main.yml") {
       entry.inputs.mode = "publish";
       entry.inputs.publish_at = publishAtFor(due, fired);
+    }
+    if (due.workflow === "pipelines.yml") {
+      entry.inputs.slot_at = slotInstantIso(due, fired);
     }
     result.action = "publish";
     result.inputs = entry.inputs;
