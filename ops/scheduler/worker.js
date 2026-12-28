@@ -214,7 +214,7 @@ async function runSlot(key, fired, env) {
     return result;
   }
   const prep = SCHEDULE.find(
-    (e) => e.workflow === "main.yml" && keyOf(minutesOf(e.utc) - PREP_LEAD_MIN) === key,
+    (e) => e.workflow === "main.yml" && keyOf(minutesOf(e.cairo) - PREP_LEAD_MIN) === key,
   );
   if (!prep) { result.action = "none"; return result; }
   const entry = { ...prep, inputs: { ...(prep.inputs || {}) } };
