@@ -1,0 +1,27 @@
+name: AutoVideo Manager Shadow Worker Tests
+
+on:
+  pull_request:
+    paths:
+      - "cloudflare/autovideo-manager/**"
+      - ".github/workflows/autovideo-manager-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare/autovideo-manager
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run isolated Worker unit tests
+        run: npm test
