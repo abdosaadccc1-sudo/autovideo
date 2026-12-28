@@ -206,5 +206,51 @@ class VerseCheckTests(unittest.TestCase):
         self.assertIn("2:255", why)
 
 
+class DaggerAlefTests(unittest.TestCase):
+    """الألف الخنجرية (ٰ): الإملاء العادي بيكتبها ألف في كلمات، ومن غير ألف في غيرها."""
+
+    def setUp(self):
+        fixture = _fixture()
+        ayat = dict(fixture.ayat)
+        ayat[(1, 2)] = "ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ"
+        ayat[(2, 2)] = "ذَٰلِكَ ٱلْكِتَٰبُ لَا رَيْبَ فِيهِ"
+        ayat[(2, 3)] = "ٱلَّذِينَ يُؤْمِنُونَ بِٱلْغَيْبِ وَيُقِيمُونَ ٱلصَّلَوٰةَ"
+        ayat[(108, 1)] = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ إِنَّآ أَعْطَيْنَٰكَ ٱلْكَوْثَرَ"
+        quran_corpus.set_corpus(quran_corpus.Corpus(ayat, fixture.suras))
+        self.addCleanup(quran_corpus.reset)
+
+    def _kinds(self, sentence):
+        return [i["kind"] for i in religious.issues_in_texts([sentence])]
+
+    def test_a_first_ayah_written_without_the_basmala_matches(self):
+        self.assertEqual(
+            self._kinds("قال تعالى ﴿إنا أعطيناك الكوثر﴾ سورة الكوثر آية 1."), [])
+
+    def test_a_word_the_mushaf_writes_with_a_dagger_alef_matches_a_full_alef(self):
+        self.assertEqual(
+            self._kinds("قال تعالى ﴿رب العالمين﴾ سورة الفاتحة آية 2."), [])
+
+    def test_this_and_that_keep_their_plain_spelling(self):
+        self.assertEqual(
+            self._kinds("قال تعالى ﴿ذلك الكتاب﴾ سورة البقرة آية 2."), [])
+
+    def test_the_prayer_word_written_with_a_full_alef_matches(self):
+        self.assertEqual(
+            self._kinds("قال تعالى ﴿ويقيمون الصلاة﴾ سورة البقرة آية 3."), [])
+
+    def test_a_changed_word_still_fails(self):
+        self.assertEqual(
+            self._kinds("قال تعالى ﴿رب الجبال﴾ سورة الفاتحة آية 2."), ["verse"])
+
+    def test_each_word_carries_its_two_forms(self):
+        forms = quran_corpus.plain_forms("إِنَّآ أَعْطَيْنَٰكَ")
+        self.assertEqual(forms[0], ("انا",))
+        self.assertEqual(forms[1], ("اعطينك", "اعطيناك"))
+
+    def test_a_quote_mixing_both_spellings_still_matches(self):
+        self.assertTrue(quran_corpus.quote_in_ayah(
+            "ذَٰلِكَ ٱلْكِتَٰبُ", ["ذلك", "الكتاب"]))
+
+
 if __name__ == "__main__":
     unittest.main()
