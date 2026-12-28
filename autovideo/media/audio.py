@@ -289,6 +289,13 @@ def normalize_for_tts(text):
     t = re.sub(r"[A-Za-z]+", " ", t)
     t = QURAN_MARKS.sub("", t)
     t = re.sub(r"[*#_\[\]{}<>|/\\^~`=+@$%&]", " ", t)
+    # قاموس النطق: تصحيحات كلمات بتيجي من التشغيل الحقيقي (pronunciation.json).
+    # ملف مش موجود أو تالف = نص زي ما هو، والاستيراد متأخر عشان مفيش دورة.
+    try:
+        from autovideo.media.pronunciation import apply as _apply_lexicon
+        t = _apply_lexicon(t)
+    except Exception as e:
+        print("pronunciation lexicon skipped: %s" % repr(e)[:100])
     return re.sub(r"\s+", " ", t).strip()
 
 
