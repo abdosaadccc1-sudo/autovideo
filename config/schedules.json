@@ -342,7 +342,8 @@
         "inputs": {
           "pipeline": "adhkar",
           "adhkar_category": "0",
-          "publish": "true"
+          "publish": "true",
+          "slot_key": "adhkar@05:30"
         }
       },
       {
@@ -352,7 +353,8 @@
         "workflow": "pipelines.yml",
         "inputs": {
           "pipeline": "quran",
-          "publish": "true"
+          "publish": "true",
+          "slot_key": "quran@06:30"
         }
       },
       {
@@ -362,7 +364,8 @@
         "workflow": "pipelines.yml",
         "inputs": {
           "pipeline": "quotes",
-          "publish": "true"
+          "publish": "true",
+          "slot_key": "quotes@07:30"
         }
       },
       {
@@ -388,7 +391,8 @@
         "workflow": "pipelines.yml",
         "inputs": {
           "pipeline": "carousel",
-          "publish": "false"
+          "publish": "false",
+          "slot_key": "carousel@15:00"
         }
       },
       {
@@ -399,7 +403,8 @@
         "inputs": {
           "pipeline": "adhkar",
           "adhkar_category": "0",
-          "publish": "true"
+          "publish": "true",
+          "slot_key": "adhkar@17:00"
         }
       },
       {
@@ -422,7 +427,8 @@
         "inputs": {
           "pipeline": "adhkar",
           "adhkar_category": "1",
-          "publish": "true"
+          "publish": "true",
+          "slot_key": "adhkar@22:00"
         }
       }
     ],
