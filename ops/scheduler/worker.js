@@ -123,17 +123,8 @@ async function dispatch(entry, env) {
   if (_pa) console.log(`DISPATCH ${entry.cairo}: mode=${entry.inputs.mode || ""} publish_at=${_pa}`);
   let res = await postDispatch(url, entry, env);
   let text = await res.text();
-  // شبكة أمان: لو pipelines.yml على main لسه مابيعلنش slot_hour، جيت هاب
-  // بيرد 422 «Unexpected inputs». بنعيد بدون slot_hour بدل ما نضيّع السلوت،
-  // وساعتها النوع بيرجع لساعة بدء التشغيل (السلوك القديم) لحد ما الـworkflow
-  // يتحدّث. السطر ده بيبان في لوج الـWorker عشان السبب يبقى واضح.
-  if (res.status === 422 && (entry.inputs || {}).slot_hour) {
-    const retry = { ...entry, inputs: { ...entry.inputs } };
-    delete retry.inputs.slot_hour;
-    console.log(`DISPATCH ${entry.cairo}: 422 مع slot_hour - إعادة إرسال بدون slot_hour`);
-    res = await postDispatch(url, retry, env);
-    text = await res.text();
-  }
+  // أي 4xx/5xx أو نتيجة ملتبسة تُسجّل كما هي؛ لا نعيد dispatch بمدخلات
+  // ناقصة لأن ذلك قد يغيّر نوع المحتوى وينشر نسخة ثانية/خاطئة.
   console.log(`DISPATCH ${entry.cairo} ${entry.workflow} -> ${res.status} ${text.slice(0, 200)}`);
   return { status: res.status, body: text.slice(0, 300) };
 }
@@ -250,13 +241,27 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/run") {
-      const at = url.searchParams.get("at") ? new Date(url.searchParams.get("at")) : new Date();
+      // This endpoint can trigger public publishing. Require an explicit private
+      // Cloudflare secret and POST; never expose token metadata in the response.
+      const expected = String(env.SCHEDULER_RUN_TOKEN || "");
+      const supplied = String(request.headers.get("authorization") || "");
+      if (request.method !== "POST") {
+        return new Response("Method Not Allowed", {
+          status: 405, headers: { "Allow": "POST" },
+        });
+      }
+      if (!expected || supplied !== `Bearer ${expected}`) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const atValue = url.searchParams.get("at");
+      const at = atValue ? new Date(atValue) : new Date();
+      if (Number.isNaN(at.getTime())) {
+        return new Response("Invalid at timestamp", { status: 400 });
+      }
       const key = url.searchParams.get("slot") || slotKey(at);
       const result = await runSlot(key, at, env);
       return new Response(
-        JSON.stringify({ ok: true, now: at.toISOString(), token_present: !!env.GITHUB_TOKEN,
-                         token_length: env.GITHUB_TOKEN ? String(env.GITHUB_TOKEN).length : 0,
-                         ...result }, null, 2),
+        JSON.stringify({ ok: true, now: at.toISOString(), ...result }, null, 2),
         { headers: { "content-type": "application/json" } },
       );
     }
