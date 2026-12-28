@@ -8,12 +8,12 @@
     "video": "schedule.json"
   },
   "executor": {
-    "_note": "cron الـWorker على كلاودفلير (UTC). تعبير واحد كل نص ساعة، والـWorker بيختار المعاد من event.scheduledTime.",
+    "_note": "cron الـWorker على كلاودفلير (UTC). المواعيد المحلية ثابتة بتوقيت Africa/Cairo؛ Worker يحول event.scheduledTime حسب التوقيت الشتوي/الصيفي.",
     "worker_crons_utc": [
       "0,30 * * * *"
     ],
     "prep_lead_hours": 10,
-    "prep_note": "التجهيز بيتبعت ١٠ ساعات قبل سلوت main.yml: 20:30 UTC = 22:30 القاهرة لموعد 08:30."
+    "prep_note": "التجهيز بيتبعت قبل كل موعد محلي بعشر ساعات. وقت UTC يتغير تلقائيًا مع توقيت القاهرة الصيفي والشتوي."
   },
   "slots": {
     "adhkar": {
@@ -332,7 +332,7 @@
     }
   },
   "worker": {
-    "_note": "نفس SCHEDULE في ops/scheduler/worker.js بالحرف. cairo هو اللي بيتطابق مع event.scheduledTime بعد التحويل.",
+    "_note": "نفس SCHEDULE في ops/scheduler/worker.js بالحرف. utc مرجع شتوي للتوثيق؛ التشغيل والمطابقة الفعلية باستخدام cairo بعد تحويل Africa/Cairo.",
     "slots": [
       {
         "utc": "03:30",
