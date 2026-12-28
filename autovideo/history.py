@@ -80,12 +80,20 @@ def published_today(kind, day=None, path=None):
         if not isinstance(x, dict):
             continue
         nested = x.get("job") if isinstance(x.get("job"), dict) else {}
-        if (x.get("kind") or nested.get("kind")) != kind:
+        recorded_kind = x.get("kind") or nested.get("kind")
+        current_key = explicit_slot_key(kind)
+        # Backward compatibility: older adhkar records encoded the slot inside kind,
+        # e.g. "adhkar@05:30", instead of storing a separate slot_key.
+        legacy_composite_key = None
+        if isinstance(recorded_kind, str) and recorded_kind.startswith(str(kind) + "@"):
+            legacy_composite_key = recorded_kind
+            recorded_kind = kind
+        if recorded_kind != kind:
             continue
         if str(x.get("date") or "")[:10] != day:
             continue
-        current_key = explicit_slot_key(kind)
-        recorded_key = x.get("slot_key") or nested.get("slot_key")
+        recorded_key = (x.get("slot_key") or nested.get("slot_key")
+                        or legacy_composite_key)
         if current_key and recorded_key:
             if recorded_key == current_key:
                 return True
@@ -149,11 +157,7 @@ def add(job, saved=None, tt_file=None, build_desc_fn=None, want=None, custom=Non
             print("platform_copy build failed:", repr(_e)[:100], flush=True)
         rec = {
             "id": rid, "kind": job.get("kind"),
-            "slot_key": ((job.get("slot_key") if isinstance(job.get("slot_key"), str)
-                          and re.fullmatch(r"%s@(?:[01]\\d|2[0-3]):[0-5]\\d" %
-                                           re.escape(str(job.get("kind"))), job.get("slot_key"))
-                          else explicit_slot_key(job.get("kind")))
-                         if job.get("kind") else None),
+            "slot_key": explicit_slot_key(job.get("kind")) if job.get("kind") else None,
             "date": time.strftime("%Y-%m-%d %H:%M"),
             "title": job.get("title", ""), "topic": job.get("topic", ""),
             "scenes": len(job.get("scenes", [])),
