@@ -37,6 +37,10 @@ on:
         description: "مسار صورة غلاف جاهزة في الريبو (فاضي = منغيّرش الغلاف)"
         type: string
         default: ""
+      cover_drive_id:
+        description: "ملف الغلاف في Google Drive (خاص) - بيتنزّل ويتحقق منه قبل الرفع"
+        type: string
+        default: ""
 
 permissions:
   actions: read
@@ -91,6 +95,7 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
         run: python -m autovideo.ci_config
 
       - name: fix the published metadata
@@ -105,4 +110,5 @@ jobs:
             --yt-id "${{ inputs.yt_id }}" \
             --fb-id "${{ inputs.fb_id }}" \
             --thumb "${{ inputs.thumb }}" \
+            --cover-drive-id "${{ inputs.cover_drive_id }}" \
             --platforms "${{ inputs.platforms }}"
