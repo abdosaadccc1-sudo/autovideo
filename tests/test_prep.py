@@ -191,12 +191,22 @@ class GateTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("بدري", reason)
 
-    def test_too_late_is_refused(self):
+    def test_too_late_becomes_a_catch_up_publish(self):
+        # قرار المستخدم ٢٧ ديسمبر ٢٠٢٦: «أي حاجة عدّى معادها تتنشر».
+        # الموعد الفايت بيتنشر حالًا مع تسجيل catch_up، بدل ما يضيع اليوم.
         self._write()
-        ok, reason, _ = self._gate(
+        ok, reason, rec = self._gate(
             now=prep.parse_publish_at(PUBLISH_AT) + timedelta(hours=8))
-        self.assertFalse(ok)
-        self.assertIn("فات المعاد", reason)
+        self.assertTrue(ok, reason)
+        self.assertEqual(rec["catch_up"]["late_hours"], 8.0)
+
+    def test_the_catch_up_does_not_stamp_the_record_on_disk(self):
+        self._write()
+        ok, _reason, rec = self._gate(
+            now=prep.parse_publish_at(PUBLISH_AT) + timedelta(hours=8))
+        self.assertTrue(ok)
+        self.assertIn("catch_up", rec)
+        self.assertNotIn("catch_up", prep.latest("video", PUBLISH_AT, self.base) or {})
 
     def test_a_record_without_a_run_id_is_refused(self):
         self._write(run_id="")
@@ -267,17 +277,38 @@ class PublishGuardTests(unittest.TestCase):
         self.assertFalse(upload.called)
 
     def test_an_already_published_slot_is_refused(self):
+        # «اتنشر» معناها معرّف منصة حقيقي، مش مجرد علامة.
         from autovideo import history
         job = _job()
         st = {"job": job}
         with open(os.path.join(self.base, "state.json"), "w", encoding="utf-8") as f:
             json.dump(st, f)
+        rec = dict(self._rec())
+        rec["published"] = {"at": "2026-12-28T08:31:00+0200", "video_id": "yt1"}
         with mock.patch.object(history, "published_today", return_value=True), \
                 mock.patch("autovideo.pipeline.build._upload_all") as upload:
             with self.assertRaises(prep.Refused):
-                prep.publish_prepared(self._rec(), self.video, base=self.base,
+                prep.publish_prepared(rec, self.video, base=self.base,
                                       log=lambda *a: None)
         self.assertFalse(upload.called)
+
+    def test_a_publish_stamp_with_no_platform_id_does_not_block(self):
+        # ٢٧ ديسمبر: سجل published بمعرّفات فاضية (الوظيفة عدّت من غير رفع).
+        # ده مش نشر، والموعد لازم يرجع قابل للنشر بدل ما اليوم يضيع.
+        from autovideo import history
+        with open(os.path.join(self.base, "state.json"), "w", encoding="utf-8") as f:
+            json.dump({"job": _job()}, f)
+        rec = dict(self._rec())
+        rec["published"] = {"at": "2026-12-28T08:31:00+0200"}
+        with mock.patch.object(history, "published_today", return_value=True), \
+                mock.patch("autovideo.pipeline.build._upload_all") as upload:
+            with self.assertRaises(prep.Refused) as ctx:
+                prep.publish_prepared(rec, self.video, base=self.base,
+                                      log=lambda *a: None)
+        # اتخطى حارس «اتنشر النهاردة» ووصل للرفع فعلًا؛ الرفض اللي بعده
+        # سببه إن الموك مابيرجّعش معرّف منصة، مش إن الموعد متقفل.
+        self.assertTrue(upload.called)
+        self.assertIn("مفيش أي منصة", str(ctx.exception))
 
 
 if __name__ == "__main__":
@@ -414,3 +445,139 @@ class GateMessageTests(unittest.TestCase):
         ok, reason, _rec = prep.gate("video", PUBLISH_AT, base=self.base)
         self.assertFalse(ok)
         self.assertIn("فشل", reason)
+
+
+class UncheckedStatusTests(unittest.TestCase):
+    """فحص الحقائق المتخطي = unchecked مش failed، والبوابة تفضل قافلة.
+
+    تشغيل 143: الفيديو اتبنى كامل (14.8MB) والسجل قال failed بسبب
+    «فحص الحقائق اتخطى: True». الحالة الجديدة بتقول الحقيقة، والبوابة لسه
+    مابتقبلش غير ready.
+    """
+
+    def setUp(self):
+        self.base = tempfile.mkdtemp()
+        self.video = os.path.join(self.base, "final.mp4")
+        with open(self.video, "wb") as f:
+            f.write(b"x" * prep.MIN_BYTES)
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.base, ignore_errors=True)
+
+    def test_status_for(self):
+        self.assertEqual(prep.status_for([]), "ready")
+        self.assertEqual(prep.status_for(["فحص الحقائق اتخطى: x"]), "unchecked")
+        self.assertEqual(prep.status_for(["فحص الحقائق اتخطى: x", "مشاهد بصوت بديل: 2"]),
+                         "failed")
+        self.assertEqual(prep.status_for(["ملف الفيديو مش موجود"]), "failed")
+
+    def test_record_is_unchecked_not_failed(self):
+        rec = prep.build_record("video", PUBLISH_AT, job=_job(fact_check_skipped=True),
+                                video_path=self.video, base=self.base, log=lambda *a: None)
+        self.assertEqual(rec["status"], "unchecked")
+        self.assertTrue(any("الحقائق" in p for p in rec["problems"]))
+
+    def test_record_carries_the_drive_error(self):
+        rec = prep.build_record("video", PUBLISH_AT,
+                                job=_job(drive_error="HttpError 403: insufficient scope"),
+                                video_path=self.video, base=self.base, log=lambda *a: None)
+        self.assertEqual(rec["drive_error"], "HttpError 403: insufficient scope")
+        self.assertEqual(rec["drive_link"], "")
+
+    def test_gate_refuses_an_unchecked_record(self):
+        rec = prep.build_record("video", PUBLISH_AT, job=_job(fact_check_skipped="quota"),
+                                video_path=self.video, base=self.base, log=lambda *a: None)
+        prep.write_record(rec, base=self.base, log=lambda *a: None)
+        ok, reason, _rec = prep.gate("video", PUBLISH_AT, base=self.base)
+        self.assertFalse(ok)
+        self.assertTrue(reason)
+
+
+class RetryFactCheckTests(unittest.TestCase):
+    """محاولة واحدة بس: لو الكوتة رجعت الفحص يعدي، ولو لسه خلصانة مفيش انتظار."""
+
+    def test_one_pass_clears_the_flag(self):
+        job = _job(fact_check_skipped="all models are out of quota")
+        with mock.patch("autovideo.script.factcheck.fact_check2",
+                        lambda data, gemini, cfg=None: data.clear()):
+            self.assertTrue(prep.retry_fact_check(job, log=lambda *a: None))
+        self.assertNotIn("fact_check_skipped", job)
+
+    def test_still_skipped_keeps_the_flag_and_returns_false(self):
+        job = _job(fact_check_skipped="all models are out of quota")
+
+        def fake(data, gemini, cfg=None):
+            data["fact_check_skipped"] = "FACTCHECK SKIPPED: quota"
+
+        with mock.patch("autovideo.script.factcheck.fact_check2", fake):
+            self.assertFalse(prep.retry_fact_check(job, log=lambda *a: None))
+        self.assertIn("fact_check_skipped", job)
+
+    def test_exception_never_raises(self):
+        job = _job(fact_check_skipped="quota")
+
+        def boom(data, gemini, cfg=None):
+            raise RuntimeError("quota exhausted")
+
+        with mock.patch("autovideo.script.factcheck.fact_check2", boom):
+            self.assertFalse(prep.retry_fact_check(job, log=lambda *a: None))
+        self.assertIn("fact_check_skipped", job)
+
+    def test_no_flag_means_no_call(self):
+        called = []
+        with mock.patch("autovideo.script.factcheck.fact_check2",
+                        lambda *a, **k: called.append(1)):
+            self.assertFalse(prep.retry_fact_check(_job(), log=lambda *a: None))
+        self.assertEqual(called, [])
+
+
+class DriveErrorSourceTests(unittest.TestCase):
+    """سبب فشل رفع درايف لازم يتسجل على المهمة، مش يطبع في اللوج بس."""
+
+    def test_build_stores_the_reason_on_the_job(self):
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "autovideo", "pipeline", "build.py")
+        src = open(path, encoding="utf-8").read()
+        idx = src.find('print("DRIVE upload failed:')
+        self.assertGreater(idx, 0, "خطوة رفع درايف مش موجودة")
+        window = src[max(0, idx - 400):idx]
+        self.assertIn('job["drive_error"]', window,
+                      "سبب فشل الرفع لازم يتكتب في job قبل الطباعة")
+
+
+class GateMessageTests(unittest.TestCase):
+    """رسالة البوابة لازم تفرّق بين «النص مااتدققش» و«فشل»."""
+
+    def setUp(self):
+        self.base = tempfile.mkdtemp()
+        self.video = os.path.join(self.base, "final.mp4")
+        with open(self.video, "wb") as f:
+            f.write(b"x" * prep.MIN_BYTES)
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.base, ignore_errors=True)
+
+    def _write(self, job):
+        rec = prep.build_record("video", PUBLISH_AT, job=job, video_path=self.video,
+                                base=self.base, log=lambda *a: None)
+        prep.write_record(rec, base=self.base, log=lambda *a: None)
+        return rec
+
+    def test_unchecked_says_the_text_was_not_checked(self):
+        self._write(_job(fact_check_skipped="all models are out of quota"))
+        ok, reason, _rec = prep.gate("video", PUBLISH_AT, base=self.base)
+        self.assertFalse(ok)
+        self.assertIn("مااتدققش", reason)
+        self.assertNotIn("فشل", reason)
+
+    def test_other_problems_still_say_failed(self):
+        self._write(_job(final=False))
+        ok, reason, _rec = prep.gate("video", PUBLISH_AT, base=self.base)
+        self.assertFalse(ok)
+        self.assertIn("فشل", reason)
+
+
+if __name__ == "__main__":
+    unittest.main()
