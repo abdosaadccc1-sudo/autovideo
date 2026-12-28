@@ -15,9 +15,13 @@ on:
         type: boolean
         default: false
       adhkar_category:
-        description: "تصنيف الأذكار (رقم) - 2 بينزّل تسجيله، مش محتاج ملف محلي"
+        description: "تصنيف الأذكار (رقم) - مطلوب صراحة عند النشر"
         type: string
-        default: "2"
+        default: ""
+      slot_key:
+        description: "هوية الموعد المجدول لمنع إعادة النشر عند catch-up"
+        type: string
+        default: ""
       adhkar_dhikr:
         description: "ذكر واحد بس (رقمه، اختياري)"
         type: string
@@ -181,9 +185,18 @@ jobs:
         env:
           PUBLISH: ${{ steps.pick.outputs.publish }}
           CAT: ${{ inputs.adhkar_category }}
+          SLOT_KEY: ${{ inputs.slot_key }}
           DHIKR: ${{ inputs.adhkar_dhikr }}
         run: |
-          CAT="${CAT:-2}"
+          if [ "${PUBLISH}" = "true" ] && [ -z "${SLOT_KEY}" ]; then
+            echo "::error::Publishing adhkar requires a stable slot_key from the scheduler."
+            exit 1
+          fi
+          if [ -z "${CAT}" ]; then
+            echo "::error::Adhkar category must be explicit; refusing the unsafe default."
+            exit 1
+          fi
+          echo "AV_SLOT_KEY=${SLOT_KEY}" >> "$GITHUB_ENV"
           ARGS="--test ${CAT}"
           if [ -n "${DHIKR}" ]; then ARGS="--test ${CAT} --dhikr ${DHIKR}"; fi
           if [ "${PUBLISH}" != "true" ]; then ARGS="${ARGS} --dry-run"; fi
