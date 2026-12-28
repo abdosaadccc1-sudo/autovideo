@@ -52,7 +52,9 @@ def download(file_id, dest, cfg=None, http=requests, log=print):
     if not str(file_id or "").strip():
         raise DriveError("no file id")
     access = _access_token(cfg, http)
-    r = http.get("%s/%s" % (FILES_URL, file_id), params={"alt": "media"},
+    # supportsAllDrives: ملفات درايف المشترك (Shared Drives) بترجع 404 من غيرها.
+    r = http.get("%s/%s" % (FILES_URL, file_id),
+                 params={"alt": "media", "supportsAllDrives": "true"},
                  headers={"Authorization": "Bearer " + access},
                  timeout=(15, 120), stream=True)
     if r.status_code != 200:
