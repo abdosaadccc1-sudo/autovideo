@@ -131,7 +131,11 @@ def add(job, saved=None, tt_file=None, build_desc_fn=None, want=None, custom=Non
             "scenes": len(job.get("scenes", [])),
             "yt": job.get("video_id") or None,
             "fb": job.get("fb_video_id") or None,
-            "tt": bool(job.get("tiktok_done")),  # legacy: delivery handed to TikTok, not necessarily public\n            "tt_status": ("published" if job.get("tiktok_id") else\n                          "draft_pending_app_approval" if job.get("tiktok_draft_id") else "not_sent"),\n            "tt_draft_id": job.get("tiktok_draft_id") or None,\n            "tt_public_id": job.get("tiktok_id") or None,
+            "tt": bool(job.get("tiktok_done")),  # legacy: delivery handed to TikTok, not necessarily public
+            "tt_status": ("published" if job.get("tiktok_id") else
+                          "draft_pending_app_approval" if job.get("tiktok_draft_id") else "not_sent"),
+            "tt_draft_id": job.get("tiktok_draft_id") or None,
+            "tt_public_id": job.get("tiktok_id") or None,
             "ig": job.get("ig_media_id") or None,
             "ig_media_id": job.get("ig_media_id") or None,
             "ig_caption": job.get("ig_caption", ""),
