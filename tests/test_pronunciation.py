@@ -68,6 +68,32 @@ class LexiconTests(unittest.TestCase):
         self._write({"كلمة": 5, "تانية": None})
         self.assertEqual(P.load(self.path), {})
 
+    def test_verse_in_brackets_is_untouched(self):
+        self._write({"قل": "قُلْ"})
+        text = "﴿ قل هو الله أحد ﴾"
+        self.assertEqual(P.apply(text, path=self.path), text)
+
+    def test_waqf_mark_marks_the_whole_text_as_protected(self):
+        self._write({"الدنيا": "الدُّنْيَا"})
+        text = "الدنيا غرور ۖ والآخرة خير"
+        self.assertEqual(P.apply(text, path=self.path), text)
+
+    def test_attribution_phrase_protects_the_text(self):
+        self._write({"الدنيا": "الدُّنْيَا"})
+        text = "قَالَ تَعَالَى: الدنيا متاع"
+        self.assertEqual(P.apply(text, path=self.path), text)
+
+    def test_hadith_attribution_protects_the_text(self):
+        self._write({"الدين": "الدِّين"})
+        text = "رواه البخاري: الدين النصيحة"
+        self.assertEqual(P.apply(text, path=self.path), text)
+
+    def test_protected_detector(self):
+        self.assertTrue(P.protected("﴿قل هو الله أحد﴾"))
+        self.assertTrue(P.protected("قال رسول الله"))
+        self.assertFalse(P.protected("الدنيا غرور"))
+        self.assertFalse(P.protected(""))
+
     def test_tts_normalizer_uses_the_lexicon(self):
         self._write({"بسم": "بِسْمِ"})
         orig = P.LEXICON_FILE
