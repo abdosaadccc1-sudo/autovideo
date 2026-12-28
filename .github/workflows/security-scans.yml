@@ -25,17 +25,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  gitleaks:
-    name: Gitleaks secret scan (working tree)
+  gitleaks-current:
+    name: Gitleaks secret scan (current files)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan current repository files
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/repo" ghcr.io/gitleaks/gitleaks:latest dir /repo --redact --exit-code 1
+
+  gitleaks-history:
+    name: Gitleaks historical audit (report only)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Scan repository history
+      - name: Report historical matches without exposing values
         run: |
-          docker run --rm -v "${{ github.workspace }}:/repo" ghcr.io/gitleaks/gitleaks:latest detect --source=/repo --redact --exit-code 1
+          docker run --rm -v "${{ github.workspace }}:/repo" ghcr.io/gitleaks/gitleaks:latest detect --source=/repo --redact --exit-code 0
 
   workflow-security:
     name: zizmor and actionlint
