@@ -58,8 +58,33 @@ def history_rows():
     return rows if isinstance(rows, list) else []
 
 
+def _row_matches(record, row):
+    """السطر ده بيثبت إنه نفس الموعد؟ العنوان + نفس اليوم + نفس نوع السلوت.
+
+    المطابقة بالعنوان لوحده كانت بتنسب معرّفات فيديو تاني لنفس الموعد لما
+    العنوان يتكرر (نفس الموضوع في يوم تاني، أو إعادة تشغيل بنفس العنوان).
+    """
+    if not isinstance(row, dict):
+        return False
+    title = str((record or {}).get("title") or "").strip()
+    if not title or str(row.get("title") or "").strip() != title:
+        return False
+    day = str((record or {}).get("publish_at") or "")[:10]
+    if day and str(row.get("date") or "")[:10] != day:
+        return False
+    slot = str((record or {}).get("slot") or "").strip()
+    kind = str(row.get("kind") or "").strip()
+    if slot and kind and not kind.startswith(slot + "@"):
+        return False
+    return True
+
+
 def _platforms(record, rows):
-    """{مفتاح المنصة: المعرّف} من سجل التجهيز، وأي منصة ناقصة بتتجاب من سطر التاريخ."""
+    """{مفتاح المنصة: المعرّف} من سجل التجهيز، وأي منصة ناقصة بتتجاب من سطر التاريخ.
+
+    سطر التاريخ بيتاخد بس لو كان واحد بالظبط. لو فيه أكتر من سطر مطابق، أو
+    مفيش، المنصة تفضل «—» بدل ما نخمّن معرّف فيديو تاني.
+    """
     got = {}
     published = record.get("published") if isinstance(record, dict) else None
     if isinstance(published, dict):
@@ -69,19 +94,17 @@ def _platforms(record, rows):
                 if value and value is not True:
                     got[key] = str(value)
                     break
-    title = str((record or {}).get("title") or "").strip()
     missing = [key for key, _label in PLATFORMS if key not in got]
-    if missing and title:
-        for row in reversed(rows):
-            if not isinstance(row, dict):
-                continue
-            if str(row.get("title") or "").strip() != title:
-                continue
-            for key in missing:
-                value = row.get(key)
-                if value and value is not True:
-                    got[key] = str(value)
-            break
+    if not missing:
+        return got
+    matches = [row for row in rows if _row_matches(record, row)]
+    if len(matches) != 1:
+        return got
+    row = matches[0]
+    for key in missing:
+        value = row.get(key)
+        if value and value is not True:
+            got[key] = str(value)
     return got
 
 
