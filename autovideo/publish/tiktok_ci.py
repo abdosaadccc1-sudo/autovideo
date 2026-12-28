@@ -220,6 +220,13 @@ def _fresh():
 
 
 def post(video):
+    # The long-video prep run must not create a TikTok inbox draft early.
+    # The publish_prepared job runs with AV_STAGE=full and owns the single draft.
+    if (os.environ.get("AV_STAGE") or "").strip().lower() == "prep":
+        say("مرحلة التجهيز: تم تأجيل مسودة TikTok إلى موعد النشر")
+        result(stage="post", ok=True, skipped=True,
+               why="prep mode; draft deferred until scheduled publish")
+        return 0
     if not os.path.isfile(video):
         say("مفيش فيديو في التشغيل ده - مفيش حاجة تتنشر")
         result(stage="post", ok=True, skipped=True, why="مفيش فيديو في التشغيل ده")
