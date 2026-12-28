@@ -153,6 +153,10 @@ class TrimmedHistoryTests(unittest.TestCase):
             json.dump(self._full_history(), f, ensure_ascii=False)
         state_commit.commit(base=self.repo, log=self.logs.append, push=False)
         orig = history.HIST_FILE
+        # helpers.py بيقفل قفل السلوت لكل السويت (AV_NO_SLOT_GUARD=1) عشان
+        # سجل الإنتاج مايوقفش تشغيل وهمي. التست ده بيثبت العكس - إن الحارس
+        # بيشتغل من الملف المقلّم - فلازم يفتحه لنفسه ويرجّعه بعدين.
+        guard = os.environ.pop("AV_NO_SLOT_GUARD", None)
         history.HIST_FILE = os.path.join(self.repo, "history.json")
         try:
             topics = history.recent_topics(60)
@@ -164,6 +168,8 @@ class TrimmedHistoryTests(unittest.TestCase):
                 path=os.path.join(self.repo, "history.json")))
         finally:
             history.HIST_FILE = orig
+            if guard is not None:
+                os.environ["AV_NO_SLOT_GUARD"] = guard
         self.assertIn("الأهرامات", topics)
         self.assertIn("النيل", topics)
 
