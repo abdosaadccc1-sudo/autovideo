@@ -25,7 +25,7 @@ FILES = ("state.json", "history.json", "pace_history.json",
 # المحلية مش لازمة في الريبو، وبتخلي الملف نص ميجا.
 HISTORY_KEEP = ("id", "date", "topic", "title", "type", "want",
                 "yt", "fb", "tt", "ig", "ig_media_id",
-                "video_id", "fb_video_id", "tiktok_id")
+                "video_id", "fb_video_id", "tiktok_id", "tiktok_draft_id")
 
 _PATH_RX = re.compile(r"^(?:/|[A-Za-z]:[\\/]|~/)")
 
@@ -154,8 +154,10 @@ def published_ids(st):
         v = job.get(key)
         if v:
             out.append("%s=%s" % (name, v))
-    if job.get("tiktok_done"):
-        out.append("tt=%s" % (job.get("tiktok_id") or "done"))
+    if job.get("tiktok_id"):
+        out.append("tt=%s" % job["tiktok_id"])
+    elif job.get("tiktok_draft_id"):
+        out.append("tt_draft=%s" % job["tiktok_draft_id"])
     return out
 
 
