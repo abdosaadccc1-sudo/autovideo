@@ -80,6 +80,18 @@ class FilingTests(unittest.TestCase):
         self.assertTrue(res["reason"].startswith("list_failed"), res)
         self.assertEqual([c for c in self.http.calls if c[0] == "post"], [])
 
+    def test_incomplete_pagination_writes_nothing(self):
+        # كل صفحة بتقول فيه صفحة بعدها: مش عارفين، فمفيش إنشاء
+        self.http.get_fn = lambda url, **k: helpers.FakeResponse(
+            200, {"items": [], "nextPageToken": "more"})
+        res = self._file()
+        self.assertFalse(res["ok"])
+        self.assertTrue(res["reason"].startswith("list_failed"), res)
+        self.assertIn("more pages", res["reason"])
+        self.assertEqual([c for c in self.http.calls if c[0] == "post"], [])
+        # ٣ صفحات بالظبط (MAX_PAGES) وبعدها وقف
+        self.assertEqual(len([c for c in self.http.calls if c[0] == "get"]), P.MAX_PAGES)
+
     def test_item_check_failure_writes_nothing(self):
         # القائمة معروفة، بس فحص «الفيديو موجود؟» فشل: مفيش إضافة على شك
         def get(url, **k):
