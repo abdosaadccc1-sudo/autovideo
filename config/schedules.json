@@ -341,7 +341,8 @@
         "workflow": "pipelines.yml",
         "inputs": {
           "pipeline": "carousel",
-          "publish": "true"
+          "publish": "true",
+          "slot_hour": "05"
         }
       },
       {
@@ -381,7 +382,8 @@
         "workflow": "pipelines.yml",
         "inputs": {
           "pipeline": "carousel",
-          "publish": "true"
+          "publish": "true",
+          "slot_hour": "15"
         }
       },
       {
@@ -391,7 +393,8 @@
         "workflow": "pipelines.yml",
         "inputs": {
           "pipeline": "carousel",
-          "publish": "true"
+          "publish": "true",
+          "slot_hour": "17"
         }
       },
       {
@@ -401,25 +404,9 @@
         "workflow": "pipelines.yml",
         "inputs": {
           "pipeline": "carousel",
-          "publish": "true"
+          "publish": "true",
+          "slot_hour": "22"
         }
-      }
-    ],
-    "disabled": [
-      {
-        "cairo": "10:00",
-        "label": "أسماء الله",
-        "why": "مفيش مولّد ولا محتوى ولا ناشر"
-      },
-      {
-        "cairo": "20:00",
-        "label": "قصة",
-        "why": "فيديو تاني كامل في اليوم = كوتة"
-      },
-      {
-        "cairo": "21:00",
-        "label": "كليب",
-        "why": "مفيش uploader ولا إخراج رأسي"
       }
     ]
   }

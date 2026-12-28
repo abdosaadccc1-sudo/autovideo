@@ -13,32 +13,33 @@ const REF = "main";
 // الجدول الجديد (١٠ مواعيد) متجمّع في تعبيرين cron بس، لأن الخطة المجانية
 // بتسمح بـ٥ triggers للحساب كله. الاختيار بيتم من event.scheduledTime، مش من
 // نص التعبير، عشان كذا تعبير يغطوا ١٠ مواعيد.
-// المواعيد اللي مالهاش مسار في الريبو مسجّلة بـworkflow: null وبتتسجل سطر
-// واضح من غير dispatch.
+// مفيش سلوت بـworkflow: null هنا: المواعيد اللي مالهاش مسار اتشالت من الجدول
+// في ٢٨ ديسمبر ٢٠٢٦ (issues #54 و#55 و#56) بدل ما تتسجل skip_no_pipeline كل
+// يوم. أي سلوت جديد مايتضافش غير لما يكون ليه مسار بينشر فعلًا.
+//
+// slot_hour = ساعة السلوت بتوقيت القاهرة. autovideo/carousel/auto.py بيحدد
+// النوع (أذكار/آية) والماركر منها، مش من ساعة بدء التشغيل: لو سلوت 17:00
+// اتأخر في طابور جيت هاب وبدأ 18:05، الساعة الحالية تبقى 18 فالنوع كان
+// بيتحول «آية وتفسير» والماركر #وقفة_مع_آية_18، وينشر محتوى غلط.
 const SCHEDULE = [
   // 30 3,4,5,6 * * *
   // adhkar_category لازم يتحدد صريح: الافتراضي في pipelines.yml هو "2"، ورقم 2
   // في adhkar/auto.py:33-50 هو «أذكار الاستيقاظ من النوم»، فكان سلوت الصبح
   // بينشر أذكار الاستيقاظ. 0 = أذكار الصباح والمساء، 1 = أذكار النوم.
-  { utc: "03:30", cairo: "05:30", label: "أذكار الصباح", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true" } },
+  { utc: "03:30", cairo: "05:30", label: "أذكار الصباح", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true", slot_hour: "05" } },
   { utc: "04:30", cairo: "06:30", label: "قرآن", workflow: "pipelines.yml", inputs: { pipeline: "quran", publish: "true" } },
   // 07:30 حكم: نفس مسار quotes اللي كان شغال قبل كده.
   { utc: "05:30", cairo: "07:30", label: "حكم", workflow: "pipelines.yml", inputs: { pipeline: "quotes", publish: "true" } },
   { utc: "06:30", cairo: "08:30", label: "فيديو", workflow: "main.yml", inputs: { publish: "true", stage: "full" } },
 
   // 0 8,13,15,18,19,20 * * *
-  // 10:00 أسماء الله: مفيش مولّد ولا محتوى ولا ناشر.
-  { utc: "08:00", cairo: "10:00", label: "أسماء الله", workflow: null },
-  // 15:00 كاروسيل: مسار autovideo.carousel.auto - شرائح محلية + ألبوم فيسبوك.
-  // إنستجرام لسه TODO (محتاج instagram_content_publish + استضافة عامة للصور).
-  // publish:false لحد ما عبود يشوف أول كاروسيل (قاعدته: عيّنة قبل التعميم).
-  { utc: "13:00", cairo: "15:00", label: "كاروسيل", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true" } },
-  { utc: "15:00", cairo: "17:00", label: "أذكار المساء", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true" } },
-  // 20:00 قصة: المسار موجود بس فيديو تاني كامل في اليوم = كوتة؛ يتأجل لحد ما البناء يستقر.
-  { utc: "18:00", cairo: "20:00", label: "قصة", workflow: null },
-  // 21:00 كليب: المقاطع بتتعمل جوه البناء بس مفيش uploader ولا إخراج رأسي.
-  { utc: "19:00", cairo: "21:00", label: "كليب", workflow: null },
-  { utc: "20:00", cairo: "22:00", label: "دعاء قبل النوم", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true" } },
+  // 10:00 أسماء الله: اتشال (issue #54) — مفيش محتوى ولا مولّد.
+  // 20:00 قصة: اتشال مؤقتًا (issue #55) — المسار شغال بس مستني اختيار الصوت.
+  // 21:00 كليب: اتشال (issue #56) — الريندرر العمودي موجود، مفيش uploader شورتس.
+  // 15:00 كاروسيل: شرائح محلية + ألبوم فيسبوك + كاروسيل إنستجرام (ستايل e).
+  { utc: "13:00", cairo: "15:00", label: "كاروسيل", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true", slot_hour: "15" } },
+  { utc: "15:00", cairo: "17:00", label: "أذكار المساء", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true", slot_hour: "17" } },
+  { utc: "20:00", cairo: "22:00", label: "دعاء قبل النوم", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true", slot_hour: "22" } },
 ];
 
 // event.scheduledTime -> "HH:MM" بتوقيت UTC
@@ -97,14 +98,8 @@ function missingAdhkarCategory(entry) {
   return null;
 }
 
-async function dispatch(entry, env) {
-  const bad = missingAdhkarCategory(entry);
-  if (bad) {
-    console.error(`REFUSED ${bad}`);
-    return { status: 0, body: bad, refused: true };
-  }
-  const url = `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${entry.workflow}/dispatches`;
-  const res = await fetch(url, {
+async function postDispatch(url, entry, env) {
+  return fetch(url, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
@@ -115,7 +110,30 @@ async function dispatch(entry, env) {
     },
     body: JSON.stringify({ ref: REF, inputs: entry.inputs || {} }),
   });
-  const text = await res.text();
+}
+
+async function dispatch(entry, env) {
+  const bad = missingAdhkarCategory(entry);
+  if (bad) {
+    console.error(`REFUSED ${bad}`);
+    return { status: 0, body: bad, refused: true };
+  }
+  const url = `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${entry.workflow}/dispatches`;
+  const _pa = (entry.inputs || {}).publish_at;
+  if (_pa) console.log(`DISPATCH ${entry.cairo}: mode=${entry.inputs.mode || ""} publish_at=${_pa}`);
+  let res = await postDispatch(url, entry, env);
+  let text = await res.text();
+  // شبكة أمان: لو pipelines.yml على main لسه مابيعلنش slot_hour، جيت هاب
+  // بيرد 422 «Unexpected inputs». بنعيد بدون slot_hour بدل ما نضيّع السلوت،
+  // وساعتها النوع بيرجع لساعة بدء التشغيل (السلوك القديم) لحد ما الـworkflow
+  // يتحدّث. السطر ده بيبان في لوج الـWorker عشان السبب يبقى واضح.
+  if (res.status === 422 && (entry.inputs || {}).slot_hour) {
+    const retry = { ...entry, inputs: { ...entry.inputs } };
+    delete retry.inputs.slot_hour;
+    console.log(`DISPATCH ${entry.cairo}: 422 مع slot_hour - إعادة إرسال بدون slot_hour`);
+    res = await postDispatch(url, retry, env);
+    text = await res.text();
+  }
   console.log(`DISPATCH ${entry.cairo} ${entry.workflow} -> ${res.status} ${text.slice(0, 200)}`);
   return { status: res.status, body: text.slice(0, 300) };
 }

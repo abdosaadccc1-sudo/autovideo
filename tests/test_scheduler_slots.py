@@ -99,13 +99,21 @@ class SlotContentTests(unittest.TestCase):
         # وقال «من التشغيل الجاي»، فالبوابة اتشالت.
         self.assertIn('publish: "true"', slot["inputs"])
 
-    def test_unbuilt_slots_stay_null_with_a_reason(self):
+    def test_unbuilt_slots_are_removed_instead_of_staying_dead(self):
+        """10:00 و20:00 و21:00 اتشالوا من الجدول (issues #54 و#55 و#56).
+
+        البند بـworkflow: null مكان بيترجع skip_no_pipeline كل يوم، فالجدول
+        كان بيبان ١٠ مواعيد وفيه ٧ بس. أي سلوت جديد مايتضافش غير بمسار.
+        """
         for cairo in ("10:00", "20:00", "21:00"):
-            self.assertEqual(self.slots[cairo]["workflow"], "null", cairo)
-        src = self.src
-        for needle in ("أسماء الله: مفيش مولّد", "قصة: المسار موجود بس",
-                       "كليب: المقاطع بتتعمل"):
-            self.assertIn(needle, src, "كل سلوت فاضي محتاج سطر سبب")
+            self.assertNotIn(cairo, self.slots, cairo)
+
+    def test_every_carousel_slot_carries_its_slot_hour(self):
+        """ساعة السلوت لازم تتبعت مع الـdispatch، وإلا النوع يتبع ساعة البدء."""
+        for cairo, hour in (("05:30", "05"), ("15:00", "15"),
+                            ("17:00", "17"), ("22:00", "22")):
+            self.assertIn('slot_hour: "%s"' % hour, self.slots[cairo]["inputs"],
+                          cairo)
 
 
 if __name__ == "__main__":
