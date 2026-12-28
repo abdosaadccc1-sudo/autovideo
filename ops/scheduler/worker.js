@@ -13,14 +13,14 @@ const REF = "main";
 // الجدول الجديد (١٠ مواعيد) متجمّع في تعبيرين cron بس، لأن الخطة المجانية
 // بتسمح بـ٥ triggers للحساب كله. الاختيار بيتم من event.scheduledTime، مش من
 // نص التعبير، عشان كذا تعبير يغطوا ١٠ مواعيد.
-// المواعيد اللي مالهاش مسار في الريبو مسجّلة بـworkflow: null وبتتسجل سطر
-// واضح من غير dispatch.
+// المواعيد اللي مالهاش مسار إنتاجي تفضل workflow: null، وتتسجل بوضوح من غير dispatch.
+// لا نوجّه موعدًا لنوع محتوى مختلف لمجرد ملء الجدول.
 const SCHEDULE = [
   // 30 3,4,5,6 * * *
   // adhkar_category لازم يتحدد صريح: الافتراضي في pipelines.yml هو "2"، ورقم 2
   // في adhkar/auto.py:33-50 هو «أذكار الاستيقاظ من النوم»، فكان سلوت الصبح
   // بينشر أذكار الاستيقاظ. 0 = أذكار الصباح والمساء، 1 = أذكار النوم.
-  { utc: "03:30", cairo: "05:30", label: "أذكار الصباح", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true" } },
+  { utc: "03:30", cairo: "05:30", label: "أذكار الصباح", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", adhkar_category: "0", publish: "true" } },
   { utc: "04:30", cairo: "06:30", label: "قرآن", workflow: "pipelines.yml", inputs: { pipeline: "quran", publish: "true" } },
   // 07:30 حكم: نفس مسار quotes اللي كان شغال قبل كده.
   { utc: "05:30", cairo: "07:30", label: "حكم", workflow: "pipelines.yml", inputs: { pipeline: "quotes", publish: "true" } },
@@ -32,13 +32,14 @@ const SCHEDULE = [
   // 15:00 كاروسيل: مسار autovideo.carousel.auto - شرائح محلية + ألبوم فيسبوك.
   // إنستجرام لسه TODO (محتاج instagram_content_publish + استضافة عامة للصور).
   // publish:false لحد ما عبود يشوف أول كاروسيل (قاعدته: عيّنة قبل التعميم).
-  { utc: "13:00", cairo: "15:00", label: "كاروسيل", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true" } },
-  { utc: "15:00", cairo: "17:00", label: "أذكار المساء", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true" } },
+  // العينة لم تعتمد للنشر بعد: نبنيها فقط ونترك النشر مقفولًا حتى موافقة المستخدم.
+  { utc: "13:00", cairo: "15:00", label: "كاروسيل (عينة فقط)", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "false" } },
+  { utc: "15:00", cairo: "17:00", label: "أذكار المساء", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", adhkar_category: "0", publish: "true" } },
   // 20:00 قصة: المسار موجود بس فيديو تاني كامل في اليوم = كوتة؛ يتأجل لحد ما البناء يستقر.
   { utc: "18:00", cairo: "20:00", label: "قصة", workflow: null },
   // 21:00 كليب: المقاطع بتتعمل جوه البناء بس مفيش uploader ولا إخراج رأسي.
   { utc: "19:00", cairo: "21:00", label: "كليب", workflow: null },
-  { utc: "20:00", cairo: "22:00", label: "دعاء قبل النوم", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true" } },
+  { utc: "20:00", cairo: "22:00", label: "أذكار النوم", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", adhkar_category: "1", publish: "true" } },
 ];
 
 // event.scheduledTime -> "HH:MM" بتوقيت UTC
@@ -190,7 +191,11 @@ async function runSlot(key, fired, env) {
   const due = SCHEDULE.find((e) => e.utc === key);
   if (due) {
     result.slot = { cairo: due.cairo, label: due.label, workflow: due.workflow };
-    if (!due.workflow) { result.action = "skip_no_pipeline"; return result; }
+    if (!due.workflow) {
+      result.action = "skip_no_pipeline";
+      console.warn(`SKIP ${due.cairo} ${due.label}: no production workflow is configured; nothing was published.`);
+      return result;
+    }
     if (due.verify) { result.action = "verify"; await verifyAndRetry(due, env); return result; }
     const entry = { ...due, inputs: { ...(due.inputs || {}) } };
     if (due.workflow === "main.yml") {
