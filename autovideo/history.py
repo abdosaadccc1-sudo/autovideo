@@ -14,7 +14,7 @@ HIST_FILE = os.path.join(config.BASE, "history.json")
 
 _JOB_KEEP = ("kind", "topic", "topic_en", "title", "thumb_text", "sources",
              "style", "description", "tags", "hashtags", "chapters",
-             "required_uploads", "save_local_required", "ig_caption")
+             "required_uploads", "save_local_required", "ig_caption", "yt_verification")
 
 
 def load(path=None):
@@ -134,6 +134,10 @@ def add(job, saved=None, tt_file=None, build_desc_fn=None, want=None, custom=Non
             "tt": bool(job.get("tiktok_done")),
             "ig": job.get("ig_media_id") or None,
             "ig_media_id": job.get("ig_media_id") or None,
+            "yt_verification": ({k: job["yt_verification"].get(k)
+                                 for k in ("status", "reason", "upload_status", "privacy_status")
+                                 if k in job["yt_verification"]}
+                                if isinstance(job.get("yt_verification"), dict) else None),
             "ig_caption": job.get("ig_caption", ""),
             "want": {k: bool(want.get(k, False)) for k in ("yt", "fb", "tt", "ig")},
             "platform_copy": platform_copy,
