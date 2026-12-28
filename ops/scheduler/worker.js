@@ -192,7 +192,7 @@ async function verifyAndRetry(entry, env) {
 async function runSlot(key, fired, env) {
   const result = { slot_utc: key, fired_at: fired.toISOString(), action: null,
                    slot: null, inputs: null, dispatch_status: null, dispatch_body: null };
-  const due = SCHEDULE.find((e) => e.utc === key);
+  const due = SCHEDULE.find((e) => e.cairo === key);
   if (due) {
     result.slot = { cairo: due.cairo, label: due.label, workflow: due.workflow };
     if (!due.workflow) {
