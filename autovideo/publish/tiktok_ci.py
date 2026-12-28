@@ -10,6 +10,8 @@ refresh بيلغي الـrefresh token القديم - من غير الرجوع �
   python -m autovideo.publish.tiktok_ci post work/final.mp4
   python -m autovideo.publish.tiktok_ci publish work/final.mp4   # نشر تلقائي
   python -m autovideo.publish.tiktok_ci check                   # فحص بدون نشر
+  python -m autovideo.publish.tiktok_ci auth-link                # لينك موافقة video.publish
+  python -m autovideo.publish.tiktok_ci auth-code "<redirect>"   # استبدال الكود بتوكن
   python -m autovideo.publish.tiktok_ci verdict
 """
 import json
@@ -453,6 +455,17 @@ def check():
         except Exception as e:
             out["published_videos"] = {"error": repr(e)[:200]}
     out["direct_post_possible"] = "video.publish" in str(out.get("scope") or "")
+    # مقارنة بالفحص اللي قبله (الملف متسجل في الريبو) عشان نعرف نبّه لما
+    # الصلاحية تتغيّر بس، مش كل يوم.
+    prev_scope = ""
+    try:
+        with open(os.path.join(ROOT, "docs", "tiktok-status.json"), encoding="utf-8") as f:
+            prev = json.load(f)
+        prev_scope = str((prev or {}).get("scope") or "")
+    except (OSError, ValueError):
+        prev_scope = ""
+    out["scope_previous"] = prev_scope
+    out["scope_changed"] = bool(prev_scope) and prev_scope != str(out.get("scope") or "")
     try:
         os.makedirs(os.path.join(ROOT, "docs"), exist_ok=True)
         with open(os.path.join(ROOT, "docs", "tiktok-status.json"), "w", encoding="utf-8") as f:
@@ -461,6 +474,91 @@ def check():
         say("كتابة docs/tiktok-status.json فشلت: %s" % e)
     print(json.dumps(out, ensure_ascii=False, indent=2), flush=True)
     return 0 if out.get("refresh_ok") else 1
+
+
+AUTH_STATE = os.path.join(ROOT, "docs", "tiktok-auth-state.json")
+
+
+def auth_link():
+    """يبني لينك موافقة تيك توك بالـscope الكامل (فيه video.publish).
+
+    مابيغيّرش أي حاجة: بيطبع اللينك ويسجّل الـstate عشان خطوة الكود تتأكد منه.
+    """
+    sys.path.insert(0, HERE)
+    import tiktok_cli
+    from urllib.parse import urlencode
+    keys = keys()
+    k = tiktok_cli.load(tiktok_cli.KEYS) or {}
+    if not (k.get("client_key") and k.get("client_secret")):
+        say("مفيش client_key/client_secret - مش قادرين نبني لينك الموافقة")
+        result(stage="auth_link", ok=False, reason="no client credentials")
+        return 1
+    state = secrets.token_hex(16)
+    url = tiktok_cli.AUTH_URL + "?" + urlencode({
+        "client_key": k["client_key"], "scope": tiktok_cli.DIRECT_SCOPES,
+        "response_type": "code", "redirect_uri": tiktok_cli.REDIRECT,
+        "state": state})
+    try:
+        os.makedirs(os.path.dirname(AUTH_STATE), exist_ok=True)
+        with open(AUTH_STATE, "w", encoding="utf-8") as f:
+            json.dump({"state": state,
+                       "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, f)
+    except OSError as e:
+        say("كتابة state فشلت: %s" % e)
+        result(stage="auth_link", ok=False, reason="state write failed")
+        return 1
+    say("لينك الموافقة:")
+    print(url, flush=True)
+    result(stage="auth_link", ok=True, url=url, keys_ok=bool(keys))
+    return 0
+
+
+def auth_code(redirect_url):
+    """يستبدل الكود اللي رجع من صفحة الموافقة بتوكن فيه video.publish."""
+    sys.path.insert(0, HERE)
+    import tiktok_cli
+    from urllib.parse import parse_qs, urlparse
+    q = parse_qs(urlparse(str(redirect_url or "")).query)
+    if "error" in q:
+        say("تيك توك رفض الموافقة: %s %s" % (q["error"][0],
+                                             (q.get("error_description") or [""])[0]))
+        result(stage="auth_code", ok=False, reason="consent refused: %s" % q["error"][0])
+        return 1
+    if "code" not in q:
+        say("الرابط مفيهوش code - انسخ الرابط كامل من شريط العنوان")
+        result(stage="auth_code", ok=False, reason="no code in the URL")
+        return 1
+    want = ""
+    try:
+        with open(AUTH_STATE, encoding="utf-8") as f:
+            want = str((json.load(f) or {}).get("state") or "")
+    except (OSError, ValueError):
+        want = ""
+    got = (q.get("state") or [""])[0]
+    if want and got != want:
+        say("الـstate مش مطابق - اللينك ده من محاولة قديمة")
+        result(stage="auth_code", ok=False, reason="state mismatch")
+        return 1
+    if not keys():
+        say("مفيش client credentials")
+        result(stage="auth_code", ok=False, reason="no client credentials")
+        return 1
+    try:
+        j = tiktok_cli.token_request({"grant_type": "authorization_code",
+                                      "code": q["code"][0],
+                                      "redirect_uri": tiktok_cli.REDIRECT})
+    except SystemExit as e:
+        result(stage="auth_code", ok=False, reason=str(e.code or "")[:300])
+        return 1
+    except Exception as e:
+        result(stage="auth_code", ok=False, reason=repr(e)[:300])
+        return 1
+    scope = str(j.get("scope") or "")
+    ok = "video.publish" in scope
+    say("الصلاحيات بعد الربط: %s" % scope)
+    result(stage="auth_code", ok=ok, scope=scope,
+           has_publish="video.publish" in scope)
+    return 0 if ok else 1
 
 
 def summary():
@@ -473,6 +571,7 @@ def summary():
     rec = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
            "slot": os.environ.get("SLOT_DATE") or "",
            "run": os.environ.get("GITHUB_RUN_ID") or "",
+           "caption": caption(),
            "result": res}
     path = os.path.join(ROOT, "docs", "tiktok-status.json")
     try:
@@ -519,6 +618,10 @@ def main(argv):
         return publish(argv[2] if len(argv) > 2 else os.path.join(ROOT, "work", "final.mp4"))
     if cmd == "check":
         return check()
+    if cmd == "auth-link":
+        return auth_link()
+    if cmd == "auth-code":
+        return auth_code(argv[2] if len(argv) > 2 else "")
     if cmd == "summary":
         return summary()
     if cmd == "post":
