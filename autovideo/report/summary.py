@@ -16,8 +16,6 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 PREP_DIR = os.path.join(ROOT, "prep")
 HISTORY = os.path.join(ROOT, "history.json")
 
-ADHKAR = "adhkar_done.json"
-QURAN = "quran_history.json"
 NOT_AVAILABLE = "مش متاح"
 NO_RUNS = "مفيش تشغيل النهاردة"
 
@@ -104,30 +102,25 @@ def _source(name):
     return _read_json(os.path.join(ROOT, name))
 
 
-def adhkar_line(date):
-    """مواعيد الأذكار اللي خلصت في اليوم ده من adhkar_done.json."""
-    data = _source(ADHKAR)
-    if data is None:
-        return "%s · adhkar · %s" % (date, NOT_AVAILABLE)
-    rows = [(key, value) for key, value in data.items()
-            if str(key).startswith(date + "|") and isinstance(value, dict)]
-    if not rows:
-        return "%s · adhkar · %s" % (date, NO_RUNS)
-    ok = sum(1 for _key, value in rows if str(value.get("status")) == "success")
-    last = max(str(key).split("|")[1] for key, _value in rows)
-    return "%s · adhkar · %d مواعيد · نجح %d · آخر %s" % (date, len(rows), ok, last)
-
-
-def quran_line(date):
-    """مقاطع القرآن اللي نزلت في اليوم ده من quran_history.json."""
-    data = _source(QURAN)
-    if data is None:
-        return "%s · quran · %s" % (date, NOT_AVAILABLE)
-    rows = [row for row in data if isinstance(row, dict) and str(row.get("t") or "").startswith(date)]
-    if not rows:
+def quran_line(date, rows):
+    """مقاطع القرآن اللي نزلت في اليوم ده من history.json (سجل النشر)."""
+    today_rows = [row for row in rows
+                  if isinstance(row, dict) and str(row.get("date") or "").startswith(date)
+                  and ("سُورَة" in str(row.get("topic") or "") or "سورة" in str(row.get("topic") or ""))]
+    if not today_rows:
         return "%s · quran · %s" % (date, NO_RUNS)
-    last = max(str(row.get("t")) for row in rows)[-5:]
-    return "%s · quran · %d مقاطع · آخر %s" % (date, len(rows), last)
+    got = {}
+    for row in today_rows:
+        for key, _label in PLATFORMS:
+            value = row.get(key)
+            if key in got or value is None or value is False:
+                continue
+            text = str(value).strip()
+            if not text or text in ("skipped", "false"):
+                continue
+            got[key] = "✓" if text in ("ok", "true") else text
+    places = " / ".join("%s %s" % (label, got.get(key) or EMPTY) for key, label in PLATFORMS)
+    return "%s · quran · %d · %s" % (date, len(today_rows), places)
 
 
 def quote_line(date, rows):
@@ -153,10 +146,8 @@ def quote_line(date, rows):
 
 def line_for(date, slot):
     """سطر واحد للسلوت. أي حاجة ناقصة بتظهر في السطر، مش استثناء."""
-    if slot == "adhkar":
-        return adhkar_line(date)
     if slot == "quran":
-        return quran_line(date)
+        return quran_line(date, history_rows())
     if slot == "quote":
         return quote_line(date, history_rows())
     record = prep_record(date, slot)
