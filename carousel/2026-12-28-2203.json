@@ -1,0 +1,10 @@
+{
+ "line": "RESULT: CAROUSEL PUBLISHED - 1501302406393224_122120151033558307 - https://www.facebook.com/1501302406393224/posts/122120151033558307 | IG ok=False id=- err={'code': 9007, 'error_type': 'OAuthException', 'message': 'Media ID is not available', 'subcode': 2207027, 'user_msg': 'الوسائط غير جاهزة للنشر، يرجى الانتظار للحظة', 'step': 'media_publish', 'http_status': 400}",
+ "slot": "22",
+ "post_id": "1501302406393224_122120151033558307",
+ "permalink": "https://www.facebook.com/1501302406393224/posts/122120151033558307",
+ "media_id": "",
+ "already_published": false,
+ "slides": 10,
+ "written_at": "2026-12-28-2203"
+}
