@@ -91,12 +91,11 @@ class SlotContentTests(unittest.TestCase):
         self.assertIsNone(ok)
         self.assertIsNone(other)
 
-    def test_carousel_slot_is_wired(self):
+    def test_carousel_slot_is_build_only_until_owner_approval(self):
         slot = self.slots["15:00"]
         self.assertEqual(slot["workflow"], '"pipelines.yml"')
         self.assertIn('pipeline: "carousel"', slot["inputs"])
-        # آخر عينة اعتمدها المستخدم؛ النشر التلقائي مسموح.
-        self.assertIn('publish: "true"', slot["inputs"])
+        self.assertIn('publish: "false"', slot["inputs"])
 
     def test_unbuilt_slots_stay_null_with_a_reason(self):
         for cairo in ("10:00", "20:00", "21:00"):
