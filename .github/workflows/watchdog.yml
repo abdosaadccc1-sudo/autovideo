@@ -1,10 +1,10 @@
 name: catch-up
 
-# تنبيه فقط: لو مفيش أي تشغيل لـmain.yml بدأ خلال آخر 24 ساعة،
-# سجّل تحذيرًا واضحًا في ملخص GitHub Actions. لا يطلق نشرًا ولا يشغّل main.yml.
+# تنبيه فقط: نراقب تشغيل الفيديو اليومي ومسارات pipelines الستة.
+# لا يطلق هذا الـworkflow أي نشر أو dispatch عند اكتشاف نقص.
 on:
   schedule:
-    # 08:43 UTC = 10:43 القاهرة.
+    # 08:43 UTC = 10:43 القاهرة؛ نافذة 24 ساعة تشمل تشغيلات الأمس المتأخرة واليوم المبكرة.
     - cron: "43 8 * * *"
   workflow_dispatch:
 
@@ -21,35 +21,45 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Check recent main workflow runs
+      - name: Check scheduled workflow activity
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          runs=$(gh api "repos/$REPO/actions/workflows/main.yml/runs?per_page=100")
-          recent=$(printf '%s' "$runs" | jq '[.workflow_runs[] | select((.created_at | fromdateiso8601) > (now - 86400))] | length')
-          active=$(printf '%s' "$runs" | jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress" or .status == "waiting" or .status == "requested" or .status == "pending")] | length')
-          echo "WATCHDOG: main.yml runs in the last 24h = $recent, active now = $active"
-          echo "recent=$recent" >> "$GITHUB_OUTPUT"
-          echo "active=$active" >> "$GITHUB_OUTPUT"
+          main_runs=$(gh api "repos/$REPO/actions/workflows/main.yml/runs?per_page=100")
+          pipeline_runs=$(gh api "repos/$REPO/actions/workflows/pipelines.yml/runs?per_page=100")
+          main_recent=$(printf '%s' "$main_runs" | jq '[.workflow_runs[] | select((.created_at | fromdateiso8601) > (now - 86400))] | length')
+          pipeline_recent=$(printf '%s' "$pipeline_runs" | jq '[.workflow_runs[] | select((.created_at | fromdateiso8601) > (now - 86400))] | length')
+          main_active=$(printf '%s' "$main_runs" | jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress" or .status == "waiting" or .status == "requested" or .status == "pending")] | length')
+          pipeline_active=$(printf '%s' "$pipeline_runs" | jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress" or .status == "waiting" or .status == "requested" or .status == "pending")] | length')
+          echo "WATCHDOG: main.yml recent=$main_recent active=$main_active; pipelines.yml recent=$pipeline_recent active=$pipeline_active"
+          echo "main_recent=$main_recent" >> "$GITHUB_OUTPUT"
+          echo "pipeline_recent=$pipeline_recent" >> "$GITHUB_OUTPUT"
+          echo "main_active=$main_active" >> "$GITHUB_OUTPUT"
+          echo "pipeline_active=$pipeline_active" >> "$GITHUB_OUTPUT"
 
-      - name: Alert - no recent scheduled run
-        if: steps.check.outputs.recent == '0' && steps.check.outputs.active == '0'
+      - name: Alert - scheduled activity is missing
+        if: (steps.check.outputs.main_recent == '0' && steps.check.outputs.main_active == '0') || (steps.check.outputs.pipeline_recent < '6' && steps.check.outputs.pipeline_active == '0')
         run: |
           {
             echo "## ⚠️ AutoVideo schedule alert"
             echo ""
-            echo "لم يتم العثور على أي تشغيل لـmain.yml خلال آخر 24 ساعة، ولا يوجد تشغيل في الطابور أو قيد التنفيذ."
+            echo "مراجعة آخر 24 ساعة:"
+            echo "- main.yml: ${{ steps.check.outputs.main_recent }} تشغيل حديث، ${{ steps.check.outputs.main_active }} نشط (المتوقع تشغيل واحد على الأقل)."
+            echo "- pipelines.yml: ${{ steps.check.outputs.pipeline_recent }} تشغيل حديث، ${{ steps.check.outputs.pipeline_active }} نشط (المتوقع 6 تشغيلات على الأقل)."
             echo ""
-            echo "**الإجراء:** تنبيه فقط. لم يتم تشغيل main.yml ولم يتم نشر أي محتوى."
-            echo ""
-            echo "يرجى مراجعة GitHub Actions والجدولة يدويًا."
+            echo "**الإجراء:** تنبيه فقط. لم يتم تشغيل أي workflow آخر ولم يتم نشر أي محتوى تعويضي."
+            echo "يرجى مراجعة Cloudflare Cron Events وGitHub Actions."
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "::warning::AutoVideo main.yml has no run in the last 24 hours. Alert only; no publishing was triggered."
+          echo "::warning::AutoVideo scheduled workflow activity is below the expected 24-hour threshold. Alert only; no publishing was triggered."
 
-      - name: A recent or active run exists
-        if: steps.check.outputs.recent != '0' || steps.check.outputs.active != '0'
+      - name: Scheduled activity looks present
+        if: steps.check.outputs.main_recent != '0' || steps.check.outputs.main_active != '0'
         run: |
-          echo "WATCHDOG: يوجد تشغيل حديث أو نشط؛ لا حاجة لتنبيه فقدان الجدولة."
+          if [ "${{ steps.check.outputs.pipeline_recent }}" -ge 6 ] || [ "${{ steps.check.outputs.pipeline_active }}" != "0" ]; then
+            echo "WATCHDOG: recent activity detected for the main video and pipeline workflows."
+          else
+            echo "::notice::main.yml ran recently; pipelines.yml activity is below the expected count and is reported in the alert step when applicable."
+          fi
