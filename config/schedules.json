@@ -190,7 +190,7 @@
           "on": true,
           "h": 18,
           "m": 0,
-          "mins": 2.0,
+          "mins": 2,
           "save": false,
           "fb": true,
           "yt": true,
@@ -200,7 +200,7 @@
           "on": true,
           "h": 18,
           "m": 6,
-          "mins": 2.0,
+          "mins": 2,
           "save": false,
           "fb": true,
           "yt": true,
@@ -210,7 +210,7 @@
           "on": true,
           "h": 18,
           "m": 0,
-          "mins": 2.0,
+          "mins": 2,
           "save": false,
           "fb": true,
           "yt": true,
@@ -220,7 +220,7 @@
           "on": true,
           "h": 18,
           "m": 0,
-          "mins": 2.0,
+          "mins": 2,
           "save": false,
           "fb": true,
           "yt": true,
@@ -230,7 +230,7 @@
           "on": true,
           "h": 18,
           "m": 0,
-          "mins": 2.0,
+          "mins": 2,
           "save": false,
           "fb": true,
           "yt": true,
@@ -240,7 +240,7 @@
           "on": true,
           "h": 18,
           "m": 0,
-          "mins": 2.0,
+          "mins": 2,
           "save": false,
           "fb": true,
           "yt": true,
@@ -250,7 +250,7 @@
           "on": true,
           "h": 18,
           "m": 0,
-          "mins": 2.0,
+          "mins": 2,
           "save": false,
           "fb": true,
           "yt": true,
@@ -269,7 +269,7 @@
           "on": true,
           "h": 22,
           "m": 30,
-          "mins": 3.0,
+          "mins": 3,
           "yt": true,
           "fb": true,
           "tt": true
@@ -278,7 +278,7 @@
           "on": true,
           "h": 22,
           "m": 30,
-          "mins": 3.0,
+          "mins": 3,
           "yt": true,
           "fb": true,
           "tt": true
@@ -287,7 +287,7 @@
           "on": true,
           "h": 22,
           "m": 30,
-          "mins": 3.0,
+          "mins": 3,
           "yt": true,
           "fb": true,
           "tt": true
@@ -296,7 +296,7 @@
           "on": true,
           "h": 22,
           "m": 30,
-          "mins": 3.0,
+          "mins": 3,
           "yt": true,
           "fb": true,
           "tt": true
@@ -305,7 +305,7 @@
           "on": true,
           "h": 22,
           "m": 30,
-          "mins": 3.0,
+          "mins": 3,
           "yt": true,
           "fb": true,
           "tt": true
@@ -314,7 +314,7 @@
           "on": true,
           "h": 22,
           "m": 30,
-          "mins": 3.0,
+          "mins": 3,
           "yt": true,
           "fb": true,
           "tt": true
@@ -323,7 +323,7 @@
           "on": true,
           "h": 22,
           "m": 30,
-          "mins": 3.0,
+          "mins": 3,
           "yt": true,
           "fb": true,
           "tt": true
@@ -340,7 +340,8 @@
         "label": "أذكار الصباح",
         "workflow": "pipelines.yml",
         "inputs": {
-          "pipeline": "carousel",
+          "pipeline": "adhkar",
+          "adhkar_category": "0",
           "publish": "true"
         }
       },
@@ -375,13 +376,19 @@
         }
       },
       {
+        "utc": "08:00",
+        "cairo": "10:00",
+        "label": "أسماء الله",
+        "workflow": null
+      },
+      {
         "utc": "13:00",
         "cairo": "15:00",
-        "label": "كاروسيل",
+        "label": "كاروسيل (عينة فقط)",
         "workflow": "pipelines.yml",
         "inputs": {
           "pipeline": "carousel",
-          "publish": "true"
+          "publish": "false"
         }
       },
       {
@@ -390,17 +397,31 @@
         "label": "أذكار المساء",
         "workflow": "pipelines.yml",
         "inputs": {
-          "pipeline": "carousel",
+          "pipeline": "adhkar",
+          "adhkar_category": "0",
           "publish": "true"
         }
       },
       {
+        "utc": "18:00",
+        "cairo": "20:00",
+        "label": "قصة",
+        "workflow": null
+      },
+      {
+        "utc": "19:00",
+        "cairo": "21:00",
+        "label": "كليب",
+        "workflow": null
+      },
+      {
         "utc": "20:00",
         "cairo": "22:00",
-        "label": "دعاء قبل النوم",
+        "label": "أذكار النوم",
         "workflow": "pipelines.yml",
         "inputs": {
-          "pipeline": "carousel",
+          "pipeline": "adhkar",
+          "adhkar_category": "1",
           "publish": "true"
         }
       }
