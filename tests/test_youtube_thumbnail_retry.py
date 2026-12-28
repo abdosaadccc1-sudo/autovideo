@@ -65,6 +65,14 @@ class ThumbRetryTests(unittest.TestCase):
         self.assertTrue(self._run())
         self.assertEqual(len(self.http.calls), 2)
 
+    def test_alert_carries_the_video_id(self):
+        # التنبيه لازم يقول أنهي فيديو، وإلا محدش يعرف يصلح إيه
+        self.http.post_fn = lambda url, **k: FakeResponse(403, {}, text="no scope")
+        self.assertFalse(self._run())
+        reason = self.notify.call_args[0][2]
+        self.assertIn("vid", reason)
+        self.assertIn("403", reason)
+
     def test_generation_failure_notifies_and_posts_nothing(self):
         def boom(job):
             raise RuntimeError("draw failed")
