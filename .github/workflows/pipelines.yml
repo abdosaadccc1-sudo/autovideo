@@ -76,7 +76,15 @@ jobs:
             echo "::error::Publishing adhkar requires explicit category and slot_key."
             exit 1
           fi
-          case "${SLOT_KEY}" in adhkar-??????????-????) ;; *) echo "::error::Invalid adhkar slot_key format."; exit 1 ;; esac
+          TODAY_CAIRO=$(TZ=Africa/Cairo date +%F)
+          case "${SLOT_KEY}" in
+            "adhkar-${TODAY_CAIRO}-0530"|"adhkar-${TODAY_CAIRO}-1700") ;;
+            *) echo "::error::slot_key must match today's Cairo morning/evening slot."; exit 1 ;;
+          esac
+          if [ "${CAT}" != "0" ]; then
+            echo "::error::Morning/evening slots must use category 0."
+            exit 1
+          fi
 
       - name: Restore adhkar slot claim
         id: adhkar_slot_cache
