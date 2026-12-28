@@ -107,6 +107,12 @@ class SchedulerRoutingTests(unittest.TestCase):
         self.assertEqual(rows[2]["publish"], "2026-05-01 08:30")
         self.assertEqual(rows[3]["publish"], "2026-05-01 08:30")
 
+    def test_worker_is_cron_only_and_has_no_public_dispatch_endpoint(self):
+        self.assertNotIn("async fetch(request, env)", self.source)
+        wrangler = (WORKER.parent / "wrangler.toml").read_text(encoding="utf-8")
+        self.assertIn("workers_dev = false", wrangler)
+        self.assertNotIn("workers_dev = true", wrangler)
+
 
 if __name__ == "__main__":
     unittest.main()
