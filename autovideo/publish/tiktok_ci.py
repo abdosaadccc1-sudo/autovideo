@@ -435,7 +435,7 @@ def check():
         try:
             r = requests.post(
                 "https://open.tiktokapis.com/v2/video/list/"
-                "?fields=id,title,create_time,share_url,video_duration",
+                "?fields=id,title,create_time,share_url,duration",
                 timeout=30, json={"max_count": 20},
                 headers={"Authorization": "Bearer " + str(at),
                          "Content-Type": "application/json; charset=UTF-8"})
