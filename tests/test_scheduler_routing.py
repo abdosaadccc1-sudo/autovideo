@@ -40,6 +40,15 @@ class SchedulerRoutingTests(unittest.TestCase):
         self.assertIn('pipeline: "carousel"', row)
         self.assertIn('publish: "false"', row)
 
+    def test_pipeline_slots_send_explicit_idempotency_keys(self):
+        expected = {
+            "03:30": "adhkar@05:30", "04:30": "quran@06:30",
+            "05:30": "quotes@07:30", "13:00": "carousel@15:00",
+            "15:00": "adhkar@17:00", "20:00": "adhkar@22:00",
+        }
+        for utc, slot_key in expected.items():
+            self.assertIn('slot_key: "%s"' % slot_key, self.entry(utc))
+
     def test_main_video_slot_uses_two_phase_prep_then_publish(self):
         # The 08:30 trigger must consume the artifact prepared 10 hours earlier,
         # not silently fall back to the legacy build-and-publish mode.
