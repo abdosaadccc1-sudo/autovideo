@@ -61,13 +61,9 @@ class SchedulerRoutingTests(unittest.TestCase):
         self.assertIn('label: "قصة", workflow: null', self.source)
         self.assertIn('label: "كليب", workflow: null', self.source)
 
-    def test_post_dispatch_verification_never_redispatches(self):
-        start = self.source.index("async function verifyAndAlert(entry, env) {")
-        end = self.source.index("async function runSlot(key, fired, env) {", start)
-        verifier = self.source[start:end]
-        self.assertNotIn("dispatch(", verifier)
-        self.assertIn("no redispatch", verifier)
-        self.assertIn("لم تتم إعادة الإرسال تلقائيًا", verifier)
+    def test_no_unwired_post_dispatch_verifier_is_claimed(self):
+        self.assertNotIn("verifyAndAlert", self.source)
+        self.assertNotIn("verifyAndRetry", self.source)
 
     def test_failed_dispatch_is_alerted_without_automatic_retry(self):
         self.assertIn("async function alertDispatchFailure", self.source)
