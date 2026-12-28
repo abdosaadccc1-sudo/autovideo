@@ -12,7 +12,7 @@ Worker اسمه `autovideo-scheduler`، منشور ومعه أربع cron trigge
 
 | UTC | القاهرة | المسار | اللي بيتبعت |
 |-----|---------|--------|-------------|
-| `30 3 * * *` | ٠٥:٣٠ | أذكار | `pipelines.yml` pipeline=adhkar publish=true |
+| `30 3 * * *` | ٠٥:٣٠ | أذكار الصباح | `pipelines.yml` pipeline=adhkar category=0 publish=true |
 | `30 4 * * *` | ٠٦:٣٠ | قرآن | `pipelines.yml` pipeline=quran publish=true |
 | `30 5 * * *` | ٠٧:٣٠ | حكم | `pipelines.yml` pipeline=quotes publish=true |
 | `17 6 * * *` | ٠٨:١٧ | قصة/فيديو | `main.yml` publish=true stage=full |
