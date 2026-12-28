@@ -122,6 +122,42 @@ async function postDispatch(url, entry, env) {
   });
 }
 
+// فشل الإرسال مش بيتسجل في اللوج بس: أي 4xx/5xx معناه موعد مش هينشر، وعبود
+// مش هيبص على لوج Cloudflare. بنفتح issue، ولو فيه issue مفتوح بنفس العنوان
+// مش بنكرره كل يوم.
+const ALERT_PREFIX = "فشل dispatch";
+
+async function alertDispatchFailure(entry, env, status, body) {
+  const title = `${ALERT_PREFIX}: ${entry.cairo} ${entry.workflow} (${status})`;
+  try {
+    const open = await gh(`/repos/${OWNER}/${REPO}/issues?state=open&per_page=50`, env);
+    const existing = (open.data || []).find((x) => x && x.title === title);
+    if (existing) {
+      console.log(`DISPATCH-ALERT ${entry.cairo}: issue #${existing.number} already open`);
+      return existing.number;
+    }
+    const text = [
+      `الـWorker حاول يبعت dispatch لموعد ${entry.cairo} (${entry.label || ""}) وفشل.`,
+      "",
+      `- الـworkflow: ${entry.workflow}`,
+      `- رد جيت هاب: ${status}`,
+      `- المدخلات: ${JSON.stringify(entry.inputs || {})}`,
+      `- نص الرد: ${String(body || "").slice(0, 400)}`,
+      "",
+      "معناه إن الموعد ده غالبًا مش هيتنشر، ومحتاج تشغيل يدوي.",
+    ].join("\n");
+    const issue = await gh(`/repos/${OWNER}/${REPO}/issues`, env, {
+      method: "POST",
+      body: { title, body: text },
+    });
+    console.log(`DISPATCH-ALERT ${entry.cairo}: opened issue ${issue.status}`);
+    return issue.status;
+  } catch (e) {
+    console.error(`DISPATCH-ALERT ${entry.cairo}: could not open issue ${e}`);
+    return null;
+  }
+}
+
 async function dispatch(entry, env) {
   const bad = missingAdhkarCategory(entry);
   if (bad) {
@@ -136,6 +172,7 @@ async function dispatch(entry, env) {
   // أي 4xx/5xx أو نتيجة ملتبسة تُسجّل كما هي؛ لا نعيد dispatch بمدخلات
   // ناقصة لأن ذلك قد يغيّر نوع المحتوى وينشر نسخة ثانية/خاطئة.
   console.log(`DISPATCH ${entry.cairo} ${entry.workflow} -> ${res.status} ${text.slice(0, 200)}`);
+  if (res.status >= 400) await alertDispatchFailure(entry, env, res.status, text);
   return { status: res.status, body: text.slice(0, 300) };
 }
 
