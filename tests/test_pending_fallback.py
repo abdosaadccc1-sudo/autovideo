@@ -209,13 +209,17 @@ class PendingImagesTests(_Base):
         self.assertEqual(got, "image")
         self.assertTrue(os.path.isfile(os.path.join(self.work, "0.jpg")))
 
-    def test_make_image_keeps_failing_without_a_ready_image(self):
+    def test_make_image_never_fails_and_never_takes_a_neighbour_image(self):
+        # قاعدة عبود: النشر ميتوقفش. مفيش صورة جاهزة ومفيش مزود = تدرّج بلون
+        # المشهد، مش فشل ومش صورة مشهد تاني.
         scene = {"narration": "مشهد أول", "image_prompt": "a sea",
                  "search_query": "sea"}
         providers = {"cf_image": lambda prompt, path: False}
         cfg = dict(self.cfg, image_fallback="none", allow_media_reuse=False)
-        with self.assertRaises(Exception):
-            media_images.make_image(0, scene, self.work, cfg, None, providers)
+        got = media_images.make_image(0, scene, self.work, cfg, None, providers)
+        self.assertEqual(got, "image")
+        self.assertEqual(scene.get("image_source"), "backdrop")
+        self.assertTrue(os.path.isfile(os.path.join(self.work, "0.jpg")))
 
 
 if __name__ == "__main__":
