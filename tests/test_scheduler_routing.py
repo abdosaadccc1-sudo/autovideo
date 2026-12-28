@@ -35,11 +35,10 @@ class SchedulerRoutingTests(unittest.TestCase):
         self.assertIn('adhkar_category: "1"', row)
         self.assertIn('publish: "true"', row)
 
-    def test_user_approved_carousel_publishes_at_slot(self):
+    def test_carousel_slot_is_build_only_until_owner_approval(self):
         row = self.entry("13:00")
         self.assertIn('pipeline: "carousel"', row)
-        self.assertIn('publish: "true"', row)
-        self.assertNotIn('publish: "false"', row)
+        self.assertIn('publish: "false"', row)
 
     def test_main_video_slot_uses_two_phase_prep_then_publish(self):
         # The 08:30 trigger must consume the artifact prepared 10 hours earlier,
