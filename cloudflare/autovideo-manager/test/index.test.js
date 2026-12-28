@@ -17,6 +17,7 @@ class FakeDB {
   }
   prepare(sql) {
     return {
+      first: async () => ({ ok: 1 }),
       bind: (...args) => ({
         run: async () => {
           if (sql.startsWith("INSERT OR IGNORE INTO github_events")) {
