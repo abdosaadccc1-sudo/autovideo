@@ -94,13 +94,26 @@ class ComposeTest(unittest.TestCase):
         self.assertIn("cast", compose.spec_for("أي حاجة", ["مشي في الطريق"]))
 
     def test_every_spec_is_renderable(self):
+        """كل نوع في الكاست لازم يكون له رسم في scene.html.
+
+        القايمة كانت مكتوبة بالإيد وفضلت ناقصة (crown/throne/fire/sea/boat
+        موجودين في الرسم ومش في القايمة)، فأي مشهد جديد كان بيقع الاختبار من
+        غير سبب حقيقي. هنا بنقرا الأنواع من الرسم نفسه.
+        """
+        import re
         from autovideo.stories import compose
+        html = open(os.path.join(ROOT, "autovideo", "stories", "scene.html"),
+                    encoding="utf-8").read()
+        block = re.search(r"const PRIM=\{(.*?)\};", html, re.S)
+        self.assertIsNotNone(block, "مفيش PRIM في scene.html")
+        prims = set(re.findall(r"(\w+):\s*it\s*=>", block.group(1)))
+        self.assertTrue(prims, "PRIM فاضي")
         for name, spec in compose.SPECS.items():
             self.assertIn("bg", spec, name)
             self.assertIsInstance(spec["cast"], list, name)
             for item in spec["cast"]:
-                self.assertIn(item["k"], ("man", "beast", "palm", "house", "light",
-                                          "herd", "rock", "elder", "bowl"), name)
+                self.assertIn(item["k"], prims,
+                              "%s: النوع %r مالوش رسم في scene.html" % (name, item["k"]))
 
 
 class VarietyTest(unittest.TestCase):
