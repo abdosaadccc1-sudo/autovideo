@@ -170,7 +170,8 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
     cfg = config.CFG if cfg is None else cfg
     # حزام أمان على مستوى السلوت: نفس موعد الأذكار مايتنفذش مرتين في نفس اليوم
     # (الـWorker وجدولة جيت هاب كانوا بيضربوا نفس الموعد). موعد تاني بيعدّي.
-    slot_key = history.slot_key("adhkar")
+    # Prefer the scheduler-provided slot identity; delayed starts must not change the slot.
+    slot_key = (os.environ.get("AV_SLOT_KEY") or "").strip() or history.slot_key("adhkar")
     if history.published_today(slot_key):
         log("already published today, skipped (%s)" % slot_key)
         return
