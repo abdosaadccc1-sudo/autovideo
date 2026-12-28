@@ -42,12 +42,23 @@ const SCHEDULE = [
   { utc: "20:00", cairo: "22:00", label: "أذكار النوم", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", adhkar_category: "1", publish: "true" } },
 ];
 
-// event.scheduledTime -> "HH:MM" بتوقيت UTC
+// IANA timezone conversion keeps local slots correct in Egypt's winter and summer time.
+const CAIRO_TZ = "Africa/Cairo";
+
+function cairoParts(date) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: CAIRO_TZ,
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(date);
+  return Object.fromEntries(parts.filter((p) => p.type !== "literal")
+    .map((p) => [p.type, p.value]));
+}
+
+// event.scheduledTime -> "HH:MM" بتوقيت القاهرة الفعلي (UTC+2 أو UTC+3).
 function slotKey(scheduledTime) {
-  const d = new Date(scheduledTime);
-  const hh = String(d.getUTCHours()).padStart(2, "0");
-  const mm = String(d.getUTCMinutes()).padStart(2, "0");
-  return `${hh}:${mm}`;
+  const p = cairoParts(new Date(scheduledTime));
+  return `${p.hour}:${p.minute}`;
 }
 
 // التجهيز بيبدأ قبل المعاد بـ١٠ ساعات (طلب المستخدم ٢٧ ديسمبر ٢٠٢٦).
