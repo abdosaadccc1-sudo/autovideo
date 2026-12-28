@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "approval_status": "archived_published_sample",
+  "sample_id": "carousel-bedtime-2026-12-27-run-52163642039",
+  "content": {
+    "slot_local": "22:00",
+    "title": "دعاء قبل النوم",
+    "category": "adhkar",
+    "adhkar_category": 1,
+    "style": "e",
+    "slide_count": 8,
+    "source_line": "المصدر: مكتبة الأذكار",
+    "visual_spec": "eight-slide carousel; style e; gold Islamic frame"
+  },
+  "provenance": {
+    "workflow_run_id": 52163642039,
+    "workflow_run_url": "https://github.com/abdosaadccc1-sudo/autovideo/actions/runs/52163642039",
+    "source_commit": "d2f2f29318dd7d4071d0db35191a4dcf725f8f38",
+    "asset_branch_commit": "f53f57c47c01207fb139ba08eae3bb347d3be455",
+    "original_asset_branch": "carousel-assets",
+    "facebook_post_id": "122119863429558307",
+    "facebook_post_url": "https://www.facebook.com/1501302406393224/posts/122119863429558307",
+    "instagram_media_id": "18661142602020190"
+  },
+  "assets": [
+    {
+      "path": "2026-12-27/style_e_01.jpg",
+      "git_blob_sha": "ffbbff2b0f5e769bcd0fd86fc3785fc2e900889b",
+      "size_bytes": 356915,
+      "raw_url": "https://raw.githubusercontent.com/abdosaadccc1-sudo/autovideo/approved/carousel-bedtime-2026-12-27/2026-12-27/style_e_01.jpg"
+    },
+    {
+      "path": "2026-12-27/style_e_02.jpg",
+      "git_blob_sha": "e76325ed7c5c44cc3d5f1678f4e655ef1067cdc4",
+      "size_bytes": 487428,
+      "raw_url": "https://raw.githubusercontent.com/abdosaadccc1-sudo/autovideo/approved/carousel-bedtime-2026-12-27/2026-12-27/style_e_02.jpg"
+    },
+    {
+      "path": "2026-12-27/style_e_03.jpg",
+      "git_blob_sha": "8482675221a6a37c20601be2ee017b15466027ee",
+      "size_bytes": 351110,
+      "raw_url": "https://raw.githubusercontent.com/abdosaadccc1-sudo/autovideo/approved/carousel-bedtime-2026-12-27/2026-12-27/style_e_03.jpg"
+    },
+    {
+      "path": "2026-12-27/style_e_04.jpg",
+      "git_blob_sha": "aeda7970f232b2a53a31a343b229641344d31791",
+      "size_bytes": 394739,
+      "raw_url": "https://raw.githubusercontent.com/abdosaadccc1-sudo/autovideo/approved/carousel-bedtime-2026-12-27/2026-12-27/style_e_04.jpg"
+    },
+    {
+      "path": "2026-12-27/style_e_05.jpg",
+      "git_blob_sha": "9a217b733d194519abc3ff41c5f27d9f56c9614a",
+      "size_bytes": 364643,
+      "raw_url": "https://raw.githubusercontent.com/abdosaadccc1-sudo/autovideo/approved/carousel-bedtime-2026-12-27/2026-12-27/style_e_05.jpg"
+    },
+    {
+      "path": "2026-12-27/style_e_06.jpg",
+      "git_blob_sha": "4ccec1f8de6940da853b919af53e36d3df4c3f85",
+      "size_bytes": 345672,
+      "raw_url": "https://raw.githubusercontent.com/abdosaadccc1-sudo/autovideo/approved/carousel-bedtime-2026-12-27/2026-12-27/style_e_06.jpg"
+    },
+    {
+      "path": "2026-12-27/style_e_07.jpg",
+      "git_blob_sha": "8aa739f618d9fd7945bd7fd96738d73a850112d6",
+      "size_bytes": 295331,
+      "raw_url": "https://raw.githubusercontent.com/abdosaadccc1-sudo/autovideo/approved/carousel-bedtime-2026-12-27/2026-12-27/style_e_07.jpg"
+    },
+    {
+      "path": "2026-12-27/style_e_08.jpg",
+      "git_blob_sha": "e2b58de17f746990e7c7cb9e1174e37466bd2687",
+      "size_bytes": 281970,
+      "raw_url": "https://raw.githubusercontent.com/abdosaadccc1-sudo/autovideo/approved/carousel-bedtime-2026-12-27/2026-12-27/style_e_08.jpg"
+    }
+  ],
+  "automation_policy": {
+    "exact_assets_only": true,
+    "regenerate_for_automatic_publish": false,
+    "new_content_publish_default": false,
+    "note": "This archive pins the exact previously published 22:00 bedtime sample. It does not authorize publishing newly generated carousel content or automatically substituting new slides."
+  }
+}
