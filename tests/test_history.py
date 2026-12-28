@@ -62,6 +62,27 @@ class HistoryTests(unittest.TestCase):
             self.assertTrue(history.published_today("adhkar", day="2026-12-28",
                                                     path=self.path))
 
+    def test_legacy_record_blocks_other_slot(self):
+        data = [{"id": 1, "kind": "adhkar", "date": "2026-12-28 05:30"}]
+        Path(self.path).write_text(json.dumps(data), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@17:00"}):
+            self.assertTrue(history.published_today("adhkar", day="2026-12-28",
+                                                    path=self.path))
+
+    def test_corrupt_history_fails_closed_for_slot_guard(self):
+        Path(self.path).write_text("{broken", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@05:30"}):
+            self.assertTrue(history.published_today("adhkar", day="2026-12-28",
+                                                    path=self.path))
+
+    def test_unkeyed_current_run_fails_closed(self):
+        data = [{"id": 1, "kind": "adhkar", "slot_key": "adhkar@05:30",
+                 "date": "2026-12-28 05:30"}]
+        Path(self.path).write_text(json.dumps(data), encoding="utf-8")
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertTrue(history.published_today("adhkar", day="2026-12-28",
+                                                    path=self.path))
+
     def test_history_save_records_explicit_slot_key(self):
         with mock.patch.dict(os.environ, {"AV_SLOT_KEY": "adhkar@17:00"}):
             job = self.job()
