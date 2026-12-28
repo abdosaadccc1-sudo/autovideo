@@ -16,6 +16,7 @@ from autovideo.carousel import publish_dupe
 from autovideo.carousel import render as render_mod
 from autovideo.carousel.build import build as build_slides
 from autovideo.carousel.cairo import cairo_tz
+from autovideo.carousel import adhkar_split
 
 DEFAULT_SLIDES = 5
 
@@ -209,25 +210,45 @@ SLOT_HOURS = {5: ("adhkar", 0), 17: ("adhkar", 0), 22: ("adhkar", 1)}
 
 
 def _cairo_hour(now=None):
-    """ساعة القاهرة دلوقتي - كل قرارات السلوت بتتبني عليها."""
+    """ساعة القاهرة دلوقتي - fallback لما مفيش ساعة سلوت معروفة."""
     from datetime import datetime
     if now is None:
         now = datetime.now(cairo_tz())
     return int(now.hour)
 
 
-def slot_mode(now=None):
-    """(النوع، تصنيف الأذكار أو None) حسب ساعة القاهرة."""
-    return SLOT_HOURS.get(_cairo_hour(now), ("verse", None))
+def _slot_hour(now=None, slot_hour=None):
+    """ساعة السلوت اللي بنشتغل عليه: من الـinput، وإلا ساعة القاهرة الحالية.
+
+    الباگ اللي ده بيصلحه: النوع كان بيتحدد من ساعة **بدء التشغيل**. لو سلوت
+    17:00 اتأخر في طابور جيت هاب وبدأ 18:05، الساعة تبقى 18 فالنوع يتحول
+    «آية وتفسير» بدل أذكار، والماركر يبقى #وقفة_مع_آية_18 فحارس التكرار
+    ميلاقيش بوست النهاردة وينشر تاني. الساعة الصح هي ساعة السلوت نفسه،
+    والـWorker عارفها وبيبعتها في input اسمه slot_hour.
+    """
+    raw = "" if slot_hour is None else str(slot_hour).strip()
+    if raw:
+        try:
+            hour = int(raw.split(":")[0])
+        except (TypeError, ValueError):
+            hour = None
+        if hour is not None and 0 <= hour <= 23:
+            return hour
+    return _cairo_hour(now)
 
 
-def slot_marker(now=None):
+def slot_mode(now=None, slot_hour=None):
+    """(النوع، تصنيف الأذكار أو None) حسب ساعة السلوت."""
+    return SLOT_HOURS.get(_slot_hour(now, slot_hour), ("verse", None))
+
+
+def slot_marker(now=None, slot_hour=None):
     """ماركر الحارس للسلوت ده: النوع + الساعة (مثال: #أذكار_17).
 
     الحارس لازم يفرّق بالساعة: 05:30 و17:00 و22:00 كلهم أذكار بس محتواهم
     مختلف، ولو الماركر بالنوع بس، بوست الصباح بيمنع المساء.
     """
-    hour = _cairo_hour(now)
+    hour = _slot_hour(now, slot_hour)
     kind = "adhkar" if hour in SLOT_HOURS else "verse"
     return "%s_%02d" % (KIND_MARKERS[kind], hour)
 
@@ -244,7 +265,7 @@ def _ig_wanted(instagram, cfg, log=print):
     return bool(got)
 
 
-def _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw):
+def _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw, hour=None):
     """ينشر كاروسيل إنستجرام: يرفع الشرائح الأول لو مفيش روابط."""
     from autovideo.carousel import host
     urls = [str(u).strip() for u in (image_urls or [])]
@@ -255,7 +276,8 @@ def _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw):
             _seen = publish_mod.instagram_find_today(
                 cfg=cfg, marker=str((job or {}).get("marker") or ""),
                 base=KIND_MARKERS.get(str((job or {}).get("kind") or ""), ""),
-                hour=_cairo_hour(), log=log, **kw)
+                hour=(_cairo_hour() if hour is None else int(hour)),
+                log=log, **kw)
         except Exception as _e:
             _seen = {"ok": False, "found": False, "error": repr(_e)[:120]}
         out["instagram_guard"] = _seen
@@ -281,7 +303,7 @@ def _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw):
 def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
         cfg=None, render=None, log=print, http=None, style="e", bg_dir=None,
         verse="", instagram=None, image_urls=None, force_republish=False,
-        adhkar_cat=None, adhkar_count=6):
+        adhkar_cat=None, adhkar_count=6, slot_hour=None):
     """يبني الكاروسيل وينشره (فيسبوك). بيرجع تقرير {slides, publish}."""
     cfg = dict(config.CFG if cfg is None else cfg or {})
     cfg["carousel_enabled"] = True
@@ -290,12 +312,18 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
     texts = [t for t in (lines or []) if str(t).strip()] or lines_from_quotes(slides, cfg)
     if not texts:
         raise SystemExit("CAROUSEL: مفيش نص يتعمل منه شرائح")
-    # نوع الكاروسيل: --adhkar صريح، وإلا آية محددة، وإلا الساعة (أذكار/آية)
-    _slot_kind, _slot_cat = slot_mode()
+    # نوع الكاروسيل: --adhkar صريح، وإلا آية محددة، وإلا ساعة السلوت
+    # (أذكار/آية). الساعة بتيجي من الـinput مش من وقت بدء التشغيل.
+    hour = _slot_hour(slot_hour=slot_hour)
+    log("CAROUSEL: slot hour=%02d (%s)" % (
+        hour,
+        "input=%r" % (slot_hour,) if str(slot_hour or "").strip()
+        else "fallback: ساعة التشغيل"))
+    _slot_kind, _slot_cat = slot_mode(slot_hour=hour)
     if adhkar_cat is None and not (verse or "").strip() and style == "e":
         adhkar_cat = _slot_cat
     kind = "adhkar" if adhkar_cat is not None else "verse"
-    marker = slot_marker()
+    marker = slot_marker(slot_hour=hour)
     base_title = title or texts[0]
     job = {"title": base_title,
            "quote_text": ("%s\n\n%s" % (base_title, marker)).strip(),
@@ -308,10 +336,16 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
         from autovideo.carousel import explain, html_render
         cat = int(adhkar_cat)
         got = library.items(cat)
-        items = (got.get("items") or [])[:max(1, int(adhkar_count))]
-        if not items:
+        raw_items = got.get("items") or []
+        if not raw_items:
             raise SystemExit("CAROUSEL: مفيش أذكار في التصنيف %s (%s)"
                              % (cat, got.get("error")))
+        # الصبح والمساء من نفس التصنيف: نفصل الصيغة والترتيب بساعة السلوت.
+        items = adhkar_split.for_slot(raw_items, hour)
+        if not items:
+            raise SystemExit("CAROUSEL: مفيش أذكار مناسبة للساعة دي في التصنيف %s"
+                             % cat)
+        items = items[:max(1, int(adhkar_count))]
         texts = [x["text"] for x in items]
         def _ar(n):
             return str(n).translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
@@ -356,7 +390,7 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
             dup = publish_dupe.find_today_carousel(seen.get("posts"), photos=len(paths),
                                                   marker=marker,
                                                   base=KIND_MARKERS[kind],
-                                                  hour=_cairo_hour())
+                                                  hour=hour)
             if dup and not force:
                 log("CAROUSEL: بوست كاروسيل النهاردة موجود بالفعل - %s" % dup.get("id"))
                 out["already_published"] = dup
@@ -365,7 +399,8 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
                                   "permalink": dup.get("permalink_url"),
                                   "error": None}
                 if _ig_wanted(instagram, cfg, log=log):
-                    _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw)
+                    _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw,
+                    hour=hour)
                 return out
             if dup and force:
                 # إعادة نشر مقصودة: نمسح بوست النهاردة (اللي الحارس لقاه) وبس
@@ -382,7 +417,8 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
                                         log=log, caption=job.get("quote_text"), **kw)
     out["publish"] = report
     if _ig_wanted(instagram, cfg, log=log):
-        _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw)
+        _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw,
+                    hour=hour)
     return out
 
 
@@ -406,6 +442,9 @@ def main(argv=None):
                     help="امسح كاروسيل النهاردة (لو موجود) وانشر من جديد")
     ap.add_argument("--image-url", action="append", default=[],
                     help="رابط عام لشريحة، بنفس ترتيب الشرائح (يتكرر)")
+    ap.add_argument("--slot-hour", default=os.environ.get("SLOT_HOUR", ""),
+                    help="ساعة السلوت بتوقيت القاهرة (17 لسلوت 17:00) - "
+                         "النوع والماركر بيتحددوا منها مش من وقت بدء التشغيل")
     args = ap.parse_args(argv)
     if not args.dry_run:
         _q = process_deletes()
@@ -421,6 +460,7 @@ def main(argv=None):
                   # False صريح كان بيمنع الافتراضي: None يعني قرر من الإعدادات
                   instagram=(True if args.instagram else None),
                   image_urls=args.image_url,
+                  slot_hour=args.slot_hour,
                   force_republish=(args.force_republish
                                    or os.environ.get("CAROUSEL_FORCE_REPUBLISH") == "1"))
     except Exception as e:
