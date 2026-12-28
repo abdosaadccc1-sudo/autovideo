@@ -108,20 +108,27 @@ async function dispatch(entry, env) {
     return { status: 0, body: bad, refused: true };
   }
   const url = `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${entry.workflow}/dispatches`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "autovideo-scheduler",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ ref: REF, inputs: entry.inputs || {} }),
-  });
-  const text = await res.text();
-  console.log(`DISPATCH ${entry.cairo} ${entry.workflow} -> ${res.status} ${text.slice(0, 200)}`);
-  return { status: res.status, body: text.slice(0, 300) };
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "autovideo-scheduler",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ ref: REF, inputs: entry.inputs || {} }),
+    });
+    const text = await res.text();
+    console.log(`DISPATCH ${entry.cairo} ${entry.workflow} -> ${res.status} ${text.slice(0, 200)}`);
+    return { status: res.status, body: text.slice(0, 300) };
+  } catch (error) {
+    // نتيجة النقل قد تكون ملتبسة: لا نعيد dispatch تلقائيًا حتى لا نكرر النشر.
+    const detail = `transport outcome uncertain: ${String(error).slice(0, 180)}`;
+    console.error(`DISPATCH UNCERTAIN ${entry.cairo}: ${detail}`);
+    return { status: 0, body: detail, uncertain: true };
+  }
 }
 
 
@@ -144,6 +151,36 @@ async function gh(path, env, init) {
     data = null;
   }
   return { status: res.status, data };
+}
+
+async function alertDispatchFailure(entry, result, stage, env) {
+  const title = `AutoVideo dispatch problem: ${entry.cairo} ${entry.label} (${stage})`;
+  const body = [
+    `تعذر تأكيد إرسال ${entry.label} في موعد القاهرة ${entry.cairo}.`,
+    `Workflow: ${entry.workflow}`,
+    `Stage: ${stage}`,
+    `HTTP status: ${result.status}`,
+    `Outcome uncertain: ${!!result.uncertain}`,
+    `Response: ${String(result.body || "").slice(0, 250)}`,
+    "",
+    "لم تتم إعادة الإرسال تلقائيًا لأن نتيجة الطلب قد تكون ملتبسة وقد يؤدي التكرار إلى نشر مزدوج.",
+    "افحص GitHub Actions لهذا الموعد أولًا؛ لا تعِد التشغيل يدويًا قبل التأكد من عدم وجود تشغيل قائم أو مكتمل.",
+  ].join("\n");
+  try {
+    const issue = await gh(`/repos/${OWNER}/${REPO}/issues`, env, {
+      method: "POST",
+      body: { title, body },
+    });
+    if (issue.status >= 200 && issue.status < 300) {
+      console.warn(`DISPATCH ALERT created: ${issue.status} ${title}`);
+      return issue.status;
+    }
+    console.error(`DISPATCH ALERT failed: ${issue.status}`);
+    return issue.status;
+  } catch (error) {
+    console.error(`DISPATCH ALERT error: ${String(error).slice(0, 160)}`);
+    return 0;
+  }
 }
 
 // فحص ما بعد المعاد: run ناجح عنده artifact، وإلا إعادة إطلاق، وإلا تنبيه.
@@ -190,7 +227,7 @@ async function verifyAndRetry(entry, env) {
 
 async function runSlot(key, fired, env) {
   const result = { slot_cairo: key, fired_at: fired.toISOString(), action: null,
-                   slot: null, inputs: null, dispatch_status: null, dispatch_body: null };
+                   slot: null, inputs: null, dispatch_status: null, dispatch_body: null, alert_status: null };
   const due = SCHEDULE.find((e) => e.cairo === key);
   if (due) {
     result.slot = { cairo: due.cairo, label: due.label, workflow: due.workflow };
@@ -210,6 +247,7 @@ async function runSlot(key, fired, env) {
     const r = await dispatch(entry, env);
     result.dispatch_status = r.status;
     result.dispatch_body = r.body;
+    if (r.status < 200 || r.status >= 300) result.alert_status = await alertDispatchFailure(entry, r, "publish", env);
     return result;
   }
   const prep = SCHEDULE.find(
@@ -228,6 +266,7 @@ async function runSlot(key, fired, env) {
   const r = await dispatch(entry, env);
   result.dispatch_status = r.status;
   result.dispatch_body = r.body;
+  if (r.status < 200 || r.status >= 300) result.alert_status = await alertDispatchFailure(entry, r, "prep", env);
   return result;
 }
 
