@@ -107,6 +107,52 @@ def _candidates(cfg):
     return out
 
 
+POLL_URL = ("https://image.pollinations.ai/prompt/%s"
+            "?width=1024&height=576&nologo=true&model=flux&seed=%d")
+
+
+def _pollinations(prompt, out, log=print, tries=3, wait=22, strip=46):
+    """مزوّد بديل مجاني لما كلاودفلير يقع. بيرجع مسار صورة أو None.
+
+    الحصة المجانية صورة كل ~٤٥ ثانية، فبنعيد المحاولة ببذرة جديدة. الصورة
+    بتيجي 1024×576 وفيها لوجو تحت يمين، فبنقصّ شريط من تحت قبل الاستخدام.
+    """
+    import time
+    import urllib.parse
+
+    try:
+        import requests
+    except Exception as e:
+        log("COVER-AI pollinations: requests مش موجود (%r)" % (e,))
+        return None
+    from PIL import Image
+
+    tmp = str(out) + ".poll.jpg"
+    for a in range(max(1, tries)):
+        url = POLL_URL % (urllib.parse.quote(prompt), 7000 + a * 131)
+        try:
+            r = requests.get(url, timeout=90)
+            body = r.content or b""
+            if r.status_code == 200 and len(body) > 20000:
+                with open(tmp, "wb") as f:
+                    f.write(body)
+                with Image.open(tmp) as im:
+                    im = im.convert("RGB")
+                    w, h = im.size
+                    if h > strip + 200:
+                        im = im.crop((0, 0, w, h - strip))
+                    im.save(tmp, quality=92, subsampling=1)
+                log("COVER-AI pollinations: ok (%d بايت)" % os.path.getsize(tmp))
+                return tmp
+            log("COVER-AI pollinations %d: HTTP %s (%d بايت)"
+                % (a + 1, r.status_code, len(body)))
+        except Exception as e:
+            log("COVER-AI pollinations %d: %r" % (a + 1, e))
+        if a + 1 < tries:
+            time.sleep(wait)
+    return None
+
+
 def _usable(path):
     """صورة موجودة، مش فاضية، ومقاسها معقول."""
     try:
@@ -153,8 +199,6 @@ def render_cover_ai(doc, out, cfg=None, section=None, log=print):
     except Exception as e:
         raise RuntimeError("import cf_image: %r" % (e,))
     cands = _candidates(cfg)
-    if not cands:
-        raise RuntimeError("no cloudflare keys in config.json (cf_pool/cf_token/cf_account)")
     prompt = cover_prompt(doc, section)
     log("COVER-AI prompt: %s" % prompt)
     tmp = str(out) + ".raw.jpg"
@@ -188,7 +232,15 @@ def render_cover_ai(doc, out, cfg=None, section=None, log=print):
             break
         last = said[-1] if said else "generate False"
     if not ok:
-        raise RuntimeError("all cloudflare entries failed: " + " | ".join(tried)[:400])
+        note = "cloudflare failed: " + " | ".join(tried)[:260]
+        log("COVER-AI: %s - بنجرّب Pollinations" % note)
+        got = _pollinations(prompt, str(out), log=log)
+        if got and _usable(got):
+            os.replace(got, str(out))
+            _fit(str(out))
+            log("COVER-AI(pollinations): %s (%d بايت)" % (out, os.path.getsize(str(out))))
+            return str(out)
+        raise RuntimeError(note + " | pollinations failed")
     if not _usable(tmp):
         raise RuntimeError("image rejected as unusable (size or blank)")
     os.replace(tmp, str(out))
