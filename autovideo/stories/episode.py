@@ -199,6 +199,9 @@ def build(mode="sample", topic="", script_path="", out="", work="", fps=render.F
                                            log=log) or ""
 
     manifest = {
+        # العنوان العربي هو مصدر العنوان في النشر. من غيره publish_all بيرجع
+        # لاسم الملف، وده اللي نشر "ashab-al-ukhdud-v2" على يوتيوب وفيسبوك.
+        "title": str(doc.title or "").strip(),
         "mode": mode, "topic": topic, "engine": engine,
         "sections": len(doc.sections), "lines": doc.count_lines(),
         "beats": compose.beats_for(doc),
