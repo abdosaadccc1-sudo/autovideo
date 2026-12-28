@@ -110,6 +110,8 @@ def main(argv=None):
                     help="صورة غلاف جاهزة على القرص (فاضي = منغيّرش الغلاف)")
     ap.add_argument("--cover-drive-id", default="",
                     help="ملف الغلاف في درايف (خاص) - بيتنزّل ويتحقق منه الأول")
+    ap.add_argument("--cover-b64", default="",
+                    help="ملف نصي فيه الغلاف base64 (بديل درايف)")
     ap.add_argument("--platforms", default="youtube,facebook")
     a = ap.parse_args(argv)
     mp4 = pathlib.Path(a.mp4)
@@ -129,6 +131,18 @@ def main(argv=None):
     platforms = [p.strip() for p in a.platforms.split(",") if p.strip()]
     out = {}
     thumb = None
+    if str(a.cover_b64 or "").strip():
+        import base64
+        src = pathlib.Path(a.cover_b64)
+        if not src.is_file():
+            raise SystemExit("::error::مفيش ملف غلاف base64: %s" % src)
+        out = pathlib.Path("work/fix/cover.jpg")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            out.write_bytes(base64.b64decode(src.read_text(encoding="ascii")))
+        except Exception as exc:
+            raise SystemExit("::error::ملف الغلاف base64 مش صالح: %s" % repr(exc)[:120])
+        thumb = check_cover(str(out))
     if str(a.cover_drive_id or "").strip():
         from autovideo.publish import drive as drive_mod
         out = pathlib.Path("work/fix/cover.jpg")
