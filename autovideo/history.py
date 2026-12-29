@@ -35,6 +35,16 @@ def slot_anchor():
     """الوقت الأصلي الذي أرسله Worker، محوّلًا إلى توقيت القاهرة."""
     raw = str(os.environ.get("AV_SLOT_AT") or "").strip()
     if not raw:
+        event_path = str(os.environ.get("GITHUB_EVENT_PATH") or "").strip()
+        if event_path:
+            try:
+                with open(event_path, encoding="utf-8") as event_file:
+                    event = json.load(event_file)
+                inputs = event.get("inputs") if isinstance(event, dict) else {}
+                raw = str((inputs or {}).get("slot_at") or "").strip()
+            except (OSError, ValueError, TypeError) as exc:
+                raise ValueError("cannot read workflow event slot identity") from exc
+    if not raw:
         return None
     try:
         stamp = datetime.fromisoformat(raw.replace("Z", "+00:00"))
