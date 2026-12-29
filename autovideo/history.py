@@ -50,8 +50,10 @@ def slot_of(when=None, size=30):
     t = when if when is not None else slot_anchor()
     if t is None:
         t = time.localtime()
-    hour = int(getattr(t, "tm_hour", t[3]))
-    minute = int(getattr(t, "tm_min", t[4]))
+    if hasattr(t, "tm_hour"):
+        hour, minute = int(t.tm_hour), int(t.tm_min)
+    else:
+        hour, minute = int(t.hour), int(t.minute)
     return "%02d:%02d" % (hour, (minute // size) * size)
 
 
