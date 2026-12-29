@@ -32,8 +32,9 @@ class WorkerMatchTests(unittest.TestCase):
         self.assertEqual(by_cairo["05:30"]["inputs"].get("adhkar_category"), "0")
         for cairo in ("05:30", "17:00", "22:00"):
             self.assertEqual(by_cairo[cairo]["inputs"].get("publish"), "true", cairo)
-        for cairo in ("17:00", "22:00"):
-            self.assertEqual(by_cairo[cairo]["inputs"].get("pipeline"), "carousel", cairo)
+        for cairo, category in (("17:00", "0"), ("22:00", "1")):
+            self.assertEqual(by_cairo[cairo]["inputs"].get("pipeline"), "adhkar", cairo)
+            self.assertEqual(by_cairo[cairo]["inputs"].get("adhkar_category"), category, cairo)
 
     def test_the_verse_slot_is_still_the_carousel_at_15(self):
         by_cairo = {s["cairo"]: s for s in schedules.worker_slots()}
