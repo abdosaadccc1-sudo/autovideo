@@ -43,22 +43,20 @@ class SlotContentTests(unittest.TestCase):
         self.assertEqual(auto.SLOT_HOURS.get(5), ("adhkar", 0),
                          "05:30 = أذكار الصباح (تصنيف 0)")
 
-    def test_bedtime_dua_is_the_sleep_category(self):
+    def test_bedtime_dua_uses_adhkar_sleep_category(self):
         slot = self.slots["22:00"]
-        self.assertIn('pipeline: "carousel"', slot["inputs"])
+        self.assertIn('pipeline: "adhkar"', slot["inputs"])
+        self.assertIn('adhkar_category: "1"', slot["inputs"])
         self.assertIn('publish: "true"', slot["inputs"])
-        self.assertEqual(auto.SLOT_HOURS.get(22), ("adhkar", 1),
-                         "22:00 دعاء قبل النوم = تصنيف 1")
 
     def test_0730_is_quotes(self):
         self.assertIn('pipeline: "quotes"', self.slots["07:30"]["inputs"])
 
-    def test_evening_adhkar_has_a_category_too(self):
+    def test_evening_adhkar_uses_adhkar_category_zero(self):
         slot = self.slots["17:00"]
-        self.assertIn('pipeline: "carousel"', slot["inputs"])
+        self.assertIn('pipeline: "adhkar"', slot["inputs"])
+        self.assertIn('adhkar_category: "0"', slot["inputs"])
         self.assertIn('publish: "true"', slot["inputs"])
-        self.assertEqual(auto.SLOT_HOURS.get(17), ("adhkar", 0),
-                         "17:00 أذكار المساء = تصنيف 0")
 
     def test_every_adhkar_slot_names_its_category(self):
         for cairo, slot in self.slots.items():
@@ -117,7 +115,7 @@ class SlotContentTests(unittest.TestCase):
 
         ٠٥:٣٠ مش كاروسيل خلاص (بقى مسار adhkar)، فمالوش slot_hour.
         """
-        for cairo, hour in (("15:00", "15"), ("17:00", "17"), ("22:00", "22")):
+        for cairo, hour in (("15:00", "15"),):
             self.assertIn('slot_hour: "%s"' % hour, self.slots[cairo]["inputs"],
                           cairo)
 
