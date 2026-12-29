@@ -32,9 +32,13 @@ class SlotContentTests(unittest.TestCase):
     def setUp(self):
         self.src, self.slots = _slots()
 
-    def test_morning_adhkar_is_a_carousel_with_the_morning_category(self):
+    def test_morning_adhkar_is_the_reel_with_the_morning_category(self):
+        # ٢٩ ديسمبر: التصميم المعتمد (غلاف + كرتين + تلاوة الروم ١٧–٢٠) بيتولد
+        # في مسار adhkar مش الكاروسيل، فسلوت ٠٥:٣٠ بقى يبعته صريح بتصنيف 0.
+        # ١٧:٠٠ و٢٢:٠٠ بيفضلوا كاروسيل بالتدرّج لحد ما ٠٥ يثبت.
         slot = self.slots["05:30"]
-        self.assertIn('pipeline: "carousel"', slot["inputs"])
+        self.assertIn('pipeline: "adhkar"', slot["inputs"])
+        self.assertIn('adhkar_category: "0"', slot["inputs"])
         self.assertIn('publish: "true"', slot["inputs"])
         self.assertEqual(auto.SLOT_HOURS.get(5), ("adhkar", 0),
                          "05:30 = أذكار الصباح (تصنيف 0)")
@@ -109,9 +113,11 @@ class SlotContentTests(unittest.TestCase):
             self.assertNotIn(cairo, self.slots, cairo)
 
     def test_every_carousel_slot_carries_its_slot_hour(self):
-        """ساعة السلوت لازم تتبعت مع الـdispatch، وإلا النوع يتبع ساعة البدء."""
-        for cairo, hour in (("05:30", "05"), ("15:00", "15"),
-                            ("17:00", "17"), ("22:00", "22")):
+        """ساعة السلوت لازم تتبعت مع الـdispatch، وإلا النوع يتبع ساعة البدء.
+
+        ٠٥:٣٠ مش كاروسيل خلاص (بقى مسار adhkar)، فمالوش slot_hour.
+        """
+        for cairo, hour in (("15:00", "15"), ("17:00", "17"), ("22:00", "22")):
             self.assertIn('slot_hour: "%s"' % hour, self.slots[cairo]["inputs"],
                           cairo)
 
