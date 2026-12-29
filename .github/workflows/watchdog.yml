@@ -2,10 +2,13 @@ name: catch-up
 
 # شبكة أمان للجدول اليومي. GitHub بيسقط أحداث الـschedule أحيانًا لما الحمل
 # يبقى عالي (خصوصًا أول الساعة)، وفي 25 ديسمبر 2026 التشغيل اليومي ماجاش خالص.
-# الوركفلو ده بيبص الساعة 08:43 UTC (10:43 القاهرة). لا يعوّض النشر تلقائيًا:
-# غياب تشغيل حديث لا يثبت أن السلوت لم يُنشر، وإطلاق main.yml بافتراضيات عامة
-# قد ينشر فيديو خارج موعده أو يكرر محتوى سبق نشره. عند غياب التشغيل يصدر تنبيه
-# للمراجعة اليدوية فقط.
+# الوركفلو ده بيبص الساعة 08:43 UTC (10:43 القاهرة): لو مفيش أي تشغيل لـmain.yml
+# بدأ في آخر 24 ساعة ومفيش تشغيل في الطابور أو شغال دلوقتي، بيطلق main.yml
+# بنفس افتراضيات المجدول: publish=true وprivacy=public - يعني بينشر عام زي
+# التشغيل المجدول بالظبط. ده مقصود: المستخدم طلب كل النشر عام والتشغيل اليومي
+# يمشي عادي، فاليوم اللي الجدول بيسقطه بيتعوّض بنشر عام زي اليوم العادي.
+# الحمايتين ضد النشر المكرر: (1) أي تشغيل لـmain.yml في آخر 24 ساعة = مفيش
+# إطلاق. (2) أي تشغيل queued/in_progress/waiting = مفيش إطلاق.
 on:
   schedule:
     # 08:43 UTC = 10:43 القاهرة. بعيد عن أول الساعة، وبعد ميعاد main.yml
@@ -14,9 +17,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  actions: read
+  actions: write      # قراءة تشغيلات main.yml وإطلاقها
   contents: read
-  issues: write
 
 # نفس مجموعة main.yml: كل الوركفلو اللي بيلمس حالة التشغيل بيقف في نفس
 # الطابور (اختبار test_state_commit بيفرض ده)، والcatch-up كمان بيستفيد منه:
@@ -44,21 +46,21 @@ jobs:
           echo "recent=$recent" >> "$GITHUB_OUTPUT"
           echo "active=$active" >> "$GITHUB_OUTPUT"
 
-      - name: Missing run - alert for manual review; never publish outside slot
+      - name: Nothing ran today - dispatch main.yml with the scheduled defaults
         if: steps.check.outputs.recent == '0' && steps.check.outputs.active == '0'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          title="Watchdog: no main.yml run in the last 24 hours"
-          body="Watchdog found no main.yml run in the last 24 hours and did not dispatch a replacement. Absence of a workflow run does not prove that the scheduled slot was not published. Review the intended slot and publication state manually before any retry."
-          gh issue create --repo "$REPO" --title "$title" --body "$body" || {
-            echo "Could not create watchdog issue; inspect this workflow run manually."
-            exit 1
-          }
+          echo "CATCH-UP: مفيش تشغيل لـmain.yml في آخر 24 ساعة - بطلق واحد بافتراضيات المجدول (نشر عام)"
+          gh workflow run main.yml --repo "$REPO" --ref main \
+            -f publish=true -f privacy=public -f stage=full -f drive=false
+          sleep 10
+          gh run list --repo "$REPO" --workflow main.yml --limit 1 \
+            --json databaseId,status,createdAt,event
 
       - name: A run already covers today
         if: steps.check.outputs.recent != '0' || steps.check.outputs.active != '0'
         run: |
-          echo "WATCHDOG: no automatic dispatch; recent run (${{ steps.check.outputs.recent }}) or active run (${{ steps.check.outputs.active }})"
+          echo "CATCH-UP: مفيش إطلاق - فيه تشغيل حديث (${{ steps.check.outputs.recent }}) أو شغال دلوقتي (${{ steps.check.outputs.active }})"
