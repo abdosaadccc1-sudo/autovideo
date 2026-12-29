@@ -26,9 +26,8 @@ PUBLISH_ID_RX = re.compile(r"publish_id:\s*(\S+)")
 
 
 def direct_post_requested():
-    """النشر المباشر بيتفتح بمتغير البيئة، بنفس شرط tiktok_cli بالظبط."""
-    return os.environ.get("TIKTOK_DIRECT_POST", "").strip().lower() in (
-        "1", "true", "yes")
+    """سياسة AutoVideo: تسليم Inbox Draft فقط، مهما كانت متغيرات البيئة."""
+    return False
 
 
 def publish_id_from(output):
