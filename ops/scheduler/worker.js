@@ -27,9 +27,8 @@ const SCHEDULE = [
   // adhkar_category لازم يتحدد صريح: الافتراضي في pipelines.yml هو "2"، ورقم 2
   // في adhkar/auto.py:33-50 هو «أذكار الاستيقاظ من النوم»، فكان سلوت الصبح
   // بينشر أذكار الاستيقاظ. 0 = أذكار الصباح والمساء، 1 = أذكار النوم.
-  // ٢٩ ديسمبر: التصميم المعتمد (غلاف + كرتين + تلاوة الروم) بيتولد في مسار
-  // adhkar، والكاروسيل بيطلع صور بس. السلوت بقى يبعت adhkar صريح بتصنيف 0
-  // (أذكار الصباح والمساء) والنشر مفتوح. ١٧:٠٠ و٢٢:٠٠ لسه كاروسيل بالتدرّج.
+  // مسار الأذكار المعتمد (غلاف + كرتين + تلاوة الروم) لكل مواعيد الأذكار:
+  // 05:30 و17:00 تصنيف 0، و22:00 تصنيف 1. الكاروسيل مستقل في 15:00 فقط.
   { utc: "03:30", cairo: "05:30", label: "أذكار الصباح", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", publish: "true", adhkar_category: "0" } },
   { utc: "04:30", cairo: "06:30", label: "قرآن", workflow: "pipelines.yml", inputs: { pipeline: "quran", publish: "true" } },
   // 07:30 حكم: نفس مسار quotes اللي كان شغال قبل كده.
@@ -42,8 +41,8 @@ const SCHEDULE = [
   // 21:00 كليب: اتشال (issue #56) — الريندرر العمودي موجود، مفيش uploader شورتس.
   // 15:00 كاروسيل: شرائح محلية + ألبوم فيسبوك + كاروسيل إنستجرام (ستايل e).
   { utc: "13:00", cairo: "15:00", label: "كاروسيل", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true", slot_hour: "15" } },
-  { utc: "15:00", cairo: "17:00", label: "أذكار المساء", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true", slot_hour: "17" } },
-  { utc: "20:00", cairo: "22:00", label: "دعاء قبل النوم", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true", slot_hour: "22" } },
+  { utc: "15:00", cairo: "17:00", label: "أذكار المساء", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", publish: "true", adhkar_category: "0" } },
+  { utc: "20:00", cairo: "22:00", label: "دعاء قبل النوم", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", publish: "true", adhkar_category: "1" } },
 ];
 
 // أجزاء التاريخ/الوقت بتوقيت القاهرة من قاعدة IANA، لا نفترض UTC+2 ثابتة.
