@@ -1,11 +1,27 @@
 """كارت الذكر فوق الصورة بالكامل: خلفية full-bleed + تعتيم ناعم ورا النص بس."""
 import os
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from .card import (CREAM, GOLD, SIZES, WHITE, block_height, cairo, draw_block,
-                   font, frame, glow_text, grain, ornament, vgrad, watermark_row,
-                   wrap)
+from .card import (CREAM, FONTS, GOLD, SIZES, WHITE, block_height, cairo,
+                   draw_block, font, frame, glow_text, grain, ornament, vgrad,
+                   watermark_row, wrap)
+
+# خط النص المشكّل. Amiri في نسخة الريبو بيرصّ الحركات بعيد عن الحروف
+# («اللَّهُمَّ» بتطلع الحركات متفرّقة فوق السطر) — ٢٩ ديسمبر: عبود رفض الشكل
+# ده. Noto Naskh Arabic بيرصّها ملزوقة بالحرف زي ما هي في المصحف.
+BODY_FONTS = (
+    os.path.join(os.path.dirname(FONTS), "assets", "fonts", "NotoNaskhArabic.ttf"),
+    os.path.join(FONTS, "NotoNaskhArabic.ttf"),
+)
+
+
+def body_font(size):
+    """خط جسم الكارت: Noto Naskh لو موجود، وإلا Amiri زي الأول."""
+    for path in BODY_FONTS:
+        if os.path.isfile(path):
+            return ImageFont.truetype(path, size)
+    return font("Amiri-Regular.ttf", size)
 
 
 def _cover(path, size):
@@ -75,7 +91,7 @@ def build(job):
     for lh_try in (2.0, 1.86, 1.74, 1.62):
         bsize, blh = 104, lh_try
         while bsize > 40:
-            bf = font("Amiri-Regular.ttf", bsize)
+            bf = body_font(bsize)
             blines = wrap(job["text"], bf, body_max_w)
             widest = max(bf.getbbox(l)[2] - bf.getbbox(l)[0] for l in blines)
             if widest <= body_max_w and block_height(blines, bsize, blh) <= body_h:
@@ -83,7 +99,7 @@ def build(job):
             bsize -= 2
         if widest <= body_max_w and block_height(blines, bsize, blh) <= body_h:
             break
-    bf = font("Amiri-Regular.ttf", bsize)
+    bf = body_font(bsize)
     blines = wrap(job["text"], bf, body_max_w)
     bh = block_height(blines, bsize, blh)
     y = body_top + max(0, (body_h - bh) // 2)
