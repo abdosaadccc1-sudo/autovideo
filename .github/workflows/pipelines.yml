@@ -56,7 +56,11 @@ jobs:
           CRON: ${{ github.event.schedule }}
           CHOSEN: ${{ inputs.pipeline }}
           DISPATCH_PUBLISH: ${{ inputs.publish }}
+          SLOT_AT: ${{ inputs.slot_at }}
         run: |
+          if [ -n "$SLOT_AT" ]; then
+            echo "AV_SLOT_AT=$SLOT_AT" >> "$GITHUB_ENV"
+          fi
           case "$CRON" in
             "30 3 * * *") P=adhkar ;;
             "30 4 * * *") P=quran ;;
