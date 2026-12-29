@@ -12,7 +12,7 @@ from autovideo import config, errors
 from autovideo.errors import GeminiTransientError, PermanentError, QuotaStop
 from autovideo.media.text import word_recall
 from autovideo.pipeline import pace
-from autovideo.script import providers, religious
+from autovideo.script import cta_guard, providers, religious
 
 PLACEHOLDER_KEY = "ضع_مفتاح_جيميني_الجديد_هنا"
 
@@ -310,7 +310,7 @@ def script_prompt(head, topic_line, scenes_count, words, fmt, extra=""):
             "مخاطبة المشاهد بما يجب أن يعتقده. لو تفصيلة مشكوك فيها اسكت عنها ولا تناقشها. "
             "سؤال البداية وسؤال النهاية مطلوبين زي ما هما، واحد فقط في كل واحد منهم.\n"
             "ابدأ أول مشهد بسؤال صادم أو معلومة غريبة، وانهِ بسؤال للمشاهد، واختم آخر مشهد بجملة: "
-            "لو عجبك المحتوى، لا تنسى الاشتراك وتفعيل زر الجرس.\n"
+            + cta_guard.CTA_LINE + "\n" +
             "العنوان: احترافي وجذاب بحد أقصى 70 حرفا، فيه كلمة مفتاحية قوية أو سؤال يثير الفضول، "
             "بدون مبالغة كاذبة. الوصف: أول جملة افتتاحية قوية تشد المشاهد (أول 125 حرفا هي اللي بتظهر)، "
             "بعدها 2 إلى 3 جمل تلخص الفيديو بمعلومات صحيحة، وفي الآخر سؤال يحفز التعليقات. "
@@ -337,6 +337,11 @@ def generate(head, topic_line, scenes_count, words, fmt, gemini_fn=None, on_repe
             print("Script response malformed - retrying")
             continue
         if on_repeat is None or not on_repeat(d["topic"]):
+            # قبل الرندر: سطر الاشتراك وأي كلمة غلط معروفة بتتصحح هنا
+            cta_guard.fix_script(d)
+            for word, scene_no in cta_guard.scan(d):
+                print("CTA GUARD: «%s» في المشهد %d محتاجة مراجعة (مش اتغيرت)"
+                      % (word, scene_no), flush=True)
             return d
         print("Topic already used (%s) - asking for another" % d["topic"])
     raise PermanentError("Gemini مرجّعش موضوع جديد بعد 4 محاولات")
