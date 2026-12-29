@@ -63,11 +63,27 @@ class FixTests(unittest.TestCase):
         self.assertNotIn("الاشترال", str(d))
         self.assertIn("الاشتراك", d["description"])
 
-    def test_scan_flags_suspect_words_without_changing_them(self):
+    def test_khul_is_fixed_and_khifa_stays_for_review(self):
+        """«خلع» تشكيل غلط فبيتصحح، و«الخفاء» كلمة سليمة فبتفضل تحذير."""
+        text, n = G.fix_text("خُلْعَ الْخِفَاءِ فِي السَّفَرِ")
+        self.assertEqual(n, 1)
+        self.assertIn("خَلْعَ", text)
+        self.assertIn("الْخِفَاءِ", text)
+
+    def test_khul_plain_form_gets_the_right_diacritics(self):
+        text, n = G.fix_text("خلع الخفاء")
+        self.assertEqual(n, 1)
+        self.assertEqual(text, "خَلْعَ الخفاء")
+
+    def test_scan_flags_khifa_with_a_suggestion(self):
         d = {"scenes": [{"narration": "خلع الخفاء في البرد", "tts": ""}]}
-        hits = G.scan(d)
-        self.assertEqual(sorted(hits), [("الخفاء", 1), ("خُلْع", 1)])
-        self.assertIn("الخفاء", d["scenes"][0]["narration"])
+        self.assertEqual(G.scan(d), [("الخفاء", 1)])
+        self.assertEqual(G.hint_for("الخفاء"), "الْخُفَّيْن")
+        self.assertEqual(G.hint_for("كلمة تانية"), "")
+
+    def test_khifa_is_not_in_the_auto_fix_table(self):
+        self.assertNotIn("الخفاء", G.WRONG_WORDS)
+        self.assertIn("الخفاء", G.SUSPECT_WORDS)
 
 
 class GenerateTests(unittest.TestCase):

@@ -107,6 +107,19 @@ class JobTests(unittest.TestCase):
         self.assertEqual(req, {"yt": True, "fb": False, "tt": True, "ig": False})
         self.assertFalse(job["save_local_required"])
 
+    def test_writer_prompt_asks_for_diacritics_by_position(self):
+        """التشكيل بيتكتب حسب موقع الكلمة، مش حركة ثابتة لكل كلمة."""
+        prompts = []
+
+        def gem(prompt):
+            prompts.append(prompt)
+            return dict(SCRIPT)
+        J.new_job(self.state, self.save, custom={"scenes": 2}, cfg=self.cfg,
+                  gemini_fn=gem)
+        self.assertTrue(prompts)
+        self.assertIn("التشكيل لازم يطابق موقع الكلمة", prompts[0])
+        self.assertIn("مَشَقَّة", prompts[0])
+
     def test_minutes_from_schedule_only_under_cron(self):
         Path(os.path.join(self.tmp.name, "schedule.json")).write_text(
             json.dumps({"days": {"0": {"mins": 7}, "1": {"mins": 7}, "2": {"mins": 7},
