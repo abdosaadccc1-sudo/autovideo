@@ -42,8 +42,8 @@ const SCHEDULE = [
   // 21:00 كليب: اتشال (issue #56) — الريندرر العمودي موجود، مفيش uploader شورتس.
   // 15:00 كاروسيل: شرائح محلية + ألبوم فيسبوك + كاروسيل إنستجرام (ستايل e).
   { utc: "13:00", cairo: "15:00", label: "كاروسيل", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true", slot_hour: "15" } },
-  { utc: "15:00", cairo: "17:00", label: "أذكار المساء", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true", slot_hour: "17" } },
-  { utc: "20:00", cairo: "22:00", label: "دعاء قبل النوم", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true", slot_hour: "22" } },
+  { utc: "15:00", cairo: "17:00", label: "أذكار المساء", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", publish: "true", adhkar_category: "0" } },
+  { utc: "20:00", cairo: "22:00", label: "دعاء قبل النوم", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", publish: "true", adhkar_category: "1" } },
 ];
 
 // أجزاء التاريخ/الوقت بتوقيت القاهرة من قاعدة IANA، لا نفترض UTC+2 ثابتة.
