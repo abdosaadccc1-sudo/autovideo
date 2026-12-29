@@ -1,6 +1,6 @@
 {
-  "at": "2026-12-28T11:32:55Z",
-  "run": "52286172007",
+  "at": "2026-12-29T15:43:00Z",
+  "run": "52555280245",
   "token_source": "repo",
   "keys_ok": true,
   "has_refresh_token": true,
@@ -22,6 +22,18 @@
     "count": 20,
     "sample": [
       {
+        "id": "7724657883006192903",
+        "title": "",
+        "create_time": 1798537081,
+        "share_url": "https://www.tiktok.com/@hkayatalnoor/video/7724657883006192903?utm_campaign=tt4d_open_api&utm_source=sbawf5f2c74wjatsvt"
+      },
+      {
+        "id": "7724494642380655880",
+        "title": "",
+        "create_time": 1798499080,
+        "share_url": "https://www.tiktok.com/@hkayatalnoor/video/7724494642380655880?utm_campaign=tt4d_open_api&utm_source=sbawf5f2c74wjatsvt"
+      },
+      {
         "id": "7724102090892528914",
         "title": "",
         "create_time": 1798407679,
@@ -38,20 +50,10 @@
         "title": "",
         "create_time": 1798276582,
         "share_url": "https://www.tiktok.com/@hkayatalnoor/video/7723539060655983880?utm_campaign=tt4d_open_api&utm_source=sbawf5f2c74wjatsvt"
-      },
-      {
-        "id": "7723192875428662535",
-        "title": "ناقة واحدة اختارت مكان أعظم مسجد في الأرض 🐪 بركت في مربد تمر",
-        "create_time": 1798195984,
-        "share_url": "https://www.tiktok.com/@hkayatalnoor/video/7723192875428662535?utm_campaign=tt4d_open_api&utm_source=sbawf5f2c74wjatsvt"
-      },
-      {
-        "id": "7722061019429833992",
-        "title": "",
-        "create_time": 1797932454,
-        "share_url": "https://www.tiktok.com/@hkayatalnoor/video/7722061019429833992?utm_campaign=tt4d_open_api&utm_source=sbawf5f2c74wjatsvt"
       }
     ]
   },
-  "direct_post_possible": false
+  "direct_post_possible": false,
+  "scope_previous": "user.info.basic,user.info.stats,video.list,video.upload",
+  "scope_changed": false
 }
