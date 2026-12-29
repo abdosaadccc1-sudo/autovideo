@@ -53,6 +53,23 @@ class SlotGuardTests(unittest.TestCase):
         self.write([])
         self.assertFalse(history.published_today("adhkar@05:30", path=self.path))
 
+    def test_corrupt_history_fails_closed(self):
+        Path(self.path).write_text("{broken", encoding="utf-8")
+        with self.assertRaisesRegex(RuntimeError, "history unavailable"):
+            history.published_today("adhkar@05:30", path=self.path)
+
+    def test_original_worker_slot_is_used_after_runner_delay(self):
+        old = os.environ.get("AV_SLOT_AT")
+        os.environ["AV_SLOT_AT"] = "2026-12-28T15:00:00Z"
+        try:
+            self.write([{"kind": "adhkar@17:00", "date": "2026-12-28 17:01"}])
+            self.assertEqual(history.slot_key("adhkar"), "adhkar@17:00")
+            self.assertTrue(history.published_today("adhkar@17:00", path=self.path))
+        finally:
+            if old is None:
+                os.environ.pop("AV_SLOT_AT", None)
+            else:
+                os.environ["AV_SLOT_AT"] = old
     def test_kind_survives_history_add(self):
         job = {"kind": "quotes@07:30", "title": "t", "topic": "t", "hist_id": 7}
         self.assertTrue(history.add(job, build_desc_fn=lambda j, p=None: "d",
