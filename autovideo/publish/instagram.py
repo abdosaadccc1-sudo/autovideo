@@ -13,6 +13,9 @@ av/uploaders/instagram.py (غلاف رفيع). اتجمعوا هنا.
   ما بتتعاد تلقائياً.
 - نداء من غير state مابيكتبش على state.json (مسار فيديو القرآن).
 - الريلز والستوري بيقصّوا لـ 58 ثانية قبل الرفع.
+- الريلز والستوري: `media_publish` مايتنادىش غير لما الحاوية توصل `FINISHED`،
+  والحالة بتتقرا قبل أي انتظار (الجاهزة من أول مرة بتعدي فورًا). النشر قبل
+  كده بيرجع 9007/2207027 «الوسائط غير جاهزة».
 """
 import os
 import time
@@ -45,6 +48,13 @@ IG_MAX_SECONDS = 60
 
 # طول الريلز والستوري بعد القص.
 IG_TRIM_SECONDS = 58
+
+# حالات حاوية إنستجرام من Graph: FINISHED جاهزة للنشر، ERROR/EXPIRED نهائية بفشل.
+IG_READY_STATUS = "FINISHED"
+IG_FAILED_STATUSES = ("ERROR", "EXPIRED")
+# 9007 / 2207027 = «Media ID is not available» / «الوسائط غير جاهزة للنشر».
+IG_NOT_READY_CODE = 9007
+IG_NOT_READY_SUBCODE = 2207027
 
 # استضافة مؤقتة لصور الحكمة: إنستجرام بيجيب الصورة من رابط عام، فالصورة
 # لازم تبقى متاحة لحد ما ميتا تسحبها. الأولى بتمسح نفسها بعد 72 ساعة.
@@ -571,6 +581,109 @@ def _auto_cap(cfg):
         return "🤍 ألا بذكر الله تطمئن القلوب\n\n#أذكار #ذكر_الله #دعاء #تعلم_واكتشف"
 
 
+def _say(msg):
+    """سطر لوج فوري، زي باقي أسطر الملف."""
+    print(msg, flush=True)
+
+
+def _container_status(creation_id, graph, ig_token, http=requests):
+    """حالة حاوية إنستجرام من Graph: (status, why_not).
+
+    status = None معناها إن قراءة الحالة نفسها فشلت (شبكة/HTTP)، ودي مش
+    حالة نهائية.
+    """
+    try:
+        r = http.get(graph + "/" + quote(str(creation_id), safe=""),
+                     params={"fields": "status_code", "access_token": ig_token},
+                     timeout=(15, 45))
+    except Exception as e:
+        return None, repr(e)[:200]
+    if getattr(r, "status_code", 0) != 200:
+        return None, "HTTP %s" % getattr(r, "status_code", None)
+    try:
+        data = r.json() or {}
+    except Exception:
+        return None, "رد مش JSON"
+    return str(data.get("status_code") or "").upper(), None
+
+
+def _wait_container_ready(creation_id, graph, ig_token, what, http=requests,
+                          max_polls=20, poll_seconds=5.0, sleep_fn=None,
+                          log=_say):
+    """يستنى حاوية إنستجرام لحد FINISHED قبل media_publish.
+
+    بيرجع (state, status)، والـstate واحدة من finished / error / timeout.
+    الحالة بتتقرا **قبل** أي انتظار، فالحاوية الجاهزة من أول قراءة بتعدي
+    فورًا من غير نوم (قبل كده كان فيوم دائمًا 5 ثواني).
+    """
+    sleep_fn = sleep_fn or time.sleep
+    polls = max(1, int(max_polls))
+    status = None
+    for n in range(1, polls + 1):
+        status, why = _container_status(creation_id, graph, ig_token, http=http)
+        if status == IG_READY_STATUS:
+            if n > 1:
+                log("%s: الحاوية %s جاهزة (FINISHED) بعد %d قراءة"
+                    % (what, creation_id, n))
+            return "finished", status
+        if status in IG_FAILED_STATUSES:
+            log("%s: الحاوية %s خلصت بـ%s - مش هننشر" % (what, creation_id, status))
+            return "error", status
+        if status is None:
+            log("%s: قراءة حالة %s فشلت (%s) - محاولة %d/%d"
+                % (what, creation_id, why, n, polls))
+        elif n == 1:
+            log("%s: الحاوية %s لسه %s - بنستنى"
+                % (what, creation_id, status or "بدون حالة"))
+        if n < polls:
+            sleep_fn(poll_seconds)
+    log("%s: الحاوية %s ما وصلتش FINISHED بعد %d قراءة (آخر حالة: %s)"
+        % (what, creation_id, polls, status or "مقروءة"))
+    return "timeout", status
+
+
+def _publish_ready_container(ig_user_id, creation_id, graph, ig_token, what,
+                             http=requests, max_attempts=3, poll_seconds=5.0,
+                             sleep_fn=None, log=_say):
+    """media_publish لحاوية جاهزة، بإعادة محاولة محدودة على «مش جاهزة» بس.
+
+    الرد 400/9007 معناه إن مفيش حاجة اتنشرت، فنفس الـcreation_id ينفع
+    يتنشر تاني من غير خطر بوست مكرر. أي خطأ تاني محاولة واحدة وخلاص.
+    """
+    sleep_fn = sleep_fn or time.sleep
+    limit = max(1, int(max_attempts))
+    attempts = 0
+    while True:
+        attempts += 1
+        try:
+            r = http.post(graph + "/" + quote(str(ig_user_id), safe="") + "/media_publish",
+                          data={"creation_id": str(creation_id), "access_token": ig_token},
+                          timeout=(20, 90))
+        except Exception as e:
+            log("%s: media_publish رفع استثناء - %s" % (what, repr(e)[:200]))
+            return None
+        try:
+            body = r.json() or {}
+        except Exception:
+            body = {}
+        if getattr(r, "status_code", 0) in (200, 201) and (body or {}).get("id"):
+            if attempts > 1:
+                log("%s: اتنشر %s بعد %d محاولة" % (what, body["id"], attempts))
+            return body["id"]
+        err = (body or {}).get("error") or {}
+        not_ready = (err.get("code") == IG_NOT_READY_CODE
+                     or err.get("error_subcode") == IG_NOT_READY_SUBCODE)
+        if not_ready and attempts < limit:
+            log("%s: media_publish رجع «الوسائط مش جاهزة» (كود %s/%s) - محاولة %d/%d"
+                % (what, err.get("code"), err.get("error_subcode"), attempts, limit))
+            sleep_fn(poll_seconds)
+            continue
+        log("%s: media_publish فشل (HTTP %s، كود %s) بعد %d محاولة - %s"
+            % (what, getattr(r, "status_code", None), err.get("code"), attempts,
+               str(err.get("message") or "")[:200]))
+        return None
+
+
 def publish_instagram_story(job, final_path, cfg, http=requests):
     """نشر الفيديو كقصة على إنستجرام"""
     ig_user_id, why = resolve_ig_user_id(cfg, http=http)
@@ -605,24 +718,17 @@ def publish_instagram_story(job, final_path, cfg, http=requests):
     except Exception:
         return None
 
-    # 3. الانتظار حتى الجاهزية
-    for _ in range(20):
-        time.sleep(5)
-        status_r = http.get(graph + "/" + quote(str(creation_id), safe=""),
-                            params={"fields": "status_code", "access_token": ig_token})
-        if status_r.status_code == 200:
-            st = status_r.json().get("status_code")
-            if st == "FINISHED":
-                break
-            if st in ("ERROR", "EXPIRED"):
-                return None
+    # 3. الانتظار حتى الجاهزية: FINISHED بس، وقراءة الحالة قبل أي انتظار.
+    state, status = _wait_container_ready(creation_id, graph, ig_token, "ستوري إنستجرام",
+                                          http=http)
+    if state != "finished":
+        print("تخطي ستوري إنستجرام: الحاوية ما وصلتش FINISHED (%s)"
+              % (status or "قراءة الحالة فشلت"), flush=True)
+        return None
 
     # 4. النشر
-    pub_r = http.post(graph + "/" + quote(str(ig_user_id), safe="") + "/media_publish",
-                      data={"creation_id": str(creation_id), "access_token": ig_token})
-    if pub_r.status_code in (200, 201):
-        return pub_r.json().get("id")
-    return None
+    return _publish_ready_container(ig_user_id, creation_id, graph, ig_token,
+                                    "ستوري إنستجرام", http=http)
 
 
 def upload_instagram_reel(job, final_path, cfg, http=requests):
@@ -664,26 +770,17 @@ def upload_instagram_reel(job, final_path, cfg, http=requests):
         print("IGDBG upload exc", repr(e)[:150], flush=True)
         return None
 
-    # 3. الانتظار حتى الجاهزية
-    for _ in range(30):
-        time.sleep(5)
-        status_r = http.get(graph + "/" + quote(str(creation_id), safe=""),
-                            params={"fields": "status_code", "access_token": ig_token})
-        if status_r.status_code == 200:
-            st = status_r.json().get("status_code")
-            if st == "FINISHED":
-                break
-            if st in ("ERROR", "EXPIRED"):
-                print("IGDBG status", st, status_r.text[:300], flush=True)
-                return None
+    # 3. الانتظار حتى الجاهزية: FINISHED بس، وقراءة الحالة قبل أي انتظار.
+    state, status = _wait_container_ready(creation_id, graph, ig_token, "ريل إنستجرام",
+                                          http=http, max_polls=30)
+    if state != "finished":
+        print("تخطي ريل إنستجرام: الحاوية ما وصلتش FINISHED (%s)"
+              % (status or "قراءة الحالة فشلت"), flush=True)
+        return None
 
     # 4. النشر
-    pub_r = http.post(graph + "/" + quote(str(ig_user_id), safe="") + "/media_publish",
-                      data={"creation_id": str(creation_id), "access_token": ig_token})
-    if pub_r.status_code in (200, 201):
-        return pub_r.json().get("id")
-    print("IGDBG publish", pub_r.status_code, pub_r.text[:250], flush=True)
-    return None
+    return _publish_ready_container(ig_user_id, creation_id, graph, ig_token,
+                                    "ريل إنستجرام", http=http)
 
 
 upload_instagram_reel = _wrap_trim(upload_instagram_reel)
