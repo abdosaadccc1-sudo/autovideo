@@ -8,6 +8,9 @@ from pathlib import Path
 # بمخرجات وهمية، فبتقفل القفل ده عشان سجل الإنتاج مايوقفش تشغيل وهمي.
 os.environ.setdefault("AV_NO_SLOT_GUARD", "1")
 
+# اقتراحات بحث الناس بتحتاج شبكة. الاختبارات بتقفلها عشان تفضل معزولة وسريعة.
+os.environ.setdefault("AV_NO_TOPIC_SEARCH", "1")
+
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))

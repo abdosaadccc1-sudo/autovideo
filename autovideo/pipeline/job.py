@@ -12,7 +12,7 @@ from autovideo import history
 from autovideo.errors import PermanentError, QuotaStop
 from autovideo.media.images import style_for as image_style
 from autovideo.pipeline import length
-from autovideo.script import factcheck, pending, religious, topics, writer
+from autovideo.script import factcheck, pending, religious, suggest, topics, writer
 
 
 def delivery_policy(job, custom=None):
@@ -231,8 +231,18 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
                       "من غير إعادة صياغة: بوابة المصدر بتدور على مقال ويكيبيديا "
                       "بنفس الاسم، والاسم المتغيّر بيوقف البناء.")
     else:
-        topic_line = ("المجال المقترح هذه المرة: " + topics.pick_area(state) + "\n"
-                      "مواضيع سبق استخدامها (ممنوع تكرارها أو اختيار موضوع قريب منها): "
+        area = topics.pick_area(state)
+        # إشارة من بحث الناس: best-effort. لو الشبكة فشلت أو الإعداد مقفول،
+        # السطر بيرجع زي ما كان بالظبط.
+        hint = ""
+        if str(cfg.get("topics_from_search", "1")).strip().lower() not in (
+                "0", "false", "no", "off"):
+            hint = suggest.hint(area, used_list)
+        topic_line = ("المجال المقترح هذه المرة: " + area + "\n"
+                      + (("مواضيع الناس بتدوّر عليها في المجال ده "
+                          "(اختر واحدا منها أو موضوعا قريبا منه): " + hint + "\n")
+                         if hint else "")
+                      + "مواضيع سبق استخدامها (ممنوع تكرارها أو اختيار موضوع قريب منها): "
                       + ("، ".join(used_list[-60:]) or "لا يوجد"))
 
     def _repeat(t):
