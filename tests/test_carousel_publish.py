@@ -32,6 +32,9 @@ class FakeHttp:
         self.feed_resp = feed_resp or Resp(200, {"id": "post1"})
         self.posts = []
 
+    def get(self, url, params=None, timeout=None):
+        return Resp(200, {"data": []})
+
     def post(self, url, data=None, files=None, timeout=None):
         self.posts.append((url, data, files))
         if url.endswith("/photos"):
@@ -149,6 +152,19 @@ class PipelineTests(unittest.TestCase):
                                 http=http, log=lambda *a: None, style="cards")
         self.assertTrue(res["publish"]["ok"])
         self.assertEqual(res["publish"]["post_id"], "post1")
+
+    def test_run_fails_closed_when_facebook_duplicate_check_fails(self):
+        class BrokenFeed(FakeHttp):
+            def get(self, url, params=None, timeout=None):
+                raise OSError("Graph unavailable")
+
+        http = BrokenFeed()
+        res = carousel_auto.run(dry_run=False, slides=2, lines=["أ", "ب"],
+                                work=self.dir, cfg=CFG, render=self._render,
+                                http=http, log=lambda *a: None, style="cards")
+        self.assertFalse(res["publish"]["ok"])
+        self.assertTrue(res["publish"]["uncertain"])
+        self.assertEqual(http.posts, [])
 
     def test_cli_returns_zero_on_success(self):
         with contextlib.redirect_stdout(io.StringIO()):
