@@ -41,13 +41,14 @@ class TikTokWrapperTests(unittest.TestCase):
             raised = True
         return job, saved, raised
 
-    def test_direct_post_records_the_real_publish_id(self):
+    def test_direct_post_environment_still_records_inbox_draft_only(self):
         os.environ["TIKTOK_DIRECT_POST"] = "1"
         try:
-            job, saved, raised = self.run_with_rc(0, "publish_id: v_pub_123\n")
+            job, saved, raised = self.run_with_rc(0, "publish_id: v_draft_123\n")
         finally:
             os.environ.pop("TIKTOK_DIRECT_POST", None)
-        self.assertEqual(job.get("tiktok_id"), "v_pub_123")
+        self.assertEqual(job.get("tiktok_draft_id"), "v_draft_123")
+        self.assertNotIn("tiktok_id", job)
         self.assertTrue(job.get("tiktok_done"))
         self.assertNotIn("tiktok_upload_uncertain", job)
         self.assertIsNone(raised)
