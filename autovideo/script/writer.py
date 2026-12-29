@@ -340,8 +340,10 @@ def generate(head, topic_line, scenes_count, words, fmt, gemini_fn=None, on_repe
             # قبل الرندر: سطر الاشتراك وأي كلمة غلط معروفة بتتصحح هنا
             cta_guard.fix_script(d)
             for word, scene_no in cta_guard.scan(d):
-                print("CTA GUARD: «%s» في المشهد %d محتاجة مراجعة (مش اتغيرت)"
-                      % (word, scene_no), flush=True)
+                hint = cta_guard.hint_for(word)
+                print("CTA GUARD: «%s» في المشهد %d محتاجة مراجعة (مش اتغيرت)%s"
+                      % (word, scene_no,
+                         (" — الاقتراح: «%s»" % hint) if hint else ""), flush=True)
             return d
         print("Topic already used (%s) - asking for another" % d["topic"])
     raise PermanentError("Gemini مرجّعش موضوع جديد بعد 4 محاولات")
