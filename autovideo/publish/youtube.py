@@ -11,6 +11,7 @@ import requests
 from autovideo import config
 from autovideo.errors import QuotaStop
 from autovideo.notify import notify_upload_failure
+from autovideo.publish import playlists
 from autovideo.publish.base import (clear_uncertain, is_final_client_error,
                                     mark_uncertain)
 from autovideo.publish.desc import build_desc
@@ -144,6 +145,12 @@ def upload_youtube(job, path, st=None, save_callback=None, build_desc_fn=None,
         job["video_id"] = vid
         clear_uncertain(job, "yt_upload_uncertain", st, save_callback)
         print("Uploaded:", vid)
+        # القائمة بعد الرفع، وbest-effort: الرفع نجح خلاص وفشل القائمة مش سببه
+        # إعادة رفع. الدالة نفسها مابترميش، والـtry ده حزام تاني بس.
+        try:
+            playlists.file_video(job, vid, headers=h, cfg=cfg)
+        except Exception as e:
+            print("playlist filing skipped:", repr(e)[:120])
         return vid
     except QuotaStop:
         raise
@@ -174,4 +181,3 @@ def upload_youtube(job, path, st=None, save_callback=None, build_desc_fn=None,
     except requests.RequestException as e:
         log_upload_error("youtube", job, None, type(e).__name__, str(e)[:300])
         raise
-

@@ -39,6 +39,40 @@ def ig_caption(job):
     return (cap + "\n\n" + tags).strip()[:2200]
 
 
+def more_block(job, limit=3):
+    """بلوك «شوف كمان»: آخر فيديوهات نفس العائلة بلينكاتها.
+
+    ليه: المشاهد اللي بيخلص فيديو بيروح لنهاية القناة. لينك واحد لفيديو
+    قريب من نفس النوع بيرجّعه يتفرج تاني، وده وقت مشاهدة ببلاش من غير أي
+    نداء API — الأرقام كلها في history.json (كل سطر فيه `yt` و`kind`).
+
+    بيرجع سلسلة فاضية لو مفيش أقل من فيديوهين: بلوك فيه لينك واحد بيقرا
+    كإعلان مش كسلسلة.
+    """
+    try:
+        from autovideo import history
+        fam = str(job.get("kind") or "").split("@")[0].strip()
+        me = str(job.get("video_id") or "").strip()
+        rows = []
+        for rec in reversed(history.load()):
+            if len(rows) >= limit:
+                break
+            vid = str(rec.get("yt") or "").strip()
+            title = str(rec.get("title") or "").strip()
+            if not vid or not title or vid == me:
+                continue
+            if fam and str(rec.get("kind") or "").split("@")[0].strip() != fam:
+                continue
+            line = "- %s: https://youtu.be/%s" % (title[:80], vid)
+            if line not in rows:
+                rows.append(line)
+        if len(rows) < 2:
+            return ""
+        return "\n\n▶️ شوف كمان من نفس السلسلة:\n" + "\n".join(rows)
+    except Exception:
+        return ""
+
+
 def _base_desc(job, plat=None):
     if plat == "tt":
         try:
@@ -99,6 +133,8 @@ def _base_desc(job, plat=None):
                 for c in clips[:8])
     except Exception:
         pass
+    if plat in (None, "yt"):
+        out += more_block(job)
     _cta = {"yt": "👍 لو الفيديو أفادك: لايك + اشتراك وفعّل زر الجرس 🔔\n💬 أكتر معلومة فاجأتك إيه؟ اكتبها في التعليقات",
             "fb": "👍 تابع الصفحة وشارك الفيديو مع حد يهمه الموضوع\n💬 رأيك إيه؟ اكتبه في التعليقات"}
     out += "\n\n" + _cta.get(plat, _cta["yt"])
