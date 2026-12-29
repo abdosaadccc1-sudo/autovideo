@@ -35,10 +35,10 @@ class SchedulerRoutingTests(unittest.TestCase):
         self.assertIn('adhkar_category: "1"', row)
         self.assertIn('publish: "true"', row)
 
-    def test_approved_carousel_slot_remains_enabled(self):
+    def test_carousel_slot_stays_build_only_until_approved_samples_are_identified(self):
         row = self.entry("13:00")
         self.assertIn('pipeline: "carousel"', row)
-        self.assertIn('publish: "true"', row)
+        self.assertIn('publish: "false"', row)
         self.assertIn('slot_hour: "15"', row)
 
     def test_pipeline_slots_send_explicit_idempotency_keys(self):
