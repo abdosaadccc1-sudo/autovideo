@@ -5,6 +5,8 @@
 - كل خطأ بيتسجل بالكامل (كود/نوع/رسالة) وبيرجع في التقرير، مش سطر مبهم.
 - فيسبوك الأول لأن التوكن شغال؛ إنستجرام محتاج صلاحية إضافية (instagram_content_publish)
   ومساره متعدد الصور أعقد، فمتسجل TODO واضح بدل ما يتعمل نص-نص.
+- إنستجرام: كل حاوية (الصور، وحاوية الكاروسيل الأب) لازم توصل FINISHED قبل
+  media_publish. النشر قبل كده بيرجع 9007/2207027 «الوسائط غير جاهزة».
 """
 import os
 
@@ -17,6 +19,13 @@ GRAPH = "https://graph.facebook.com/v20.0"
 
 # أقصى عدد صور في ألبوم/كاروسيل واحد (حد إنستجرام، وفيسبوك بيسمح بأكتر).
 MAX_PHOTOS = 10
+
+# حالات حاوية إنستجرام من Graph: FINISHED جاهزة للنشر، ERROR/EXPIRED نهائية بفشل.
+IG_READY_STATUS = "FINISHED"
+IG_FAILED_STATUSES = ("ERROR", "EXPIRED")
+# 9007 / 2207027 = «Media ID is not available» / «الوسائط غير جاهزة للنشر».
+IG_NOT_READY_CODE = 9007
+IG_NOT_READY_SUBCODE = 2207027
 
 
 def _error_fields(data):
@@ -170,9 +179,83 @@ def find_today_carousel(posts, today=None, photos=4):
     return None
 
 
+def _container_status(container_id, http, token):
+    """حالة حاوية إنستجرام من Graph: (status, why_not).
+
+    status = None معناها إننا ما قدرناش نقرا الحالة نفسها (شبكة/HTTP)، ودي
+    مش حالة نهائية: اللي بينادي بيكمّل محاولات.
+    """
+    try:
+        r = http.get(GRAPH + "/" + str(container_id),
+                     params={"fields": "status_code", "access_token": token},
+                     timeout=60)
+    except Exception as e:
+        return None, repr(e)[:200]
+    if getattr(r, "status_code", 0) != 200:
+        return None, "HTTP %s" % getattr(r, "status_code", None)
+    try:
+        data = r.json() or {}
+    except Exception:
+        return None, "رد مش JSON"
+    return str(data.get("status_code") or "").upper(), None
+
+
+def _wait_container(container_id, http, token, what, log=print, max_polls=20,
+                    poll_seconds=3.0, sleep=None):
+    """يستنى حاوية لحد حالة نهائية: FINISHED أو ERROR/EXPIRED أو نهاية المهلة.
+
+    بيرجع {state, status, polls, error}، والـstate واحدة من:
+    finished / error / timeout. الـtimeout معناه إن الحالة ما ثبتتش (لسه
+    IN_PROGRESS أو القراءة نفسها فاشلة)، والقرار وقتها للي بينادي.
+    """
+    if sleep is None:
+        import time as _time
+        sleep = _time.sleep
+    polls = max(1, int(max_polls))
+    status = None
+    for n in range(1, polls + 1):
+        status, why = _container_status(container_id, http, token)
+        if status == IG_READY_STATUS:
+            log("IG CAROUSEL: %s %s جاهزة (FINISHED) بعد %d قراءة"
+                % (what, container_id, n))
+            return {"state": "finished", "status": status, "polls": n, "error": None}
+        if status in IG_FAILED_STATUSES:
+            log("IG CAROUSEL: %s %s خلصت بـ%s - مش هننشر"
+                % (what, container_id, status))
+            return {"state": "error", "status": status, "polls": n,
+                    "error": {"message": "container %s حالته %s" % (container_id, status),
+                              "step": "poll", "status": status,
+                              "container": str(container_id)}}
+        if status is None:
+            log("IG CAROUSEL: قراءة حالة %s %s فشلت (%s) - محاولة %d/%d"
+                % (what, container_id, why, n, polls))
+        elif n == 1:
+            log("IG CAROUSEL: %s %s لسه %s - بنستنى"
+                % (what, container_id, status or "بدون حالة"))
+        if n < polls:
+            sleep(poll_seconds)
+    log("IG CAROUSEL: %s %s ما وصلتش FINISHED بعد %d قراءة (آخر حالة: %s)"
+        % (what, container_id, polls, status or "مقروءة"))
+    return {"state": "timeout", "status": status, "polls": polls,
+            "error": {"message": "container %s مخلصش معالجة في الوقت" % container_id,
+                      "step": "poll", "status": status,
+                      "container": str(container_id)}}
+
+
+def _not_ready_error(err):
+    """خطأ «الوسائط مش جاهزة» (9007/2207027): إعادة المحاولة عليه أمنة.
+
+    الرد 400 ده معناه إن مفيش حاجة اتنشرت، ونفس الـcreation_id ينفع يتنشر
+    تاني، فمفيش خطر بوست مكرر.
+    """
+    err = err or {}
+    return (err.get("code") == IG_NOT_READY_CODE
+            or err.get("subcode") == IG_NOT_READY_SUBCODE)
+
+
 def instagram_carousel(job, image_paths, cfg=None, http=requests, log=print, dry_run=True,
                        urls=None, caption=None, sleep=None, max_polls=20,
-                       poll_seconds=3.0):
+                       poll_seconds=3.0, max_publish_attempts=3):
     """ينشر صور الكاروسيل كبوست كاروسيل واحد على إنستجرام.
 
     إنستجرام بيسحب الصور من **روابط عامة** مش من ملفات، فالمسار:
@@ -243,28 +326,10 @@ def instagram_carousel(job, image_paths, cfg=None, http=requests, log=print, dry
 
     # ٢) نستنى كل container يخلص معالجة (FINISHED) قبل الأب
     for cid in report["container_ids"]:
-        for _ in range(max(1, int(max_polls))):
-            try:
-                r = http.get(GRAPH + "/" + cid,
-                             params={"fields": "status_code", "access_token": token},
-                             timeout=60)
-                data = r.json() if hasattr(r, "json") else {}
-            except Exception as e:
-                report["error"] = {"message": repr(e)[:300], "step": "poll"}
-                log("IG CAROUSEL: فشل قراءة حالة %s - %r" % (cid, e))
-                return report
-            status = str((data or {}).get("status_code") or "").upper()
-            if status == "FINISHED":
-                break
-            if status in ("ERROR", "EXPIRED"):
-                report["error"] = {"message": "container %s حالته %s" % (cid, status),
-                                   "step": "poll"}
-                log("IG CAROUSEL: %s" % report["error"])
-                return report
-            sleep(poll_seconds)
-        else:
-            report["error"] = {"message": "container %s مخلصش معالجة في الوقت" % cid,
-                               "step": "poll"}
+        got = _wait_container(cid, http, token, "صورة", log=log, max_polls=max_polls,
+                              poll_seconds=poll_seconds, sleep=sleep)
+        if got["state"] != "finished":
+            report["error"] = got["error"]
             log("IG CAROUSEL: %s" % report["error"])
             return report
 
@@ -280,17 +345,49 @@ def instagram_carousel(job, image_paths, cfg=None, http=requests, log=print, dry
         return report
     report["creation_id"] = body["id"]
 
-    # ٤) النشر
-    body, err = _call(ig_id + "/media_publish",
-                      {"creation_id": report["creation_id"], "access_token": token},
-                      "media_publish")
-    if err or not (body or {}).get("id"):
-        report["error"] = err or {"message": "مفيش media id بعد النشر", "step": "media_publish"}
-        log("IG CAROUSEL: فشل النشر - %s" % report["error"])
+    # ٣.٥) الأب نفسه محتاج معالجة قبل النشر (ده اللي كان ناقص وسبب 9007):
+    # حاويات الصور توصل FINISHED، لكن حاوية الكاروسيل بتتجمع بعدهم.
+    got = _wait_container(report["creation_id"], http, token, "كاروسيل", log=log,
+                          max_polls=max_polls, poll_seconds=poll_seconds, sleep=sleep)
+    report["carousel_status"] = got["status"]
+    if got["state"] == "error":
+        report["error"] = got["error"]
+        report["error"]["step"] = "carousel_container_status"
+        log("IG CAROUSEL: كاروسيل %s حالته %s - مش هننشر"
+            % (report["creation_id"], got["status"]))
         return report
+    if got["state"] != "finished":
+        # مش بنفشل هنا: النشر نفسه بيرجع 9007 لو لسه مش جاهزة، والـretry
+        # تحت بيغطي التأخير بدل ما نضيع البوست.
+        log("IG CAROUSEL: كاروسيل %s لسه مش FINISHED بعد الانتظار - بنحاول النشر"
+            % (report["creation_id"],))
+
+    # ٤) النشر، مع إعادة محاولة محدودة على «الوسائط مش جاهزة» (9007/2207027)
+    attempts = 0
+    limit = max(1, int(max_publish_attempts))
+    while True:
+        attempts += 1
+        body, err = _call(ig_id + "/media_publish",
+                          {"creation_id": report["creation_id"], "access_token": token},
+                          "media_publish")
+        if not err and (body or {}).get("id"):
+            break
+        if err and _not_ready_error(err) and attempts < limit:
+            log("IG CAROUSEL: media_publish رجع «الوسائط مش جاهزة» (كود %s/%s) - "
+                "محاولة %d/%d بعد %s ثانية"
+                % (err.get("code"), err.get("subcode"), attempts, limit, poll_seconds))
+            sleep(poll_seconds)
+            continue
+        report["error"] = err or {"message": "مفيش media id بعد النشر",
+                                  "step": "media_publish"}
+        report["publish_attempts"] = attempts
+        log("IG CAROUSEL: فشل النشر بعد %d محاولة - %s" % (attempts, report["error"]))
+        return report
+    report["publish_attempts"] = attempts
     report["media_id"] = body["id"]
     report["ok"] = True
-    log("IG CAROUSEL: اتنشر %s (%d صورة)" % (report["media_id"], len(report["container_ids"])))
+    log("IG CAROUSEL: اتنشر %s (%d صورة، %d محاولة نشر)"
+        % (report["media_id"], len(report["container_ids"]), attempts))
 
     # ٥) اللينك (اختياري، مش شرط للنجاح)
     try:
