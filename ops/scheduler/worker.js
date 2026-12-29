@@ -32,7 +32,7 @@ const SCHEDULE = [
   // إنستجرام لسه TODO (محتاج instagram_content_publish + استضافة عامة للصور).
   // الموافقة تخص العينات التي راجعها المستخدم؛ المولد الحالي ينشئ آية/محتوى جديدًا كل مرة.
   // لذلك لا ننشر محتوى مولّدًا جديدًا تلقائيًا قبل وجود مصدر عينات معتمدة مربوط بالسلوت.
-  { utc: "13:00", cairo: "15:00", label: "كاروسيل تفسير آية/حديث", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true", slot_hour: "15", slot_key: "carousel@15:00" } },
+  { utc: "13:00", cairo: "15:00", label: "كاروسيل (محتوى جديد بانتظار الاعتماد)", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "false", slot_hour: "15", slot_key: "carousel@15:00" } },
   { utc: "15:00", cairo: "17:00", label: "أذكار المساء", workflow: "pipelines.yml", inputs: { pipeline: "adhkar", adhkar_category: "0", publish: "true", slot_key: "adhkar@17:00" } },
   // 20:00 قصة: المسار موجود بس فيديو تاني كامل في اليوم = كوتة؛ يتأجل لحد ما البناء يستقر.
   { utc: "18:00", cairo: "20:00", label: "قصة", workflow: null },
