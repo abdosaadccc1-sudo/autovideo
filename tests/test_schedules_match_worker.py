@@ -26,8 +26,7 @@ class WorkerMatchTests(unittest.TestCase):
             self.assertTrue(s["inputs"], s)
 
     def test_the_adhkar_slots_run_the_approved_path(self):
-        # ٢٩ ديسمبر: ٠٥:٣٠ بقى مسار adhkar (التصميم المعتمد: غلاف + كرتين +
-        # تلاوة الروم)، و١٧:٠٠ و٢٢:٠٠ لسه كاروسيل بالتدرّج.
+        # ٢٩ ديسمبر: الثلاثة مواعيد أذكار لازم تروح لمسار adhkar بالفئة الصحيحة.
         by_cairo = {s["cairo"]: s for s in schedules.worker_slots()}
         self.assertEqual(by_cairo["05:30"]["inputs"].get("pipeline"), "adhkar")
         self.assertEqual(by_cairo["05:30"]["inputs"].get("adhkar_category"), "0")
