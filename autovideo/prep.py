@@ -32,7 +32,11 @@ RECORDS_DIR = "prep"
 MIN_BYTES = 100 * 1024          # أقل من كده مش فيديو
 EARLY_TOLERANCE = timedelta(hours=1)   # نشر قبل المعاد بساعة مسموح (تشغيل بدري)
 LATE_TOLERANCE = timedelta(hours=6)    # بعده بـ٦ ساعات لسه معاد النهاردة
-CAIRO = timezone(timedelta(hours=2))   # القاهرة في الشتاء (EET). الصيف +3.
+try:
+    from zoneinfo import ZoneInfo
+    CAIRO = ZoneInfo("Africa/Cairo")
+except Exception:  # fallback للبيئات اللي مافيهاش قاعدة tzdata
+    CAIRO = timezone(timedelta(hours=2))
 
 
 class Refused(Exception):
@@ -579,7 +583,14 @@ def mark_published(rec, job, base=None, log=print):
         "at": _stamp(now_cairo()),
         "video_id": job.get("video_id") or "",
         "fb_video_id": job.get("fb_video_id") or "",
-        "tiktok": bool(job.get("tiktok_done")),
+        # تيك توك: المعرّف الحقيقي اللي رجع من تيك توك. tiktok_done لوحده
+        # بيقول "الخطوة خلصت" ومش دليل نشر (المسودة في الإنبوكس بتخليه True).
+        "tiktok": bool(job.get("tiktok_id")),
+        "tiktok_status": ("published" if job.get("tiktok_id") else
+                          "draft_pending_app_approval" if job.get("tiktok_draft_id") else
+                          "not_sent"),
+        "tiktok_id": job.get("tiktok_id") or "",
+        "tiktok_draft_id": job.get("tiktok_draft_id") or "",
         "ig_media_id": job.get("ig_media_id") or "",
     }
     write_record(rec, base=base, log=log)

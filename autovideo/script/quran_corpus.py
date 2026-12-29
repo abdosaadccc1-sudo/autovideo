@@ -50,6 +50,42 @@ def plain(text):
     return _norm(text)
 
 
+def plain_forms(text):
+    """كلمات النص، ولكل كلمة الشكلين اللي بتتقارن بيهم.
+
+    النص العثماني بيكتب ألف المد خنجرية (ٰ U+0670) في كلمات كتير: «أَعْطَيْنَٰكَ»،
+    «ٱلْعَٰلَمِينَ»، «ٱلصَّلَوٰةَ». الإملاء العادي بيكتبها ألف في كلمات («أعطيناك»،
+    «العالمين»، «الصلاة») وما بيكتبهاش خالص في كلمات تانية («هذا»، «ذلك»،
+    «الرحمن»). _norm بتشيلها، فكانت الكلمات اللي الإملاء بيكتب فيها ألف بترسب
+    في الفحص وهي صح. فكل كلمة ليها شكلين: من غير الألف الخنجرية، وبألف كاملة
+    (و«وٰ» بتتحوّل ألف، زي «الصلوة» ← «الصلاة»). الاختيار لكل كلمة لوحدها،
+    لأن السكربت بيكتب «ذلك الكتاب»: أول كلمة بالشكل الأول وتانية بالشكل التاني.
+    """
+    out = []
+    for word in str(text or "").split():
+        first = _norm(word)
+        second = _norm(word.replace("\u0648\u0670", "ا").replace("\u0670", "ا"))
+        forms = [first] if first else []
+        if second and second not in forms:
+            forms.append(second)
+        if forms:
+            out.append(tuple(forms))
+    return out
+
+
+def quote_in_ayah(ayah_text, quote_words):
+    """الاقتباس كله موجود جوه الآية ككلمات متتالية، بأي شكل من شكلين الكلمة."""
+    words = list(quote_words or [])
+    if not words:
+        return False
+    forms = plain_forms(ayah_text)
+    n = len(words)
+    for start in range(len(forms) - n + 1):
+        if all(words[i] in forms[start + i] for i in range(n)):
+            return True
+    return False
+
+
 def cache_dir(cfg=None):
     cfg = config.CFG if cfg is None else cfg
     d = str((cfg or {}).get("quran_corpus_dir") or "").strip()
@@ -106,6 +142,26 @@ def _fetch(url, want, path, http=requests):
     return data
 
 
+def _strip_basmala(sura, aya, text):
+    """البسملة الملزوقة في أول آية: ملف Tanzil بيحطها جوّه الآية 1 من كل سورة.
+
+    النتيجة إن الحارس كان بيقارن اقتباس «إنا أعطيناك الكوثر» بنص الآية اللي
+    بيبدأ بـ«بسم الله»، فيرفض اقتباسًا صحيحًا لأول آية في أي سورة. بنفصلها
+    هنا مرة واحدة، زي ما `corpus.load_quran` بيعمل:
+      * الفاتحة ١:١ هي البسملة نفسها، فبتفضل زي ما هي.
+      * التوبة مالهاش بسملة أصلًا، فمفيش حاجة تتشال.
+      * ٢:١ و١٠٨:١ وأمثالها: بيتشال منها أول أربع كلمات بس لو هما البسملة.
+    """
+    if aya != 1 or sura == 1:
+        return text
+    words = str(text or "").split()
+    if len(words) <= 4:
+        return text
+    if _norm(" ".join(words[:4])) != _norm(BASMALA):
+        return text
+    return " ".join(words[4:])
+
+
 def _parse_text(data):
     """{ (سورة، آية): نص } من ملف Tanzil بصيغة سورة|آية|نص."""
     ayat = {}
@@ -117,9 +173,10 @@ def _parse_text(data):
         if len(parts) != 3:
             continue
         try:
-            ayat[(int(parts[0]), int(parts[1]))] = parts[2].strip()
+            sura, aya = int(parts[0]), int(parts[1])
         except ValueError:
             continue
+        ayat[(sura, aya)] = _strip_basmala(sura, aya, parts[2].strip())
     return ayat
 
 

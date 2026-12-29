@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """تيك توك: كود الخروج 75 معناه "غير مؤكد" فمفيش إعادة محاولة،
-وأي كود تاني معناه رفض نهائي، و0 معناه تم."""
+وأي كود تاني معناه رفض نهائي. و0 لوحده مش "تم": لازم publish_id،
+والمسودة في الإنبوكس مش نشر."""
 import os
 import tempfile
 import types
@@ -26,9 +27,10 @@ class TikTokWrapperTests(unittest.TestCase):
         (ttk.subprocess, ttk.BASE, ttk.notify_upload_failure, upload_log.UPLOAD_LOG) = self._orig
         self.tmp.cleanup()
 
-    def run_with_rc(self, rc):
+    def run_with_rc(self, rc, out=""):
         ttk.subprocess = types.SimpleNamespace(
-            run=lambda *a, **k: types.SimpleNamespace(returncode=rc))
+            run=lambda *a, **k: types.SimpleNamespace(returncode=rc, stdout=out,
+                                                      stderr=""))
         job = {"title": "Mock title"}
         saved = []
         raised = None
@@ -39,12 +41,33 @@ class TikTokWrapperTests(unittest.TestCase):
             raised = True
         return job, saved, raised
 
-    def test_rc_zero_marks_done_and_clears_flag(self):
-        job, saved, raised = self.run_with_rc(0)
+    def test_direct_post_records_the_real_publish_id(self):
+        os.environ["TIKTOK_DIRECT_POST"] = "1"
+        try:
+            job, saved, raised = self.run_with_rc(0, "publish_id: v_pub_123\n")
+        finally:
+            os.environ.pop("TIKTOK_DIRECT_POST", None)
+        self.assertEqual(job.get("tiktok_id"), "v_pub_123")
         self.assertTrue(job.get("tiktok_done"))
         self.assertNotIn("tiktok_upload_uncertain", job)
         self.assertIsNone(raised)
         self.assertGreaterEqual(len(saved), 2, "state is saved before and after the subprocess")
+
+    def test_an_inbox_draft_is_not_a_publish(self):
+        # المسار الافتراضي: مسودة في الإنبوكس. publish_id موجود، بس مش نشر.
+        job, saved, raised = self.run_with_rc(0, "publish_id: v_draft_9\n")
+        self.assertEqual(job.get("tiktok_draft_id"), "v_draft_9")
+        self.assertTrue(job.get("tiktok_done"), "draft handoff is complete, not a public post")
+        self.assertNotIn("tiktok_id", job)
+        self.assertNotIn("tiktok_upload_uncertain", job)
+        self.assertIsNone(raised)
+
+    def test_exit_zero_without_a_publish_id_is_uncertain(self):
+        job, saved, raised = self.run_with_rc(0, "done\n")
+        self.assertFalse(job.get("tiktok_done", False))
+        self.assertNotIn("tiktok_id", job)
+        self.assertTrue(job.get("tiktok_upload_uncertain"))
+        self.assertTrue(raised, "no publish_id means nothing proves the upload")
 
     def test_rc_75_is_uncertain_and_raises(self):
         job, saved, raised = self.run_with_rc(75)
@@ -60,7 +83,7 @@ class TikTokWrapperTests(unittest.TestCase):
         self.assertTrue(self.notified, "a rejection notifies once")
 
     def test_desc_file_is_written(self):
-        self.run_with_rc(0)
+        self.run_with_rc(0, "publish_id: v_pub_123\n")
         self.assertTrue(os.path.exists(os.path.join(self.tmp.name, "tiktok_desc.txt")))
 
 

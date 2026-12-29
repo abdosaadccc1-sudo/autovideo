@@ -46,6 +46,33 @@ def _access_token(cfg, http=requests):
     return access
 
 
+def download(file_id, dest, cfg=None, http=requests, log=print):
+    """بينزّل ملف من الدرايف بنفس توكن المشروع (ملف خاص، مش رابط عام)."""
+    cfg = cfg or {}
+    if not str(file_id or "").strip():
+        raise DriveError("no file id")
+    access = _access_token(cfg, http)
+    # supportsAllDrives: ملفات درايف المشترك (Shared Drives) بترجع 404 من غيرها.
+    r = http.get("%s/%s" % (FILES_URL, file_id),
+                 params={"alt": "media", "supportsAllDrives": "true"},
+                 headers={"Authorization": "Bearer " + access},
+                 timeout=(15, 120), stream=True)
+    if r.status_code != 200:
+        raise DriveError("Drive download failed (HTTP %s)" % r.status_code)
+    parent = os.path.dirname(os.path.abspath(dest))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    with open(dest, "wb") as f:
+        for chunk in r.iter_content(1 << 16):
+            if chunk:
+                f.write(chunk)
+    size = os.path.getsize(dest)
+    if not size:
+        raise DriveError("Drive download produced an empty file")
+    log("DRIVE: %s -> %s (%d بايت)" % (file_id, dest, size))
+    return dest
+
+
 def upload_final(path, cfg=None, http=requests, log=print):
     """بيرفع الملف ويرجع رابط المشاهدة. بيقرا الملف من القرص مش في الميموري."""
     cfg = cfg or {}

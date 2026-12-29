@@ -231,7 +231,7 @@ class VerifyRealVideoTests(unittest.TestCase):
             self.skipTest("خط الكابشن مش متاح")
         frame = Image.new("RGB", (w, h), (40, 45, 60))
         frame.paste(cap, (0, 0), cap)
-        band = int(h * verify.BAND)
+        band = int(h * verify.CAPTION_BAND)
         crop = frame.crop((0, h - band, w, h)).convert("L")
         need = max(6, int(band * 0.08))
         ok, detail = verify._burned_present(crop.tobytes(), w, band, need,

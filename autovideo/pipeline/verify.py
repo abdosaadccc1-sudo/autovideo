@@ -11,8 +11,13 @@ import subprocess
 
 from autovideo import config
 from autovideo.errors import PermanentError
+from autovideo.media import scene_variety
 
 BAND = 0.22        # آخر 22% من الصورة: شريط الترجمة
+# الكابشن بيترسم متمركز عند 0.76 من الارتفاع (media/captions.py)، فآخر 22%
+# بيقطّع نصّه العلوي ويقيس الجزء السفلي بس: تشغيل 52379610964 وقع وrows=29
+# مقابل 33 مطلوبة والكابشن محروق فعلًا. الشريط الأوسع بيضم الكابشن كامل.
+CAPTION_BAND = 0.30
 CORNER_W = 0.28    # عرض ركن العلامة المائية (يمين تحت)
 CORNER_H = 0.16     # 115 بكسل في 720p: العلامة بقت فوق شريط الترجمة (y=h-th-72)
 # مقاس على فيديو حقيقي: العلامة (fontsize 28، أبيض@0.7 على صندوق أسود@0.4)
@@ -239,9 +244,11 @@ def check_captions(path, job, work, cfg):
         return False
     w = int(cfg.get("_vw") or 1280)
     h = int(cfg.get("_vh") or 720)
-    band = int(h * BAND)
+    band = int(h * CAPTION_BAND)
     need = max(6, int(band * 0.08))
-    times = sample_times(total, 16, 0.08, 0.97)
+    # أوقات الكيوبات نفسها: الشبكة الثابتة بتقع في الفواصل بين الكيوبات،
+    # فبتعدّ غياب كابشن مش متوقع أصلًا على إنه فشل. الشبكة احتياطي بس.
+    times = cue_times(job, work, 16) or sample_times(total, 16, 0.08, 0.97)
     hits, edges = 0, []
     misses = []
     for t in times:
@@ -281,9 +288,13 @@ def check_watermark(path, job, cfg):
         return True
     cropped = sum(1 for sc in (job or {}).get("scenes") or []
                   if sc.get("fallback_image") == "crop")
+    total = len((job or {}).get("scenes") or [])
     if cropped:
-        print("VERIFY watermark: %d scenes use cropped fallback images (clean)"
-              % cropped, flush=True)
+        # السطر ده كان بيقول «(clean)» والرقم 5 من 13 مش clean: معناه الفالباك
+        # هو اللي عمل الفيديو، يعني Cloudflare وقع أو حصته خلصت.
+        print("VERIFY watermark: %d%s scenes use cropped fallback images - the "
+              "fallback carried the video, not the main provider"
+              % (cropped, "/%d" % total if total else ""), flush=True)
     try:
         total = _duration(path)
     except Exception:
@@ -322,6 +333,85 @@ def check_watermark(path, job, cfg):
     return ok
 
 
+def _image_source(scene):
+    """مصدر ميديا المشهد: اللي الكود سجّله، وإلا من fallback_image القديم."""
+    src = str((scene or {}).get("image_source") or "").strip()
+    if src:
+        return src
+    fb = str((scene or {}).get("fallback_image") or "").strip()
+    if fb in ("crop", "pollinations"):
+        return "pollinations"
+    if fb == "backdrop":
+        return "backdrop"
+    return "unknown"
+
+
+def check_scene_images(job, work=None, cfg=None):
+    """مفيش صورتين متطابقتين في نفس الفيديو، والتقرير بيقول كل صورة جت منين.
+
+    الفحص بيبص على ملفات المشاهد نفسها في work (مش على سجل في الذاكرة)،
+    فبيشتغل حتى لو الحالة جت من ملف. صورة مطابقة للتانية = فشل: ده بالظبط
+    اللي كان بيخلي الفيديو شكله مكرر. لقطة قريبة (نفس المكان بقص مختلف) = تحذير.
+    """
+    work = work or config.WORK
+    cfg = config.CFG if cfg is None else cfg
+    scenes = (job or {}).get("scenes") or []
+    tally = {}
+    for sc in scenes:
+        src = _image_source(sc)
+        tally[src] = tally.get(src, 0) + 1
+    if scenes:
+        print("VERIFY images: %d scenes, sources: %s"
+              % (len(scenes),
+                 ", ".join("%s=%d" % (k, tally[k]) for k in sorted(tally))),
+              flush=True)
+    # بصمات الملفات الموجودة فعلاً
+    items = []
+    for i in range(len(scenes)):
+        p = os.path.join(work, "%d.jpg" % i)
+        if not (os.path.isfile(p) and os.path.getsize(p) > 5000):
+            continue
+        fp = scene_variety.fingerprint(p)
+        if fp:
+            items.append((i, fp[0], fp[1]))
+    same_limit, near_limit = scene_variety.limits(cfg)
+    identical, near = [], []
+    for a in range(len(items)):
+        i, sha_i, hash_i = items[a]
+        for c in range(a + 1, len(items)):
+            j, sha_j, hash_j = items[c]
+            if sha_i == sha_j:
+                identical.append((i, j, "same file"))
+                continue
+            d = scene_variety.distance(hash_i, hash_j)
+            if d <= same_limit:
+                identical.append((i, j, "fingerprint distance %d" % d))
+            elif d <= near_limit:
+                near.append((i, j, d))
+    if identical:
+        # القاعدة اللي عبود حددها: النشر ميتوقفش. التكرار البصري مش كارثة،
+        # فهو تحذير افتراضيًا (image_duplicate_fail=true بيرجّعه فشل).
+        fail = str(cfg.get("image_duplicate_fail", False)).strip().lower() in (
+            "1", "true", "yes", "on")
+        print("VERIFY images: %d pair(s) of scenes use the same picture: %s %s"
+              % (len(identical),
+                 "; ".join("scene %d == scene %d (%s)" % (i + 1, j + 1, why)
+                           for i, j, why in identical[:5]),
+                 "FAIL" if fail else "WARN (image_duplicate_fail=false: publishing anyway)"),
+              flush=True)
+        if fail:
+            return False
+    if near:
+        print("VERIFY images: %d pair(s) are nearly the same shot (different crop): %s"
+              % (len(near),
+                 "; ".join("scene %d ~ scene %d (distance %d)" % (i + 1, j + 1, d)
+                           for i, j, d in near[:5])), flush=True)
+    if not identical and items:
+        print("VERIFY images: %d scene image(s), no two the same OK" % len(items),
+              flush=True)
+    return True
+
+
 def verify_final(path, job=None, work=None, cfg=None):
     """كل الفحوص على الفيديو النهائي. بيرمي PermanentError لو أي واحد فشل."""
     work = work or config.WORK
@@ -348,10 +438,31 @@ def verify_final(path, job=None, work=None, cfg=None):
         ("audio", check_audio(path)),
         ("captions", check_captions(path, job, work, cfg)),
         ("watermark", check_watermark(path, job, cfg)),
+        ("images", check_scene_images(job, work, cfg)),
     ]
     bad = [name for name, ok in checks if not ok]
     if bad:
         raise PermanentError("فيديو ناقص: " + "، ".join(bad)
                              + " (راجع سطور VERIFY فوق)")
+    # فحوص إضافية تشخيصية فقط: لا توقف النشر تلقائيًا بسبب black/freeze
+    # المحتملين في مشهد مقصود (مثل انتقال أو لقطة ثابتة).
+    if cfg.get("media_quality_diagnostics", True):
+        try:
+            from autovideo.media.quality import analyze_video
+            report = analyze_video(path)
+            if report.get("ok"):
+                print("VERIFY media-quality: black=%d freeze=%d (diagnostic only)"
+                      % (len(report.get("black_segments", [])),
+                         len(report.get("freeze_segments", []))), flush=True)
+                for item in (report.get("black_segments", []) +
+                             report.get("freeze_segments", []))[:8]:
+                    print("VERIFY media-quality: %s %.2f-%.2fs"
+                          % (item["kind"], item["start"], item["end"]), flush=True)
+            else:
+                print("VERIFY media-quality: unavailable: %s"
+                      % report.get("error", "unknown"), flush=True)
+        except Exception as exc:
+            print("VERIFY media-quality: diagnostic error: %s" % str(exc)[:180],
+                  flush=True)
     print("VERIFY: all checks passed (%dx%d)" % (w, h), flush=True)
     return True

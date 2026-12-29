@@ -10,6 +10,7 @@ import helpers  # noqa: F401
 
 from autovideo import config
 from autovideo.panel import stats
+import stats_lib
 
 
 def post(**kw):
@@ -34,6 +35,9 @@ class AnalyzeTests(unittest.TestCase):
         config.CFG = self._orig_cfg
         (stats.CACHE, stats.SCFG, stats.LOGF) = self._orig
         self.tmp.cleanup()
+
+    def test_automatic_repairs_are_disabled_by_default(self):
+        self.assertFalse(stats.scfg()["auto_fix"])
 
     def test_failed_platform_is_a_warning(self):
         w = stats.analyze({"ig": {"ok": False, "error": "توكن"}})
@@ -120,6 +124,27 @@ class AnalyzeTests(unittest.TestCase):
         h = H()
         stats.handle(h, "GET")
         self.assertEqual(h.code, 404)
+
+
+class LegacyPanelStatsDefaultsTests(unittest.TestCase):
+    """اللوحة الرئيسية panel.py تستخدم stats_lib، وليس autovideo.panel.stats."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self._orig_scfg = stats_lib.SCFG
+        stats_lib.SCFG = os.path.join(self.tmp.name, "stats_cfg.json")
+
+    def tearDown(self):
+        stats_lib.SCFG = self._orig_scfg
+        self.tmp.cleanup()
+
+    def test_legacy_panel_automatic_repairs_are_disabled_by_default(self):
+        self.assertFalse(stats_lib.scfg()["auto_fix"])
+
+    def test_legacy_panel_preserves_explicit_saved_opt_in(self):
+        Path(stats_lib.SCFG).write_text(
+            json.dumps({"auto_fix": True}), encoding="utf-8")
+        self.assertTrue(stats_lib.scfg()["auto_fix"])
 
 
 if __name__ == "__main__":

@@ -29,6 +29,16 @@ def _job(**kw):
     return job
 
 
+class CairoTimezoneTests(unittest.TestCase):
+    def test_summer_publish_at_uses_cairo_dst_offset(self):
+        dt = prep.parse_publish_at("2026-07-15 08:30")
+        self.assertEqual(dt.utcoffset(), timedelta(hours=3))
+
+    def test_winter_publish_at_uses_cairo_standard_offset(self):
+        dt = prep.parse_publish_at("2026-12-15 08:30")
+        self.assertEqual(dt.utcoffset(), timedelta(hours=2))
+
+
 class ReadinessTests(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()

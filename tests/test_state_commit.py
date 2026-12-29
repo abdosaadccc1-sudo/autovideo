@@ -110,7 +110,7 @@ class TrimmedHistoryTests(unittest.TestCase):
 
     def _full_history(self):
         return [
-            {"id": "h1", "date": "2026-12-23 09:00", "topic": "الأهرامات",
+            {"id": "h1", "date": "2026-12-23 09:00", "kind": "adhkar@05:30", "topic": "الأهرامات",
              "title": "سر الأهرامات", "yt": "v1", "fb": None, "tt": True,
              "want": {"yt": True, "fb": False},
              "saved": "/data/data/com.termux/files/home/storage/video.mp4",
@@ -134,6 +134,7 @@ class TrimmedHistoryTests(unittest.TestCase):
         rows = json.loads(blob)
         self.assertEqual(rows[0]["topic"], "الأهرامات")
         self.assertEqual(rows[0]["id"], "h1")
+        self.assertEqual(rows[0]["kind"], "adhkar@05:30")
         self.assertEqual(rows[0]["yt"], "v1")
         self.assertEqual(rows[1]["video_id"], "v2")
         self.assertNotIn("job", rows[0])
@@ -152,11 +153,23 @@ class TrimmedHistoryTests(unittest.TestCase):
             json.dump(self._full_history(), f, ensure_ascii=False)
         state_commit.commit(base=self.repo, log=self.logs.append, push=False)
         orig = history.HIST_FILE
+        # helpers.py بيقفل قفل السلوت لكل السويت (AV_NO_SLOT_GUARD=1) عشان
+        # سجل الإنتاج مايوقفش تشغيل وهمي. التست ده بيثبت العكس - إن الحارس
+        # بيشتغل من الملف المقلّم - فلازم يفتحه لنفسه ويرجّعه بعدين.
+        guard = os.environ.pop("AV_NO_SLOT_GUARD", None)
         history.HIST_FILE = os.path.join(self.repo, "history.json")
         try:
             topics = history.recent_topics(60)
+            self.assertTrue(history.published_today(
+                "adhkar@05:30", day="2026-12-23",
+                path=os.path.join(self.repo, "history.json")))
+            self.assertFalse(history.published_today(
+                "adhkar@17:30", day="2026-12-23",
+                path=os.path.join(self.repo, "history.json")))
         finally:
             history.HIST_FILE = orig
+            if guard is not None:
+                os.environ["AV_NO_SLOT_GUARD"] = guard
         self.assertIn("الأهرامات", topics)
         self.assertIn("النيل", topics)
 

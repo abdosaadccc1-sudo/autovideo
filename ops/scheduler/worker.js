@@ -9,7 +9,8 @@ const OWNER = "abdosaadccc1-sudo";
 const REPO = "autovideo";
 const REF = "main";
 
-// بتوقيت UTC. القاهرة = UTC+2.
+// الـcron شغال كل نصف ساعة UTC، لكن تحديد السلوت والتحويل لتاريخ النشر
+// بيستخدموا Africa/Cairo من IANA عشان التوقيت الصيفي والشتوي.
 // الجدول الجديد (١٠ مواعيد) متجمّع في تعبيرين cron بس، لأن الخطة المجانية
 // بتسمح بـ٥ triggers للحساب كله. الاختيار بيتم من event.scheduledTime، مش من
 // نص التعبير، عشان كذا تعبير يغطوا ١٠ مواعيد.
@@ -42,12 +43,22 @@ const SCHEDULE = [
   { utc: "20:00", cairo: "22:00", label: "دعاء قبل النوم", workflow: "pipelines.yml", inputs: { pipeline: "carousel", publish: "true", slot_hour: "22" } },
 ];
 
-// event.scheduledTime -> "HH:MM" بتوقيت UTC
+// أجزاء التاريخ/الوقت بتوقيت القاهرة من قاعدة IANA، لا نفترض UTC+2 ثابتة.
+function cairoParts(date) {
+  const values = {};
+  for (const part of new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo", year: "numeric", month: "2-digit",
+    day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(date)) {
+    if (part.type !== "literal") values[part.type] = part.value;
+  }
+  return values;
+}
+
+// event.scheduledTime -> "HH:MM" بتوقيت القاهرة (صيفًا وشتاءً).
 function slotKey(scheduledTime) {
-  const d = new Date(scheduledTime);
-  const hh = String(d.getUTCHours()).padStart(2, "0");
-  const mm = String(d.getUTCMinutes()).padStart(2, "0");
-  return `${hh}:${mm}`;
+  const p = cairoParts(new Date(scheduledTime));
+  return `${p.hour}:${p.minute}`;
 }
 
 // التجهيز بيبدأ قبل المعاد بـ١٠ ساعات (طلب المستخدم ٢٧ ديسمبر ٢٠٢٦).
@@ -63,11 +74,10 @@ function keyOf(mins) {
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }
 
-// طابع القاهرة (UTC+2) بالشكل اللي الـworkflow بيستناه: YYYY-MM-DD HH:MM
+// طابع القاهرة بالشكل اللي الـworkflow بيستناه: YYYY-MM-DD HH:MM.
 function cairoStamp(date) {
-  const d = new Date(date.getTime() + 2 * 3600 * 1000);
-  const p = (n) => String(n).padStart(2, "0");
-  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+  const p = cairoParts(date);
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
 }
 
 // المعاد اللي بيتبعت في publish_at: نفس لحظة السلوت بتوقيت القاهرة.
@@ -76,13 +86,13 @@ function cairoStamp(date) {
 // كامل، فالسجل يتكتب ٢٠٢٦-١٢-٢٩ بدل ٢٠٢٦-١٢-٢٨ والبوابة ماتلاقيهوش.
 function publishAtFor(slot, firedAt) {
   // السلوت النهاردة لو لسه مجاش، وإلا بكرة (الحالة دي بتحصل في التجهيز بس)
-  const base = new Date(firedAt);
-  base.setUTCHours(0, 0, 0, 0);
-  const target = new Date(base.getTime() + minutesOf(slot.utc) * 60 * 1000);
-  if (target.getTime() < firedAt.getTime()) {
-    target.setUTCDate(target.getUTCDate() + 1);
-  }
-  return cairoStamp(target);
+  const p = cairoParts(firedAt);
+  const today = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day));
+  const currentMinutes = minutesOf(`${p.hour}:${p.minute}`);
+  const targetMinutes = minutesOf(slot.cairo);
+  // Date.UTC هنا لزيادة يوم تقويمي فقط؛ لا نحسب فرق الساعات بين UTC والقاهرة.
+  const targetDay = today + (targetMinutes < currentMinutes ? 86400000 : 0);
+  return `${new Date(targetDay).toISOString().slice(0, 10)} ${slot.cairo}`;
 }
 
 // أي سلوت أذكار لازم يحدد adhkar_category صريح. الافتراضي في pipelines.yml هو "2"
@@ -112,6 +122,42 @@ async function postDispatch(url, entry, env) {
   });
 }
 
+// فشل الإرسال مش بيتسجل في اللوج بس: أي 4xx/5xx معناه موعد مش هينشر، وعبود
+// مش هيبص على لوج Cloudflare. بنفتح issue، ولو فيه issue مفتوح بنفس العنوان
+// مش بنكرره كل يوم.
+const ALERT_PREFIX = "فشل dispatch";
+
+async function alertDispatchFailure(entry, env, status, body) {
+  const title = `${ALERT_PREFIX}: ${entry.cairo} ${entry.workflow} (${status})`;
+  try {
+    const open = await gh(`/repos/${OWNER}/${REPO}/issues?state=open&per_page=50`, env);
+    const existing = (open.data || []).find((x) => x && x.title === title);
+    if (existing) {
+      console.log(`DISPATCH-ALERT ${entry.cairo}: issue #${existing.number} already open`);
+      return existing.number;
+    }
+    const text = [
+      `الـWorker حاول يبعت dispatch لموعد ${entry.cairo} (${entry.label || ""}) وفشل.`,
+      "",
+      `- الـworkflow: ${entry.workflow}`,
+      `- رد جيت هاب: ${status}`,
+      `- المدخلات: ${JSON.stringify(entry.inputs || {})}`,
+      `- نص الرد: ${String(body || "").slice(0, 400)}`,
+      "",
+      "معناه إن الموعد ده غالبًا مش هيتنشر، ومحتاج تشغيل يدوي.",
+    ].join("\n");
+    const issue = await gh(`/repos/${OWNER}/${REPO}/issues`, env, {
+      method: "POST",
+      body: { title, body: text },
+    });
+    console.log(`DISPATCH-ALERT ${entry.cairo}: opened issue ${issue.status}`);
+    return issue.status;
+  } catch (e) {
+    console.error(`DISPATCH-ALERT ${entry.cairo}: could not open issue ${e}`);
+    return null;
+  }
+}
+
 async function dispatch(entry, env) {
   const bad = missingAdhkarCategory(entry);
   if (bad) {
@@ -123,18 +169,10 @@ async function dispatch(entry, env) {
   if (_pa) console.log(`DISPATCH ${entry.cairo}: mode=${entry.inputs.mode || ""} publish_at=${_pa}`);
   let res = await postDispatch(url, entry, env);
   let text = await res.text();
-  // شبكة أمان: لو pipelines.yml على main لسه مابيعلنش slot_hour، جيت هاب
-  // بيرد 422 «Unexpected inputs». بنعيد بدون slot_hour بدل ما نضيّع السلوت،
-  // وساعتها النوع بيرجع لساعة بدء التشغيل (السلوك القديم) لحد ما الـworkflow
-  // يتحدّث. السطر ده بيبان في لوج الـWorker عشان السبب يبقى واضح.
-  if (res.status === 422 && (entry.inputs || {}).slot_hour) {
-    const retry = { ...entry, inputs: { ...entry.inputs } };
-    delete retry.inputs.slot_hour;
-    console.log(`DISPATCH ${entry.cairo}: 422 مع slot_hour - إعادة إرسال بدون slot_hour`);
-    res = await postDispatch(url, retry, env);
-    text = await res.text();
-  }
+  // أي 4xx/5xx أو نتيجة ملتبسة تُسجّل كما هي؛ لا نعيد dispatch بمدخلات
+  // ناقصة لأن ذلك قد يغيّر نوع المحتوى وينشر نسخة ثانية/خاطئة.
   console.log(`DISPATCH ${entry.cairo} ${entry.workflow} -> ${res.status} ${text.slice(0, 200)}`);
+  if (res.status >= 400) await alertDispatchFailure(entry, env, res.status, text);
   return { status: res.status, body: text.slice(0, 300) };
 }
 
@@ -202,10 +240,27 @@ async function verifyAndRetry(entry, env) {
   console.log(`VERIFY ${entry.verify.label}: opened issue ${issue.status}`);
 }
 
+// لحظة السلوت نفسها بصيغة ISO UTC. pipelines.yml بيقراها من GITHUB_EVENT_PATH
+// (autovideo/history.py)، فمفتاح السلوت في السجل بيفضل هو الموعد الأصلي حتى لو
+// الـrunner اتأخر ساعات. التحويل Cairo -> UTC من قاعدة IANA مش UTC+2 ثابتة.
+function slotInstantIso(slot, fired) {
+  const p = cairoParts(fired);
+  const wall = `${p.year}-${p.month}-${p.day}T${slot.cairo}:00Z`;
+  const target = Date.parse(wall);
+  let guess = target;
+  for (let i = 0; i < 2; i++) {
+    const q = cairoParts(new Date(guess));
+    const seen = Date.UTC(Number(q.year), Number(q.month) - 1, Number(q.day),
+                          Number(q.hour), Number(q.minute));
+    guess -= seen - target;
+  }
+  return new Date(guess).toISOString();
+}
+
 async function runSlot(key, fired, env) {
-  const result = { slot_utc: key, fired_at: fired.toISOString(), action: null,
+  const result = { slot_cairo: key, fired_at: fired.toISOString(), action: null,
                    slot: null, inputs: null, dispatch_status: null, dispatch_body: null };
-  const due = SCHEDULE.find((e) => e.utc === key);
+  const due = SCHEDULE.find((e) => e.cairo === key);
   if (due) {
     result.slot = { cairo: due.cairo, label: due.label, workflow: due.workflow };
     if (!due.workflow) { result.action = "skip_no_pipeline"; return result; }
@@ -215,6 +270,9 @@ async function runSlot(key, fired, env) {
       entry.inputs.mode = "publish";
       entry.inputs.publish_at = publishAtFor(due, fired);
     }
+    if (due.workflow === "pipelines.yml") {
+      entry.inputs.slot_at = slotInstantIso(due, fired);
+    }
     result.action = "publish";
     result.inputs = entry.inputs;
     const r = await dispatch(entry, env);
@@ -223,7 +281,7 @@ async function runSlot(key, fired, env) {
     return result;
   }
   const prep = SCHEDULE.find(
-    (e) => e.workflow === "main.yml" && keyOf(minutesOf(e.utc) - PREP_LEAD_MIN) === key,
+    (e) => e.workflow === "main.yml" && keyOf(minutesOf(e.cairo) - PREP_LEAD_MIN) === key,
   );
   if (!prep) { result.action = "none"; return result; }
   const entry = { ...prep, inputs: { ...(prep.inputs || {}) } };
@@ -250,13 +308,27 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/run") {
-      const at = url.searchParams.get("at") ? new Date(url.searchParams.get("at")) : new Date();
+      // This endpoint can trigger public publishing. Require an explicit private
+      // Cloudflare secret and POST; never expose token metadata in the response.
+      const expected = String(env.SCHEDULER_RUN_TOKEN || "");
+      const supplied = String(request.headers.get("authorization") || "");
+      if (request.method !== "POST") {
+        return new Response("Method Not Allowed", {
+          status: 405, headers: { "Allow": "POST" },
+        });
+      }
+      if (!expected || supplied !== `Bearer ${expected}`) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const atValue = url.searchParams.get("at");
+      const at = atValue ? new Date(atValue) : new Date();
+      if (Number.isNaN(at.getTime())) {
+        return new Response("Invalid at timestamp", { status: 400 });
+      }
       const key = url.searchParams.get("slot") || slotKey(at);
       const result = await runSlot(key, at, env);
       return new Response(
-        JSON.stringify({ ok: true, now: at.toISOString(), token_present: !!env.GITHUB_TOKEN,
-                         token_length: env.GITHUB_TOKEN ? String(env.GITHUB_TOKEN).length : 0,
-                         ...result }, null, 2),
+        JSON.stringify({ ok: true, now: at.toISOString(), ...result }, null, 2),
         { headers: { "content-type": "application/json" } },
       );
     }

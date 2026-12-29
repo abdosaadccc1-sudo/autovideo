@@ -1,0 +1,29 @@
+{
+  "drive_error": "",
+  "drive_link": "https://drive.google.com/file/d/17MYOKRkBhNgH0jjJiXBvDGLvJPVmLMzj/view?usp=drivesdk",
+  "duration_secs": null,
+  "edit_note": "",
+  "lead_hours": 8.22,
+  "prep_at": "2026-12-29T00:16:43+0200",
+  "problems": [],
+  "publish_at": "2026-12-29 08:30",
+  "publish_at_iso": "2026-12-29T08:30:00+02:00",
+  "published": {
+    "at": "2026-12-29T08:31:32+0200",
+    "fb_video_id": "2667647790374907",
+    "ig_media_id": "",
+    "tiktok": false,
+    "tiktok_draft_id": "",
+    "tiktok_id": "",
+    "tiktok_status": "not_sent",
+    "video_id": "WjQYlnNFfa0"
+  },
+  "revision": 1,
+  "run_id": "52393396241",
+  "schema": 1,
+  "slot": "video",
+  "status": "ready",
+  "title": "كيف تمسح على خفيك في السفر والحضر؟",
+  "topic": "فقه مسح الخفين مبسط (Simplified Fiqh of Wiping over Khuffs)",
+  "video_bytes": 57323405
+}

@@ -976,7 +976,7 @@ def _upload_all(job, required, final, st, cfg, hooks):
     elif not required.get("fb"):
         print("Facebook not required for this job")
 
-    if required.get("tt") and not job.get("tiktok_done"):
+    if required.get("tt") and not (job.get("tiktok_done") or job.get("tiktok_draft_id") or job.get("tiktok_id")):
         if job.get("tiktok_upload_uncertain"):
             print("TikTok upload remains uncertain; automatic retry blocked")
         else:
@@ -1077,10 +1077,12 @@ def _find_uploaded(job):
 # أسماء المنصات ومفاتيح حالتها في state.json: من غير الجدول ده رسالة الفشل
 # بتقول "منصة مش مرفوعة" من غير اسمها ولا سببها.
 PLATFORM_LABEL = {"yt": "YouTube", "fb": "Facebook", "tt": "TikTok", "ig": "Instagram"}
-PLATFORM_ID = {"yt": "video_id", "fb": "fb_video_id", "tt": "tiktok_done",
+PLATFORM_ID = {"yt": "video_id", "fb": "fb_video_id", "tt": "tiktok_id",
                "ig": "ig_media_id"}
 PLATFORM_UNCERTAIN = {"yt": "yt_upload_uncertain", "fb": "fb_upload_uncertain",
                       "tt": "tiktok_upload_uncertain", "ig": "ig_publish_uncertain"}
+# آخر سبب فشل مسجّل على المهمة نفسها (مش في upload_errors.jsonl) لكل منصة.
+PLATFORM_LAST_ERROR = {"ig": "ig_last_error"}
 PLATFORM_FULL = {"yt": "youtube", "fb": "facebook", "tt": "tiktok", "ig": "instagram"}
 
 
@@ -1133,10 +1135,15 @@ def publish_gaps(job):
             continue
         if job.get(PLATFORM_ID[platform]):
             continue
+        # مسودة تيك توك تسليم مقبول مؤقتًا لحين موافقة التطبيق، وليست نشرًا عامًا.
+        if platform == "tt" and job.get("tiktok_draft_id"):
+            continue
         if job.get(PLATFORM_UNCERTAIN[platform]):
             why = "الرفع ممكن يكون نجح - راجع المنصة قبل أي إعادة"
         else:
-            why = last_upload_error(platform, job) or "مفيش معرّف منشور بعد محاولة الرفع"
+            why = (last_upload_error(platform, job)
+                   or str(job.get(PLATFORM_LAST_ERROR.get(platform) or "") or "")
+                   or "مفيش معرّف منشور بعد محاولة الرفع")
         gaps.append((PLATFORM_LABEL[platform], why))
     return gaps
 

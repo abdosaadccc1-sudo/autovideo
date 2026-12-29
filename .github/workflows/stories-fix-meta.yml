@@ -1,0 +1,119 @@
+name: stories-fix-meta
+
+# تعديل بيانات حلقة منشورة (عنوان/وصف/غلاف) من غير إعادة نشر.
+# بياخد نفس artifact التشغيل اللي اتنشر منه، فالصور والفيديو نفسهم.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "رقم تشغيل stories اللي فيه artifact اسمه stories-episode"
+        type: string
+        required: true
+      title:
+        description: "العنوان العربي الجديد"
+        type: string
+        required: true
+      lead:
+        description: "أول سطر في الوصف (لو مفيش ملف كابشن)"
+        type: string
+        default: ""
+      caption_file:
+        description: "مسار ملف الكابشن في الريبو (فاضي = يتكتب من lead)"
+        type: string
+        default: ""
+      yt_id:
+        description: "معرّف فيديو يوتيوب"
+        type: string
+        default: ""
+      fb_id:
+        description: "معرّف فيديو فيسبوك"
+        type: string
+        default: ""
+      platforms:
+        description: "المنصات، مفصولة بفاصلة: youtube,facebook"
+        type: string
+        default: "youtube,facebook"
+      thumb:
+        description: "مسار صورة غلاف جاهزة في الريبو (فاضي = منغيّرش الغلاف)"
+        type: string
+        default: ""
+      cover_drive_id:
+        description: "ملف الغلاف في Google Drive (خاص) - بيتنزّل ويتحقق منه قبل الرفع"
+        type: string
+        default: ""
+      cover_b64:
+        description: "مسار ملف نصي فيه الغلاف base64 في الريبو (بديل درايف)"
+        type: string
+        default: ""
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: autovideo-state
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: install python deps
+        run: pip install requests pillow beautifulsoup4 lxml google-api-python-client google-auth-oauthlib edge-tts pyyaml
+
+      - name: download the episode artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: stories-episode
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: art
+
+      - name: config.json from secrets (same secret the main pipeline uses)
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          if [ -z "$CONFIG_JSON" ]; then
+            echo "::error::CONFIG_JSON مش موجود"
+            exit 1
+          fi
+          printf '%s' "$CONFIG_JSON" > config.json
+          echo "config.json: $(wc -c < config.json) بايت"
+
+      - name: credential overrides
+        env:
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+        run: python -m autovideo.ci_config
+
+      - name: fix the published metadata
+        run: |
+          mp4=$(ls art/*.mp4 | head -1)
+          test -s "$mp4" || { echo "::error::مفيش mp4 في الـartifact"; exit 1; }
+          python -m autovideo.stories.fix_meta \
+            --mp4 "$mp4" \
+            --title "${{ inputs.title }}" \
+            --lead "${{ inputs.lead }}" \
+            --description-file "${{ inputs.caption_file }}" \
+            --yt-id "${{ inputs.yt_id }}" \
+            --fb-id "${{ inputs.fb_id }}" \
+            --thumb "${{ inputs.thumb }}" \
+            --cover-drive-id "${{ inputs.cover_drive_id }}" \
+            --cover-b64 "${{ inputs.cover_b64 }}" \
+            --platforms "${{ inputs.platforms }}"

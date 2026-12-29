@@ -23,7 +23,7 @@ from io import BytesIO
 import requests
 
 from autovideo import config
-from autovideo.media import depiction, pending_images
+from autovideo.media import depiction, pending_images, scene_variety
 from autovideo.media.video import duration_or_zero, video_size
 
 IMAGE_STYLES = [
@@ -478,11 +478,11 @@ def reuse_neighbour(i, work=None, cfg=None):
     dst_jpg = os.path.join(work, "%d.jpg" % i)
     if kind == "video":
         # فريم من المقطع: لقطة تانية خالص مش نفس الفيديو بيتكرر
-        if _frame_from_video(path, dst_jpg) and img_ok(dst_jpg):
-            if _variant_image(dst_jpg, dst_jpg, cfg, seed=i + 1):
-                print("IMAGE scene %d: no media of its own, reusing a frame from scene "
-                      "%d's clip (different crop)" % (i + 1, j + 1), flush=True)
-                return True
+        if (_frame_from_video(path, dst_jpg) and img_ok(dst_jpg)
+                and _distinct_crop(i, dst_jpg, dst_jpg, work, cfg, print)):
+            print("IMAGE scene %d: no media of its own, reusing a frame from scene "
+                  "%d's clip (different crop)" % (i + 1, j + 1), flush=True)
+            return True
         dst_src = os.path.join(work, "%d_src.mp4" % i)
         try:
             shutil.copyfile(path, dst_src)
@@ -493,7 +493,7 @@ def reuse_neighbour(i, work=None, cfg=None):
         print("IMAGE scene %d: no media of its own, reusing the clip from scene %d"
               % (i + 1, j + 1), flush=True)
         return True
-    if not _variant_image(path, dst_jpg, cfg, seed=i + 1):
+    if not _distinct_crop(i, path, dst_jpg, work, cfg, print):
         return False
     print("IMAGE scene %d: no media of its own, reusing the still from scene %d "
           "(different crop)" % (i + 1, j + 1), flush=True)
@@ -530,6 +530,33 @@ def log_prompt(i, prompt, work=None, log=print):
     if dup:
         log("IMAGE prompt scene %d is %.0f%% similar to scene %d - expect a repeated "
             "image, the prompts are near-identical" % (i + 1, dup[1] * 100, dup[0] + 1))
+    return prompt
+
+
+def diversify_prompt(i, prompt, work=None):
+    """برومبت قريب من برومبت مشهد تاني = صورة متكررة: نضيف زاوية مختلفة.
+
+    الموديلات (Cloudflare وPollinations) بتدي نفس الصورة تقريبًا لو البرومبت
+    نفسه، فتغيير البرومبت أرخص من إعادة المحاولة بنفس الكلام.
+    """
+    work = work or config.WORK
+    with _PROMPT_LOCK:
+        seen = dict(_PROMPTS.get(work, {}))
+    worst = None
+    for j, other in sorted(seen.items()):
+        if j == i:
+            continue
+        ratio = difflib.SequenceMatcher(None, prompt, other).ratio()
+        if ratio > 0.90 and (worst is None or ratio > worst[1]):
+            worst = (j, ratio)
+    if not worst:
+        return prompt
+    pick = 1 + (i % max(1, len(SHOT_SUFFIX) - 1))
+    suffix = SHOT_SUFFIX[pick] or ", different angle"
+    print("IMAGE variety scene %d: prompt was %.0f%% similar to scene %d - added a "
+          "different angle (%s)"
+          % (i + 1, worst[1] * 100, worst[0] + 1, suffix.strip(", ")), flush=True)
+    return prompt + suffix
 
 
 def img_ok(path):
@@ -544,6 +571,27 @@ def img_ok(path):
             return st.stddev[0] > 6 and 12 < st.mean[0] < 245
     except Exception:
         return False
+
+
+# ---------- تنويع الصور: مفيش صورة مشهد تتكرر في نفس الفيديو ----------
+
+def _variety_ok(i, path, work, cfg, log, what):
+    """الصورة مش تكرار لصورة مشهد تاني؟ المقبولة بتتسجل. True = مقبولة."""
+    reason = scene_variety.check(i, path, work, cfg)
+    if reason:
+        log("IMAGE variety scene %d: %s %s - not using it"
+            % (i + 1, what, reason))
+        return False
+    scene_variety.register(i, path, work)
+    return True
+
+
+def _distinct_crop(i, src, dst, work, cfg, log):
+    """نسخة بقص مختلف من صورة مشهد تاني، بشرط إنها ماتبقاش نفس اللقطة."""
+    if not _variant_image(src, dst, cfg, seed=i + 1):
+        return False
+    return _variety_ok(i, dst, work, cfg, log,
+                       "a different crop of another scene's image is")
 
 
 def _search_query(scene, cfg=None):
@@ -680,16 +728,18 @@ def try_pixabay(query, out_path, cfg=None, scene=None, log=print, index=None):
 
 # ---------- لقطات AI ----------
 
-def ai_shots(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor=None):
+def ai_shots(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor=None,
+             prompt=None):
     """لقطات متعددة للمشهد (حوالي واحدة كل ai_shot_len ثانية، بحد أقصى 8).
 
-    بيقف بدري لو لقطتين ورا بعض فشلوا (حصة خلصت مثلاً).
+    بيقف بدري لو لقطتين ورا بعض فشلوا (حصة خلصت مثلاً). الصورة اللي تطلع
+    تكرار لصورة مشهد تاني بتترفض، والمحاولة التانية بتطلب تركيبة مختلفة.
     """
     work = work or config.WORK
     cfg = config.CFG if cfg is None else cfg
     if cf_image_fn is None:
         return False
-    base = prompt_for(scene, style or style_for(cfg=cfg), anchor)
+    base = prompt or prompt_for(scene, style or style_for(cfg=cfg), anchor)
     # صورة واحدة لكل مشهد: كان بيتولد لحد 8 لقطات والمشهد بيرسم أول واحدة بس
     n = 1
     names = [os.path.join(work, "%d%s.jpg" % (i, l)) for l in SHOT_LETTERS]
@@ -701,11 +751,17 @@ def ai_shots(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
     good, fails = [], 0
     for k in range(n):
         ok = False
-        for _attempt in (1, 2):
-            if cf_image_fn(base + SHOT_SUFFIX[k], names[k]) and img_ok(names[k]):
+        for attempt in (1, 2):
+            ask = base + SHOT_SUFFIX[k]
+            if attempt == 2:
+                ask += ", alternative composition, different framing"
+            if cf_image_fn(ask, names[k]) and img_ok(names[k]) and _variety_ok(
+                    i, names[k], work, cfg, print,
+                    "the model returned an image that is"):
                 ok = True
                 print("Valid image saved (Cloudflare): %s | prompt: %s"
-                      % (names[k], base + SHOT_SUFFIX[k]), flush=True)
+                      % (names[k], ask), flush=True)
+                scene["image_source"] = "cloudflare"
                 break
         if ok:
             good.append(names[k])
@@ -727,23 +783,36 @@ def ai_shots(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
     return True
 
 
-def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor=None):
+def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor=None,
+             prompt=None):
     """صورة AI واحدة: Cloudflare الأول، وبعده Pollinations حسب image_fallback.
 
     none (افتراضي): مفيش بديل، المشهد يفشل. pollinations: زي ما هي (اختبار).
     crop: نقص شريط اللوجو بتاعهم قبل الاستخدام.
+
+    صورة تطلع تكرار لصورة مشهد تاني مش بتتحط في مكانها: بنعيد ببذرة وبرومبت
+    مختلفين، ولو لسه، المشهد يفشل ويروح للبديل اللي بعده (مشهد بيتكرر في
+    الفيديو أسوأ من مشهد من غير صورة).
     """
     work = work or config.WORK
     cfg = config.CFG if cfg is None else cfg
     from PIL import Image
     path = os.path.join(work, "%d.jpg" % i)
-    prompt = prompt_for(scene, style or style_for(cfg=cfg), anchor)
+    prompt = prompt or prompt_for(scene, style or style_for(cfg=cfg), anchor)
     vw, vh = video_size(cfg)
 
     if cf_image_fn is not None and cf_image_fn(prompt, path):
-        print("Valid image saved (Cloudflare): %s | prompt: %s" % (path, prompt),
-              flush=True)
-        return path
+        if _variety_ok(i, path, work, cfg, print,
+                       "Cloudflare returned an image that is"):
+            print("Valid image saved (Cloudflare): %s | prompt: %s" % (path, prompt),
+                  flush=True)
+            scene["image_source"] = "cloudflare"
+            return path
+        # الصورة مكررة: بنشيلها وبنكمل للبديل بدل ما المشهد ياخدها
+        try:
+            os.remove(path)
+        except OSError:
+            pass
 
     mode = fallback_mode(cfg)
     if mode == "none":
@@ -777,7 +846,12 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
         if not _poll_slot_wait(lambda m: print(m, flush=True)):
             break
         seed = random.randint(1, 9999999)
-        ask = prompt if attempt == 1 else "%s, variation %d" % (prompt, attempt)
+        if attempt == 1:
+            ask = prompt
+        else:
+            pick = 1 + (attempt % max(1, len(SHOT_SUFFIX) - 1))
+            ask = prompt + (SHOT_SUFFIX[pick] or ", different angle") + \
+                ", variation %d" % attempt
         url = ("https://image.pollinations.ai/prompt/%s?width=%d&height=%d&nologo=true&seed=%d"
                % (urllib.parse.quote(ask), vw, vh, seed))
         try:
@@ -812,12 +886,25 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
             data = out.getvalue()
             if len(data) < 5000:
                 raise ValueError("image file too small")
-            with open(path, "wb") as w:
+            # بنكتب في ملف مؤقت الأول: صورة مكررة مش بتوصل لمكان المشهد أبدًا
+            tmp = path + ".tmp.jpg"
+            with open(tmp, "wb") as w:
                 w.write(data)
+            if not _variety_ok(i, tmp, work, cfg, print,
+                               "Pollinations returned an image that is"):
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+                print("Image scene %d: retrying with a new seed and a different prompt"
+                      % (i + 1), flush=True)
+                continue
+            os.replace(tmp, path)
             print("Valid image saved: %s | prompt: %s (attempt %d/%d, seed %d)"
                   % (path, prompt, attempt, attempts, seed), flush=True)
             # بيتسجل على المشهد عشان فحص العلامة المائية يعرف إن الصورة مش من CF
             scene["fallback_image"] = mode
+            scene["image_source"] = "pollinations"
             return path
         except Exception as e:
             print("Pollinations attempt %d/%d (seed %d) failed: %s"
@@ -825,27 +912,47 @@ def ai_image(i, scene, work=None, cfg=None, style=None, cf_image_fn=None, anchor
             if attempt < attempts:
                 time.sleep(backoff)
 
-    for j in range(i - 1, -1, -1):
-        if mode == "none":
-            break
-        prev = os.path.join(work, "%d.jpg" % j)
-        if os.path.exists(prev) and os.path.getsize(prev) > 5000:
-            shutil.copyfile(prev, path)
-            print("Scene %d: image failed, reused image of scene %d" % (i + 1, j + 1))
+    # النسخ الحرفي لصورة المشهد اللي قبله وقف: ده اللي كان بيخلي نفس الصورة
+    # تظهر خمس مرات. بدله قص مختلف، وبس لما المشهد فعلاً ممنوع يقع.
+    if mode != "none" and cfg.get("allow_media_reuse", False):
+        if reuse_neighbour(i, work, cfg):
+            scene["image_source"] = "reused"
             return path
-    raise RuntimeError("فشل توليد الصور")
+    raise RuntimeError("فشل توليد الصور: مفيش صورة جديدة للمشهد %d (المزوّد فشل، "
+                       "ونسخ صورة مشهد تاني ممنوع لأنه بيكرر الفيديو)" % (i + 1))
 
 
 # ---------- صورة محايدة: لما مفيش مرشح مطابق ----------
 
-def plain_backdrop(path, cfg=None):
-    """آخر حل: تدرّج هادي بلون القناة. مافيهوش موضوع، فمافيهوش غلط."""
+# تدرّجات الصورة الاحتياطية: مشهد مالوش صورة خالص بياخد تدرّج مختلف،
+# عشان الصفحة اللي مافيهاش موضوع ماتطلعش هي هي في كل مشهد.
+BACKDROP_PALETTES = (
+    ((26, 34, 52), (198, 152, 98)),     # ليل ورمال
+    ((18, 28, 40), (120, 96, 64)),      # ليل غامق وطين
+    ((40, 32, 26), (176, 148, 110)),    # حجر دافي
+    ((22, 30, 30), (96, 120, 110)),     # أخضر باهت
+    ((34, 26, 34), (150, 120, 140)),    # بنفسجي هادي
+)
+
+
+def plain_backdrop(path, cfg=None, index=0):
+    """آخر حل: تدرّج هادي بلون القناة. مافيهوش موضوع، فمافيهوش غلط.
+
+    ده اللي يضمن إن المشهد **مايفشلش أبدًا** لما كل المزوّدين يقعوا: الصورة
+    فاضية من الموضوع، بس الفيديو بينشر. شكلها بيتغير من مشهد للتاني (لون
+    ومنحدر)، عشان مايبقاش نفس الإطار مكرر.
+    """
     from PIL import Image
     cfg = config.CFG if cfg is None else cfg
     vw, vh = video_size(cfg)
-    strip = Image.new("RGB", (1, 2))
-    strip.putpixel((0, 0), (26, 34, 52))        # ليل
-    strip.putpixel((0, 1), (198, 152, 98))      # رمل
+    top, bottom = BACKDROP_PALETTES[int(index) % len(BACKDROP_PALETTES)]
+    rows = 6
+    shift = 0.17 * (int(index) % 5)
+    strip = Image.new("RGB", (1, rows))
+    for y in range(rows):
+        t = (y / float(rows - 1) + shift) % 1.0
+        strip.putpixel((0, y), tuple(int(top[c] + (bottom[c] - top[c]) * t)
+                                     for c in range(3)))
     im = strip.resize((vw, vh))
     im.save(path, format="JPEG", quality=92)
     return path
@@ -867,12 +974,17 @@ def neutral_image(i, scene=None, work=None, cfg=None, style=None, cf_image_fn=No
     neutral_scene = {"image_prompt": prompt, "search_query": ""}
     try:
         ai_image(i, neutral_scene, work, cfg, style, cf_image_fn)
+        if isinstance(scene, dict):
+            scene["image_source"] = "neutral"
         return path
     except Exception as e:
         log("scene %d: neutral generation failed (%s) - drawing a plain backdrop"
             % (i + 1, repr(e)[:80]))
     try:
-        plain_backdrop(path, cfg)
+        plain_backdrop(path, cfg, index=i)
+        if isinstance(scene, dict):
+            scene["image_source"] = "backdrop"
+            scene["fallback_image"] = "backdrop"
         return path
     except Exception as e:
         log("scene %d: plain backdrop failed: %s" % (i + 1, repr(e)[:80]))
@@ -880,6 +992,55 @@ def neutral_image(i, scene=None, work=None, cfg=None, style=None, cf_image_fn=No
 
 
 # ---------- اختيار مصدر المشهد ----------
+
+def _stock_photo(i, scene, work, cfg, query, providers, log):
+    """صورة ستوك حقيقية بدل صورة AI مكررة: مزود تاني بيدي لقطة مختلفة.
+
+    الخيار ده بيشتغل بس لما Cloudflare وPollinations يفشلوا، وبيتقفل بـ
+    image_stock_fallback=false. من غير مفاتيح Pixabay/Unsplash بيرجع False.
+    """
+    if not cfg.get("image_stock_fallback", True):
+        return False
+    path = os.path.join(work, "%d.jpg" % i)
+    commons = providers.get("commons_photo")
+    if commons is not None:
+        try:
+            if (commons(query, path) and img_ok(path)
+                    and _variety_ok(i, path, work, cfg, log, "the Commons photo is")):
+                print("✅ Scene %d: using a Wikimedia Commons image" % (i + 1),
+                      flush=True)
+                scene["image_source"] = "stock"
+                return True
+        except Exception as e:
+            log("scene %d: Commons photo failed: %r" % (i + 1, e))
+    for name, fn in (("Pixabay", try_pixabay), ("Unsplash", try_unsplash)):
+        try:
+            if (fn(query, path, cfg, scene=scene, index=i, log=log)
+                    and img_ok(path)
+                    and _variety_ok(i, path, work, cfg, log,
+                                    "the %s photo is" % name)):
+                print("✅ Scene %d: using a %s image" % (i + 1, name), flush=True)
+                scene["image_source"] = "stock"
+                return True
+        except Exception as e:
+            log("scene %d: %s photo failed: %r" % (i + 1, name, e))
+    return False
+
+
+def _ready_image(i, scene, work, cfg, log):
+    """صورة جاهزة من المجلد الثابت، بشرط إنها ماتكونش اتستخدمت في الفيديو."""
+    if not pending_images.use(i, work, cfg, log=log):
+        return False
+    path = os.path.join(work, "%d.jpg" % i)
+    if _variety_ok(i, path, work, cfg, log, "the ready image is"):
+        scene["image_source"] = "pending"
+        return True
+    # نفس الصورة الجاهزة اتستخدمت قبل كده: قص مختلف بدل تكرارها زي ما هي
+    if _distinct_crop(i, path, path, work, cfg, log):
+        scene["image_source"] = "pending"
+        scene["fallback_image"] = "crop"
+        return True
+    return False
 
 def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
     """يجهّز ميديا المشهد: مقطع ستوك لو نوعه مسموح، وإلا صورة مولّدة.
@@ -928,27 +1089,42 @@ def make_image(i, scene, work=None, cfg=None, job_style=None, providers=None):
         except OSError:
             pass
         print("Scene %d media: stock clip (%s)" % (i + 1, why), flush=True)
+        scene["image_source"] = "stock-video"
         return "video"
 
     if cfg.get("ai_first", True):
-        log_prompt(i, prompt_for(scene, style, anchor, cfg), work,
-                   log=lambda m: print(m, flush=True))
+        # برومبت قريب من برومبت مشهد تاني = صورة متكررة، فالزاوية بتتغير قبل الطلب
+        prompt = diversify_prompt(i, prompt_for(scene, style, anchor, cfg), work)
+        log_prompt(i, prompt, work, log=lambda m: print(m, flush=True))
         try:
-            if ai_shots(i, scene, work, cfg, style, cf, anchor=anchor):
+            if ai_shots(i, scene, work, cfg, style, cf, anchor=anchor, prompt=prompt):
                 print("✅ Scene %d: AI shots (Cloudflare)" % (i + 1))
                 return _still(why)
         except Exception as e:
             print("AI shots failed, falling back:", repr(e)[:80])
         try:
-            ai_image(i, scene, work, cfg, style, cf, anchor=anchor)
+            ai_image(i, scene, work, cfg, style, cf, anchor=anchor, prompt=prompt)
         except Exception:
-            # Cloudflare وPollinations وقعوا: صور جاهزة من المجلد الثابت
-            if pending_images.use(i, work, cfg, log=log):
+            # Cloudflare وPollinations وقعوا: صورة ستوك حقيقية، وبعدها الصور الجاهزة
+            if _stock_photo(i, scene, work, cfg, query, providers, log):
+                return _still("stock photo (both AI providers failed)")
+            if _ready_image(i, scene, work, cfg, log):
                 return _still("ready image from the pending folder")
-            # آخر حل مش مزود: ميديا مشهد جار بقص/حركة مختلفة
-            if not reuse_neighbour(i, work, cfg):
+            # ميديا مشهد جار بقص/حركة مختلفة (اختيار صريح، مقفول افتراضيًا)
+            if reuse_neighbour(i, work, cfg):
+                return _still("reused a neighbour's media")
+            # آخر حلقة: تدرّج بلون المشهد. المشهد مايفشلش عشان صورة مكررة
+            # أحسن من فيديو ماينشرش، والتكرار بقى تحذير في الفحص مش فشل.
+            path = os.path.join(work, "%d.jpg" % i)
+            try:
+                plain_backdrop(path, cfg, index=i)
+                scene["image_source"] = "backdrop"
+                scene["fallback_image"] = "backdrop"
+                print("Scene %d media: every provider failed - plain backdrop, "
+                      "publishing anyway" % (i + 1), flush=True)
+                return _still("plain backdrop (every provider failed)")
+            except Exception:
                 raise
-            return _still("reused a neighbour's media")
         return _still(why)
 
     photo = None

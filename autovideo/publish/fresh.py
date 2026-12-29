@@ -15,6 +15,15 @@ import sys
 
 MARKER_NAME = ".run-id"
 
+# النشر من artifact تشغيل تاني مقصود في مسار القصص: الرندر بيحصل في تشغيل،
+# والنشر في تشغيل تاني من نفس الملف. العلم ده بيقول للحارس إن ده شرعي، بس
+# مش بيتخطى حارس التشغيل القديم: علامة موجودة برقم تشغيل تاني لسه بتمنع.
+ARTIFACT_ENV = "AV_ALLOW_ARTIFACT_PUBLISH"
+
+
+def artifact_mode():
+    return str(os.environ.get(ARTIFACT_ENV) or "").strip() in ("1", "true", "yes")
+
 
 def marker_path(video):
     return os.path.join(os.path.dirname(os.path.abspath(video)), MARKER_NAME)
@@ -48,6 +57,8 @@ def reason(video):
         return "مفيش فيديو في التشغيل ده"
     p = marker_path(video)
     if not os.path.isfile(p):
+        if artifact_mode():
+            return ""
         return "مفيش علامة تشغيل جنب الفيديو"
     try:
         with open(p, encoding="utf-8") as f:
@@ -70,6 +81,9 @@ def main(argv):
         print("usage: python -m autovideo.publish.fresh mark|check VIDEO")
         return 2
     video = argv[2]
+    if artifact_mode():
+        print("FRESH: نشر من artifact تشغيل تاني (مقصود: %s=1)" % ARTIFACT_ENV,
+              flush=True)
     if argv[1] == "mark":
         return mark(video)
     why = reason(video)

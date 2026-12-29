@@ -106,6 +106,38 @@ def publish(mp4, title, topic="", platforms=("youtube",), privacy="public",
     return out
 
 
+def has_arabic(text):
+    """فيه حروف عربية؟ العنوان والكابشن لازم عرب، مش اسم ملف لاتيني."""
+    return any("\u0600" <= ch <= "\u06ff" for ch in str(text or ""))
+
+
+def resolve_title(a_title, mp4):
+    """العنوان من --title أو من مانيفست الحلقة، وإلا فشل واضح.
+
+    مفيش احتياطي من اسم الملف: `ashab-al-ukhdud-v2` اتنشر كعنوان على يوتيوب
+    وفيسبوك لأن المانيفست مكانش فيه title. اسم الملف مش عنوان.
+    """
+    title = str(a_title or "").strip()
+    manifest = pathlib.Path(str(mp4)).with_suffix(".json")
+    if not title and manifest.is_file():
+        try:
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+        except Exception as exc:
+            raise SystemExit("::error::مانيفست الحلقة مش مقروء (%s): %s"
+                             % (manifest.name, repr(exc)[:160]))
+        if isinstance(data, dict):
+            title = str(data.get("title") or "").strip()
+    if not title:
+        raise SystemExit(
+            "::error::مفيش عنوان عربي للحلقة: ضيف \"title\" في %s أو مرّر --title. "
+            "مش بننشر اسم الملف كعنوان." % manifest.name)
+    if not has_arabic(title):
+        raise SystemExit(
+            "::error::العنوان مفيهوش حروف عربية (%r) - مش بننشر نص لاتيني كعنوان."
+            % title[:80])
+    return title
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--mp4", required=True)
@@ -120,14 +152,8 @@ def main(argv=None):
     mp4 = pathlib.Path(a.mp4)
     if not mp4.is_file():
         raise SystemExit("مفيش ملف: %s" % mp4)
-    title = a.title
-    manifest = mp4.with_suffix(".json")
-    if not title and manifest.is_file():
-        try:
-            title = json.loads(manifest.read_text(encoding="utf-8")).get("title") or ""
-        except Exception:
-            title = ""
-    res = publish(mp4, title or mp4.stem, topic=a.topic,
+    title = resolve_title(a.title, mp4)
+    res = publish(mp4, title, topic=a.topic,
                   platforms=a.platforms.split(","), privacy=a.privacy,
                   thumb_text=a.thumb_text)
     print("PUBLISH RESULT: " + json.dumps(res, ensure_ascii=False), flush=True)

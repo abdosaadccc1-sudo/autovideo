@@ -165,12 +165,21 @@ def verse_mismatch(sentence, corpus=None):
     # متتالية كفاية» - الطريقة دي عدّت اقتباس محرّف في سورة القلم ١٧.
     # التطبيع هنا بتاع الكوربس نفسه: هو اللي بيشيل ٱ والرموز العثمانية،
     # ولو طبّعنا بتطبيع تاني الكلمات مش هتتقابل.
-    ayah_words = quran_corpus.plain(corpus.ayah(sura, aya) or "").split()
+    ayah_text = corpus.ayah(sura, aya) or ""
+    ayah_words = quran_corpus.plain(ayah_text).split()
     got = _quote_words(sentence)
     if not got:
         return "الاقتباس فاضي بعد التطبيع"
-    if " ".join(got) in " ".join(ayah_words):
+    joined = " ".join(got)
+    if joined in " ".join(ayah_words):
         return ""
+    # الألف الخنجرية (ٰ): الكلمة نفسها بتتكتب في الإملاء العادي بألف كاملة
+    # («أعطيناك») أو من غير ألف («ذلك»)، والاختيار لكل كلمة لوحدها.
+    try:
+        if quran_corpus.quote_in_ayah(ayah_text, got):
+            return ""
+    except Exception:
+        pass
     i, word, expected = _divergence(got, ayah_words)
     return ("الاقتباس مش مطابق لنص %d:%d: الكلمة %d في الاقتباس «%s» والمصحف «%s» | السطر: %s"
             % (sura, aya, i, word, expected, _quote_line(sentence)))
