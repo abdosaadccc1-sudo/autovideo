@@ -392,6 +392,7 @@
         "inputs": {
           "pipeline": "carousel",
           "publish": "false",
+          "slot_hour": "15",
           "slot_key": "carousel@15:00"
         }
       },
