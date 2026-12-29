@@ -68,7 +68,8 @@ def speak(doc, work, cfg=None, log=print):
                 path = str(_cached)
                 log("VOICE %d.%d (كاش)" % (si, li))
             else:
-                path = media_audio.make_audio(n, {"tts": line}, work=work, cfg=cfg)
+                path = media_audio.make_audio(n, {"tts": line}, work=work, cfg=cfg,
+                                              kind="story")
                 try:
                     shutil.copyfile(path, str(_cached))
                     _v = os.path.splitext(str(path))[0] + ".vtt"

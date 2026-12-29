@@ -621,7 +621,9 @@ def main(hooks=None, cfg=None, st=None, gemini_fn=None, do_upload=True):
     audio_workers = max(1, min(MAX_AUDIO_WORKERS, audio_workers))
 
     def _audio(i):
-        return media_audio.make_audio(i, job["scenes"][i], work, cfg=cfg)
+        # نوع المحتوى بيتنقل للصوت عشان قاموس النطق يشتغل في السرد العام بس
+        return media_audio.make_audio(i, job["scenes"][i], work, cfg=cfg,
+                                      kind=job.get("kind"))
 
     # الصور والصوت مالهمش علاقة ببعض: كل مشهد بيكتب ملفه هو (i.jpg / i.mp3)
     # وكل مرحلة بتعلّم علمها هي، فترتيب المشاهد في الفيديو زي ما هو بالظبط.

@@ -93,7 +93,7 @@ def _text_probe(text):
         len(t), first[:24], (" (" + ", ".join(flags) + ")") if flags else "")
 
 
-def make_audio(i, scene, work=None, cfg=None):
+def make_audio(i, scene, work=None, cfg=None, kind=None):
     """التعليق الصوتي: Azure لو متظبط، وإلا edge-tts، والرجوع ليه لو Azure فشل.
 
     البناء مايقفش عشان الصوت: مفتاح ناقص أو Azure رفض مشهد -> نفس المشهد
@@ -123,7 +123,7 @@ def make_audio(i, scene, work=None, cfg=None):
                 print("TTS azure failed on scene %d - falling back to edge-tts" % (i + 1),
                       flush=True)
     text = str(scene.get("tts") or scene.get("narration") or "")
-    path = make_audio_edge(i, scene, work, cfg=cfg)
+    path = make_audio_edge(i, scene, work, cfg=cfg, kind=kind)
     silent, level = _is_silent(path)
     attempt = 1
     # الأول بنعيد بنفس الصوت: فيديو بصوتين مش مقبول، والفشل غالبًا عابر
@@ -137,7 +137,7 @@ def make_audio(i, scene, work=None, cfg=None):
             os.remove(path)
         except OSError:
             pass
-        path = make_audio_edge(i, scene, work, cfg=cfg)
+        path = make_audio_edge(i, scene, work, cfg=cfg, kind=kind)
         silent, level = _is_silent(path)
     if not silent:
         if attempt > 1:
@@ -149,7 +149,7 @@ def make_audio(i, scene, work=None, cfg=None):
     print("TTS SILENT: scene %d measured %.1f dB with %s after %d attempts (%s) - "
           "trying %s" % (i + 1, level, voice, attempt, _text_probe(text), VOICE_FALLBACK),
           flush=True)
-    path = make_audio_edge(i, scene, work, voice=VOICE_FALLBACK, cfg=cfg)
+    path = make_audio_edge(i, scene, work, voice=VOICE_FALLBACK, cfg=cfg, kind=kind)
     silent, level = _is_silent(path)
     if silent:
         raise PermanentError(
@@ -271,7 +271,7 @@ TTS_DIGITS = {"0": "صِفْر", "1": "وَاحِد", "2": "اِثْنَان", "
               "8": "ثَمَانِيَة", "9": "تِسْعَة"}
 
 
-def normalize_for_tts(text):
+def normalize_for_tts(text, kind=None):
     """نص نضيف للمحرك قبل النطق.
 
     المحرك بيخمّن الحركات لما النص يبقى من غير تشكيل، وده مصدر معظم أخطاء
@@ -289,10 +289,17 @@ def normalize_for_tts(text):
     t = re.sub(r"[A-Za-z]+", " ", t)
     t = QURAN_MARKS.sub("", t)
     t = re.sub(r"[*#_\[\]{}<>|/\\^~`=+@$%&]", " ", t)
+    # قاموس النطق: تصحيحات كلمات بتيجي من التشغيل الحقيقي (pronunciation.json).
+    # ملف مش موجود أو تالف = نص زي ما هو، والاستيراد متأخر عشان مفيش دورة.
+    try:
+        from autovideo.media.pronunciation import apply as _apply_lexicon
+        t = _apply_lexicon(t, kind=kind)
+    except Exception as e:
+        print("pronunciation lexicon skipped: %s" % repr(e)[:100])
     return re.sub(r"\s+", " ", t).strip()
 
 
-def make_audio_edge(i, scene, work=None, voice=None, rate=None, cfg=None):
+def make_audio_edge(i, scene, work=None, voice=None, rate=None, cfg=None, kind=None):
     """صوت المشهد من edge-tts + ملف ترجمة. بيرجع مسار mp3.
 
     cfg بيتقرا منه الصوت والسرعة، ولو مش متمرر بنستخدم config.CFG زي باقي
@@ -306,7 +313,7 @@ def make_audio_edge(i, scene, work=None, voice=None, rate=None, cfg=None):
     pitch = cfg.get("voice_pitch") or DEFAULT_PITCH
     mp3 = os.path.join(work, "%d.mp3" % i)
     vtt = os.path.join(work, "%d.vtt" % i)
-    text = normalize_for_tts(scene.get("tts") or scene.get("narration") or "")
+    text = normalize_for_tts(scene.get("tts") or scene.get("narration") or "", kind=kind)
     if not text:
         raise PermanentError("مفيش نص للمشهد %d" % (i + 1))
 
