@@ -63,11 +63,23 @@ class FixTests(unittest.TestCase):
         self.assertNotIn("الاشترال", str(d))
         self.assertIn("الاشتراك", d["description"])
 
-    def test_scan_flags_suspect_words_without_changing_them(self):
+    def test_khuff_words_are_fixed_not_just_flagged(self):
+        """«خُلْعَ الخِفَاءِ» اتصلحت في ٢٩ ديسمبر: الكلمة نفسها غلط مش الحركة."""
+        text, n = G.fix_text("خُلْعَ الْخِفَاءِ فِي السَّفَرِ")
+        self.assertEqual(n, 2)
+        self.assertIn("خَلْعَ", text)
+        self.assertIn("الْخُفَّيْن", text)
+        self.assertNotIn("الخفاء", text)
+
+    def test_khuff_words_plain_form(self):
+        text, n = G.fix_text("خلع الخفاء")
+        self.assertEqual(n, 2)
+        self.assertEqual(text, "خَلْعَ الخفين")
+
+    def test_scan_is_empty_now_that_both_are_auto_fixed(self):
         d = {"scenes": [{"narration": "خلع الخفاء في البرد", "tts": ""}]}
-        hits = G.scan(d)
-        self.assertEqual(sorted(hits), [("الخفاء", 1), ("خُلْع", 1)])
-        self.assertIn("الخفاء", d["scenes"][0]["narration"])
+        self.assertEqual(G.scan(d), [])
+        self.assertEqual(G.SUSPECT_WORDS, ())
 
 
 class GenerateTests(unittest.TestCase):

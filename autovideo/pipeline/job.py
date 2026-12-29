@@ -218,7 +218,11 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
                      _int(cfg.get("words"), _int(cfg.get("words_per_scene"), 60)))
         words = writer.words_for(minutes(custom, cfg), scenes_count, words, cfg=cfg)
     else:
-        head = "اختر موضوعا مثيرا وحقيقيا لفيديو معلومات وثائقي، موضوعا جديدا تماما."
+        head = ("اختر موضوعا مثيرا وحقيقيا لفيديو معلومات وثائقي، موضوعا جديدا تماما.\n"
+                "التشكيل لازم يطابق موقع الكلمة في الجملة: المبتدأ والخبر والفاعل مرفوع، "
+                "والمفعول به منصوب، والمضاف إليه والمجرور بالكسرة. نفس الكلمة بتتغيّر "
+                "حركتها بحسب موقعها (زي «مَشَقَّة» و«أَسْفَل»)، فممنوع تحط حركة ثابتة "
+                "من غير ما تبص للجملة اللي فيها.")
         fmt = topics.pick_format(state)
         scenes_count = scenes_for(minutes(custom, cfg), cfg)
         words = writer.words_for(minutes(custom, cfg), scenes_count,
