@@ -392,9 +392,9 @@
         "label": "أذكار المساء",
         "workflow": "pipelines.yml",
         "inputs": {
-          "pipeline": "adhkar",
+          "pipeline": "carousel",
           "publish": "true",
-          "adhkar_category": "0"
+          "slot_hour": "17"
         }
       },
       {
@@ -403,9 +403,9 @@
         "label": "دعاء قبل النوم",
         "workflow": "pipelines.yml",
         "inputs": {
-          "pipeline": "adhkar",
+          "pipeline": "carousel",
           "publish": "true",
-          "adhkar_category": "1"
+          "slot_hour": "22"
         }
       }
     ]
