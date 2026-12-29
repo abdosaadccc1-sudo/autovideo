@@ -281,6 +281,15 @@ def _ig_publish(out, job, paths, cfg, dry_run, image_urls, log, kw, hour=None):
         except Exception as _e:
             _seen = {"ok": False, "found": False, "error": repr(_e)[:120]}
         out["instagram_guard"] = _seen
+        if not _seen.get("ok"):
+            error = _seen.get("error") or "تعذر التحقق من منشورات إنستجرام السابقة"
+            ig = {"ok": False, "dry_run": False, "skipped": True,
+                  "uncertain": True,
+                  "error": {"message": "Instagram duplicate check unavailable",
+                            "detail": error}}
+            out["instagram"] = [ig]
+            log("IG CAROUSEL: إيقاف النشر لأن تحقق التكرار فشل - %s" % error)
+            return ig
         if _seen.get("found"):
             ig = {"ok": True, "dry_run": False, "skipped": True,
                   "media_id": _seen.get("id"),
@@ -412,7 +421,15 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
                                                 "detail": deleted.get("error")}}
                     return out
         else:
-            log("CAROUSEL: تحقق التكرار ماحصلش - %s" % (seen.get("error"),))
+            # فشل الاستعلام يعني أننا لا نعرف هل نُشر هذا السلوت بالفعل.
+            # نوقف النشر بدل المخاطرة بتكرار لا يمكن التراجع عنه.
+            error = seen.get("error") or "تعذر التحقق من المنشورات السابقة"
+            log("CAROUSEL: إيقاف النشر لأن تحقق التكرار فشل - %s" % (error,))
+            out["publish"] = {"ok": False, "dry_run": False, "skipped": True,
+                              "uncertain": True,
+                              "error": {"message": "duplicate check unavailable",
+                                        "detail": error}}
+            return out
     report = publish_mod.facebook_album(job, paths, cfg=cfg, dry_run=dry_run,
                                         log=log, caption=job.get("quote_text"), **kw)
     out["publish"] = report
