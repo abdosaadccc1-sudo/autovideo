@@ -17,7 +17,9 @@ class SummaryTests(unittest.TestCase):
         self.old_prep = s.PREP_DIR
         self.old_history = s.HISTORY
         self.old_root = s.ROOT
+        self.old_carousel = s.CAROUSEL_DIR
         s.ROOT = self.tmp.name
+        s.CAROUSEL_DIR = os.path.join(self.tmp.name, "carousel")
         s.PREP_DIR = os.path.join(self.tmp.name, "prep")
         s.HISTORY = os.path.join(self.tmp.name, "history.json")
         os.makedirs(s.PREP_DIR)
@@ -26,6 +28,7 @@ class SummaryTests(unittest.TestCase):
         s.PREP_DIR = self.old_prep
         s.HISTORY = self.old_history
         s.ROOT = self.old_root
+        s.CAROUSEL_DIR = self.old_carousel
 
     def _write(self, name, payload):
         with open(os.path.join(self.tmp.name, name), "w", encoding="utf-8") as f:
@@ -163,6 +166,66 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("فيسبوك —", line)
 
     # ---------- التجميع ----------
+
+    # ---------- الأذكار: سجلات الكاروسيل ----------
+
+    def _carousel(self, name, payload):
+        os.makedirs(s.CAROUSEL_DIR, exist_ok=True)
+        with open(os.path.join(s.CAROUSEL_DIR, name), "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False)
+
+    def _carousel_record(self, **extra):
+        base = {"line": "RESULT: CAROUSEL PUBLISHED - 1_2 - https://x/2",
+                "slot": "05", "post_id": "1501302406393224_2",
+                "permalink": "https://www.facebook.com/1501302406393224/posts/2",
+                "media_id": "", "already_published": False, "slides": 9,
+                "written_at": "2026-12-29-0533"}
+        base.update(extra)
+        return base
+
+    def test_adhkar_reads_the_carousel_records(self):
+        self._carousel("2026-12-29-0533.json", self._carousel_record())
+        line = s.line_for("2026-12-29", "adhkar")
+        self.assertIn("adhkar · 1", line)
+        self.assertIn("فيسبوك 1", line)
+        self.assertIn("إنستجرام —", line, "media_id فاضي = مافيش نشر على إنستجرام")
+
+    def test_adhkar_counts_the_instagram_id_when_it_is_there(self):
+        self._carousel("2026-12-29-1702.json",
+                       self._carousel_record(slot="17", media_id="18661142602020190",
+                                             written_at="2026-12-29-1702"))
+        line = s.line_for("2026-12-29", "adhkar")
+        self.assertIn("إنستجرام 1", line)
+
+    def test_adhkar_counts_every_slot_of_the_day(self):
+        self._carousel("2026-12-29-0533.json", self._carousel_record())
+        self._carousel("2026-12-29-2201.json",
+                       self._carousel_record(slot="22", written_at="2026-12-29-2201"))
+        self.assertIn("adhkar · 2", s.line_for("2026-12-29", "adhkar"))
+
+    def test_a_verse_carousel_is_not_counted_as_adhkar(self):
+        self._carousel("2026-12-29-1502.json",
+                       self._carousel_record(slot="15", written_at="2026-12-29-1502"))
+        self.assertIn(s.NO_RUNS, s.line_for("2026-12-29", "adhkar"))
+
+    def test_a_record_without_a_slot_is_not_guessed(self):
+        self._carousel("2026-12-29-0533.json", self._carousel_record(slot=None))
+        self.assertIn(s.NO_RUNS, s.line_for("2026-12-29", "adhkar"))
+
+    def test_another_day_is_ignored(self):
+        self._carousel("2026-12-28-2203.json",
+                       self._carousel_record(slot="22", written_at="2026-12-28-2203"))
+        self.assertIn(s.NO_RUNS, s.line_for("2026-12-29", "adhkar"))
+
+    def test_a_missing_carousel_directory_says_not_available(self):
+        self.assertIn(s.NOT_AVAILABLE, s.line_for("2026-12-29", "adhkar"))
+
+    def test_a_broken_carousel_record_is_skipped(self):
+        os.makedirs(s.CAROUSEL_DIR, exist_ok=True)
+        with open(os.path.join(s.CAROUSEL_DIR, "bad.json"), "w", encoding="utf-8") as f:
+            f.write("{not json")
+        self._carousel("2026-12-29-0533.json", self._carousel_record())
+        self.assertIn("adhkar · 1", s.line_for("2026-12-29", "adhkar"))
 
     def test_summary_runs_over_several_slots(self):
         self._write("prep/2026-12-28-video.json", self._record())

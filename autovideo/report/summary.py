@@ -15,6 +15,11 @@ import sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir))
 PREP_DIR = os.path.join(ROOT, "prep")
 HISTORY = os.path.join(ROOT, "history.json")
+CAROUSEL_DIR = os.path.join(ROOT, "carousel")
+
+# سلوتات الأذكار: 05:30 و17:00 و22:00. النوع بيتقرا من حقل slot في السجل،
+# مش من وقت التشغيل - نفس السبب اللي خلّى slot يتسجل أصلًا.
+ADHKAR_SLOTS = ("05", "17", "22")
 
 NOT_AVAILABLE = "مش متاح"
 NO_RUNS = "مفيش تشغيل النهاردة"
@@ -167,8 +172,42 @@ def quote_line(date, rows):
     return "%s · quote · %d · %s" % (date, len(today_rows), places)
 
 
+def carousel_records(date):
+    """سجلات الكاروسيل بتاعة اليوم ده، أو None لو مجلد carousel/ نفسه مش موجود."""
+    if not os.path.isdir(CAROUSEL_DIR):
+        return None
+    try:
+        names = sorted(os.listdir(CAROUSEL_DIR))
+    except OSError:
+        return None
+    records = []
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        record = _read_json(os.path.join(CAROUSEL_DIR, name))
+        if isinstance(record, dict) and str(record.get("written_at") or "").startswith(date):
+            records.append(record)
+    return records
+
+
+def adhkar_line(date):
+    """نشرات الأذكار (كاروسيل) في اليوم ده من carousel/."""
+    records = carousel_records(date)
+    if records is None:
+        return "%s · adhkar · %s" % (date, NOT_AVAILABLE)
+    today = [rec for rec in records if str(rec.get("slot") or "") in ADHKAR_SLOTS]
+    if not today:
+        return "%s · adhkar · %s" % (date, NO_RUNS)
+    fb = sum(1 for rec in today if str(rec.get("post_id") or "").strip())
+    ig = sum(1 for rec in today if str(rec.get("media_id") or "").strip())
+    return "%s · adhkar · %d · فيسبوك %s / إنستجرام %s" % (
+        date, len(today), fb or EMPTY, ig or EMPTY)
+
+
 def line_for(date, slot):
     """سطر واحد للسلوت. أي حاجة ناقصة بتظهر في السطر، مش استثناء."""
+    if slot == "adhkar":
+        return adhkar_line(date)
     if slot == "quran":
         return quran_line(date, history_rows())
     if slot == "quote":
@@ -199,7 +238,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="سطر ملخص التشغيل")
     parser.add_argument("--date", default=None, help="YYYY-MM-DD (افتراضي: النهاردة في القاهرة)")
     parser.add_argument("--slot", action="append", default=None,
-                        help="video / quran / quote (ممكن يتكرر)")
+                        help="video / adhkar / quran / quote (ممكن يتكرر)")
     args = parser.parse_args(argv)
     lines = summary(args.date, args.slot)
     for line in lines:
