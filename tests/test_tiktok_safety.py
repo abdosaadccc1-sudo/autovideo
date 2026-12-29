@@ -12,6 +12,17 @@ import helpers  # noqa: F401
 from autovideo import upload_log
 from autovideo.errors import PermanentError
 from autovideo.publish import tiktok as ttk
+from autovideo.publish import tiktok_cli
+
+
+class TikTokDraftOnlyTests(unittest.TestCase):
+    def test_direct_post_environment_is_ignored_by_cli(self):
+        os.environ["TIKTOK_DIRECT_POST"] = "1"
+        try:
+            self.assertFalse(tiktok_cli.direct_post())
+            self.assertFalse(ttk.direct_post_requested())
+        finally:
+            os.environ.pop("TIKTOK_DIRECT_POST", None)
 
 
 class TikTokWrapperTests(unittest.TestCase):
