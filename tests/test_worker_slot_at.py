@@ -66,10 +66,14 @@ class SlotIdentityTests(unittest.TestCase):
         self.assertEqual(inputs["slot_at"], "2026-07-15T12:00:00.000Z")
         self.assertEqual(inputs["slot_hour"], "15")
 
-    def test_the_morning_slot_keeps_its_own_hour(self):
+    def test_the_morning_slot_is_adhkar_with_its_category(self):
+        # ٢٩ ديسمبر: ٠٥:٣٠ بقى مسار adhkar (التصميم المعتمد) مش كاروسيل، فمش
+        # بياخد slot_hour؛ بياخد تصنيف صريح 0 (أذكار الصباح والمساء) مع slot_at.
         inputs = _dispatch_inputs("2026-12-28T03:30:00Z")  # 05:30 القاهرة
         self.assertEqual(inputs["slot_at"], "2026-12-28T03:30:00.000Z")
-        self.assertEqual(inputs["slot_hour"], "05")
+        self.assertEqual(inputs["pipeline"], "adhkar")
+        self.assertEqual(inputs["adhkar_category"], "0")
+        self.assertNotIn("slot_hour", inputs)
 
     def test_the_video_slot_keeps_publish_at_and_gains_no_slot_at(self):
         inputs = _dispatch_inputs("2026-12-28T06:30:00Z")  # 08:30 القاهرة

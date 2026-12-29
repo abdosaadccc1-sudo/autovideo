@@ -48,7 +48,10 @@ def strip_alternates(text):
         t = re.sub(r"\[[^\[\]]*\]", "", t)
         t = re.sub(r"\(\s*\(([^()]*)\)\s*\)", r"\1", t)
         t = re.sub(r"\(([^()]*)\)", r"\1", t)
-    return re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"\s+", " ", t).strip()
+    # مسافة قبل علامة ترقيم: «أَمْسَيْنَا ، وَبِكَ» → «أَمْسَيْنَا، وَبِكَ»
+    # (٢٩ ديسمبر: عبود لاحظها على كارت العينة).
+    return re.sub(r"\s+([،؛؟!:.])", r"\1", t).strip()
 
 
 def pick(cat_index=0, count=1, dhikr_id=None):

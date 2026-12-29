@@ -340,9 +340,9 @@
         "label": "أذكار الصباح",
         "workflow": "pipelines.yml",
         "inputs": {
-          "pipeline": "carousel",
+          "pipeline": "adhkar",
           "publish": "true",
-          "slot_hour": "05"
+          "adhkar_category": "0"
         }
       },
       {
