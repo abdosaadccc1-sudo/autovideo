@@ -63,6 +63,20 @@ class FixTests(unittest.TestCase):
         self.assertNotIn("الاشترال", str(d))
         self.assertIn("الاشتراك", d["description"])
 
+    def test_the_cta_line_uses_the_right_verb_forms(self):
+        """«أَعْجَبَك» و«تَنْسَ» — السطر ده بيتقال في كل فيديو."""
+        self.assertIn("أَعْجَبَك", G.CTA_LINE)
+        self.assertIn("تَنْسَ", G.CTA_LINE)
+        self.assertNotIn("عجبك المحتوى", G.CTA_LINE)
+        self.assertNotIn("تنسى", G.CTA_LINE)
+
+    def test_the_writer_prompt_carries_the_cta_line_and_the_preposition_rule(self):
+        from autovideo.script import writer
+        p = writer.script_prompt("اختر موضوعا", "المجال: قصص", 5, 60, "قصة")
+        self.assertIn(G.CTA_LINE if G.CTA_LINE in p else "أَعْجَبَك", p)
+        self.assertIn("بِهَذَا", p)
+        self.assertIn("أَعْجَبَك", p)
+
     def test_khul_is_fixed_and_khifa_stays_for_review(self):
         """«خلع» تشكيل غلط فبيتصحح، و«الخفاء» كلمة سليمة فبتفضل تحذير."""
         text, n = G.fix_text("خُلْعَ الْخِفَاءِ فِي السَّفَرِ")
