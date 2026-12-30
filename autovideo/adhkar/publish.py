@@ -70,7 +70,12 @@ def publish_facebook(path, title, desc, log=print, cfg=None):
 
 
 def upload_facebook_story(video_path, cfg, http=requests, log=print):
-    """ستوري فيسبوك (3 مراحل: start، رفع الملف، finish). بيرجع True/False."""
+    """ستوري فيسبوك (3 مراحل: start، رفع الملف، finish). بيرجع True/False.
+
+    لا نرسل finish إلا بعد تأكيد نجاح رفع الملف نفسه؛ رد start وحده لا يعني
+    أن الفيديو وصل إلى Meta. ده يمنع خطأ Video Upload Is Missing ويترك
+    فشل الستوري منفصلًا عن نجاح الفيديو/البوست الأساسي.
+    """
     if not facebook.enabled_for("adhkar"):
         log(facebook.route_skip_line("adhkar"))
         return False
@@ -87,10 +92,22 @@ def upload_facebook_story(video_path, cfg, http=requests, log=print):
     data = r.json()
     video_id, upload_url = data.get("video_id"), data.get("upload_url")
     if not video_id or not upload_url:
+        log("FB Story start response missing video_id or upload_url")
         return False
-    with open(video_path, "rb") as f:
-        http.post(upload_url, headers={"Authorization": "OAuth %s" % page_token},
-                  files={"file": f})
+    try:
+        with open(video_path, "rb") as f:
+            uploaded = http.post(
+                upload_url,
+                headers={"Authorization": "OAuth %s" % page_token},
+                files={"file": f},
+                timeout=600)
+    except Exception as e:
+        log("FB Story file upload failed (%s): %s" % (type(e).__name__, str(e)[:160]))
+        return False
+    if not 200 <= uploaded.status_code < 300:
+        log("FB Story file upload failed: HTTP %s %s" %
+            (uploaded.status_code, str(getattr(uploaded, "text", ""))[:300]))
+        return False
     finish = http.post(url, data={"access_token": page_token,
                                   "upload_phase": "finish", "video_id": video_id})
     if finish.status_code == 200:
