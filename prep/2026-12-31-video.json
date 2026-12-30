@@ -1,20 +1,23 @@
 {
   "drive_error": "",
-  "drive_link": "https://drive.google.com/file/d/19mHwe-xirCciwLKRtXmUP0U4xJC6Ptja/view?usp=drivesdk",
+  "drive_link": "",
   "duration_secs": null,
-  "edit_note": "",
-  "lead_hours": 9.49,
-  "prep_at": "2026-12-30T23:00:49+0200",
-  "problems": [],
+  "edit_note": "مراجعة دينية: حذف مشهد ينسب لأبي هريرة بلا مصدر، وإزالة الصياغة القاطعة من مشهدَي الزيادة والنقص، وتسجيل المصادر",
+  "lead_hours": 9.06,
+  "prep_at": "2026-12-30T23:26:14+0200",
+  "problems": [
+    "الفيديو ما اكتملش (final مش متسجل في الحالة)",
+    "ملف الفيديو مش موجود: /home/runner/work/autovideo/autovideo/work/final.mp4"
+  ],
   "publish_at": "2026-12-31 08:30",
   "publish_at_iso": "2026-12-31T08:30:00+02:00",
   "published": null,
-  "revision": 1,
-  "run_id": "52834166036",
+  "revision": 2,
+  "run_id": "52841958645",
   "schema": 1,
   "slot": "video",
-  "status": "ready",
+  "status": "failed",
   "title": "فقه سجود السهو في الصلاة (٣ أسرار خفية تعرفها لأول مرة)",
   "topic": "فقه سجود السهو مبسط (Simplified Fiqh of Sujud al-Sahw)",
-  "video_bytes": 34308878
+  "video_bytes": 0
 }
