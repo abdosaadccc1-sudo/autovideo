@@ -94,10 +94,17 @@ class NoDoublePublishTests(unittest.TestCase):
         out = watchdog.plan(SLOTS, now, [], tz=CAIRO, history_rows=hist)
         self.assertEqual(out[0]["status"], "published")
 
-    def test_a_cairo_key_in_history_does_not_count(self):
-        # المفتاح بتوقيت القاهرة عمره ما هيلاقي صف، فالحماية كانت ميتة.
+    def test_a_cairo_key_in_history_also_counts(self):
+        # مسارات pipelines بتكتب المفتاح بتوقيت القاهرة (adhkar@17:00)،
+        # والفيديو بيكتب UTC — لازم الاتنين يتحسبوا.
         now = dt.datetime(2026, 12, 29, 15, 6, tzinfo=UTC)
-        hist = [{"kind": "adhkar@17:00", "date": "2026-12-29 15:00", "title": "ذكر"}]
+        hist = [{"kind": "adhkar@17:00", "date": "2026-12-29 17:00", "title": "ذكر"}]
+        out = watchdog.plan(SLOTS, now, [], tz=CAIRO, history_rows=hist)
+        self.assertEqual(out[0]["status"], "published")
+
+    def test_a_key_from_another_slot_does_not_count(self):
+        now = dt.datetime(2026, 12, 29, 15, 6, tzinfo=UTC)
+        hist = [{"kind": "adhkar@22:00", "date": "2026-12-29 22:00", "title": "ذكر"}]
         out = watchdog.plan(SLOTS, now, [], tz=CAIRO, history_rows=hist)
         self.assertEqual(out[0]["status"], "dispatch")
 
