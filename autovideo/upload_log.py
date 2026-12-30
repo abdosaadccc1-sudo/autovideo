@@ -5,7 +5,12 @@ import time
 
 from autovideo import config
 
-UPLOAD_LOG = os.path.join(config.BASE, "upload_errors.jsonl")
+# الاختبارات بتشغّل مسارات الرفع بمخرجات وهمية، وكانت بتكتب في ملف الإنتاج
+# نفسه: upload_errors.jsonl كان بيتلوّث بفشل تستات (draw failed / HTTP 403 /
+# network died mid-upload)، فأي تقرير أو لوحة بتقراه كانت بتكدب. المتغيّر ده
+# بيحوّل المسار لملف مؤقت في التستات (tests/helpers.py بيظبطه).
+UPLOAD_LOG = (os.environ.get("AV_UPLOAD_LOG")
+              or os.path.join(config.BASE, "upload_errors.jsonl"))
 
 
 def log_upload_error(platform, job, code, reason, body, extra=None):

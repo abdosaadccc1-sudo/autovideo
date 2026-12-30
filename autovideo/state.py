@@ -12,7 +12,9 @@ from autovideo import config
 from autovideo.errors import PermanentError
 from autovideo.media.video import duration_or_zero as _dur
 
-STATE_FILE = os.path.join(config.BASE, "state.json")
+# نفس سبب AV_UPLOAD_LOG: التستات كانت بتكتب حالة وهمية في ملف الإنتاج.
+STATE_FILE = (os.environ.get("AV_STATE_FILE")
+              or os.path.join(config.BASE, "state.json"))
 
 _LOCK = threading.Lock()
 
