@@ -149,8 +149,8 @@ def build_desc(job, plat=None):
     """الوصف النهائي. سطر الحث بيتنوع عشوائياً زي النسخة القديمة."""
     j = dict(job)
     tags = [str(x).strip() for x in (job.get("hashtags") or []) if str(x).strip()]
-    if "#تعلم_واكتشف" not in tags:
-        tags = ["#تعلم_واكتشف"] + tags
+    if "#حكايات_النور" not in tags:
+        tags = ["#حكايات_النور"] + tags
     j["hashtags"] = tags
     out = _base_desc(j, plat)
     old = "👍 لو الفيديو أفادك: لايك + اشتراك وفعّل زر الجرس 🔔\n💬 أكتر معلومة فاجأتك إيه؟ اكتبها في التعليقات"
