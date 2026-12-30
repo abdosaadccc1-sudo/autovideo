@@ -33,7 +33,10 @@ const SCHEDULE = [
   { utc: "04:30", cairo: "06:30", label: "قرآن", workflow: "pipelines.yml", inputs: { pipeline: "quran", publish: "true" } },
   // 07:30 حكم: نفس مسار quotes اللي كان شغال قبل كده.
   { utc: "05:30", cairo: "07:30", label: "حكم", workflow: "pipelines.yml", inputs: { pipeline: "quotes", publish: "true" } },
-  { utc: "06:30", cairo: "08:30", label: "فيديو", workflow: "main.yml", inputs: { publish: "true", stage: "full" } },
+  // privacy صريح: افتراضي main.yml هو "unlisted"، فسلوت الفيديو كان بيطلع
+  // unlisted ومش بيظهر في تاب الفيديوهات على القناة. القاعدة (٢٤ ديسمبر):
+  // كل النشر عام، فالسلوت هو اللي بيبعت public مش الافتراضي.
+  { utc: "06:30", cairo: "08:30", label: "فيديو", workflow: "main.yml", inputs: { publish: "true", stage: "full", privacy: "public" } },
 
   // 0 8,13,15,18,19,20 * * *
   // 10:00 أسماء الله: اتشال (issue #54) — مفيش محتوى ولا مولّد.
