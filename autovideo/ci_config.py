@@ -61,6 +61,16 @@ def merge(cfg, env=None, log=print):
         value = str(env.get(secret) or "").strip()
         if not value:
             continue
+        # CONFIG_JSON.cf_account is the account used by the successful
+        # Wrangler deployment. Do not silently replace it with a different
+        # CF_ACCOUNT_ID secret: that sends Workers AI requests to an account
+        # the deployment credentials have not validated.
+        if key == "cf_account":
+            configured = str(out.get(key) or "").strip()
+            if configured and configured != value:
+                log("CONFIG OVERRIDES: CF_ACCOUNT_ID differs from "
+                    "CONFIG_JSON cf_account; keeping the configured account")
+                continue
         # نفس المفتاح ممكن يبقى له أكتر من سرّ (اسم قياسي واسم متداول):
         # الأول في القايمة هو اللي بيكسب، عشان الاسم الصح مايتغطاش بالغلط.
         if key in seen:

@@ -34,6 +34,24 @@ class OverrideTests(unittest.TestCase):
         self.assertEqual(out, cfg)
         self.assertEqual(applied, [])
 
+    def test_cf_account_secret_cannot_override_deployment_account(self):
+        cfg = {"cf_account": "known-deployment-account"}
+        logs = []
+        out, applied = ci_config.merge(
+            cfg, env={"CF_ACCOUNT_ID": "different-account"},
+            log=logs.append)
+        self.assertEqual(out["cf_account"], "known-deployment-account")
+        self.assertEqual(applied, [])
+        self.assertTrue(any("differs" in line for line in logs))
+        self.assertNotIn("different-account", "\n".join(logs))
+
+    def test_matching_cf_account_secret_is_safe(self):
+        cfg = {"cf_account": "same-account"}
+        out, applied = ci_config.merge(
+            cfg, env={"CF_ACCOUNT_ID": "same-account"}, log=lambda m: None)
+        self.assertEqual(out["cf_account"], "same-account")
+        self.assertEqual(applied, ["CF_ACCOUNT_ID"])
+
     def test_the_gemini_key_has_two_secret_names_in_order(self):
         # الاسم القياسي الأول، وبعده الاسم اللي اتكتب فعلًا في جيت هاب مرة.
         names = [n for n, k in ci_config.OVERRIDES if k == "gemini_key"]
