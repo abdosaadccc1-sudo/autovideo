@@ -7,6 +7,7 @@
 import os
 import requests
 
+from autovideo import upload_log
 from autovideo.publish import facebook, instagram, youtube
 
 # الأذكار بتنشر عام دايمًا، مهما كان إعداد privacy في config.json.
@@ -42,9 +43,16 @@ def publish_youtube(path, title, desc, log=print, cfg=None):
                                      privacy=PRIVACY, cfg=cfg)
     except Exception as e:
         log("❌ يوتيوب فشل (%s): %s" % (type(e).__name__, str(e)[:200]))
+        # الفشل الصامت: اللوج لوحده بيضيع، والسجل كان بيتكتب بمعرّفات فاضية.
+        # كل مسار بيرجع من غير id لازم يسيب صف في upload_errors.jsonl.
+        upload_log.log_upload_error("youtube", job, None,
+                                    "exception: %s" % type(e).__name__,
+                                    str(e)[:600])
         return None
     if not vid:
         log("❌ يوتيوب: الرفع ما رجعش id — راجع يوتيوب ستوديو قبل أي إعادة")
+        upload_log.log_upload_error("youtube", job, None, "no_video_id",
+                                    "upload_youtube رجع من غير id")
         return None
     log("✅ يوتيوب: %s" % vid)
     return vid
@@ -62,9 +70,14 @@ def publish_facebook(path, title, desc, log=print, cfg=None):
                                        attach_thumb=False, cfg=cfg, route="adhkar")
     except Exception as e:
         log("❌ فيسبوك فشل (%s): %s" % (type(e).__name__, str(e)[:200]))
+        upload_log.log_upload_error("facebook", job, None,
+                                    "exception: %s" % type(e).__name__,
+                                    str(e)[:600])
         return None
     if not vid:
         log("❌ فيسبوك: الرفع ما رجعش id — راجع الصفحة قبل أي إعادة")
+        upload_log.log_upload_error("facebook", job, None, "no_video_id",
+                                    "upload_facebook رجع من غير id")
         return None
     log("✅ فيسبوك: %s" % vid)
     return vid
