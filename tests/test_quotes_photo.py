@@ -1,4 +1,4 @@
-"""الحكمة على فيسبوك: صورة مباشرة من غير استضافة، وإنستجرام تخطي مقصود.
+"""الحكمة: صورة على فيسبوك مباشرة، وصورة على إنستجرام برابط من الريبو.
 
 إنستجرام بيجيب الصورة من رابط عام، وكل استضافة مجانية بترفض رفع السيرفر
 (litterbox 500، catbox 412، envs.sh 404، 0x0.st 503). فالصورة بتروح لفيسبوك
@@ -54,7 +54,7 @@ class InstagramSkipTests(unittest.TestCase):
         self.assertIn("412", line)
         self.assertIn("503", line)
 
-    def test_a_quote_run_is_green_when_instagram_is_a_deliberate_skip(self):
+    def test_a_quote_run_publishes_to_instagram(self):
         d = tempfile.mkdtemp()
         hist = os.path.join(d, "history.json")
         cfg = {"upload_facebook": True, "upload_instagram": True}
@@ -67,14 +67,16 @@ class InstagramSkipTests(unittest.TestCase):
              mock.patch.object(auto.gen, "make_image", fake_image), \
              mock.patch.object(auto.brand, "stamp", lambda p: None), \
              mock.patch.object(auto.facebook, "upload_facebook_photo",
-                               lambda *a, **k: "photo-1"):
+                               lambda *a, **k: "photo-1"), \
+             mock.patch.object(auto.ig_photo, "publish_photo",
+                               lambda *a, **k: ("ig-1", "")):
             rc = auto.main(cfg=cfg, now=1.0, hist_path=hist, work_dir=d,
                            lock_path=os.path.join(d, "lock"))
         self.assertEqual(rc, 0)
         with open(hist, encoding="utf-8") as f:
             rec = json.load(f)[-1]
         self.assertEqual(rec["fb"], "ok")
-        self.assertEqual(rec["ig"], "skipped")
+        self.assertEqual(rec["ig"], "ok")
 
 
 if __name__ == "__main__":
