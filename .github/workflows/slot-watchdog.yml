@@ -1,0 +1,94 @@
+name: slot-watchdog
+
+# شبكة أمان للسلوتات. الـWorker بيبعت dispatch في المعاد، لكن ممكن دقيقة cron
+# تسقط من غير أي أثر: مفيش run، ومفيش issue، ومحدش يعرف غير بعد يوم.
+# (حصل ٢٩ ديسمبر ٢٠٢٦: سلوت ١٧:٠٠ مافيهوش أي run.)
+#
+# كل ١٠ دقايق بتبص السلوتات اللي معادها عدّى في آخر ٢٠ دقيقة:
+# - فيه run في نافذة ±١٥ دقيقة من المعاد؟ → ساكت.
+# - السلوت مسجل في history.json إنه اتنشر؟ → ساكت (مفيش catch-up لنشر حصل).
+# - غير كده: بيفتح issue واحد بس للسلوت (label slot-watchdog + عنوان ثابت
+#   بالسلوت والتاريخ) ويطلق catch-up مرة واحدة.
+#
+# العلامة اللي بتمنع التكرار هي الـissue نفسه: الوركفلو بيبص في الـissues
+# المفتوحة **والمقفولة** قبل أي إطلاق، فمستحيل يفتح issue تاني أو يطلق مرتين
+# لنفس السلوت في نفس اليوم.
+#
+# مابيلمسش state_commit ولا بيبعت commit خالص: بيقرا فقط. والـconcurrency
+# بتاعته منفصلة عشان مايتحطش في نفس طابور النشر.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+  issues: write
+
+concurrency:
+  group: slot-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: اقرا الرنز الأخيرة واطلع خطة
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/actions/runs?per_page=100" > /tmp/runs.json
+          python -m ops.scheduler.slot_watchdog \
+            --runs-file /tmp/runs.json \
+            --history-file history.json \
+            --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --lookback 20 --json > /tmp/plan.json
+          jq -c '{checked, missing: [.missing[] | {cairo, status, issue_title}]}' /tmp/plan.json
+
+      - name: catch-up مرة واحدة لكل سلوت
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$(jq '.missing | length' /tmp/plan.json)" = "0" ]; then
+            echo "WATCHDOG: كل السلوتات المستحقة اتبعتت"
+            exit 0
+          fi
+          gh label create slot-watchdog --force \
+            --description "حارس السلوتات: سلوت معاده عدّى ومفيش له run" \
+            --color FBCA04 >/dev/null 2>&1 || true
+          gh issue list --label slot-watchdog --state all --limit 100 --json title \
+            --jq '.[].title' > /tmp/seen.txt || true
+          jq -c '.missing[]' /tmp/plan.json | while read -r row; do
+            title=$(printf '%s' "$row" | jq -r .issue_title)
+            if grep -Fxq -- "$title" /tmp/seen.txt; then
+              echo "WATCHDOG: issue موجود بالفعل - $title (مفيش إطلاق تاني)"
+              continue
+            fi
+            wf=$(printf '%s' "$row" | jq -r .workflow)
+            status=$(printf '%s' "$row" | jq -r .status)
+            if [ "$status" = "notify" ]; then
+              body=$(printf 'السلوت **%s** (%s) الساعة %s: معاده عدّى ومفيش أي run اتعمل في نافذة ±١٥ دقيقة، ومش مسجل في `history.json` إنه اتنشر.\n\nالفيديو مش بيتعوّض أوتوماتيك: الحارس بيعمل إشعار بس، والقرار لصاحب المشروع.' \
+                "$(printf '%s' "$row" | jq -r .label)" "$(printf '%s' "$row" | jq -r .cairo)" "$(printf '%s' "$row" | jq -r .instant)")
+              gh issue create --title "$title" --label slot-watchdog --body "$body" >/dev/null
+              echo "$title" >> /tmp/seen.txt
+              echo "WATCHDOG: إشعار بس (فيديو) - $title"
+              continue
+            fi
+            body=$(printf 'السلوت **%s** (%s) الساعة %s: معاده عدّى ومفيش أي run اتعمل في نافذة ±١٥ دقيقة، ومش مسجل في `history.json` إنه اتنشر.\n\nالإجراء: catch-up واحد بـ`%s` بنفس مدخلات الـworker.\n\nالـissue ده هو علامة منع التكرار: طالما موجود، الحارس مش هيطلق السلوت ده تاني.' \
+              "$(printf '%s' "$row" | jq -r .label)" "$(printf '%s' "$row" | jq -r .cairo)" "$(printf '%s' "$row" | jq -r .instant)" "$wf")
+            gh issue create --title "$title" --label slot-watchdog --body "$body" >/dev/null
+            echo "$title" >> /tmp/seen.txt
+            args=()
+            while IFS= read -r kv; do args+=(-f "$kv"); done < <(printf '%s' "$row" | jq -r '.inputs | to_entries[] | "\(.key)=\(.value)"')
+            gh workflow run "$wf" --ref main "${args[@]}"
+            echo "WATCHDOG: أطلق $wf للسلوت $title"
+          done
