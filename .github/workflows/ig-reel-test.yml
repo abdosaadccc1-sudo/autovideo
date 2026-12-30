@@ -1,0 +1,73 @@
+name: ig-reel-test
+
+# ريل واحد تجريبي على إنستجرام من فيديو اتعمل خلاص.
+# بياخد الـartifact final-video من تشغيل سابق، ويرفعه كـ REEL على إنستجرام
+# وبس: مفيش يوتيوب ولا فيسبوك ولا تيك توك، ومفيش أي كتابة على state.json
+# ولا history.json — عشان التجربة ماتسيبش أثر على النشر اليومي.
+# الكابشن جاي من `_auto_cap(cfg)` جوه الكود، مش من أي input.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "رقم التشغيل اللي فيه artifact الفيديو"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  reel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: install deps
+        run: pip install -q requests pillow
+
+      - name: download the final video
+        uses: actions/download-artifact@v4
+        with:
+          name: final-video
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: work/final
+
+      - name: write config
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          printf '%s' "$CONFIG_JSON" > config.json
+          python -c "import json;json.load(open('config.json'));print('config ok')"
+
+      - name: post one reel to instagram
+        run: |
+          python - <<'PY'
+          import glob, os, sys
+          from autovideo import config
+          from autovideo.publish import instagram
+
+          files = sorted(glob.glob("work/final/*"))
+          videos = [p for p in files if p.lower().endswith((".mp4", ".mov", ".mkv"))]
+          print("files:", [os.path.basename(p) for p in files])
+          if not videos:
+              print("IG_REEL_RESULT: no video file in the artifact")
+              sys.exit(1)
+          path = videos[0]
+          print("video:", path, os.path.getsize(path), "bytes")
+
+          cfg = config.load()
+          media_id = instagram.upload_instagram_reel({"title": "ريل تجريبي"}, path, cfg)
+          print("IG_REEL_MEDIA_ID:", media_id)
+          if not media_id:
+              print("IG_REEL_RESULT: failed (see the IGDBG lines above for the literal error)")
+              sys.exit(1)
+          print("IG_REEL_RESULT: uploaded")
+          PY
