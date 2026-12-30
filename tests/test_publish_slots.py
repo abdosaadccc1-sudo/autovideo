@@ -57,6 +57,21 @@ class PublishSlotsTests(unittest.TestCase):
             self.assertIn("17:45", [s["cairo"] for s in slots])
             self.assertNotIn("17:00", [s["cairo"] for s in slots])
 
+    def test_a_slot_written_in_another_shape_fails_loudly(self):
+        # سلوت بصيغة مش زي النمط كان بيتشال بصمت؛ دلوقتي لازم يرمي خطأ.
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / "ops" / "scheduler").mkdir(parents=True)
+            src = (ROOT / "ops" / "scheduler" / "worker.js").read_text(encoding="utf-8")
+            broken = src.replace('{ utc: "15:00", cairo: "17:00", label: "أذكار المساء",',
+                                 "{ utc: '15:00', cairo: '17:00', label: 'أذكار المساء',", 1)
+            self.assertNotEqual(broken, src)
+            (base / "ops" / "scheduler" / "worker.js").write_text(broken, encoding="utf-8")
+            shutil.copy(ROOT / "ops" / "scheduler" / "wrangler.toml",
+                        base / "ops" / "scheduler" / "wrangler.toml")
+            with self.assertRaises(ValueError):
+                schedules.publish_slots(str(base))
+
     def test_no_drift_between_worker_js_and_schedules_json(self):
         self.assertEqual(schedules.check_worker(), [])
         self.assertEqual(schedules.check_publish_slots(), [])
