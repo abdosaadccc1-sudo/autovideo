@@ -142,14 +142,57 @@ def check_worker(path=None):
     return problems
 
 
+def publish_slots(base=None):
+    """خريطة النشر الفعلية: متولّدة من worker.js، مفيش حد بيكتبها بإيد.
+
+    كل عنصر: {utc, cairo, label, workflow, pipeline, inputs}. المصدر هو
+    `worker_slots()` اللي بيقرا SCHEDULE من `ops/scheduler/worker.js` — نفس
+    الكود اللي بيبعت الـdispatch فعلًا. لو المواعيد اتغيّرت في الكود،
+    الخريطة دي بتتغيّر معاه من غير أي تعديل هنا.
+    """
+    out = []
+    for s in worker_slots(base):
+        wf = s.get("workflow")
+        if not wf:
+            continue
+        inputs = s.get("inputs") or {}
+        pipe = inputs.get("pipeline") or ("video" if wf == "main.yml" else "")
+        out.append({"utc": s["utc"], "cairo": s["cairo"], "label": s["label"],
+                    "workflow": wf, "pipeline": pipe, "inputs": inputs})
+    out.sort(key=lambda x: x["utc"])
+    return out
+
+
+def check_publish_slots(base=None):
+    """[(مشكلة)] لو خريطة النشر فيها سلوت ناقص مسار أو مكرر."""
+    problems = []
+    slots = publish_slots(base)
+    if not slots:
+        problems.append("مفيش سلوتات نشر في worker.js")
+    seen = {}
+    for s in slots:
+        if not s.get("workflow"):
+            problems.append("سلوت %s مفيش له workflow" % s.get("cairo"))
+        if not s.get("pipeline"):
+            problems.append("سلوت %s مفيش له pipeline معروف" % s.get("cairo"))
+        key = (s["cairo"], s["workflow"])
+        if key in seen:
+            problems.append("سلوت مكرر: %s على %s" % key)
+        seen[key] = True
+    return problems
+
+
 def main(argv=None):
     a = sys.argv[1:] if argv is None else argv
     if "--write-legacy" in a:
         for name in write_legacy():
             print("wrote", name)
         return 0
+    if "--publish-slots" in a:
+        print(json.dumps(publish_slots(), ensure_ascii=False, indent=2))
+        return 0
     if "--check-worker" in a:
-        problems = check_worker()
+        problems = check_worker() + check_publish_slots()
         if problems:
             print("WORKER DRIFT: " + "; ".join(problems))
             return 1
