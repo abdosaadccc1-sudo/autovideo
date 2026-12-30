@@ -344,6 +344,11 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
             notify.notify(title, line[:200], level="error")
         except Exception:
             pass
+        # مفيش run أخضر من غير دليل نشر: لما مفيش أي منصة نشرت فعلًا، السلوت
+        # لازم يبان فاشل (run أحمر) مش مجرد سطر في اللوج. النشر الجزئي بيفضل
+        # أخضر لأنه دليل نشر موجود، والتنبيه بيوضّح اللي ناقص.
+        if not landed:
+            raise SystemExit(1)
     else:
         print("🎉 تم الانتهاء: %s" % line)
 
