@@ -96,6 +96,15 @@ def worker_slots(base=None):
         out.append({"utc": utc, "cairo": cairo, "label": label,
                     "workflow": (None if wf == "null" else wf.strip('"')),
                     "inputs": inputs})
+    # أي سلوت مكتوب بصيغة مش اللي فوق بيتشال بصمت، والنتيجة تبقى خريطة ناقصة
+    # من غير ما حد ياخد باله. بنعدّ `cairo:` في البلوك وبنقارن.
+    # العدّ بـ`utc:` (أول حقل في كل سلوت) وبأي نوع تنصيص، عشان أي شكل تاني
+    # يبان كنقص في العدد بدل ما يعدّي.
+    declared = len(re.findall(r"utc:\s*[\"']", block))
+    if declared != len(out):
+        raise ValueError(
+            "worker.js: %d سلوت في SCHEDULE بس %d اللي اتقروا — صيغة سلوت "
+            "مش زي النمط المتوقع" % (declared, len(out)))
     return out
 
 
