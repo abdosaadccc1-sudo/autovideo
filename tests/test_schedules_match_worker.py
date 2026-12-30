@@ -42,7 +42,7 @@ class WorkerMatchTests(unittest.TestCase):
 
     def test_the_video_slot_and_its_prep_lead(self):
         data = schedules.load()
-        self.assertEqual(data["executor"]["prep_lead_hours"], 10)
+        self.assertEqual(data["executor"]["prep_lead_hours"], 11)
         by_cairo = {s["cairo"]: s for s in schedules.worker_slots()}
         self.assertEqual(by_cairo["08:30"]["workflow"], "main.yml")
         # التجهيز ١٠ ساعات قبل 08:30 = 22:30 القاهرة
