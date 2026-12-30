@@ -183,7 +183,7 @@ class CategoryPickTests(Base):
     def test_the_pick_is_logged_with_its_category(self):
         logs = []
         with mock.patch.object(auto, "log", logs.append), \
-             mock.patch.object(auto, "_latest_video", lambda d: None), \
+             mock.patch.object(auto, "_latest_video", lambda d, previous=None: None), \
              mock.patch.object(auto, "runner", None, create=True):
             auto.run(2, False, True, cfg={"adhkar_dir": self.out},
                      runner=lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, "", ""),
