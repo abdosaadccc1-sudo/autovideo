@@ -576,10 +576,10 @@ def _auto_cap(cfg):
         import quote_lib as Q
         sc = Q.socials()
         return ("🤍 ألا بذكر الله تطمئن القلوب\n\nشاركها مع من تحب 🌿 واحفظها لتعود إليها\n\n📲 تابع %s على:\n🎵 تيك توك: %s\n📸 إنستجرام: %s\n▶️ يوتيوب: %s\n\n"
-                "#أذكار #ذكر_الله #أذكار_المسلم #دعاء #إسلاميات #تعلم_واكتشف") % (
+                "#أذكار #ذكر_الله #أذكار_المسلم #دعاء #إسلاميات #حكايات_النور") % (
             sc["name"], Q._handle(sc["tiktok"]), Q._handle(sc["instagram"]), Q._handle(sc["youtube"]))
     except Exception:
-        return "🤍 ألا بذكر الله تطمئن القلوب\n\n#أذكار #ذكر_الله #دعاء #تعلم_واكتشف"
+        return "🤍 ألا بذكر الله تطمئن القلوب\n\n#أذكار #ذكر_الله #دعاء #حكايات_النور"
 
 
 def _say(msg):
@@ -836,7 +836,7 @@ def upload_instagram_photo(job, image_path, st=None, save_callback=None, cfg=Non
     # 2. نطلب من إنستجرام ينشئ حاوية للصورة
     graph = "https://graph.facebook.com/" + config.ig_api_version(cfg)
 
-    caption = job.get("quote_text", "حكمة اليوم") + "\n\n#تعلم_واكتشف"
+    caption = job.get("quote_text", "حكمة اليوم") + "\n\n#حكايات_النور"
 
     try:
         r_media = requests.post(f"{graph}/{ig_user_id}/media", data={

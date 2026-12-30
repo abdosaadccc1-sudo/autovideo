@@ -19,7 +19,7 @@ from autovideo import config
 from autovideo.publish import instagram
 from autovideo.upload_log import log_upload_error
 
-CAPTION_SUFFIX = "#تعلم_واكتشف"
+CAPTION_SUFFIX = "#حكايات_النور"
 
 
 def _caption(job):
