@@ -15,7 +15,7 @@ import subprocess
 import sys
 import time
 
-from autovideo import childlog, config, history, notify, tiktok_pause
+from autovideo import childlog, config, history, notify
 from autovideo.pipeline import dryrun
 from autovideo.adhkar import library, publish as adhkar_publish
 from autovideo.publish import instagram
@@ -292,10 +292,7 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
 
         # تيك توك: مسودة في الإنبوكس (inbox draft)، مش نشر تلقائي.
         # المستخدم هو اللي بينشرها قصة من التطبيق بنفسه.
-        # موقوف بقرار المستخدم: بنتخطاه بسطر واحد في السجل، ومش بنعدّه فشل.
-        if cfg.get("upload_tiktok") and tiktok_pause.paused(log):
-            pass
-        elif cfg.get("upload_tiktok"):
+        if cfg.get("upload_tiktok"):
             try:
                 _tt_desc = os.path.join(config.BASE, "tiktok_desc.txt")
                 with open(_tt_desc, "w", encoding="utf-8") as f:
@@ -333,7 +330,7 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
                         want={"yt": bool(cfg.get("upload_youtube")),
                               "fb": bool(cfg.get("upload_facebook")),
                               "ig": bool(cfg.get("upload_instagram")),
-                              "tt": tiktok_pause.wanted(cfg)},
+                              "tt": bool(cfg.get("upload_tiktok"))},
                         custom={})
         except Exception as e:
             log("⚠️ فشل تسجيل الأذكار في السجل: %s" % str(e)[:120])
