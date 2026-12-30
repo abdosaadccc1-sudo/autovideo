@@ -292,6 +292,8 @@ QUOTE_PATTERNS = (
     r"الحديث\s*[:«\"]",
     r"الحديث[^.؟!]{0,15}(?:أن|عن)\s",
     r"حديث[^.؟!]{0,10}(?:أن|عن)\s",
+    # أفعال نقل كانت بتعدّي من غير تحقق: «ثبت في»، «ورد في»، «جاء في».
+    r"(?:ثبت|ثبتت|ورد|وردت|جاء|جاءت|ذُكر|ذكر)\s+(?:في|عن)\s",
 )
 # مصدر حديث حقيقي: صيغة إسناد، مش كلمة.
 SOURCE_PATTERNS = (
@@ -309,6 +311,20 @@ DIGIT_RX = r"[\d٠-٩]"
 RULING_PATTERNS = (
     r"\bيجوز\b", r"\bلا\s+يجوز\b", r"\bيحرم\b", r"\bحرام\b", r"\bحلال\b",
     r"\bفتوى\b", r"\bالحكم\s+الشرعي\b", r"\bالمذهب\s+ال(?:حنفي|مالكي|شافعي|حنبلي)\b",
+    # صيغ جزم كانت بتعدّي: الحكم قاطع من غير مصدر (٣٠ ديسمبر).
+    r"\bبلا\s+شك\b", r"\bبلا\s+تردد\b", r"\bتمام[اً]?\b",
+    r"\bالقاعدة\s+الفقهية\b", r"\bالحكم\b",
+)
+# نسبة لصحابي أو تابعي بدون إسناد: «رُوِيَ عَنْ أَبِي هُرَيْرَةَ…»، «عن عائشة…».
+_COMPANION = (r"(?:ابي\s+هريره|ابو\s+هريره|هريره|عايشه|ابن\s+عباس|ابن\s+عمر|"
+              r"عمر\s+بن\s+الخطاب|علي\s+بن\s+ابي\s+طالب|انس\s+بن\s+مالك|"
+              r"ابن\s+مسعود|ابي\s+بكر|ابو\s+بكر|زيد\s+بن\s+ثابت|"
+              r"ابي\s+ذر|ابو\s+ذر|معاذ\s+بن\s+جبل|سلمان\s+الفارسي|"
+              r"ابن\s+الزبير|جابر\s+بن\s+عبد\s+الله|ابي\s+سعيد\s+الخدري)")
+ATTRIBUTION_PATTERNS = (
+    # مكتوبة بالشكل المطبَّع (بدون تشكيل ولا همزات) لأن _matches بيطابق النسخة دي كمان.
+    r"(?:روي|يروي|نقل|ثبت|ورد|جاء|ذکر|ذكر)\s+عن\s+" + _COMPANION,
+    r"عن\s+" + _COMPANION + r"[^.؟!]{0,20}(?:قال|قالت|انه|انها|رضي الله)",
 )
 # أسماء بتتقال في الكلام العادي، وبقت منسوبة للمصادر غلط في النسخة القديمة.
 SOURCE_MARKERS = ("البخاري", "مسلم", "الترمذي", "أبو داود", "أبوداود", "النسائي",
@@ -321,6 +337,19 @@ _VERSE_RX = [re.compile(p) for p in VERSE_PATTERNS]
 _SURA_RX = re.compile(SURA_RX)
 _DIGIT_RX = re.compile(DIGIT_RX)
 _RULING_RX = [re.compile(p) for p in RULING_PATTERNS]
+_ATTRIBUTION_RX = [re.compile(p) for p in ATTRIBUTION_PATTERNS]
+
+
+def _matches(rxs, sentence):
+    """True لو أي نمط طابق الجملة، بالشكل اللي هو أو بعد شيل التشكيل.
+
+    النص بيتكتب مشكولاً (قاعدة الكتابة)، فالأنماط المكتوبة بدون تشكيل
+    (النسبة والجزم) لازم تتطابق مع النسخة المطبَّعة كمان.
+    """
+    for rx in rxs:
+        if rx.search(sentence) or rx.search(_norm(sentence)):
+            return True
+    return False
 
 
 def enabled(cfg=None):
@@ -338,8 +367,12 @@ def sentences(text):
 
 
 def has_citation(sentence):
-    """فيه مصدر حديث بصيغة إسناد؟ الكلمة لوحدها مش مصدر."""
-    return any(rx.search(sentence) for rx in _SOURCE_RX)
+    """فيه مصدر حديث بصيغة إسناد؟ الكلمة لوحدها مش مصدر.
+
+    بيتطابق مع النسخة المطبَّعة كمان: الإسناد المكتوب مشكولاً («رَوَاهُ
+    البُخَارِيُّ») كان مش بيتعرف عليه، فالنص الموثّق كان بيترفض كأنه بلا مصدر.
+    """
+    return _matches(_SOURCE_RX, sentence)
 
 
 def is_hadith_quote(sentence):
@@ -380,7 +413,14 @@ def _issue_kind(sentence):
         why = verse_mismatch(sentence, corpus)
         if why:
             return "verse", why
-    if any(rx.search(sentence) for rx in _RULING_RX):
+    if _matches(_ATTRIBUTION_RX, sentence):
+        # نسبة لصحابي من غير إسناد: كانت بتعدّي لأن الحارس مكانش بيعرفها.
+        if not has_citation(sentence):
+            return "attribution", "نسبة لصحابي بدون مصدر موثّق"
+        ok, why = hadith_ok(sentence)
+        if not ok:
+            return "hadith_unverified", why
+    if _matches(_RULING_RX, sentence):
         return "ruling", "gives a ruling in a disputed matter"
     return None, ""
 
@@ -400,6 +440,32 @@ def violations(data):
                 out.append({"scene": None, "kind": kind, "why": why,
                             "field": field, "sentence": s})
     return out
+
+
+RISKY_KINDS = ("attribution", "ruling", "hadith_unverified")
+
+
+def _sources(data):
+    src = (data or {}).get("sources")
+    if isinstance(src, str):
+        src = [src]
+    return [str(x).strip() for x in (src or []) if str(x).strip()]
+
+
+def sources_problem(data):
+    """سبب الرفض لو فيه نسبة/حكم ومفيش مصادر، أو "" لو سليم.
+
+    قاعدة ٣٠ ديسمبر (طلب المستخدم): سكربت فيه نسبة لصحابي أو حكم شرعي و
+    `sources` فاضي → البوابة **ترفض**، مش تحذّر. المصدر هو اللي بيفرق بين
+    نقل موثّق ونقل مرسل.
+    """
+    if _sources(data):
+        return ""
+    risky = [i for i in violations(data) if i["kind"] in RISKY_KINDS]
+    if not risky:
+        return ""
+    kinds = sorted({i["kind"] for i in risky})
+    return "نسبة أو حكم شرعي بلا مصادر (sources فاضي): %s" % ", ".join(kinds)
 
 
 def issues_in_texts(texts):
@@ -465,6 +531,9 @@ def check_and_fix(data, gemini_fn, cfg=None, log=print):
     cfg = config.CFG if cfg is None else cfg
     if not enabled(cfg):
         return data
+    why = sources_problem(data)
+    if why:
+        raise PermanentError("حارس الدقة الشرعية رفض السكربت: " + why)
     issues = violations(data)
     if not issues:
         return data
@@ -613,6 +682,10 @@ def verify_or_raise(data, cfg=None, where="", log=print):
     cfg = config.CFG if cfg is None else cfg
     if not enabled(cfg):
         return data
+    why = sources_problem(data)
+    if why:
+        raise PermanentError("حارس الدقة الشرعية رفض النص بعد %s: %s"
+                             % (where or "التعديل", why))
     issues = []
     for i, sc in enumerate((data or {}).get("scenes") or []):
         for field in ("narration", "tts"):
