@@ -693,5 +693,34 @@ class PlatformSkipTests(unittest.TestCase):
         self.assertEqual(C.exit_code(result), 0)
 
 
+class DhikrTests(unittest.TestCase):
+    def test_pure_dhikr_gets_a_plain_courtesy(self):
+        self.assertEqual(C.classify("الله الله الله الله"), ("dhikr", ""))
+        self.assertEqual(C.classify("لا إله إلا الله ❤"), ("dhikr", ""))
+        self.assertEqual(C.classify("الحمد لله على كل حال"), ("dhikr", ""))
+        self.assertEqual(C.classify("اللهم صل على محمد"), ("dhikr", ""))
+
+    def test_dhikr_with_a_question_is_still_his(self):
+        self.assertEqual(
+            C.classify("لا إله إلا الله، هل يجوز أن أقولها في السجود؟"),
+            ("escalate", "religious"),
+        )
+
+    def test_fatwa_and_dispute_always_escalate(self):
+        for text in ("هل يجوز الدعاء في السجود؟", "فيه خلاف بين المذاهب", "محتاج فتوى"):
+            self.assertEqual(C.classify(text), ("escalate", "religious"), text)
+
+    def test_dhikr_template_is_fixed(self):
+        self.assertEqual(C.TEMPLATES["dhikr"], "جزاك الله خيرًا 🤍")
+
+    def test_a_dhikr_comment_is_planned_as_a_reply(self):
+        session = youtube_session(thread("C90", "لا إله إلا الله ❤"))
+        result = run(session)
+        self.assertEqual(len(result.replies), 1)
+        self.assertEqual(result.replies[0].category, "dhikr")
+        self.assertEqual(result.replies[0].reply_text, C.TEMPLATES["dhikr"])
+        self.assertEqual(session.posts(), [])
+
+
 if __name__ == "__main__":
     unittest.main()
