@@ -6,9 +6,13 @@ name: comments
 #   mode: run    ← يقرأ التعليقات ويجهّز قائمة الردود. النشر مقفول إلا لو
 #                  publish = true، زي pipelines.yml.
 #
-# التشغيل اليدوي بس في الأول. لما القائمة تتعرض عليه ويوافق، نضيف schedule.
+# كمان schedule كل ٦ ساعات: قراءة وتجهيز القائمة بس، مفيش نشر. النشر بيفضل
+# بقرار (workflow_dispatch بـpublish=true)، فالتعليقات بتتشاف لوحدها حتى لو
+# النشر واقف يوم.
 
 on:
+  schedule:
+    - cron: "0 */6 * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -88,7 +92,8 @@ jobs:
         run: python -m autovideo.comments --check
 
       - name: Read comments and build the queue
-        if: inputs.mode == 'run'
+        # الـschedule مبيجيبش inputs، فبيمشي من هنا كمان: قراءة بس
+        if: inputs.mode != 'check'
         env:
           COMMENTS_ENABLED: "1"
           COMMENTS_DRY_RUN: ${{ !inputs.publish }}
