@@ -291,9 +291,16 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
     line = "، ".join(parts) if parts else "مفيش منصة مطلوبة"
     failed_count = outcome["yt_fail"] + outcome["fb_fail"] + outcome["ig_fail"] + outcome["tt_fail"]
     if failed_count:
-        log("⚠️ خلص بفشل: %s" % line)
+        # «فشل النشر» كانت بتتبعت حتى لو ٣ من ٤ منصات نجحت، فالرسالة كانت
+        # بتوصل للناس غلط. التسمية بقت بتفرّق بين فشل كامل ونشر جزئي.
+        if published:
+            title = "⚠️ أذكار: نُشر جزئيًا — %d نجح، %d فشل" % (published, failed_count)
+            log("⚠️ خلص بنشر جزئي: %s" % line)
+        else:
+            title = "❌ أذكار: فشل النشر"
+            log("⚠️ خلص بفشل: %s" % line)
         try:
-            notify.notify("⚠️ أذكار: فشل النشر", line[:200], level="error")
+            notify.notify(title, line[:200], level="error")
         except Exception:
             pass
     else:
