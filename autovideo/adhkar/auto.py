@@ -135,11 +135,41 @@ def category_name(cat, raw_path=None):
     return "أذكار"
 
 
-def _latest_video(out_dir):
+def _video_snapshot(out_dir):
+    """Snapshot existing MP4 files so a previous run's output is never reused."""
+    snapshot = {}
+    if not os.path.isdir(out_dir):
+        return snapshot
+    for name in os.listdir(out_dir):
+        if not name.lower().endswith(".mp4"):
+            continue
+        path = os.path.join(out_dir, name)
+        try:
+            stat = os.stat(path)
+            snapshot[path] = (stat.st_mtime_ns, stat.st_size)
+        except OSError:
+            continue
+    return snapshot
+
+
+def _latest_video(out_dir, previous=None):
+    """Return only a new/changed MP4; never fall back to a stale prior artifact."""
     if not os.path.isdir(out_dir):
         return None
-    vids = [os.path.join(out_dir, f) for f in os.listdir(out_dir) if f.endswith(".mp4")]
-    return max(vids, key=os.path.getmtime) if vids else None
+    vids = []
+    for name in os.listdir(out_dir):
+        if not name.lower().endswith(".mp4"):
+            continue
+        path = os.path.join(out_dir, name)
+        try:
+            stat = os.stat(path)
+        except OSError:
+            continue
+        signature = (stat.st_mtime_ns, stat.st_size)
+        if previous is not None and previous.get(path) == signature:
+            continue
+        vids.append((stat.st_mtime_ns, path))
+    return max(vids)[1] if vids else None
 
 
 def _title_for(category, dhikr_id, raw_path=None):
@@ -193,23 +223,30 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
         print("\n▶️ جاري تجهيز الذكر رقم %s..." % dhikr)
         # الخرج محبوس (capture_output)، فلو العملية فشلت لازم يتطبع هنا،
         # وإلا السبب بيضيع واللوج بيقول "كود 1" وبس
+        # Snapshot before build: _latest_video must never pick yesterday's MP4
+        # when today's generator exits successfully without creating an artifact.
+        previous_videos = _video_snapshot(out_dir)
         childlog.run_checked(
             [sys.executable, "-u", "-m", "autovideo.adhkar.reel_video",
              "--cat", str(cat), "--dhikr", str(dhikr), "--out", out_dir],
             label="reel_video cat %s dhikr %s" % (cat, dhikr),
             log=log, runner=runner, cwd=config.BASE)
 
-        latest_video = _latest_video(out_dir)
+        latest_video = _latest_video(out_dir, previous=previous_videos)
         if not latest_video:
+            log("❌ لم ينتج التشغيل الحالي ملف MP4 جديدًا؛ تم منع نشر ملف قديم")
             continue
         done_ids.append(int(dhikr))
 
         title = _title_for(category, int(dhikr), raw_path)
         desc = "%s\n\n🎧 تلاوة عطرة | أذكار المسلم\n#أذكار #إسلام #قرآن #Shorts" % title
 
+        published_ids = {}
         if cfg.get("upload_youtube"):
-            if adhkar_publish.publish_youtube(latest_video, title, desc, log=log):
+            yt_id = adhkar_publish.publish_youtube(latest_video, title, desc, log=log)
+            if yt_id:
                 outcome["yt_ok"] += 1
+                published_ids["video_id"] = str(yt_id)
             else:
                 outcome["yt_fail"] += 1
 
@@ -217,10 +254,13 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
             try:
                 # إنستجرام: ريل بس (صيغة المستخدم). الستوري كانت بتتنشر هنا
                 # واتشالت بقراره — مش مطلوبة.
-                reel = bool(instagram.upload_instagram_reel({}, latest_video, cfg))
+                ig_result = instagram.upload_instagram_reel({}, latest_video, cfg)
+                reel = bool(ig_result)
                 print("✅ Instagram Reel uploaded!" if reel else "❌ Instagram Reel FAILED.")
                 if reel:
                     outcome["ig_ok"] += 1
+                    if isinstance(ig_result, str) and ig_result.strip():
+                        published_ids["ig_media_id"] = ig_result.strip()
                 else:
                     outcome["ig_fail"] += 1
             except Exception as e:
@@ -233,6 +273,7 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
                 outcome["fb_skip"] += 1
             elif fb:
                 outcome["fb_ok"] += 1
+                published_ids["fb_video_id"] = str(fb)
             else:
                 outcome["fb_fail"] += 1
             try:
@@ -274,7 +315,13 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
             history.add({"kind": slot_key,
                          "title": "%s - الذكر %s" % (category, record_id),
                          "topic": category,
-                         "hist_id": int(time.time() * 1000)}, custom={})
+                         "hist_id": int(time.time() * 1000),
+                         **published_ids},
+                        want={"yt": bool(cfg.get("upload_youtube")),
+                              "fb": bool(cfg.get("upload_facebook")),
+                              "ig": bool(cfg.get("upload_instagram")),
+                              "tt": bool(cfg.get("upload_tiktok"))},
+                        custom={})
         except Exception as e:
             log("⚠️ فشل تسجيل الأذكار في السجل: %s" % str(e)[:120])
     title, line, landed = publish_verdict(outcome)
