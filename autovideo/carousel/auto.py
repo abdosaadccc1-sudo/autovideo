@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 import tempfile
+import time
 
 from autovideo import config
 from autovideo.carousel import backgrounds as bgs
@@ -145,6 +146,43 @@ def today_line(out=None, log=print):
     return "TODAY: %d بوست - %s" % (len(rows), " | ".join(rows) or "مفيش")
 
 
+def _record_history(out, log=print):
+    """صف في history.json لكل سلوت كاروسيل اتنشر فعلًا.
+
+    الكاروسيل مكانش بيسجّل أي حاجة في history.json، فالسجل ماكانش بيدل على إن
+    السلوت نشر: run أخضر وخلاص. الصف هنا بيمسك معرّف ألبوم فيسبوك ومعرّف
+    كاروسيل إنستجرام، والمفتاح carousel@HH:MM بساعة السلوت نفسها.
+    """
+    from autovideo import history
+
+    rep = (out or {}).get("publish") or {}
+    if rep.get("dry_run"):
+        return None
+    already = (out or {}).get("already_published") or {}
+    fb_id = str(rep.get("post_id") or already.get("id") or "").strip()
+    _ig = ((out or {}).get("instagram") or [])
+    ig_id = str(((_ig[0] or {}) if _ig else {}).get("media_id") or "").strip()
+    if not fb_id and not ig_id:
+        return None
+    hour = (out or {}).get("slot_hour")
+    try:
+        key = ("carousel@%02d:00" % int(hour)) if hour is not None \
+            else history.slot_key("carousel")
+    except (TypeError, ValueError):
+        key = history.slot_key("carousel")
+    title = str((out or {}).get("title") or "") or "كاروسيل"
+    try:
+        history.add({"kind": key, "title": title, "topic": title,
+                     "hist_id": int(time.time() * 1000),
+                     "fb_video_id": fb_id or None,
+                     "ig_media_id": ig_id or None},
+                    want={"fb": bool(fb_id), "ig": bool(ig_id)}, custom={})
+    except Exception as e:
+        log("CAROUSEL: فشل تسجيل السلوت في history - %s" % str(e)[:120])
+        return None
+    return key
+
+
 def write_result(out, path=None, log=print):
     """يكتب سطر النتيجة في GITHUB_STEP_SUMMARY وفي ملف JSON للـartifact.
 
@@ -182,6 +220,9 @@ def write_result(out, path=None, log=print):
                     _ig.get("errors") or "-"))
     print(line)
     print(today_line(out, log=log))
+    _key = _record_history(out, log=log)
+    if _key:
+        print("HISTORY: %s اتسجل" % _key)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         try:
@@ -385,7 +426,10 @@ def run(dry_run=True, slides=DEFAULT_SLIDES, title="", lines=None, work=None,
         raise SystemExit("CAROUSEL: مفيش شرائح اتعملت")
     kw = {"http": http} if http is not None else {}
     out = {"slides": paths, "publish": None, "instagram": [],
-           "already_published": None}
+           "already_published": None,
+           # ساعة السلوت بتروح مع النتيجة عشان صف السجل يتكتب على المفتاح
+           # الصح (carousel@15:00) مش على ساعة التشغيل.
+           "slot_hour": hour, "title": base_title, "marker": marker}
     if dry_run and os.environ.get("CAROUSEL_IG_PROBE", "1") != "0":
         try:
             out["instagram_probe"] = publish_mod.instagram_probe(cfg=cfg, log=log)
