@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""نشر تلقائي على TikTok من الموبايل (Termux).
+"""تسليم فيديو TikTok إلى Inbox Draft من الموبايل (Termux).
 
 الفيديو النهائي بيتحط في مجلد، والسكربت بينشر أحدث واحد لسه ما اتنشرش،
-Direct Post على حساب صاحب الحساب، وبيسجّل النتيجة في tiktok_posts.jsonl.
+يرفع كمسودة إلى صندوق الوارد فقط، وبيسجّل النتيجة في tiktok_posts.jsonl.
 
   python -m autovideo.publish.tiktok_post ~/autovideo/outbox
   python -m autovideo.publish.tiktok_post ~/autovideo/outbox/final.mp4
 
 الوصف: ملف نصي جنب الفيديو بنفس الاسم (.txt) لو موجود، وإلا اسم الملف.
-الخصوصية: SELF_ONLY لحد ما التطبيق يعدّي مراجعة Content Posting API،
-وTikTok بيرجع الخيارات المسموحة من creator_info وtiktok_cli بيختار منها.
+النشر العام محظور في AutoVideo؛ المستخدم يراجع المسودة وينشرها يدويًا من التطبيق.
 
 أكواد الخروج: 0 اتنشر أو مفيش حاجة تنشر، 1 TikTok رفض، 75 النتيجة غير مؤكدة.
 """
@@ -88,8 +87,9 @@ def desc_file(path):
 
 
 def post(path):
-    """بيشغّل tiktok_cli في وضع النشر المباشر ويرجع (result, rc, publish_id, tail)."""
-    env = dict(os.environ, TIKTOK_DIRECT_POST="1")
+    """يرفع Inbox Draft فقط ويرجع (result, rc, publish_id, tail)."""
+    env = dict(os.environ)
+    env.pop("TIKTOK_DIRECT_POST", None)
     args = [sys.executable, "-u", CLI, path]
     d = desc_file(path)
     if d:
@@ -103,8 +103,10 @@ def post(path):
     out = (p.stdout or "") + (p.stderr or "")
     m = re.search(r"publish_id:\s*(\S+)", out)
     pid = m.group(1) if m else None
-    if p.returncode == 0:
-        return "posted", 0, pid, out.strip()[-300:]
+    if p.returncode == 0 and pid:
+        return "draft", 0, pid, out.strip()[-300:]
+    if p.returncode == 0 and not pid:
+        return "uncertain", 75, None, "exit 0 without publish_id: upload result unknown"
     if p.returncode == 75:
         return "uncertain", 75, pid, out.strip()[-300:]
     return "rejected", 1, pid, out.strip()[-300:]
@@ -136,10 +138,10 @@ def main(argv):
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
     except OSError as e:
         print("⚠️ تعذر الكتابة في السجل: %r" % (e,), flush=True)
-    if result == "posted":
-        posted[key] = {"ts": entry["ts"], "publish_id": pid}
+    if result == "draft":
+        posted[key] = {"ts": entry["ts"], "draft_id": pid, "status": "inbox_draft"}
         _save(STATE, posted)
-        print("✅ TikTok: اتنشر مباشرة (خاص لحد ما المراجعة تعدّي) %s" % (pid or ""), flush=True)
+        print("✅ TikTok: المسودة اتسلّمت للإنبوكس؛ النشر العام يدوي من التطبيق (%s)" % (pid or ""), flush=True)
     elif result == "uncertain":
         print("⚠️ TikTok: النتيجة غير مؤكدة، مش هيعيد لوحده. %s" % tail, flush=True)
     else:

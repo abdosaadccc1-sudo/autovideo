@@ -330,9 +330,9 @@ def publish(video, wait=8, gap=15):
         say("مفيش توكن - مفيش نشر على TikTok")
         result(stage="publish", ok=False, reason="no token")
         return 1
-    direct = "video.publish" in _scope()
-    say("وضع النشر: %s" % ("مباشر" if direct else
-                           "مسودة في الإنبوكس (مفيش صلاحية video.publish)"))
+    # سياسة المشروع: Inbox Draft فقط. وجود video.publish في التوكن لا يغيّر القرار.
+    direct = False
+    say("وضع النشر: مسودة في الإنبوكس فقط (النشر العام محظور في AutoVideo)")
     dpath = os.path.join(ROOT, "tiktok_desc.txt")
     try:
         with open(dpath, "w", encoding="utf-8") as f:
@@ -340,10 +340,7 @@ def publish(video, wait=8, gap=15):
     except OSError:
         dpath = None
     env = dict(os.environ)
-    if direct:
-        env["TIKTOK_DIRECT_POST"] = "1"
-    else:
-        env.pop("TIKTOK_DIRECT_POST", None)
+    env.pop("TIKTOK_DIRECT_POST", None)  # لا نسمح بالنشر المباشر حتى لو كان مفعّلًا خارجيًا
     args = [sys.executable, "-u", CLI, video]
     if dpath:
         args.append(dpath)

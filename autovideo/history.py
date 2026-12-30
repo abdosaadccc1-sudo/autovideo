@@ -6,6 +6,8 @@ import json
 import os
 import re
 import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from autovideo import config
 from autovideo.publish.desc import build_desc
@@ -29,16 +31,39 @@ def load(path=None):
     return data
 
 
-def slot_of(when=None, size=30):
-    """الساعة اللي السلوت بيبدأ فيها: "HH:MM" مقرّبة لتحت لأقرب نص ساعة.
+def slot_anchor():
+    """الوقت الأصلي الذي أرسله Worker، محوّلًا إلى توقيت القاهرة."""
+    raw = str(os.environ.get("AV_SLOT_AT") or "").strip()
+    if not raw:
+        event_path = str(os.environ.get("GITHUB_EVENT_PATH") or "").strip()
+        if event_path:
+            try:
+                with open(event_path, encoding="utf-8") as event_file:
+                    event = json.load(event_file)
+                inputs = event.get("inputs") if isinstance(event, dict) else {}
+                raw = str((inputs or {}).get("slot_at") or "").strip()
+            except (OSError, ValueError, TypeError) as exc:
+                raise ValueError("cannot read workflow event slot identity") from exc
+    if not raw:
+        return None
+    try:
+        stamp = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            raise ValueError("AV_SLOT_AT must include a timezone")
+        return stamp.astimezone(ZoneInfo("Africa/Cairo"))
+    except (ValueError, TypeError) as exc:
+        raise ValueError("invalid AV_SLOT_AT; refusing to guess slot identity") from exc
 
-    المواعيد كلها على :00 أو :30 أو :17، فالتقريب ده بيرجّع وقت الموعد نفسه
-    مهما اتأخر التشغيل دقايق. اللي بيتحسب هو سلوت التشغيل مش نوع المحتوى:
-    أذكار ٠٥:٣٠ وأذكار ١٧:٣٠ سلوتين مختلفين.
-    """
-    t = when if when is not None else time.localtime()
-    hour = int(getattr(t, "tm_hour", t[3]))
-    minute = int(getattr(t, "tm_min", t[4]))
+
+def slot_of(when=None, size=30):
+    """وقت السلوت الأصلي بتوقيت القاهرة، لا وقت بدء الـrunner المتأخر."""
+    t = when if when is not None else slot_anchor()
+    if t is None:
+        t = time.localtime()
+    if hasattr(t, "tm_hour"):
+        hour, minute = int(t.tm_hour), int(t.tm_min)
+    else:
+        hour, minute = int(t.hour), int(t.minute)
     return "%02d:%02d" % (hour, (minute // size) * size)
 
 
@@ -51,18 +76,20 @@ def published_today(kind, day=None, path=None):
     """True لو السلوت ده اتنشر النهاردة.
 
     المفتاح هو "kind@HH:MM" (شوف slot_key): نفس النوع في سلوت تاني في نفس
-    اليوم مسموح، ونفس السلوت مايتكررش. القفل ده هو اللي بيمنع الـWorker وجدولة
-    جيت هاب من إنهم ينشروا نفس الموعد مرتين. ملف تالف أو مفتاح فاضي بيرجع
-    False: الشك مش سبب لمنع النشر. الاختبارات بتقفله بـAV_NO_SLOT_GUARD عشان
-    سجل الإنتاج مايأثرش على تشغيل وهمي.
+    اليوم مسموح، ونفس السلوت مايتكررش. القفل ده هو اللي بيمنع التشغيل المكرر.
+    ملف تاريخ تالف أو غير قابل للقراءة يرفع خطأ ويوقف المسار بدل السماح بالنشر
+    عند غياب دليل؛ الاختبارات تقدر تتجاوزه صراحةً بـAV_NO_SLOT_GUARD.
     """
     if not kind or os.environ.get("AV_NO_SLOT_GUARD") == "1":
         return False
-    day = str(day or time.strftime("%Y-%m-%d"))[:10]
+    anchor = slot_anchor()
+    day = str(day or (anchor.strftime("%Y-%m-%d") if anchor else
+                      time.strftime("%Y-%m-%d")))[:10]
     try:
         h = load(path)
-    except Exception:
-        return False
+    except Exception as exc:
+        # سجل التاريخ هو حارس منع النشر المكرر؛ الشك هنا يمنع النشر بدل السماح به.
+        raise RuntimeError("history unavailable; refusing duplicate-sensitive publish") from exc
     for x in h:
         if not isinstance(x, dict):
             continue
@@ -126,7 +153,8 @@ def add(job, saved=None, tt_file=None, build_desc_fn=None, want=None, custom=Non
             print("platform_copy build failed:", repr(_e)[:100], flush=True)
         rec = {
             "id": rid, "kind": job.get("kind"),
-            "date": time.strftime("%Y-%m-%d %H:%M"),
+            "date": (slot_anchor().strftime("%Y-%m-%d %H:%M")
+                     if slot_anchor() else time.strftime("%Y-%m-%d %H:%M")),
             "title": job.get("title", ""), "topic": job.get("topic", ""),
             "scenes": len(job.get("scenes", [])),
             "yt": job.get("video_id") or None,
