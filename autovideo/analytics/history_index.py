@@ -12,6 +12,8 @@ from .models import HistoryEntry, InputError
 
 _ID_KEYS = ("yt", "video_id", "youtube_id")
 _TEXT_KEYS = ("title", "topic", "thumb_text", "title_variant", "thumb_variant")
+# Legacy history rows may store "ok" as a success marker, not a YouTube ID.
+_NON_VIDEO_ID_MARKERS = {"ok"}
 
 
 def load_history(path):
@@ -60,6 +62,12 @@ def index_history(rows):
         for key in _ID_KEYS:
             candidate = _clean_text(row.get(key))
             if candidate:
+                if candidate.casefold() in _NON_VIDEO_ID_MARKERS:
+                    warnings.append(
+                        "history row %d has a status marker (%s), not a "
+                        "YouTube video id; skipped" % (position, candidate))
+                    video_id = None
+                    break
                 video_id = candidate
                 break
         if not video_id:
