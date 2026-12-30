@@ -84,8 +84,23 @@ def due_slots(slots, now, lookback_min=20):
     return out
 
 
-def has_run(instant, runs, tolerance_min=5):
-    """فيه run اتعمل في نافذة ±tolerance من لحظة السلوت؟"""
+ACTIVE_STATUSES = ("queued", "in_progress", "waiting", "requested", "pending")
+
+
+def has_run(instant, runs, tolerance_min=15):
+    """السلوت اتبعت؟
+
+    اتنين معايير مع بعض:
+    - أي run **لسه شغال أو في الطابور** = اتبعت، مهما كان وقت إنشائه. ده اللي
+      بيمنع إطلاق catch-up ورن أصلي لسه بيتنفّذ.
+    - أو run اتعمل في نافذة ±tolerance من لحظة السلوت.
+
+    (الـruns API مابيرجّعش inputs الـworkflow_dispatch، فمقارنة slot_at
+    بالحرف مش ممكنة من القايمة؛ الشرطين دول بيغطّوا نفس الحالة.)
+    """
+    for r in runs:
+        if str(r.get("status") or "") in ACTIVE_STATUSES:
+            return True
     lo = instant - dt.timedelta(minutes=tolerance_min)
     hi = instant + dt.timedelta(minutes=tolerance_min)
     for r in runs:
@@ -116,13 +131,18 @@ def _pipeline_of(slot):
 
 
 def published_in_history(slot, instant, history_rows, tz=None):
-    """السلوت ده اتنشر فعلاً ومسجل في history.json؟ (يمنع catch-up لنشر حصل)"""
+    """السلوت ده اتنشر فعلاً ومسجل في history.json؟ (يمنع catch-up لنشر حصل)
+
+    المفتاح في السجل هو `kind@HH:MM` بالساعة المحلية للعملية، والـrunners
+    بتشتغل بـUTC — فالمفتاح هنا بيتحسب من لحظة السلوت بـUTC مش بتوقيت القاهرة.
+    (الدليل: history.json فيه `video@06:30` و`quran@04:30`، مش 08:30 و06:30.)
+    """
     pipe = _pipeline_of(slot)
     if not pipe or not history_rows:
         return False
-    local = instant.astimezone(tz or _tz())
-    day = local.strftime("%Y-%m-%d")
-    key = "%s@%s" % (pipe, slot["cairo"])
+    utc = instant.astimezone(dt.timezone.utc)
+    day = utc.strftime("%Y-%m-%d")
+    key = "%s@%s" % (pipe, utc.strftime("%H:%M"))
     for row in history_rows:
         if not isinstance(row, dict):
             continue
@@ -145,7 +165,7 @@ def catchup_inputs(slot, instant):
     return inputs
 
 
-def plan(slots, now, runs, lookback_min=20, tolerance_min=5, tz=None,
+def plan(slots, now, runs, lookback_min=20, tolerance_min=15, tz=None,
          history_rows=None):
     out = []
     for s in due_slots(slots, now, lookback_min=lookback_min):
@@ -155,6 +175,9 @@ def plan(slots, now, runs, lookback_min=20, tolerance_min=5, tz=None,
             status = "ok"
         elif published:
             status = "published"      # اتنشر خلاص من مسار تاني: مفيش catch-up
+        elif s.get("workflow") == "main.yml":
+            # الفيديو: إشعار بس. النشر مش بيتعوّض أوتوماتيك من حارس.
+            status = "notify"
         else:
             status = "dispatch"
         out.append({
@@ -175,7 +198,7 @@ def main(argv=None):
     ap.add_argument("--now", default="")
     ap.add_argument("--schedule", default="")
     ap.add_argument("--lookback", type=int, default=20)
-    ap.add_argument("--tolerance", type=int, default=5)
+    ap.add_argument("--tolerance", type=int, default=15)
     ap.add_argument("--history-file", default="")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
@@ -195,7 +218,7 @@ def main(argv=None):
     slots = load_slots(a.schedule or None)
     result = plan(slots, now, runs, lookback_min=a.lookback,
                   tolerance_min=a.tolerance, history_rows=history_rows)
-    missing = [r for r in result if r["status"] == "dispatch"]
+    missing = [r for r in result if r["status"] in ("dispatch", "notify")]
     if a.json:
         print(json.dumps({"checked": len(result), "missing": missing,
                           "all": result}, ensure_ascii=False))
