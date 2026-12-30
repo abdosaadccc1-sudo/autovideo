@@ -119,6 +119,14 @@ class HistoryTests(unittest.TestCase):
         self.assertTrue(any("duplicate" in w for w in warnings))
         self.assertTrue(any("skipped" in w for w in warnings))
 
+    def test_status_marker_ok_is_not_a_video_id(self):
+        entries, warnings = index_history([
+            {"yt": "ok", "title": "legacy success marker"},
+            {"yt": "abcdefghijk", "title": "real video"},
+        ])
+        self.assertEqual(list(entries), ["abcdefghijk"])
+        self.assertTrue(any("status marker" in w for w in warnings))
+
     def test_corrupt_history_raises(self):
         with tempfile.TemporaryDirectory() as base:
             path = os.path.join(base, "history.json")
