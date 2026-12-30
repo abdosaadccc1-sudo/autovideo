@@ -25,7 +25,7 @@ from autovideo import config, errors, upload_log
 from autovideo.errors import GeminiTransientError, PermanentError, QuotaStop
 from autovideo.script import providers, writer
 
-SCRIPT = {"topic": "موضوع", "title": "عنوان", "scenes": [{"narration": "نص"}]}
+SCRIPT = {"topic": "موضوع", "title": "أسرار الكون (٥ حقائق مذهلة عن الفضاء) | معلومات", "scenes": [{"narration": "نص"}]}
 CFG = {"gemini_key": "k", "gemini_model": "m1", "openrouter_key": "or"}
 NO_KEY = {"gemini_key": "k", "gemini_model": "m1"}
 
@@ -268,7 +268,7 @@ class OpenRouterClientTests(Base):
     def test_fenced_json_is_accepted(self):
         fenced = "```json\n" + json.dumps(SCRIPT, ensure_ascii=False) + "\n```"
         result, _out, _sleeps = self._rotate([or_ok(content=fenced)])
-        self.assertEqual(result["title"], "عنوان")
+        self.assertEqual(result["title"], "أسرار الكون (٥ حقائق مذهلة عن الفضاء) | معلومات")
 
     def test_a_transient_error_is_retried_before_giving_up(self):
         result, out, sleeps = self._rotate([Resp(503, text="busy"), or_ok()])
