@@ -136,23 +136,23 @@ def main(argv=None):
         src = pathlib.Path(a.cover_b64)
         if not src.is_file():
             raise SystemExit("::error::مفيش ملف غلاف base64: %s" % src)
-        out = pathlib.Path("work/fix/cover.jpg")
-        out.parent.mkdir(parents=True, exist_ok=True)
+        cover_path = pathlib.Path("work/fix/cover.jpg")
+        cover_path.parent.mkdir(parents=True, exist_ok=True)
         try:
-            out.write_bytes(base64.b64decode(src.read_text(encoding="ascii")))
+            cover_path.write_bytes(base64.b64decode(src.read_text(encoding="ascii")))
         except Exception as exc:
             raise SystemExit("::error::ملف الغلاف base64 مش صالح: %s" % repr(exc)[:120])
-        thumb = check_cover(str(out))
+        thumb = check_cover(str(cover_path))
     if str(a.cover_drive_id or "").strip():
         from autovideo.publish import drive as drive_mod
-        out = pathlib.Path("work/fix/cover.jpg")
-        out.parent.mkdir(parents=True, exist_ok=True)
+        cover_path = pathlib.Path("work/fix/cover.jpg")
+        cover_path.parent.mkdir(parents=True, exist_ok=True)
         try:
             drive_mod.download(a.cover_drive_id, str(out), cfg=config.CFG)
         except Exception as exc:
             raise SystemExit("::error::مش قادر أنزّل الغلاف من درايف: %s"
                              % repr(exc)[:160])
-        thumb = check_cover(str(out))
+        thumb = check_cover(str(cover_path))
     if "youtube" in platforms:
         if str(a.thumb or "").strip():
             thumb = str(a.thumb)
