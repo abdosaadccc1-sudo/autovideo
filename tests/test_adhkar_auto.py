@@ -78,6 +78,46 @@ class IdsTests(Base):
         self.assertEqual(json.load(open(self.state))["last_id"], "14")
 
 
+def _outcome(**kw):
+    base = {"yt_ok": 0, "yt_fail": 0, "fb_ok": 0, "fb_fail": 0, "fb_skip": 0,
+            "ig_ok": 0, "ig_fail": 0, "tt_ok": 0, "tt_fail": 0}
+    base.update(kw)
+    return base
+
+
+class VerdictTests(unittest.TestCase):
+    """عنوان التنبيه لازم يوصف اللي حصل فعلًا، مش «فشل» على طول."""
+
+    def test_all_platforms_land_is_success_with_no_alert(self):
+        title, line, landed = auto.publish_verdict(
+            _outcome(yt_ok=1, fb_ok=1, ig_ok=1, tt_ok=1))
+        self.assertIsNone(title)
+        self.assertEqual(landed, 4)
+        self.assertIn("يوتيوب 1/1", line)
+
+    def test_three_of_four_is_partial_not_failure(self):
+        title, line, landed = auto.publish_verdict(
+            _outcome(yt_ok=1, fb_ok=1, ig_ok=1, tt_fail=1))
+        self.assertIn("نُشر جزئيًا", title)
+        self.assertIn("3 نجح، 1 فشل", title)
+        self.assertNotIn("فشل النشر", title)
+        self.assertIn("تيك توك مسودة 0/1", line)
+
+    def test_everything_failed_is_failure(self):
+        title, line, landed = auto.publish_verdict(
+            _outcome(yt_fail=1, fb_fail=1, ig_fail=1, tt_fail=1))
+        self.assertEqual(title, "❌ أذكار: فشل النشر")
+        self.assertEqual(landed, 0)
+
+    def test_a_tiktok_draft_alone_is_not_a_failure(self):
+        # المستخدم بيكمّل مسودة تيك توك بنفسه، فنجاحها لوحدها مش فشل نشر.
+        title, line, landed = auto.publish_verdict(
+            _outcome(yt_fail=1, tt_ok=1))
+        self.assertIn("نُشر جزئيًا", title)
+        self.assertIn("1 نجح، 1 فشل", title)
+        self.assertEqual(landed, 1)
+
+
 class CategoryTests(Base):
     def test_real_category_name(self):
         self.assertEqual(auto.category_name(0, self.raw), "أذكار الصباح")
