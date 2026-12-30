@@ -1,0 +1,131 @@
+name: apply-covers
+
+# يحط أغلفة على فيديوهات موجودة على يوتيوب، من مانيفست JSON في الريبو.
+# الصور نفسها في Google Drive (مش في الريبو) وبتتحمّل هنا وتتحقق قبل الرفع.
+#
+# مابيلمسش غير الغلاف: مفيش تعديل عنوان ولا وصف ولا حالة نشر ولا تاريخ.
+# تشغيل يدوي بس. واحد ورا التاني بفاصل، لأن يوتيوب بيعمل rate limit على الأغلفة.
+on:
+  workflow_dispatch:
+    inputs:
+      manifest:
+        description: "مسار المانيفست في الريبو (JSON: video_id + drive_id)"
+        type: string
+        default: "assets/covers/manifest-2026-12-30.json"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: autovideo-state
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: install python deps
+        run: pip install -r requirements.txt
+
+      - name: config.json from secrets
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          if [ -z "$CONFIG_JSON" ]; then
+            echo "::error::CONFIG_JSON مش موجود"
+            exit 1
+          fi
+          printf '%s' "$CONFIG_JSON" > config.json
+          python -c "import json;json.load(open('config.json'));print('config ok')"
+
+      - name: credential overrides
+        env:
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          DRIVE_REFRESH_TOKEN: ${{ secrets.DRIVE_REFRESH_TOKEN }}
+        run: python -m autovideo.ci_config
+
+      - name: apply the covers
+        env:
+          MANIFEST: ${{ inputs.manifest }}
+        run: |
+          python - <<'PY'
+          import json, os, pathlib, sys, time
+
+          from PIL import Image
+
+          from autovideo import config
+          from autovideo.publish import drive as drive_mod
+          from autovideo.publish.youtube import set_thumbnail
+
+          manifest_path = pathlib.Path(os.environ["MANIFEST"].strip())
+          if not manifest_path.is_file():
+              print("::error::مفيش مانيفست في المسار: %s" % manifest_path)
+              sys.exit(1)
+          items = json.loads(manifest_path.read_text(encoding="utf-8"))
+          print("MANIFEST: %s (%d عنصر)" % (manifest_path, len(items)), flush=True)
+
+          work = pathlib.Path("work/covers")
+          work.mkdir(parents=True, exist_ok=True)
+          cfg = config.CFG
+
+          def check(path, vid):
+              """شروط يوتيوب: صورة، 16:9، 1280x720 على الأقل، أقل من 2MB."""
+              size = os.path.getsize(path)
+              if size > 2 * 1024 * 1024:
+                  return "أكبر من 2MB (%d بايت)" % size
+              try:
+                  with Image.open(path) as im:
+                      w, h = im.size
+                      im.verify()
+              except Exception as exc:
+                  return "مش صورة مقروءة: %s" % repr(exc)[:100]
+              if w < 1280 or h < 720:
+                  return "أصغر من 1280x720 (%dx%d)" % (w, h)
+              if abs((w / float(h)) - (16 / 9.0)) > 0.02:
+                  return "نسبة مش 16:9 (%dx%d)" % (w, h)
+              return ""
+
+          rows = []
+          for item in items:
+              vid = str(item.get("video_id") or "").strip()
+              did = str(item.get("drive_id") or "").strip()
+              local = str(item.get("path") or "").strip()
+              if not vid:
+                  rows.append((vid or "?", "لا", "مفيش video_id"))
+                  continue
+              try:
+                  if did:
+                      local = str(work / ("%s.jpg" % vid))
+                      drive_mod.download(did, local, cfg=cfg)
+                  if not local or not pathlib.Path(local).is_file():
+                      rows.append((vid, "لا", "مفيش صورة"))
+                      continue
+                  problem = check(local, vid)
+                  if problem:
+                      rows.append((vid, "لا", problem))
+                      continue
+                  ok = bool(set_thumbnail({}, vid, lambda job: local))
+                  rows.append((vid, "أيوه" if ok else "لا", "" if ok else "يوتيوب رفض الرفع"))
+              except Exception as exc:
+                  rows.append((vid, "لا", repr(exc)[:140]))
+              time.sleep(2)
+
+          print("", flush=True)
+          print("| video_id | نجح | السبب |", flush=True)
+          print("|---|---|---|", flush=True)
+          for vid, ok, why in rows:
+              print("| %s | %s | %s |" % (vid, ok, why), flush=True)
+          good = sum(1 for r in rows if r[1] == "أيوه")
+          print("", flush=True)
+          print("TOTAL: %d ناجح من %d" % (good, len(rows)), flush=True)
+          PY
