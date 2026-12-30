@@ -789,8 +789,14 @@ publish_instagram_story = _wrap_trim(publish_instagram_story)
 
 # ---------- صور إنستجرام ----------
 
-def upload_instagram_photo(job, image_path, st=None, save_callback=None, cfg=None):
-    """يرفع صورة على إنستجرام كبوست (يحتاج رابط عام مؤقت)."""
+def upload_instagram_photo(job, image_path, st=None, save_callback=None, cfg=None,
+                           image_url=None):
+    """يرفع صورة على إنستجرام كبوست (يحتاج رابط عام).
+
+    الرابط بييجي من فرع الشرائح في نفس الريبو (`carousel/host.py`) الأول:
+    الريبو عام فـraw رابط عام شغال، والاستضافات المجانية بترفض السيرفر.
+    الاستضافات بقت خطة تانية مش الأساس.
+    """
     cfg = config.CFG if cfg is None else cfg
     ig_user_id, why = resolve_ig_user_id(cfg)
     ig_token = config.page_token(cfg)
@@ -798,10 +804,21 @@ def upload_instagram_photo(job, image_path, st=None, save_callback=None, cfg=Non
         print("تخطي صورة إنستجرام: %s" % (why or "بيانات الحساب غير موجودة"))
         return None
 
-    # 1. نرفع الصورة على استضافة مؤقتة (محاولات + احتياطي)
-    print("⏳ جاري رفع الصورة على سيرفر مؤقت لإنستجرام...")
-    public_url, errs = None, []
-    for url, data, field in PHOTO_HOSTS:
+    # 1. رابط عام: فرع الشرائح في نفس الريبو الأول، وبعدها الاستضافات.
+    public_url, errs = str(image_url or "").strip(), []
+    if not public_url:
+        try:
+            from autovideo.carousel import host as slides_host
+            urls, _rep = slides_host.commit_slides([image_path], subdir="quotes")
+            if urls:
+                public_url = urls[0]
+            else:
+                errs.append("repo-host: %s" % (_rep.get("error") or "no url"))
+        except Exception as e:
+            errs.append("repo-host: %r" % (e,))
+    if not public_url:
+        print("⏳ جاري رفع الصورة على سيرفر مؤقت لإنستجرام...")
+    for url, data, field in ([] if public_url else PHOTO_HOSTS):
         try:
             with open(image_path, "rb") as fh:
                 r_host = requests.post(url, data=data, files={field: fh}, timeout=60,
