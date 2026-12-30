@@ -84,17 +84,53 @@ class DispatchTests(unittest.TestCase):
 
 class NoDoublePublishTests(unittest.TestCase):
     def test_slot_already_in_history_is_not_dispatched(self):
-        # (أ) مفيش catch-up لسلوت اتنشر خلاص
+        # (أ) مفيش catch-up لسلوت اتنشر خلاص. المفتاح في السجل بالساعة المحلية
+        # للعملية = UTC على الـrunners، فسلوت 17:00 القاهرة = `adhkar@15:00`.
         now = dt.datetime(2026, 12, 29, 15, 6, tzinfo=UTC)
-        hist = [{"kind": "adhkar@17:00", "date": "2026-12-29 17:00", "title": "ذكر"}]
+        hist = [{"kind": "adhkar@15:00", "date": "2026-12-29 15:00", "title": "ذكر"}]
         out = watchdog.plan(SLOTS, now, [], tz=CAIRO, history_rows=hist)
         self.assertEqual(out[0]["status"], "published")
 
-    def test_history_from_another_day_does_not_block(self):
+    def test_a_cairo_key_in_history_does_not_count(self):
+        # المفتاح بتوقيت القاهرة عمره ما هيلاقي صف، فالحماية كانت ميتة.
         now = dt.datetime(2026, 12, 29, 15, 6, tzinfo=UTC)
-        hist = [{"kind": "adhkar@17:00", "date": "2026-12-28 17:00", "title": "ذكر"}]
+        hist = [{"kind": "adhkar@17:00", "date": "2026-12-29 15:00", "title": "ذكر"}]
         out = watchdog.plan(SLOTS, now, [], tz=CAIRO, history_rows=hist)
         self.assertEqual(out[0]["status"], "dispatch")
+
+    def test_history_from_another_day_does_not_block(self):
+        now = dt.datetime(2026, 12, 29, 15, 6, tzinfo=UTC)
+        hist = [{"kind": "adhkar@15:00", "date": "2026-12-28 15:00", "title": "ذكر"}]
+        out = watchdog.plan(SLOTS, now, [], tz=CAIRO, history_rows=hist)
+        self.assertEqual(out[0]["status"], "dispatch")
+
+    def test_a_run_still_in_progress_counts_as_dispatched(self):
+        # (ب) رن لسه شغال = اتبعت، مهما كان وقت إنشائه — يمنع نشر مزدوج.
+        now = dt.datetime(2026, 12, 29, 15, 15, tzinfo=UTC)
+        runs = [{"created_at": "2026-12-29T14:55:00Z", "status": "in_progress"}]
+        out = watchdog.plan(SLOTS, now, runs, tz=CAIRO)
+        self.assertEqual(out[0]["status"], "ok")
+
+    def test_a_queued_run_counts_as_dispatched(self):
+        now = dt.datetime(2026, 12, 29, 15, 15, tzinfo=UTC)
+        runs = [{"created_at": "2026-12-29T14:40:00Z", "status": "queued"}]
+        out = watchdog.plan(SLOTS, now, runs, tz=CAIRO)
+        self.assertEqual(out[0]["status"], "ok")
+
+    def test_tolerance_covers_a_run_that_started_late(self):
+        # تشغيل اتأخر ١٢ دقيقة لسه «اتبعت» (التسامح ١٥).
+        now = dt.datetime(2026, 12, 29, 15, 15, tzinfo=UTC)
+        runs = [{"created_at": "2026-12-29T15:12:00Z", "status": "completed"}]
+        out = watchdog.plan(SLOTS, now, runs, tz=CAIRO)
+        self.assertEqual(out[0]["status"], "ok")
+
+    def test_video_slot_is_notify_only_never_dispatched(self):
+        # الفيديو (main.yml): إشعار بس، مفيش إطلاق تلقائي.
+        video = [{"cairo": "08:30", "label": "فيديو", "workflow": "main.yml",
+                  "inputs": {"publish": "true"}}]
+        now = dt.datetime(2026, 12, 30, 6, 40, tzinfo=UTC)
+        out = watchdog.plan(video, now, [], tz=CAIRO)
+        self.assertEqual(out[0]["status"], "notify")
 
     def test_catchup_inputs_match_the_worker(self):
         instant = watchdog.slot_instant("17:00", dt.date(2026, 12, 29), tz=CAIRO)
