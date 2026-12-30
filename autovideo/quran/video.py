@@ -11,7 +11,7 @@ import urllib.request
 
 from PIL import ImageFont
 
-from autovideo import config, media_licenses, notify
+from autovideo import config, media_licenses, notify, tiktok_pause
 from autovideo.media import quran_font
 from autovideo.publish import facebook, instagram, youtube
 from autovideo.quran import bg as quran_bg
@@ -264,6 +264,11 @@ def build(s, a1, a2, rec, flags=(), out="", cfg=None, runner=subprocess.run,
             log("IG SKIPPED: الفيديو أطول من 90 ثانية")
     except Exception as e:
         log("IG length check failed: %s" % repr(e)[:100])
+
+    # تيك توك موقوف بقرار المستخدم: بيتشال من القايمة قبل أي محاولة، عشان
+    # want/results يفضلوا متسقين والسلوت مايتحسبش ناقص.
+    if "--tt" in flags and tiktok_pause.paused(log):
+        flags.remove("--tt")
 
     up = uploaders or {}
     results = []
