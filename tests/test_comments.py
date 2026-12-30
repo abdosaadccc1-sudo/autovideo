@@ -270,6 +270,39 @@ class PlanningTests(unittest.TestCase):
         self.assertIn("C43", markdown)
         self.assertIn("شكرًا جزيلًا على الفيديو", markdown)
 
+    def test_an_already_answered_comment_does_not_spend_the_author_s_slot(self):
+        # The newer comment was answered by us already; the older one was not.
+        # The older one must still get its reply instead of hitting the
+        # one-per-commenter cap on a reply that never went out.
+        newer = datetime.now(timezone.utc) - timedelta(days=1)
+        older = datetime.now(timezone.utc) - timedelta(days=3)
+        session = youtube_session(
+            thread("C100", "شكرًا جزيلًا", author="SAME", when=newer),
+            thread("C101", "رائع", author="SAME", when=older),
+        )
+        session.routes = [
+            route for route in session.routes if route[1] != "/youtube/v3/comments"
+        ]
+        def replies_for_parent():
+            # الـFakeSession بينادي الرد من غير وسائط، فبنقرا آخر نداء بنفسه.
+            parent = (session.calls[-1]["kwargs"].get("params") or {}).get("parentId")
+            return FakeResponse(
+                200,
+                {
+                    "items": (
+                        [{"snippet": {"authorChannelId": {"value": "UC1"}}}]
+                        if parent == "C100"
+                        else []
+                    )
+                },
+            )
+
+        session.add("GET", "/youtube/v3/comments", replies_for_parent)
+        result = run(session)
+        by_id = {decision.comment.comment_id: decision for decision in result.decisions}
+        self.assertEqual(by_id["C100"].reason, "already_replied")
+        self.assertEqual(by_id["C101"].action, "reply")
+
     def test_rate_limit_caps_replies_per_run(self):
         items = [
             thread(f"C{i}", "شكرًا جزيلًا", author=f"U{i}", name=f"م{i}") for i in range(8)
