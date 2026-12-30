@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T08:22:32.467302+00:00",
+  "generated_at": "2026-12-30T16:21:46.862890+00:00",
   "dry_run": false,
   "decisions": [
     {
@@ -8,13 +8,13 @@
       "parent_id": "bU1rZuq50X0",
       "author": "@hussein-p4m2i",
       "comment": "جزاك الله خير اللهم صل على محمد وآل محمد استمر شهل ابداع",
-      "action": "reply",
+      "action": "skip",
       "category": "blessing",
-      "reason": "",
+      "reason": "اترد عليه قبل كده",
       "reply": "وفيك بارك الله 🤍",
       "published_at": "2026-12-26T18:34:11+00:00",
       "permalink": "",
-      "reply_count": 0
+      "reply_count": 1
     },
     {
       "platform": "youtube",
@@ -50,10 +50,10 @@
       "parent_id": "_SO2h2FpyY4",
       "author": "@لستللوؤتريو",
       "comment": "الله الله الله الله الله الله الله الله ❤",
-      "action": "escalate",
-      "category": "",
-      "reason": "سؤال ديني",
-      "reply": "",
+      "action": "skip",
+      "category": "dhikr",
+      "reason": "اترد عليه قبل كده",
+      "reply": "جزاك الله خيرًا 🤍",
       "published_at": "2026-12-14T19:19:26+00:00",
       "permalink": "",
       "reply_count": 1
@@ -64,10 +64,10 @@
       "parent_id": "w6DJVBIq9Ts",
       "author": "@امحسينامخلود",
       "comment": "لا إله إلا الله ❤",
-      "action": "escalate",
-      "category": "",
-      "reason": "سؤال ديني",
-      "reply": "",
+      "action": "skip",
+      "category": "dhikr",
+      "reason": "اترد عليه قبل كده",
+      "reply": "جزاك الله خيرًا 🤍",
       "published_at": "2026-12-08T00:25:38+00:00",
       "permalink": "",
       "reply_count": 1
@@ -78,9 +78,9 @@
       "parent_id": "ECU8b_xFLYE",
       "author": "@امحسينامخلود",
       "comment": "لا إله إلا الله ❤",
-      "action": "escalate",
-      "category": "",
-      "reason": "سؤال ديني",
+      "action": "skip",
+      "category": "dhikr",
+      "reason": "تجاوز حد الردود",
       "reply": "",
       "published_at": "2026-12-08T00:24:24+00:00",
       "permalink": "",
