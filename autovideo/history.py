@@ -12,7 +12,9 @@ from zoneinfo import ZoneInfo
 from autovideo import config
 from autovideo.publish.desc import build_desc
 
-HIST_FILE = os.path.join(config.BASE, "history.json")
+# نفس سبب AV_UPLOAD_LOG: التستات كانت بتكتب سطور نشر وهمية في سجل الإنتاج.
+HIST_FILE = (os.environ.get("AV_HISTORY_FILE")
+             or os.path.join(config.BASE, "history.json"))
 
 _JOB_KEEP = ("kind", "topic", "topic_en", "title", "thumb_text", "sources",
              "style", "description", "tags", "hashtags", "chapters",
