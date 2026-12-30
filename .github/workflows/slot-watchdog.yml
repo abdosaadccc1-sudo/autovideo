@@ -5,7 +5,7 @@ name: slot-watchdog
 # (حصل ٢٩ ديسمبر ٢٠٢٦: سلوت ١٧:٠٠ مافيهوش أي run.)
 #
 # كل ١٠ دقايق بتبص السلوتات اللي معادها عدّى في آخر ٢٠ دقيقة:
-# - فيه run في نافذة ±٥ دقايق من المعاد؟ → ساكت.
+# - فيه run في نافذة ±١٥ دقيقة من المعاد؟ → ساكت.
 # - السلوت مسجل في history.json إنه اتنشر؟ → ساكت (مفيش catch-up لنشر حصل).
 # - غير كده: بيفتح issue واحد بس للسلوت (label slot-watchdog + عنوان ثابت
 #   بالسلوت والتاريخ) ويطلق catch-up مرة واحدة.
@@ -74,7 +74,16 @@ jobs:
               continue
             fi
             wf=$(printf '%s' "$row" | jq -r .workflow)
-            body=$(printf 'السلوت **%s** (%s) الساعة %s: معاده عدّى ومفيش أي run اتعمل في نافذة ±٥ دقايق، ومش مسجل في `history.json` إنه اتنشر.\n\nالإجراء: catch-up واحد بـ`%s` بنفس مدخلات الـworker.\n\nالـissue ده هو علامة منع التكرار: طالما موجود، الحارس مش هيطلق السلوت ده تاني.' \
+            status=$(printf '%s' "$row" | jq -r .status)
+            if [ "$status" = "notify" ]; then
+              body=$(printf 'السلوت **%s** (%s) الساعة %s: معاده عدّى ومفيش أي run اتعمل في نافذة ±١٥ دقيقة، ومش مسجل في `history.json` إنه اتنشر.\n\nالفيديو مش بيتعوّض أوتوماتيك: الحارس بيعمل إشعار بس، والقرار لصاحب المشروع.' \
+                "$(printf '%s' "$row" | jq -r .label)" "$(printf '%s' "$row" | jq -r .cairo)" "$(printf '%s' "$row" | jq -r .instant)")
+              gh issue create --title "$title" --label slot-watchdog --body "$body" >/dev/null
+              echo "$title" >> /tmp/seen.txt
+              echo "WATCHDOG: إشعار بس (فيديو) - $title"
+              continue
+            fi
+            body=$(printf 'السلوت **%s** (%s) الساعة %s: معاده عدّى ومفيش أي run اتعمل في نافذة ±١٥ دقيقة، ومش مسجل في `history.json` إنه اتنشر.\n\nالإجراء: catch-up واحد بـ`%s` بنفس مدخلات الـworker.\n\nالـissue ده هو علامة منع التكرار: طالما موجود، الحارس مش هيطلق السلوت ده تاني.' \
               "$(printf '%s' "$row" | jq -r .label)" "$(printf '%s' "$row" | jq -r .cairo)" "$(printf '%s' "$row" | jq -r .instant)" "$wf")
             gh issue create --title "$title" --label slot-watchdog --body "$body" >/dev/null
             echo "$title" >> /tmp/seen.txt
