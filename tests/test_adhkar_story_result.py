@@ -29,7 +29,10 @@ class Http:
         self.finish = finish or Response(200, {"success": True})
 
     def post(self, url, **kwargs):
-        phase = (kwargs.get("data") or {}).get("upload_phase")
+        # رفع الستوري بقى يبعت بايتس الفيديو خام (data=file) مش multipart،
+        # فـdata مش دايمًا dict — لازم نتأكد قبل ما نقرا منها.
+        data = kwargs.get("data")
+        phase = data.get("upload_phase") if isinstance(data, dict) else None
         if phase == "start":
             return self.start
         if phase == "finish":
