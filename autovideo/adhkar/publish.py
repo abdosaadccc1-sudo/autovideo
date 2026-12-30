@@ -4,6 +4,7 @@
 ومش بيتابع بعدها، فبنمرر st=None عشان ما نلمسش state.json بتاع الفيديوهات
 الطويلة.
 """
+import os
 import requests
 
 from autovideo.publish import facebook, instagram, youtube
@@ -105,12 +106,22 @@ def upload_facebook_story(video_path, cfg, http=requests, log=print, result=None
         line = "رد start ناقص video_id/upload_url"
         log("FB Story start response missing video_id or upload_url")
         return note(False, "start", line)
+    # rupload.facebook.com بيقرا بايتس الفيديو خام مع هيدرين أرقام: offset
+    # وfile_size. الـmultipart اللي كان هنا بيوصّل هيدر Offset فاضي، وMeta
+    # بترمي ParameterValidationError: "Header Offset not convertable to
+    # unsigned long" (٣٠ ديسمبر). الصح: octet-stream + offset 0.
     try:
+        size = os.path.getsize(video_path)
         with open(video_path, "rb") as f:
             uploaded = http.post(
                 upload_url,
-                headers={"Authorization": "OAuth %s" % page_token},
-                files={"file": f},
+                headers={
+                    "Authorization": "OAuth %s" % page_token,
+                    "offset": "0",
+                    "file_size": str(size),
+                    "Content-Type": "application/octet-stream",
+                },
+                data=f,
                 timeout=600)
     except Exception as e:
         log("FB Story file upload failed (%s): %s" % (type(e).__name__, str(e)[:160]))
