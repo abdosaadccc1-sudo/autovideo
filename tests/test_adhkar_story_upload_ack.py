@@ -24,12 +24,17 @@ class Http:
 
     def post(self, url, **kwargs):
         self.calls.append((url, kwargs))
-        if kwargs.get("data", {}).get("upload_phase") == "start":
+        # رفع الملف بقى يبعت بايتس خام (data=file) مش multipart، فـdata مش
+        # دايمًا dict. من غير الحماية دي الفيك بيرمي AttributeError وبيخفي
+        # الفرق بين فشل الرفع وفشل الـack.
+        _data = kwargs.get("data")
+        _phase = _data.get("upload_phase") if isinstance(_data, dict) else None
+        if _phase == "start":
             return Response(200, {"video_id": "story-1",
                                   "upload_url": "https://upload.example/story-1"})
         if url.startswith("https://upload.example/"):
             return Response(self.upload_status, text="upload response")
-        if kwargs.get("data", {}).get("upload_phase") == "finish":
+        if _phase == "finish":
             return Response(200)
         raise AssertionError("unexpected Facebook Story request: %s" % url)
 
