@@ -87,8 +87,22 @@ def due_slots(slots, now, lookback_min=20):
 ACTIVE_STATUSES = ("queued", "in_progress", "waiting", "requested", "pending")
 
 
-def has_run(instant, runs, tolerance_min=15):
+def _same_workflow(run, workflow):
+    """الـrun ده بتاع نفس الـworkflow؟ (بالـpath أو الاسم)"""
+    if not workflow:
+        return True
+    path = str(run.get("path") or "")
+    name = str(run.get("name") or "")
+    return (path.endswith("/" + workflow) or path == workflow
+            or name == workflow)
+
+
+def has_run(instant, runs, tolerance_min=15, workflow=None):
     """السلوت اتبعت؟
+
+    الفحص كله مقصور على **نفس الـworkflow** بتاع السلوت: الريبو فيه رنز شبه
+    دايمة (تستات، state_commit، غيرها)، ولو أي run نشط في الريبو يتحسب
+    «اتبعت» الحارس يفضل ساكت على طول.
 
     اتنين معايير مع بعض:
     - أي run **لسه شغال أو في الطابور** = اتبعت، مهما كان وقت إنشائه. ده اللي
@@ -98,6 +112,8 @@ def has_run(instant, runs, tolerance_min=15):
     (الـruns API مابيرجّعش inputs الـworkflow_dispatch، فمقارنة slot_at
     بالحرف مش ممكنة من القايمة؛ الشرطين دول بيغطّوا نفس الحالة.)
     """
+    if workflow:
+        runs = [r for r in runs if _same_workflow(r, workflow)]
     for r in runs:
         if str(r.get("status") or "") in ACTIVE_STATUSES:
             return True
@@ -169,7 +185,8 @@ def plan(slots, now, runs, lookback_min=20, tolerance_min=15, tz=None,
          history_rows=None):
     out = []
     for s in due_slots(slots, now, lookback_min=lookback_min):
-        ok = has_run(s["instant"], runs, tolerance_min=tolerance_min)
+        ok = has_run(s["instant"], runs, tolerance_min=tolerance_min,
+                     workflow=s.get("workflow"))
         published = published_in_history(s, s["instant"], history_rows or [], tz=tz)
         if ok:
             status = "ok"
