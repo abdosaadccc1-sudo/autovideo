@@ -256,7 +256,7 @@ class RunTests(Base):
                      runner=self._runner, out_dir=self.out, raw_path=self.raw,
                      state_path=self.state)
         # العنوان بقى وصفي من نص الذكر نفسه (347132b)، مش «الذكر 12».
-        self.assertEqual(yt, ["أذكار المساء - ذكر 12"])
+        self.assertEqual(yt, ["أذكار المساء (الذكر 12) - ذكر 12"])
         self.assertEqual(fb, [], "fb flag is deliberately ignored")
 
     def test_facebook_comes_from_config_not_the_flag(self):
@@ -268,7 +268,7 @@ class RunTests(Base):
             auto.run(1, fb=False, dhikr=12, cfg={"upload_facebook": True},
                      runner=self._runner, out_dir=self.out, raw_path=self.raw,
                      state_path=self.state)
-        self.assertEqual(fb, ["أذكار المساء - ذكر 12"])
+        self.assertEqual(fb, ["أذكار المساء (الذكر 12) - ذكر 12"])
 
     def test_tiktok_is_an_inbox_draft(self):
         # تيك توك بقى مسودة في الإنبوكس (2b922fa) — المستخدم بينشرها قصة بنفسه.

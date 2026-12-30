@@ -17,7 +17,7 @@ from autovideo import history
 from autovideo.pipeline import job as J
 from autovideo.script import suggest
 
-SCRIPT = {"topic": "ألغاز البحر (Sea mysteries)", "title": "عنوان",
+SCRIPT = {"topic": "ألغاز البحر (Sea mysteries)", "title": "أسرار الكون (٥ حقائق مذهلة عن الفضاء) | معلومات",
           "thumb_text": "نص الغلاف", "description": "وصف",
           "tags": ["بحر"], "hashtags": ["#بحر"],
           "scenes": [{"chapter": "أ", "narration": "مشهد أول",

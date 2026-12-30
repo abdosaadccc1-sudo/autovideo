@@ -182,10 +182,13 @@ def _title_for(category, dhikr_id, raw_path=None):
                 if it.get("id") == dhikr_id:
                     words = _s.strip_alternates(it.get("text")).split()[:7]
                     if words:
-                        return ("%s - %s" % (category, " ".join(words))).strip()
+                        # القوسين والرقم مش ذوق: vidIQ على القناة (٣٠ ديسمبر)
+                        # قال إن قوسين = ١.٤× المشاهدات ورقم = ١.١×.
+                        return ("%s (الذكر %s) - %s"
+                                % (category, dhikr_id, " ".join(words))).strip()
     except Exception as e:  # العنوان مايوقفش البناء
         print("title fallback (%s)" % e)
-    return "%s - الذكر %s" % (category, dhikr_id)
+    return "%s (الذكر %s) | أذكار المسلم" % (category, dhikr_id)
 
 
 def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
