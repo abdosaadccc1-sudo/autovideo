@@ -940,6 +940,7 @@ def plan(
     cfg: Mapping[str, Any],
     store: Store,
     now: datetime,
+    answered: Callable[[Comment], bool | None] | None = None,
 ) -> list[Decision]:
     max_age = timedelta(days=_int(cfg, "comments_max_age_days"))
     max_per_run = _int(cfg, "comments_max_per_run")
@@ -963,6 +964,17 @@ def plan(
             decisions.append(Decision(comment, "escalate", "", reason))
             store.mark_escalated(comment.comment_id, now.isoformat())
             continue
+
+        # Asked before a slot is spent: a reply we drop because the channel
+        # already answered must not eat the commenter's one reply for the run.
+        if answered is not None:
+            verdict = answered(comment)
+            if verdict is None:
+                decisions.append(Decision(comment, "skip", category, "unverified"))
+                continue
+            if verdict:
+                decisions.append(Decision(comment, "skip", category, "already_replied"))
+                continue
 
         author_key = f"{comment.platform}:{comment.author_id or comment.author_name}"
         if replies_used >= max_per_run or per_author.get(author_key, 0) >= max_per_author:
@@ -1028,18 +1040,18 @@ def _facebook_already_answered(
 
 
 def _verify_not_answered(
-    decision: Decision,
+    comment: Comment,
     youtube: YoutubeAuth | None,
     facebook: FacebookAuth | None,
     session: Any,
 ) -> bool | None:
-    if decision.comment.platform == "youtube":
+    if comment.platform == "youtube":
         if youtube is None:
             return None
-        return _youtube_already_answered(youtube, session, decision.comment.comment_id)
+        return _youtube_already_answered(youtube, session, comment.comment_id)
     if facebook is None:
         return None
-    return _facebook_already_answered(facebook, session, decision.comment.comment_id)
+    return _facebook_already_answered(facebook, session, comment.comment_id)
 
 
 # --------------------------------------------------------------------------
@@ -1414,7 +1426,7 @@ def post_from_file(
             published_at=now,
         )
         decision = Decision(comment, "reply", "manual", "", item["text"])
-        verdict = _verify_not_answered(decision, youtube, facebook, session)
+        verdict = _verify_not_answered(decision.comment, youtube, facebook, session)
         if verdict is None or verdict:
             decision.action = "skip"
             decision.reason = "unverified" if verdict is None else "already_replied"
@@ -1531,19 +1543,16 @@ def run(
         result.skipped_platforms.append("facebook")
         out("SKIP facebook %s" % error)
 
-    result.decisions = plan(comments, cfg, store, now)
-
     # Never post a reply we could not prove is the first one. Fail closed.
-    for decision in result.decisions:
-        if decision.action != "reply":
-            continue
-        verdict = _verify_not_answered(decision, youtube, facebook, session)
-        if verdict is None:
-            decision.action = "skip"
-            decision.reason = "unverified"
-        elif verdict:
-            decision.action = "skip"
-            decision.reason = "already_replied"
+    result.decisions = plan(
+        comments,
+        cfg,
+        store,
+        now,
+        answered=lambda comment: _verify_not_answered(
+            comment, youtube, facebook, session
+        ),
+    )
 
     if not dry_run:
         delay = _int(cfg, "comments_delay_seconds")
