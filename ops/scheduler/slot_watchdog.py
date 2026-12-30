@@ -156,15 +156,21 @@ def published_in_history(slot, instant, history_rows, tz=None):
     pipe = _pipeline_of(slot)
     if not pipe or not history_rows:
         return False
+    # المفاتيح في السجل **مختلطة**: مسار الفيديو بيكتب بالساعة المحلية للعملية
+    # (UTC على الـrunners: video@06:30 لسلوت 08:30 القاهرة)، ومسارات
+    # pipelines (أذكار/حكم/قرآن) بتكتب بـAV_SLOT_AT = توقيت القاهرة
+    # (adhkar@17:00). فبندوّر على المفتاحين مع بعض.
     utc = instant.astimezone(dt.timezone.utc)
-    day = utc.strftime("%Y-%m-%d")
-    key = "%s@%s" % (pipe, utc.strftime("%H:%M"))
+    local = instant.astimezone(tz or _tz())
+    keys = {"%s@%s" % (pipe, utc.strftime("%H:%M")),
+            "%s@%s" % (pipe, local.strftime("%H:%M"))}
+    days = {utc.strftime("%Y-%m-%d"), local.strftime("%Y-%m-%d")}
     for row in history_rows:
         if not isinstance(row, dict):
             continue
-        if str(row.get("kind") or "") != key:
+        if str(row.get("kind") or "") not in keys:
             continue
-        if str(row.get("date") or "")[:10] == day:
+        if str(row.get("date") or "")[:10] in days:
             return True
     return False
 
