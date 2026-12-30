@@ -9,7 +9,7 @@ import time
 
 from autovideo import config, history, notify
 from autovideo.media import brand
-from autovideo.publish import facebook, instagram
+from autovideo.publish import facebook, instagram, ig_photo
 from autovideo.quotes import gen
 
 LOCK_FILE = os.path.join(config.BASE, ".quote_lock")
@@ -85,9 +85,13 @@ def main(cfg=None, http=None, runner=None, now=None, hist_path=None, work_dir=No
 
     ig_skip = ""
     if cfg.get("upload_instagram"):
-        # تخطي مقصود بسبب إن مفيش استضافة بتقبل السيرفر - مش فشل، ومش بيحمر التشغيل.
-        ig_skip = instagram.PHOTO_HOST_UNAVAILABLE
-        log(ig_skip)
+        # كانت هنا تخطية ثابتة بحجة إن مفيش استضافة بتقبل السيرفر. الحجة بقت
+        # قديمة: بقى فيه فرع شرائح في نفس الريبو بيرجّع رابط raw عام، فبننشر
+        # فعلاً. لو فشل، الفشل بيتسجل ويحمر التشغيل بدل ما يتخطى في صمت.
+        log("📤 جاري الرفع على إنستجرام...")
+        ig_ok = bool(ig_photo.publish_photo(job, img_path, cfg=cfg)[0])
+        if not ig_ok:
+            log("❌ إنستجرام: صورة الحكمة ما اتنشرتش")
 
     rec = {
         "id": int((now or time.time()) * 1000),
