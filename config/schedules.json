@@ -1,5 +1,6 @@
 {
   "_note": "المصدر الوحيد للمواعيد. الملفات القديمة (adhkar_schedule.json و quote_schedule.json و quran_schedule.json و schedule.json) بقت نسخ مولّدة من هنا: python -m autovideo.schedules --write-legacy، والاختبار بيفشل لو حاجة فيهم اختلفت. القسم worker تحت هو الجدول اللي بينفّذ فعلاً (ops/scheduler/worker.js + wrangler.toml)، و tests/test_schedules_match_worker.py بيفشل لو الكود وده الملف اختلفوا.",
+  "_slots_deprecated": "slots تحت دي إعدادات نوع (مدة/مؤقت/خيارات المنصات)، مش مواعيد نشر. مواعيد النشر الفعلية في الخريطة المتولّدة `publish_slots` من worker.js: python -m autovideo.schedules --publish-slots",
   "timezone": "Africa/Cairo",
   "legacy_files": {
     "adhkar": "adhkar_schedule.json",
