@@ -173,6 +173,23 @@ def add(job, saved=None, tt_file=None, build_desc_fn=None, want=None, custom=Non
             "tt_file": tt_file or job.get("tt_file"),
             "redo_of": job.get("redo_of"), "job": j
         }
+        # صف سجل من غير ولا معرّف = "اتنشر" من غير دليل نشر (حصل ٣٠ ديسمبر:
+        # الأذكار نشرت على يوتيوب/فيسبوك/إنستجرام والسطر اتكتب كله null).
+        # السطر بيتكتب زي ما هو (حارس منع التكرار بيعتمد عليه) بس بيتوسم
+        # وبيتكتب معاه صف خطأ صريح، عشان مفيش صف يبان كأنه نشر وهو مش دليل.
+        _ids = [rec.get(k) for k in ("yt", "fb", "ig")]
+        if not any(_ids):
+            _wanted = [k for k in ("yt", "fb", "ig") if rec["want"].get(k)]
+            if _wanted:
+                rec["ids_missing"] = _wanted
+                try:
+                    from autovideo import upload_log
+                    upload_log.log_upload_error(
+                        "history", job, None, "publish_id_missing",
+                        "صف سجل من غير أي معرّف منصة: %s" % ", ".join(_wanted),
+                        extra={"kind": rec.get("kind"), "ids_missing": _wanted})
+                except Exception as _le:
+                    print("upload_log write failed:", repr(_le)[:100])
         h = [x for x in load(hist) if x.get("id") != rid]
         h.append(rec)
         tmp = hist + ".tmp"
