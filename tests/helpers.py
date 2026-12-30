@@ -11,6 +11,16 @@ os.environ.setdefault("AV_NO_SLOT_GUARD", "1")
 # اقتراحات بحث الناس بتحتاج شبكة. الاختبارات بتقفلها عشان تفضل معزولة وسريعة.
 os.environ.setdefault("AV_NO_TOPIC_SEARCH", "1")
 
+# ملفات الإنتاج (سجل الأخطاء، السجل، الحالة) بتتحوّل لمجلد مؤقت قبل أي
+# استيراد للموديولات: الاختبارات كانت بتكتب فشل وهمي ونشر وهمي في ملفات
+# الريبو الحقيقية، وأي لوحة أو تقرير بيقراها كان بيقول كلام غلط.
+# المتغيّرات بتتقرا وقت استيراد الموديول، فالسطر ده لازم يسبق الاستيرادات.
+_TMP = Path(tempfile.mkdtemp(prefix="av-tests-"))
+for _var, _name in (("AV_UPLOAD_LOG", "upload_errors.jsonl"),
+                    ("AV_HISTORY_FILE", "history.json"),
+                    ("AV_STATE_FILE", "state.json")):
+    os.environ.setdefault(_var, str(_TMP / _name))
+
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
