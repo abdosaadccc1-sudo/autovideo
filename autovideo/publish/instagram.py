@@ -24,6 +24,7 @@ from urllib.parse import quote
 import requests
 
 from autovideo import config
+from autovideo.upload_log import log_upload_error
 from autovideo.errors import PermanentError
 
 
@@ -738,6 +739,8 @@ def upload_instagram_reel(job, final_path, cfg, http=requests):
     if not ig_user_id or not ig_token:
         print("تخطي ريل إنستجرام: %s" % (why or "بيانات الحساب غير موجودة"),
               flush=True)
+        log_upload_error("instagram", job, None, "no_account",
+                         why or "بيانات الحساب غير موجودة")
         return None
 
     graph = "https://graph.facebook.com/" + config.ig_api_version(cfg)
@@ -750,10 +753,16 @@ def upload_instagram_reel(job, final_path, cfg, http=requests):
                             **{"caption": _auto_cap(cfg)[:2000]}), timeout=(20, 60))
     if r.status_code not in (200, 201):
         print("IGDBG create", r.status_code, r.text[:200], flush=True)
+        log_upload_error("instagram", job, r.status_code, "container_failed",
+                         r.text[:400])
         return None
     resp = r.json()
     creation_id, upload_uri = resp.get("id"), resp.get("uri")
     if not creation_id or not upload_uri:
+        # رد 200 من غير id/uri: كان بيرجع None في صمت والسلوت يتسجل من غير سبب.
+        print("IGDBG create: رد من غير id/uri", flush=True)
+        log_upload_error("instagram", job, r.status_code, "no_media_id",
+                         "رد إنشاء الحاوية من غير id/uri: %s" % (r.text[:200],))
         return None
 
     # 2. رفع الفيديو
@@ -765,9 +774,13 @@ def upload_instagram_reel(job, final_path, cfg, http=requests):
                                  data=f, timeout=(30, 300))
         if upload_r.status_code not in (200, 201, 202):
             print("IGDBG upload", upload_r.status_code, upload_r.text[:250], flush=True)
+            log_upload_error("instagram", job, upload_r.status_code, "upload_failed",
+                             upload_r.text[:400])
             return None
     except Exception as e:
         print("IGDBG upload exc", repr(e)[:150], flush=True)
+        log_upload_error("instagram", job, None, "exception: %s" % type(e).__name__,
+                         str(e)[:400])
         return None
 
     # 3. الانتظار حتى الجاهزية: FINISHED بس، وقراءة الحالة قبل أي انتظار.
@@ -776,6 +789,8 @@ def upload_instagram_reel(job, final_path, cfg, http=requests):
     if state != "finished":
         print("تخطي ريل إنستجرام: الحاوية ما وصلتش FINISHED (%s)"
               % (status or "قراءة الحالة فشلت"), flush=True)
+        log_upload_error("instagram", job, None, "container_not_ready",
+                         "الحاوية ما وصلتش FINISHED: %s" % (status or "قراءة الحالة فشلت",))
         return None
 
     # 4. النشر
