@@ -18,7 +18,7 @@ import sys
 from autovideo import config
 
 FILES = ("state.json", "history.json", "pace_history.json",
-         "upload_errors.jsonl")
+         "upload_errors.jsonl", ".adhkar_state.json", "adhkar_done.json")
 
 # history.json الكامل بيقعد على الجهاز (وبيبقى في history_full.json بعد الحفظ)،
 # واللي بيتدفع للريبو نسخة مقلّمة: اللي منع التكرار والاستكمال محتاجه بس.
