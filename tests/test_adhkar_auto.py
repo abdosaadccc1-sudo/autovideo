@@ -264,7 +264,7 @@ class RunTests(Base):
         with mock.patch.object(auto.adhkar_publish, "publish_facebook",
                                lambda p, t, d, log=None: fb.append(t) or "fb-1"), \
              mock.patch.object(auto.adhkar_publish, "upload_facebook_story",
-                               lambda p, cfg, log=None: True):
+                               lambda p, cfg, log=None, result=None: True):
             auto.run(1, fb=False, dhikr=12, cfg={"upload_facebook": True},
                      runner=self._runner, out_dir=self.out, raw_path=self.raw,
                      state_path=self.state)
@@ -272,14 +272,47 @@ class RunTests(Base):
 
     def test_tiktok_is_an_inbox_draft(self):
         # تيك توك بقى مسودة في الإنبوكس (2b922fa) — المستخدم بينشرها قصة بنفسه.
+        # الوقفة بتتفك هنا عشان نتأكد إن المسار نفسه لسه متوصّل.
         lines = []
-        with mock.patch.object(auto, "log", lambda m, log_file=None: lines.append(m)):
+        with mock.patch.object(auto.tiktok_pause, "paused", lambda log=None: False), \
+             mock.patch.object(auto, "log", lambda m, log_file=None: lines.append(m)):
             auto.run(1, fb=False, dhikr=12, cfg={"upload_tiktok": True},
                      runner=self._runner, out_dir=self.out, raw_path=self.raw,
                      state_path=self.state)
         self.assertTrue(any("تيك توك" in l for l in lines))
         tt_calls = [c for _k, c in self.calls if any("tiktok_upload.py" in str(x) for x in c)]
         self.assertEqual(len(tt_calls), 1, "لازم ينادي tiktok_upload.py مرة واحدة")
+
+    def test_paused_tiktok_is_skipped_with_one_line_and_no_failure(self):
+        # قرار المستخدم ٣٠ ديسمبر ٢٠٢٦: «سبها دلوقت». مفيش محاولة، سطر واحد
+        # في السجل، ومفيش فشل للسلوت.
+        lines = []
+        with mock.patch.object(auto, "log", lambda m, log_file=None: lines.append(m)):
+            auto.run(1, fb=False, dhikr=12, cfg={"upload_tiktok": True},
+                     runner=self._runner, out_dir=self.out, raw_path=self.raw,
+                     state_path=self.state)
+        tt_calls = [c for _k, c in self.calls if any("tiktok_upload.py" in str(x) for x in c)]
+        self.assertEqual(tt_calls, [], "مفيش محاولة رفع على تيك توك")
+        pause_lines = [l for l in lines if "موقوف بقرار المستخدم" in l]
+        self.assertEqual(len(pause_lines), 1, "سطر واحد بس في السجل")
+        self.assertFalse([l for l in lines if "❌ تيك توك" in l], "مفيش سطر فشل")
+
+    def test_facebook_story_result_is_recorded_in_history(self):
+        # فشل الستوري مايفشّلش السلوت، بس نتيجته لازم تبان في السجل.
+        def story(p, cfg, log=None, result=None):
+            if result is not None:
+                result.update({"ok": False, "stage": "upload",
+                               "reason": "HTTP 400 Video Upload Is Missing"})
+            return False
+        with mock.patch.object(auto.adhkar_publish, "publish_facebook",
+                               lambda p, t, d, log=None: "fb-1"), \
+             mock.patch.object(auto.adhkar_publish, "upload_facebook_story", story):
+            auto.run(1, fb=False, dhikr=12, cfg={"upload_facebook": True},
+                     runner=self._runner, out_dir=self.out, raw_path=self.raw,
+                     state_path=self.state)
+        rows = json.load(open(self.hist, encoding="utf-8"))
+        self.assertEqual(rows[-1]["fb_story"],
+                         "failed: upload: HTTP 400 Video Upload Is Missing")
 
     def test_one_dhikr_per_slot(self):
         # قرار المستخدم ٢٧ ديسمبر ٢٠٢٦: فيديو واحد في كل موعد، مش ٣.
