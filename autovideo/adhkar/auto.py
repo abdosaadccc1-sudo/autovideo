@@ -277,6 +277,27 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
                          "hist_id": int(time.time() * 1000)}, custom={})
         except Exception as e:
             log("⚠️ فشل تسجيل الأذكار في السجل: %s" % str(e)[:120])
+    title, line, landed = publish_verdict(outcome)
+    if title:
+        log(("⚠️ خلص بنشر جزئي: %s" if landed else "⚠️ خلص بفشل: %s") % line)
+        try:
+            notify.notify(title, line[:200], level="error")
+        except Exception:
+            pass
+    else:
+        print("🎉 تم الانتهاء: %s" % line)
+
+
+def publish_verdict(outcome):
+    """(عنوان التنبيه أو None، سطر التفاصيل، عدد اللي وصل) من عدّادات المنصات.
+
+    العنوان بيفرّق بين تلات حالات: نجاح كامل (None)، نشر جزئي، وفشل كامل.
+    «فشل النشر» كانت بتتبعت حتى لو ٣ من ٤ نجحوا، والرسالة كانت بتوصل غلط.
+
+    تيك توك مسودة بتتحسب «وصل»: اللي بيتنشر هناك مسودة بيكمّلها المستخدم
+    بنفسه، فنجاحها لوحدها مش فشل. لكنها مش بتتحسب في `published` اللي بيقفل
+    السلوت، عشان السلوت مايتقفلش من غير نشر حقيقي.
+    """
     parts = []
     if outcome["yt_ok"] or outcome["yt_fail"]:
         parts.append("يوتيوب %d/%d" % (outcome["yt_ok"], outcome["yt_ok"] + outcome["yt_fail"]))
@@ -289,15 +310,16 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
     if outcome["tt_ok"] or outcome["tt_fail"]:
         parts.append("تيك توك مسودة %d/%d" % (outcome["tt_ok"], outcome["tt_ok"] + outcome["tt_fail"]))
     line = "، ".join(parts) if parts else "مفيش منصة مطلوبة"
-    failed_count = outcome["yt_fail"] + outcome["fb_fail"] + outcome["ig_fail"] + outcome["tt_fail"]
-    if failed_count:
-        log("⚠️ خلص بفشل: %s" % line)
-        try:
-            notify.notify("⚠️ أذكار: فشل النشر", line[:200], level="error")
-        except Exception:
-            pass
-    else:
-        print("🎉 تم الانتهاء: %s" % line)
+    landed = (outcome["yt_ok"] + outcome["fb_ok"] + outcome["ig_ok"]
+              + outcome["tt_ok"])
+    failed = (outcome["yt_fail"] + outcome["fb_fail"] + outcome["ig_fail"]
+              + outcome["tt_fail"])
+    if not failed:
+        return None, line, landed
+    if landed:
+        return ("⚠️ أذكار: نُشر جزئيًا — %d نجح، %d فشل" % (landed, failed),
+                line, landed)
+    return "❌ أذكار: فشل النشر", line, landed
 
 
 def _load_ledger():
