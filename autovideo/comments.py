@@ -66,6 +66,7 @@ TEMPLATES: dict[str, str] = {
     "dua": "آمين، ولك مثلها 🤍",
     "support": "شكرًا لدعمك، ده بيفرق معايا 🤍",
     "next_video": "إن شاء الله فيديو جديد قريب 🤍",
+    "dhikr": "جزاك الله خيرًا 🤍",
 }
 
 # Short enough to scan in a queue table.
@@ -325,6 +326,74 @@ _ALLOWED_QUESTIONS = [
 ]
 
 
+# A fatwa request, a dispute or a ruling: always his. Checked before the dhikr
+# matcher so "لا إله إلا الله، هل يجوز..." can never be treated as dhikr.
+_ESCALATE_RELIGIOUS = [
+    "يجوز",
+    "حرام",
+    "حلال",
+    "فتوي",
+    "مذهب",
+    "مذاهب",
+    "بدعه",
+    "تكفير",
+    "خلاف",
+    "نزاع",
+    "اختلاف",
+    "مفتي",
+    "اهل العلم",
+    "دليل شرعي",
+    "حكم شرعي",
+]
+
+# Dhikr and religious praise with no question in it. Matched as whole phrases
+# against the comment, so a comment that is only dhikr gets a plain courtesy
+# back instead of being sent to him as a "religious question".
+_DHIKR_PHRASES = sorted(
+    [
+        "لا اله الا الله محمد رسول الله",
+        "لا اله الا انت سبحانك اني كنت من الظالمين",
+        "لا حول ولا قوه الا بالله",
+        "حسبي الله ونعم الوكيل",
+        "صلي الله عليه وسلم",
+        "عليه الصلاه والسلام",
+        "اللهم صل علي محمد",
+        "سبحان الله وبحمده",
+        "صدق الله العظيم",
+        "لا اله الا الله",
+        "محمد رسول الله",
+        "اللهم امين",
+        "امين يا رب",
+        "استغفر الله العظيم",
+        "استغفر الله",
+        "سبحان الله",
+        "الحمد لله",
+        "الله اكبر",
+        "تبارك الله",
+        "ما شاء الله",
+        "حسبي الله",
+        "الله المستعان",
+        "بسم الله",
+        "اللهم صل",
+        "اللهم",
+        "الله",
+        "امين",
+    ],
+    key=len,
+    reverse=True,
+)
+_DHIKR_RE = re.compile("|".join(r"\b%s\b" % re.escape(p) for p in _DHIKR_PHRASES))
+
+
+def _dhikr_only(raw: str) -> bool:
+    """True when the comment is dhikr or praise and nothing else."""
+    words = core(raw)
+    if not words or _QUESTION_RE.search(raw):
+        return False
+    rest = re.sub(r"\s+", " ", _DHIKR_RE.sub(" ", words)).strip()
+    return len(rest.split()) <= 4
+
+
 def classify(text: str) -> tuple[str, str]:
     """Return (category, reason).
 
@@ -366,6 +435,10 @@ def classify(text: str) -> tuple[str, str]:
     if courtesy:
         return courtesy, ""
 
+    if any(marker in folded for marker in _ESCALATE_RELIGIOUS):
+        return "escalate", "religious"
+    if _dhikr_only(raw):
+        return "dhikr", ""
     if any(marker in folded for marker in _RELIGIOUS_MARKERS):
         return "escalate", "religious"
 
