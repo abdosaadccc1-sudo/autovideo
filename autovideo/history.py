@@ -163,6 +163,7 @@ def add(job, saved=None, tt_file=None, build_desc_fn=None, want=None, custom=Non
             "ig": job.get("ig_media_id") or None,
             "ig_media_id": job.get("ig_media_id") or None,
             "ig_caption": job.get("ig_caption", ""),
+            "fb_story": job.get("fb_story") or None,
             "want": {k: bool(want.get(k, False)) for k in ("yt", "fb", "tt", "ig")},
             "platform_copy": platform_copy,
             "save_local": bool(job.get("save_local_required", False)),
