@@ -8,7 +8,16 @@
   "problems": [],
   "publish_at": "2026-12-30 08:30",
   "publish_at_iso": "2026-12-30T08:30:00+02:00",
-  "published": null,
+  "published": {
+    "at": "2026-12-30T08:57:20+0200",
+    "fb_video_id": "2386092112146730",
+    "ig_media_id": "",
+    "tiktok": false,
+    "tiktok_draft_id": "",
+    "tiktok_id": "",
+    "tiktok_status": "not_sent",
+    "video_id": "5q34crTh6Bw"
+  },
   "revision": 1,
   "run_id": "52607664151",
   "schema": 1,
