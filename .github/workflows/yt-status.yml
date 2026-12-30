@@ -1,0 +1,77 @@
+name: yt-status
+
+# قراءة بس: حالة كل فيديو مذكور في history.json (public / unlisted / private).
+# مؤقت — بيتشال بعد ما نخلص الجرد.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Status table
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+        run: |
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, os, urllib.parse, urllib.request
+
+          cfg = json.loads(os.environ.get("CONFIG_JSON") or "{}")
+
+          def pick(key, env):
+              return (os.environ.get(env) or "") or cfg.get(key) or ""
+
+          cid = pick("yt_client_id", "YT_CLIENT_ID")
+          csec = pick("yt_client_secret", "YT_CLIENT_SECRET")
+          rtok = pick("yt_refresh_token", "YT_REFRESH_TOKEN")
+          if not (cid and csec and rtok):
+              raise SystemExit("missing youtube credentials")
+
+          data = urllib.parse.urlencode({
+              "client_id": cid, "client_secret": csec,
+              "refresh_token": rtok, "grant_type": "refresh_token"}).encode()
+          tok = json.load(urllib.request.urlopen(
+              "https://oauth2.googleapis.com/token", data, timeout=60))["access_token"]
+
+          ids = []
+          for row in json.load(open("history.json", encoding="utf-8")):
+              v = row.get("yt") or row.get("video_id")
+              if isinstance(v, str) and len(v) == 11 and v not in ids:
+                  ids.append(v)
+
+          print("ids in history: %d" % len(ids))
+          items = []
+          for i in range(0, len(ids), 50):
+              q = urllib.parse.urlencode({"part": "status,snippet",
+                                          "id": ",".join(ids[i:i + 50]),
+                                          "maxResults": 50})
+              req = urllib.request.Request(
+                  "https://www.googleapis.com/youtube/v3/videos?" + q,
+                  headers={"Authorization": "Bearer " + tok})
+              items.extend(json.load(urllib.request.urlopen(req, timeout=60)).get("items") or [])
+
+          print("")
+          print("| id | title | privacy | published |")
+          print("|---|---|---|---|")
+          counts, found = {}, set()
+          for it in items:
+              found.add(it["id"])
+              st, sn = it.get("status", {}), it.get("snippet", {})
+              p = st.get("privacyStatus")
+              counts[p] = counts.get(p, 0) + 1
+              print("| %s | %s | %s | %s |" % (
+                  it["id"], (sn.get("title") or "")[:70].replace("|", "/"),
+                  p, sn.get("publishedAt", "")))
+          missing = [i for i in ids if i not in found]
+          print("")
+          print("COUNTS: " + json.dumps(counts, ensure_ascii=False))
+          print("MISSING: %d %s" % (len(missing), missing[:20]))
+          PY
