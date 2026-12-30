@@ -21,6 +21,13 @@ import subprocess
 import sys
 import time
 
+try:
+    from autovideo import tiktok_pause
+except ImportError:  # تشغيل مباشر بالمسار مش بـ -m
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__)))))
+    from autovideo import tiktok_pause
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 TOKEN = os.path.join(ROOT, "tiktok_token.json")
@@ -610,6 +617,11 @@ def main(argv):
         print(__doc__)
         return 2
     cmd = argv[1]
+    # تيك توك موقوف بقرار المستخدم: أوامر النشر بترجع 0 بسطر واحد في السجل،
+    # عشان مايبقاش فيه annotation أحمر ولا فشل للسلوت.
+    if cmd in ("refresh", "publish", "post", "verdict", "summary"):
+        if tiktok_pause.paused():
+            return 0
     if cmd == "refresh":
         return refresh()
     if cmd == "publish":
