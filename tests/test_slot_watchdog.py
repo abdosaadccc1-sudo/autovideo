@@ -49,19 +49,22 @@ class InstantTests(unittest.TestCase):
 class DispatchTests(unittest.TestCase):
     def test_run_near_the_slot_counts_as_dispatched(self):
         instant = watchdog.slot_instant("17:00", dt.date(2026, 12, 29), tz=CAIRO)
-        runs = [{"created_at": "2026-12-29T15:01:00Z", "conclusion": "success"}]
+        runs = [{"created_at": "2026-12-29T15:01:00Z", "conclusion": "success",
+                 "path": ".github/workflows/pipelines.yml"}]
         self.assertTrue(watchdog.has_run(instant, runs))
 
     def test_run_far_from_the_slot_does_not_count(self):
         instant = watchdog.slot_instant("17:00", dt.date(2026, 12, 29), tz=CAIRO)
-        runs = [{"created_at": "2026-12-29T13:01:00Z", "conclusion": "success"}]
+        runs = [{"created_at": "2026-12-29T13:01:00Z", "conclusion": "success",
+                 "path": ".github/workflows/pipelines.yml"}]
         self.assertFalse(watchdog.has_run(instant, runs))
 
     def test_missing_slot_is_marked_for_dispatch(self):
         # نفس حالة ٢٩ ديسمبر: ١٧:٠٠ مافيهوش أي run
         now = dt.datetime(2026, 12, 29, 15, 6, tzinfo=UTC)
-        runs = [{"created_at": "2026-12-29T13:00:58Z"},   # ١٥:٠٠ كاروسيل
-                {"created_at": "2026-12-29T06:30:58Z"}]   # ٠٨:٣٠ فيديو
+        runs = [{"created_at": "2026-12-29T13:00:58Z", "path": ".github/workflows/pipelines.yml"},   # ١٥:٠٠ كاروسيل
+                {"created_at": "2026-12-29T06:30:58Z",
+                 "path": ".github/workflows/main.yml"}]   # ٠٨:٣٠ فيديو
         out = watchdog.plan(SLOTS, now, runs, tz=CAIRO)
         self.assertEqual(len(out), 1)
         self.assertEqual(out[0]["status"], "dispatch")
@@ -70,7 +73,7 @@ class DispatchTests(unittest.TestCase):
 
     def test_present_slot_is_ok(self):
         now = dt.datetime(2026, 12, 29, 15, 6, tzinfo=UTC)
-        runs = [{"created_at": "2026-12-29T15:00:58Z"}]
+        runs = [{"created_at": "2026-12-29T15:00:58Z", "path": ".github/workflows/pipelines.yml"}]
         out = watchdog.plan(SLOTS, now, runs, tz=CAIRO)
         self.assertEqual(out[0]["status"], "ok")
 
@@ -107,22 +110,42 @@ class NoDoublePublishTests(unittest.TestCase):
     def test_a_run_still_in_progress_counts_as_dispatched(self):
         # (ب) رن لسه شغال = اتبعت، مهما كان وقت إنشائه — يمنع نشر مزدوج.
         now = dt.datetime(2026, 12, 29, 15, 15, tzinfo=UTC)
-        runs = [{"created_at": "2026-12-29T14:55:00Z", "status": "in_progress"}]
+        runs = [{"created_at": "2026-12-29T14:55:00Z", "status": "in_progress",
+                 "path": ".github/workflows/pipelines.yml"}]
         out = watchdog.plan(SLOTS, now, runs, tz=CAIRO)
         self.assertEqual(out[0]["status"], "ok")
 
     def test_a_queued_run_counts_as_dispatched(self):
         now = dt.datetime(2026, 12, 29, 15, 15, tzinfo=UTC)
-        runs = [{"created_at": "2026-12-29T14:40:00Z", "status": "queued"}]
+        runs = [{"created_at": "2026-12-29T14:40:00Z", "status": "queued",
+                 "path": ".github/workflows/pipelines.yml"}]
         out = watchdog.plan(SLOTS, now, runs, tz=CAIRO)
         self.assertEqual(out[0]["status"], "ok")
 
     def test_tolerance_covers_a_run_that_started_late(self):
         # تشغيل اتأخر ١٢ دقيقة لسه «اتبعت» (التسامح ١٥).
         now = dt.datetime(2026, 12, 29, 15, 15, tzinfo=UTC)
-        runs = [{"created_at": "2026-12-29T15:12:00Z", "status": "completed"}]
+        runs = [{"created_at": "2026-12-29T15:12:00Z", "status": "completed",
+                 "path": ".github/workflows/pipelines.yml"}]
         out = watchdog.plan(SLOTS, now, runs, tz=CAIRO)
         self.assertEqual(out[0]["status"], "ok")
+
+    def test_an_active_run_of_another_workflow_does_not_hide_a_missing_slot(self):
+        # الريبو فيه رنز شبه دايمة (تستات/state_commit)؛ مايخلّوش الحارس يسكت.
+        now = dt.datetime(2026, 12, 29, 15, 15, tzinfo=UTC)
+        runs = [{"created_at": "2026-12-29T15:05:00Z", "status": "in_progress",
+                 "path": ".github/workflows/tests-branch.yml"},
+                {"created_at": "2026-12-29T15:06:00Z", "status": "queued",
+                 "path": ".github/workflows/watchdog.yml"}]
+        out = watchdog.plan(SLOTS, now, runs, tz=CAIRO)
+        self.assertEqual(out[0]["status"], "dispatch")
+
+    def test_a_run_of_another_workflow_in_the_window_does_not_count(self):
+        now = dt.datetime(2026, 12, 29, 15, 15, tzinfo=UTC)
+        runs = [{"created_at": "2026-12-29T15:02:00Z", "status": "completed",
+                 "path": ".github/workflows/tests-branch.yml"}]
+        out = watchdog.plan(SLOTS, now, runs, tz=CAIRO)
+        self.assertEqual(out[0]["status"], "dispatch")
 
     def test_video_slot_is_notify_only_never_dispatched(self):
         # الفيديو (main.yml): إشعار بس، مفيش إطلاق تلقائي.
