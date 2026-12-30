@@ -267,6 +267,7 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
                 outcome["ig_fail"] += 1
                 log("❌ إنستجرام فشل (%s): %s" % (type(e).__name__, str(e)[:200]))
 
+        fb_story = None
         if cfg.get("upload_facebook"):
             fb = adhkar_publish.publish_facebook(latest_video, title, desc, log=log)
             if fb == "skipped":
@@ -276,10 +277,18 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
                 published_ids["fb_video_id"] = str(fb)
             else:
                 outcome["fb_fail"] += 1
+            # نتيجة الستوري بتتسجل في history.json بدل ما تضيع في اللوج:
+            # ok / skipped: ... / failed: <stage>: <reason>. فشل الستوري
+            # مايفشّلش السلوت، بس لازم يبان.
+            story = {}
             try:
-                adhkar_publish.upload_facebook_story(latest_video, cfg, log=log)
+                adhkar_publish.upload_facebook_story(latest_video, cfg, log=log,
+                                                     result=story)
             except Exception as e:
+                story = {"ok": False, "stage": "exception",
+                         "reason": "%s: %s" % (type(e).__name__, str(e)[:200])}
                 log("❌ فيسبوك ستوري فشل (%s): %s" % (type(e).__name__, str(e)[:200]))
+            fb_story = _story_line(story)
 
         # تيك توك: مسودة في الإنبوكس (inbox draft)، مش نشر تلقائي.
         # المستخدم هو اللي بينشرها قصة من التطبيق بنفسه.
@@ -319,6 +328,7 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
                          "title": "%s - الذكر %s" % (category, record_id),
                          "topic": category,
                          "hist_id": int(time.time() * 1000),
+                         "fb_story": fb_story,
                          **published_ids},
                         want={"yt": bool(cfg.get("upload_youtube")),
                               "fb": bool(cfg.get("upload_facebook")),
@@ -336,6 +346,22 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
             pass
     else:
         print("🎉 تم الانتهاء: %s" % line)
+
+
+def _story_line(story):
+    """نتيجة ستوري فيسبوك كنص واحد بيتسجل في السجل.
+
+    ok / skipped: <السبب> / failed: <المرحلة>: <السبب>. مفيش محاولة = None.
+    """
+    if not story:
+        return None
+    if story.get("ok"):
+        return "ok"
+    why = str(story.get("reason") or "")
+    if story.get("skipped"):
+        return "skipped: " + (why or "مقفول بالإعداد")
+    stage = str(story.get("stage") or "unknown")
+    return "failed: " + (stage + ": " + why if why else stage)
 
 
 def publish_verdict(outcome):
