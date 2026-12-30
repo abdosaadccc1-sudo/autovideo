@@ -1,33 +1,43 @@
 name: set-fb-thumbnail
 
-# يحط صورة غلاف على فيديو موجود على صفحة فيسبوك من ملف داخل الريبو.
-# الغلاف بيتحط تلقائي وقت الرفع (build.py -> facebook_publish.DEFAULT_THUMB_FN)،
-# والوركفلو ده للحالات اللي محتاجة تغيير الغلاف بعد النشر.
+# أغلفة فيديوهات صفحة فيسبوك: قائمة فيديوهات الصفحة، أو تحط أغلفة من مانيفست.
+# الصور من Google Drive برابط عام (نفس مسار أغلفة يوتيوب) أو من مسار في الريبو.
+# مابيلمسش عنوان ولا وصف ولا حالة نشر — الغلاف بس.
 on:
   workflow_dispatch:
     inputs:
-      video_id:
-        description: "معرّف الفيديو على فيسبوك (مثال: 1907330827060383)"
+      action:
+        description: "list = اطبع فيديوهات الصفحة (id + عنوان + تاريخ)، set = حط الأغلفة"
+        type: choice
+        options:
+          - list
+          - set
+        default: list
+      manifest:
+        description: "مسار المانيفست في الريبو (JSON: video_id + drive_id) — لوضع set"
         type: string
-        required: true
-      image:
-        description: "مسار صورة الغلاف داخل الريبو (مثال: assets/covers/x-fb.jpg)"
+        default: "assets/covers/manifest-fb.json"
+      limit:
+        description: "كام فيديو من أول المانيفست (0 = الكل)"
         type: string
-        required: true
+        default: "0"
 
 permissions:
   contents: read
+  actions: read
+
+concurrency:
+  group: autovideo-state
+  cancel-in-progress: false
 
 jobs:
-  set:
+  fb:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
@@ -47,62 +57,137 @@ jobs:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
         run: python -m autovideo.ci_config
 
-      - name: Set the thumbnail
+      - name: Facebook thumbnails
         env:
-          VIDEO_ID: ${{ inputs.video_id }}
-          IMAGE_PATH: ${{ inputs.image }}
+          ACTION: ${{ inputs.action }}
+          MANIFEST: ${{ inputs.manifest }}
+          LIMIT: ${{ inputs.limit }}
         run: |
           python - <<'PY'
-          import os
-          import sys
+          import json, os, pathlib, sys, time
 
           import requests
+          from PIL import Image, ImageChops, ImageStat
 
           from autovideo import config
 
           cfg = config.CFG
           token = str(cfg.get("fb_page_token") or "").strip()
-          vid = os.environ["VIDEO_ID"].strip()
-          img = os.environ["IMAGE_PATH"].strip()
-          print("video:", vid)
-          print("image:", img, os.path.getsize(img) if os.path.isfile(img) else "MISSING")
+          page = str(cfg.get("fb_page_id") or "").strip()
           if not token:
-              print("::error::fb_page_token is empty in config")
+              print("::error::fb_page_token فاضي في الإعدادات")
               sys.exit(1)
-          if not os.path.isfile(img):
-              print("::error::image not found in the repo: %s" % img)
+          if not page:
+              print("::error::fb_page_id فاضي في الإعدادات")
               sys.exit(1)
-          url = "https://graph.facebook.com/v20.0/%s/thumbnails" % vid
-          with open(img, "rb") as f:
-              r = requests.post(url,
-                                data={"is_preferred": "true", "access_token": token},
-                                files={"source": (os.path.basename(img), f, "image/jpeg")},
-                                timeout=300)
-          print("set status:", r.status_code)
-          print("body:", r.text[:800])
-          if r.status_code >= 400:
-              sys.exit(1)
-          g = requests.get("https://graph.facebook.com/v20.0/%s/thumbnails" % vid,
-                           params={"access_token": token}, timeout=120)
-          print("list status:", g.status_code)
-          data = (g.json() or {}).get("data") or []
-          print("count:", len(data))
-          uri = None
-          for item in data:
-              print("thumb:", item.get("is_preferred"), str(item.get("uri"))[:120])
-              if item.get("is_preferred") and item.get("uri"):
-                  uri = item["uri"]
-          if not uri:
-              print("::warning::no preferred thumbnail uri returned")
+          graph = "https://graph.facebook.com/v20.0"
+
+          if os.environ["ACTION"].strip() == "list":
+              r = requests.get("%s/%s/videos" % (graph, page),
+                               params={"access_token": token, "limit": 100,
+                                       "fields": "id,title,description,created_time"},
+                               timeout=120)
+              print("list status:", r.status_code, flush=True)
+              if r.status_code >= 400:
+                  print(r.text[:800])
+                  sys.exit(1)
+              data = (r.json() or {}).get("data") or []
+              print("PAGE VIDEOS: %d" % len(data), flush=True)
+              for item in data:
+                  title = (item.get("title") or item.get("description") or "").replace("\n", " ")[:90]
+                  print("| %s | %s | %s |" % (item.get("id"), (item.get("created_time") or "")[:10], title), flush=True)
               sys.exit(0)
-          d = requests.get(uri, timeout=180)
-          with open("/tmp/live.jpg", "wb") as out:
-              out.write(d.content)
-          from PIL import Image, ImageChops, ImageStat
-          a = Image.open(img).convert("RGB").resize((320, 168))
-          b = Image.open("/tmp/live.jpg").convert("RGB").resize((320, 168))
-          diff = ImageStat.Stat(ImageChops.difference(a, b)).mean
-          mean = sum(diff) / 3.0
-          print("mean abs diff:", round(mean, 2))
-          print("LIVE MATCHES UPLOADED" if mean < 8 else "LIVE DIFFERS")
+
+          manifest_path = pathlib.Path(os.environ["MANIFEST"].strip())
+          if not manifest_path.is_file():
+              print("::error::مفيش مانيفست في المسار: %s" % manifest_path)
+              sys.exit(1)
+          items = json.loads(manifest_path.read_text(encoding="utf-8"))
+          try:
+              limit = int(str(os.environ.get("LIMIT") or "0").strip())
+          except ValueError:
+              limit = 0
+          if limit > 0:
+              items = items[:limit]
+          print("MANIFEST: %s (%d عنصر، حد %s)" % (manifest_path, len(items), limit or "بدون"), flush=True)
+
+          work = pathlib.Path("work/fb")
+          work.mkdir(parents=True, exist_ok=True)
+
+          def fetch(drive_id, dest):
+              r = requests.get("https://drive.google.com/uc?export=download",
+                               params={"id": drive_id}, timeout=(15, 120), stream=True)
+              ctype = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+              if r.status_code != 200:
+                  raise RuntimeError("تحميل درايف فشل (HTTP %s)" % r.status_code)
+              if not ctype.startswith("image/"):
+                  raise RuntimeError("الرابط رجّع %s مش صورة" % (ctype or "بدون نوع"))
+              size = 0
+              with open(dest, "wb") as f:
+                  for chunk in r.iter_content(1 << 16):
+                      if chunk:
+                          f.write(chunk)
+                          size += len(chunk)
+              if size < 20000:
+                  raise RuntimeError("الملف صغير جدًا (%d بايت)" % size)
+              return size
+
+          rows = []
+          for item in items:
+              vid = str(item.get("video_id") or "").strip()
+              did = str(item.get("drive_id") or "").strip()
+              local = str(item.get("path") or "").strip()
+              if not vid:
+                  rows.append((vid or "?", "لا", "مفيش video_id"))
+                  continue
+              try:
+                  if did:
+                      local = str(work / ("%s.jpg" % vid))
+                      n = fetch(did, local)
+                      print("DOWNLOAD %s %d بايت" % (vid, n), flush=True)
+                  if not local or not pathlib.Path(local).is_file():
+                      rows.append((vid, "لا", "مفيش صورة"))
+                      continue
+                  with Image.open(local) as im:
+                      im.verify()
+                  with open(local, "rb") as f:
+                      r = requests.post("%s/%s/thumbnails" % (graph, vid),
+                                        data={"is_preferred": "true", "access_token": token},
+                                        files={"source": (os.path.basename(local), f, "image/jpeg")},
+                                        timeout=300)
+                  if r.status_code >= 400:
+                      rows.append((vid, "لا", "فيسبوك رفض (HTTP %s): %s" % (r.status_code, (r.text or "")[:100])))
+                      continue
+                  # تأكيد إن الغلاف المفضل بقى هو اللي رفعناه
+                  g = requests.get("%s/%s/thumbnails" % (graph, vid),
+                                   params={"access_token": token}, timeout=120)
+                  data = (g.json() or {}).get("data") or []
+                  uri = None
+                  for it in data:
+                      if it.get("is_preferred") and it.get("uri"):
+                          uri = it["uri"]
+                  if not uri:
+                      rows.append((vid, "لا", "مفيش غلاف مفضل راجع من فيسبوك"))
+                      continue
+                  d = requests.get(uri, timeout=180)
+                  with open("/tmp/live.jpg", "wb") as out:
+                      out.write(d.content)
+                  a = Image.open(local).convert("RGB").resize((320, 168))
+                  b = Image.open("/tmp/live.jpg").convert("RGB").resize((320, 168))
+                  mean = sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3.0
+                  ok = mean < 8
+                  rows.append((vid, "أيوه" if ok else "لا",
+                               "" if ok else "الغلاف المفضل مش مطابق (فرق %.1f)" % mean))
+              except Exception as exc:
+                  rows.append((vid, "لا", repr(exc)[:140]))
+              time.sleep(2)
+
+          print("", flush=True)
+          print("| video_id | نجح | السبب |", flush=True)
+          print("|---|---|---|", flush=True)
+          for vid, ok, why in rows:
+              print("| %s | %s | %s |" % (vid, ok, why), flush=True)
+          good = sum(1 for r in rows if r[1] == "أيوه")
+          print("", flush=True)
+          print("TOTAL: %d ناجح من %d" % (good, len(rows)), flush=True)
           PY
