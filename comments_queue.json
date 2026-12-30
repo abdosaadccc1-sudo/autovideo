@@ -1,20 +1,34 @@
 {
-  "generated_at": "2026-12-23T14:47:10.338042+00:00",
+  "generated_at": "2026-12-30T01:59:17.905007+00:00",
   "dry_run": true,
   "decisions": [
+    {
+      "platform": "youtube",
+      "comment_id": "Ugyh4jJ7VPvaxgpvdYR4AaABAg",
+      "parent_id": "bU1rZuq50X0",
+      "author": "@hussein-p4m2i",
+      "comment": "جزاك الله خير اللهم صل على محمد وآل محمد استمر شهل ابداع",
+      "action": "reply",
+      "category": "blessing",
+      "reason": "",
+      "reply": "وفيك بارك الله 🤍",
+      "published_at": "2026-12-26T18:34:11+00:00",
+      "permalink": "",
+      "reply_count": 0
+    },
     {
       "platform": "youtube",
       "comment_id": "UgzuUxO-pveLscmhXBJ4AaABAg",
       "parent_id": "Hr7PF8j9Eu4",
       "author": "@غادهراشد-ف9ط2ت",
       "comment": "❤❤❤",
-      "action": "reply",
+      "action": "skip",
       "category": "thanks",
-      "reason": "",
+      "reason": "اترد عليه قبل كده",
       "reply": "شكرًا لك على كلامك الطيب 🤍",
       "published_at": "2026-12-14T20:08:43+00:00",
       "permalink": "",
-      "reply_count": 0
+      "reply_count": 1
     },
     {
       "platform": "youtube",
@@ -22,13 +36,13 @@
       "parent_id": "_SO2h2FpyY4",
       "author": "@AdamYousef-w8p",
       "comment": "❤❤😊🤲",
-      "action": "reply",
+      "action": "skip",
       "category": "thanks",
-      "reason": "",
+      "reason": "اترد عليه قبل كده",
       "reply": "شكرًا لك على كلامك الطيب 🤍",
       "published_at": "2026-12-14T19:24:08+00:00",
       "permalink": "",
-      "reply_count": 0
+      "reply_count": 1
     },
     {
       "platform": "youtube",
@@ -42,7 +56,7 @@
       "reply": "",
       "published_at": "2026-12-14T19:19:26+00:00",
       "permalink": "",
-      "reply_count": 0
+      "reply_count": 1
     },
     {
       "platform": "youtube",
@@ -56,7 +70,7 @@
       "reply": "",
       "published_at": "2026-12-08T00:25:38+00:00",
       "permalink": "",
-      "reply_count": 0
+      "reply_count": 1
     },
     {
       "platform": "youtube",
@@ -70,7 +84,7 @@
       "reply": "",
       "published_at": "2026-12-08T00:24:24+00:00",
       "permalink": "",
-      "reply_count": 0
+      "reply_count": 1
     },
     {
       "platform": "youtube",
@@ -78,13 +92,13 @@
       "parent_id": "dvHRzFxmlUE",
       "author": "@MOUAAD134",
       "comment": "نفتت❤ع",
-      "action": "escalate",
+      "action": "skip",
       "category": "",
-      "reason": "مش واضح",
+      "reason": "اترد عليه قبل كده",
       "reply": "",
       "published_at": "2026-12-07T19:06:02+00:00",
       "permalink": "",
-      "reply_count": 0
+      "reply_count": 1
     }
   ]
 }
