@@ -16,6 +16,7 @@ from autovideo.media import quran_font
 from autovideo.publish import facebook, instagram, youtube
 from autovideo.quran import bg as quran_bg
 from autovideo.quran import mp3quran, pick, text as quran_text
+from autovideo.script import title_rules
 
 UA = "Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile Safari/537.36"
 W, H = 1280, 720
@@ -253,6 +254,10 @@ def build(s, a1, a2, rec, flags=(), out="", cfg=None, runner=subprocess.run,
     log("OUT: %s" % out)
 
     ptitle = "%s | الآيات %d-%d | %s" % (title, a1, a2, who)
+    # نفس قاعدة العناوين: القوسين والرقم موجودين في الصيغة دي، ولو العنوان
+    # طلع أقصر من الحد الأدنى بنكمّله بوصف قصير بدل ما يعدي ناقص.
+    if not title_rules.ok(ptitle):
+        ptitle = (ptitle + " | تلاوة خاشعة")[:title_rules.MAX_CHARS].strip()
     pdesc = quran_text.build_description(title, a1, a2, who, "MP3Quran")
     tdesc = quran_text.short_description(title, a1, a2, who)
     igcap = quran_text.ig_caption(title, a1, a2, who)
