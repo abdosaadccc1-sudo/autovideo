@@ -113,3 +113,12 @@
 - **مفيش أسرار في الريبو:** `config.json` في `.gitignore`، والأسرار في GitHub Secrets، و`tests/test_no_secrets_in_repo.py` بيحرس `HEAD`.
 - **الريبو عام:** أي حاجة بتتكتب هنا بتتقرا من أي حد.
 - **مفيش دمج على `main` بدون مراجعة** — و`apply-patch` متعطّل.
+
+---
+
+## ٩) نقاط تحتاج مراجعة، مش خطر
+
+1. **`carousel-backgrounds.yml` و`carousel-bg-sync.yml` بيعملوا نفس الحاجة** — نفس الملفات (`autovideo/data/backgrounds`)، نفس رسالة الكوميت. واحد منهم بقايا من نسختين، والاتنين بيدفعوا على `main` مباشرة.
+2. **`stories-verify.yml` بيعمل force-push على فرع `stories-preview`** — مش `main`، بس force-push على فرع مشترك ممكن يمسح شغل حد.
+
+الاتنين مش أولوية، وأي تغيير فيهم بيتنسّق قبل التنفيذ (زي أي تعديل على ووركفلوز).
