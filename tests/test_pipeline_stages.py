@@ -41,7 +41,7 @@ class AdhkarDirTests(unittest.TestCase):
             calls.append(cmd)
             return mock.Mock(returncode=0)
 
-        with mock.patch.object(adhkar_auto, "_latest_video", lambda d: None), \
+        with mock.patch.object(adhkar_auto, "_latest_video", lambda d, previous=None: None), \
              mock.patch.object(adhkar_auto, "get_next_dhikr_ids",
                                lambda *a, **k: ([7], "7")), \
              mock.patch.object(adhkar_auto, "LOG_FILE",
