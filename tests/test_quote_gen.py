@@ -98,7 +98,7 @@ class AutoTests(Base):
              mock.patch.object(gen, "make_image", make_image if draw_ok else mock.Mock(side_effect=RuntimeError("draw"))), \
              mock.patch.object(auto.brand, "stamp", lambda p: p), \
              mock.patch.object(auto.facebook, "upload_facebook_photo", fb or (lambda *a, **k: "fb1")), \
-             mock.patch.object(auto.instagram, "upload_instagram_photo", ig or (lambda *a, **k: "ig1")), \
+             mock.patch.object(auto.ig_photo, "publish_photo", ig or (lambda *a, **k: ("ig1", ""))), \
              mock.patch.object(auto.notify, "notify", lambda *a, **k: True):
             return auto.main(cfg=cfg, http=object(), now=1700000000.0,
                              hist_path=self.hist, work_dir=self.tmp.name,
