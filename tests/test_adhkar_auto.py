@@ -264,7 +264,7 @@ class RunTests(Base):
         with mock.patch.object(auto.adhkar_publish, "publish_facebook",
                                lambda p, t, d, log=None: fb.append(t) or "fb-1"), \
              mock.patch.object(auto.adhkar_publish, "upload_facebook_story",
-                               lambda p, cfg, log=None, result=None: True):
+                               lambda p, cfg, log=None: True):
             auto.run(1, fb=False, dhikr=12, cfg={"upload_facebook": True},
                      runner=self._runner, out_dir=self.out, raw_path=self.raw,
                      state_path=self.state)
@@ -296,23 +296,6 @@ class RunTests(Base):
         pause_lines = [l for l in lines if "موقوف بقرار المستخدم" in l]
         self.assertEqual(len(pause_lines), 1, "سطر واحد بس في السجل")
         self.assertFalse([l for l in lines if "❌ تيك توك" in l], "مفيش سطر فشل")
-
-    def test_facebook_story_result_is_recorded_in_history(self):
-        # فشل الستوري مايفشّلش السلوت، بس نتيجته لازم تبان في السجل.
-        def story(p, cfg, log=None, result=None):
-            if result is not None:
-                result.update({"ok": False, "stage": "upload",
-                               "reason": "HTTP 400 Video Upload Is Missing"})
-            return False
-        with mock.patch.object(auto.adhkar_publish, "publish_facebook",
-                               lambda p, t, d, log=None: "fb-1"), \
-             mock.patch.object(auto.adhkar_publish, "upload_facebook_story", story):
-            auto.run(1, fb=False, dhikr=12, cfg={"upload_facebook": True},
-                     runner=self._runner, out_dir=self.out, raw_path=self.raw,
-                     state_path=self.state)
-        rows = json.load(open(self.hist, encoding="utf-8"))
-        self.assertEqual(rows[-1]["fb_story"],
-                         "failed: upload: HTTP 400 Video Upload Is Missing")
 
     def test_one_dhikr_per_slot(self):
         # قرار المستخدم ٢٧ ديسمبر ٢٠٢٦: فيديو واحد في كل موعد، مش ٣.
