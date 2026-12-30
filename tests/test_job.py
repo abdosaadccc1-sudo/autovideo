@@ -15,7 +15,7 @@ from autovideo import history
 from autovideo.errors import PermanentError
 from autovideo.pipeline import job as J
 
-SCRIPT = {"topic": "ألغاز البحر (Sea mysteries)", "title": "عنوان",
+SCRIPT = {"topic": "ألغاز البحر (Sea mysteries)", "title": "ألغاز البحر (٥ حقائق غريبة تحت الماء) | معلومات",
           "thumb_text": "نص الغلاف", "description": "وصف",
           "tags": ["بحر"], "hashtags": ["#بحر"],
           "scenes": [{"chapter": "أ", "narration": "مشهد أول",
@@ -164,7 +164,7 @@ class ScriptRetryTests(unittest.TestCase):
 
     @staticmethod
     def _script(words):
-        return {"topic": "موضوع (Topic)", "title": "عنوان", "description": "وصف",
+        return {"topic": "موضوع (Topic)", "title": "ألغاز البحر (٥ حقائق غريبة تحت الماء) | معلومات", "description": "وصف",
                 "scenes": [{"chapter": "أ", "narration": " ".join(["كلمة"] * words),
                             "image_prompt": "a", "search_query": "a"} for _ in range(2)]}
 

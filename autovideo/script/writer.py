@@ -12,7 +12,7 @@ from autovideo import config, errors
 from autovideo.errors import GeminiTransientError, PermanentError, QuotaStop
 from autovideo.media.text import word_recall
 from autovideo.pipeline import pace
-from autovideo.script import cta_guard, providers, religious
+from autovideo.script import cta_guard, providers, religious, title_rules
 
 PLACEHOLDER_KEY = "ضع_مفتاح_جيميني_الجديد_هنا"
 
@@ -311,8 +311,8 @@ def script_prompt(head, topic_line, scenes_count, words, fmt, extra=""):
             "سؤال البداية وسؤال النهاية مطلوبين زي ما هما، واحد فقط في كل واحد منهم.\n"
             "ابدأ أول مشهد بسؤال صادم أو معلومة غريبة، وانهِ بسؤال للمشاهد، واختم آخر مشهد بجملة: "
             + cta_guard.CTA_LINE + "\n" +
-            "العنوان: احترافي وجذاب بحد أقصى 70 حرفا، فيه كلمة مفتاحية قوية أو سؤال يثير الفضول، "
-            "بدون مبالغة كاذبة. الوصف: أول جملة افتتاحية قوية تشد المشاهد (أول 125 حرفا هي اللي بتظهر)، "
+            title_rules.RULES + "\n"
+            "الوصف: أول جملة افتتاحية قوية تشد المشاهد (أول 125 حرفا هي اللي بتظهر)، "
             "بعدها 2 إلى 3 جمل تلخص الفيديو بمعلومات صحيحة، وفي الآخر سؤال يحفز التعليقات. "
             "ابدأ الوصف بالكلمة المفتاحية الرئيسية للموضوع في أول 60 حرفا. "
             "لا تكتب روابط ولا أسماء منصات داخل الوصف لأنها بتتضاف تلقائيا. "
@@ -331,21 +331,39 @@ def generate(head, topic_line, scenes_count, words, fmt, gemini_fn=None, on_repe
     """يطلب سيناريو، ويرفض موضوعا مكررا، ويعيد المحاولة 4 مرات."""
     gemini_fn = gemini_fn or for_role("script", cfg)
     extra = religious.prompt_block(cfg)
+
+    def _finish(d):
+        # قبل الرندر: سطر الاشتراك وأي كلمة غلط معروفة بتتصحح هنا
+        cta_guard.fix_script(d)
+        for word, scene_no in cta_guard.scan(d):
+            hint = cta_guard.hint_for(word)
+            print("CTA GUARD: «%s» في المشهد %d محتاجة مراجعة (مش اتغيرت)%s"
+                  % (word, scene_no,
+                     (" — الاقتراح: «%s»" % hint) if hint else ""), flush=True)
+        return d
+
+    best = None
     for attempt in range(4):
         d = gemini_fn(script_prompt(head, topic_line, scenes_count, words, fmt, extra))
         if not is_valid_script(d):
             print("Script response malformed - retrying")
             continue
+        issues = title_rules.problems(d.get("title"))
+        if issues:
+            # العنوان الناقص مش سبب لوقف النشر: بنطلب غيره، ولو كرّر بنكمّل
+            # بالأطول ونسجل تحذير واضح في اللوج.
+            print("TITLE RULE: «%s» — %s" % (d.get("title"), title_rules.describe(issues)),
+                  flush=True)
+            if best is None or title_rules.length(d.get("title")) > title_rules.length(
+                    best.get("title")):
+                best = d
+            continue
         if on_repeat is None or not on_repeat(d["topic"]):
-            # قبل الرندر: سطر الاشتراك وأي كلمة غلط معروفة بتتصحح هنا
-            cta_guard.fix_script(d)
-            for word, scene_no in cta_guard.scan(d):
-                hint = cta_guard.hint_for(word)
-                print("CTA GUARD: «%s» في المشهد %d محتاجة مراجعة (مش اتغيرت)%s"
-                      % (word, scene_no,
-                         (" — الاقتراح: «%s»" % hint) if hint else ""), flush=True)
-            return d
+            return _finish(d)
         print("Topic already used (%s) - asking for another" % d["topic"])
+    if best is not None:
+        print("TITLE RULE: مفيش عنوان مطابق بعد 4 محاولات - بنكمّل بالأطول", flush=True)
+        return _finish(best)
     raise PermanentError("Gemini مرجّعش موضوع جديد بعد 4 محاولات")
 
 
