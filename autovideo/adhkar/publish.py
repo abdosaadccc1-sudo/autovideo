@@ -69,31 +69,42 @@ def publish_facebook(path, title, desc, log=print, cfg=None):
     return vid
 
 
-def upload_facebook_story(video_path, cfg, http=requests, log=print):
+def upload_facebook_story(video_path, cfg, http=requests, log=print, result=None):
     """ستوري فيسبوك (3 مراحل: start، رفع الملف، finish). بيرجع True/False.
 
     لا نرسل finish إلا بعد تأكيد نجاح رفع الملف نفسه؛ رد start وحده لا يعني
     أن الفيديو وصل إلى Meta. ده يمنع خطأ Video Upload Is Missing ويترك
     فشل الستوري منفصلًا عن نجاح الفيديو/البوست الأساسي.
+
+    `result` (اختياري): dict بيتعبّى بـ{ok, stage, reason, skipped} عشان
+    النتيجة تتسجل في history.json بدل ما تضيع في اللوج بس.
     """
+    def note(ok, stage, reason="", skipped=False):
+        if result is not None:
+            result.update({"ok": bool(ok), "stage": stage,
+                           "reason": str(reason)[:300], "skipped": bool(skipped)})
+        return ok
     if not facebook.enabled_for("adhkar"):
-        log(facebook.route_skip_line("adhkar"))
-        return False
+        line = facebook.route_skip_line("adhkar")
+        log(line)
+        return note(False, "skipped", line, skipped=True)
     page_token = cfg.get("fb_page_token")
     page_id = cfg.get("fb_page_id")
     if not page_token or not page_id:
-        log("⏭ فيسبوك ستوري: مفيش fb_page_id / fb_page_token في config.json")
-        return False
+        line = "مفيش fb_page_id / fb_page_token في config.json"
+        log("⏭ فيسبوك ستوري: " + line)
+        return note(False, "skipped", line, skipped=True)
     url = "https://graph.facebook.com/%s/%s/video_stories" % (FB_STORY_VERSION, page_id)
     r = http.post(url, data={"access_token": page_token, "upload_phase": "start"})
     if r.status_code != 200:
         log("FB Story start failed: %s" % r.text)
-        return False
+        return note(False, "start", "HTTP %s %s" % (r.status_code, str(getattr(r, "text", ""))[:200]))
     data = r.json()
     video_id, upload_url = data.get("video_id"), data.get("upload_url")
     if not video_id or not upload_url:
+        line = "رد start ناقص video_id/upload_url"
         log("FB Story start response missing video_id or upload_url")
-        return False
+        return note(False, "start", line)
     try:
         with open(video_path, "rb") as f:
             uploaded = http.post(
@@ -103,18 +114,19 @@ def upload_facebook_story(video_path, cfg, http=requests, log=print):
                 timeout=600)
     except Exception as e:
         log("FB Story file upload failed (%s): %s" % (type(e).__name__, str(e)[:160]))
-        return False
+        return note(False, "upload", "%s: %s" % (type(e).__name__, str(e)[:160]))
     if not 200 <= uploaded.status_code < 300:
-        log("FB Story file upload failed: HTTP %s %s" %
-            (uploaded.status_code, str(getattr(uploaded, "text", ""))[:300]))
-        return False
+        line = "HTTP %s %s" % (uploaded.status_code, str(getattr(uploaded, "text", ""))[:250])
+        log("FB Story file upload failed: " + line)
+        return note(False, "upload", line)
     finish = http.post(url, data={"access_token": page_token,
                                   "upload_phase": "finish", "video_id": video_id})
     if finish.status_code == 200:
         log("✅ Facebook Story uploaded!")
-        return True
+        return note(True, "finish")
+    line = "HTTP %s %s" % (finish.status_code, str(getattr(finish, "text", ""))[:250])
     log("FB Story finish failed: %s" % finish.text)
-    return False
+    return note(False, "finish", line)
 
 
 def publish_instagram(video_path, cfg, log=print):
