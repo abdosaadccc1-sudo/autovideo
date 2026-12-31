@@ -12,6 +12,10 @@
   "revision": 3,
   "run_id": "52850519667",
   "schema": 1,
+  "skipped": {
+    "at": "2026-12-31T08:33:01+0200",
+    "reason": "رفض النشر: نشر ناقص: platforms_ok=False uncertain=False"
+  },
   "slot": "video",
   "status": "ready",
   "title": "فقه سجود السهو في الصلاة (٣ أسرار خفية تعرفها لأول مرة)",

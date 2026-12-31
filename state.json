@@ -254,15 +254,9 @@
   "requested_secs": 210.0,
   "fact_check_shrink": 0.0,
   "fact_check_skipped": false,
-  "required_uploads": {
-   "yt": false,
-   "fb": false,
-   "tt": false,
-   "ig": false
-  },
   "save_local_required": false,
   "history_pending": false,
-  "thumb_done": false,
+  "thumb_done": true,
   "quote_done": false,
   "attempts": 3,
   "started_at": 1798664183.2593858,
@@ -387,7 +381,17 @@
    "target": 210.0,
    "share": 0.792,
    "cause": "expansion gave up"
-  }
+  },
+  "required_uploads": {
+   "yt": true,
+   "fb": true,
+   "tt": false,
+   "ig": false
+  },
+  "kind": "video@06:30",
+  "uncertain_since": {},
+  "video_id": "C968O7pfXKg",
+  "thumb_pending": false
  },
  "run": {
   "id": "52850519667",
