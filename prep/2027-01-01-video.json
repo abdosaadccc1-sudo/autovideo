@@ -1,0 +1,23 @@
+{
+  "drive_error": "",
+  "drive_link": "",
+  "duration_secs": null,
+  "edit_note": "",
+  "lead_hours": 10.69,
+  "prep_at": "2026-12-31T21:48:18+0200",
+  "problems": [
+    "مفيش مهمة في الحالة - البناء ماسابش job",
+    "ملف الفيديو مش موجود: /home/runner/work/autovideo/autovideo/work/final.mp4"
+  ],
+  "publish_at": "2027-01-01 08:30",
+  "publish_at_iso": "2027-01-01T08:30:00+02:00",
+  "published": null,
+  "revision": 1,
+  "run_id": "53025766559",
+  "schema": 1,
+  "slot": "video",
+  "status": "failed",
+  "title": "",
+  "topic": "",
+  "video_bytes": 0
+}
