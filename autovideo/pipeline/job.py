@@ -6,6 +6,7 @@ thumb_bg_fn)، عشان الملف ده يفضل قابل للاختبار من 
 import json
 import os
 import re
+import time
 
 from autovideo import config
 from autovideo import history
@@ -100,6 +101,19 @@ def _script_retries(cfg):
         n = int(cfg.get("script_retries", 1))
     except (TypeError, ValueError):
         n = 1
+    return max(0, min(3, n))
+
+
+# رفض الحارس الشرعي بيبدأ بالبادئة دي (autovideo/script/religious.py).
+GUARD_REJECTION = "حارس الدقة الشرعية"
+
+
+def _guard_retries(cfg):
+    """كام مرة نولّد سكربت جديد لو الحارس الشرعي رفضه (script_guard_retries)."""
+    try:
+        n = int(cfg.get("script_guard_retries", 2))
+    except (TypeError, ValueError):
+        n = 2
     return max(0, min(3, n))
 
 
@@ -333,7 +347,32 @@ def new_job(state, save, custom=None, cfg=None, gemini_fn=None, wipe_fn=None,
     # فكتابة واحدة سيئة كانت بتوقف البناء كله عند بوابة الحد الأدنى. بنعيد
     # كتابة السكربت كامل من الأول - مش توسيع، التوسيع هو اللي بيشبع - وبنمسك
     # الأحسن بنسبة الملء. لو المحاولتين قصيرين، البناء بيوقف زي ما كان.
-    data = _write_script()
+    # رفض الحارس الشرعي مش خطأ في الكود: السكربت نفسه هو اللي وحش (نسبة أو
+    # حكم بلا مصادر). بنولّد سكربت جديد بدل الرمي من أول محاولة، ولو كل
+    # المحاولات اترفضت بنسجل السبب الحرفي في الحالة قبل الرمي.
+    rejected = []
+    data = None
+    for guard_try in range(0, _guard_retries(cfg) + 1):
+        try:
+            data = _write_script()
+            break
+        except PermanentError as e:
+            if GUARD_REJECTION not in str(e):
+                raise
+            rejected.append(str(e)[:300])
+            print("SCRIPT REJECTED by the religious guard (try %d/%d): %s"
+                  % (guard_try + 1, _guard_retries(cfg) + 1, str(e)[:300]),
+                  flush=True)
+    if data is None:
+        try:
+            state["script_rejected"] = {
+                "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "reason": rejected[-1], "attempts": len(rejected)}
+            save(state)
+        except Exception as e:
+            print("SCRIPT REJECTED: could not record the reason (%r)" % (e,),
+                  flush=True)
+        raise PermanentError(rejected[-1])
     fill = _fill_secs(data)
     for attempt in range(1, _script_retries(cfg) + 1):
         if requested <= 0 or fill >= requested * _min_fill(cfg):
