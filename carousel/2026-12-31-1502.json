@@ -1,0 +1,10 @@
+{
+ "line": "RESULT: CAROUSEL FAILED - {'message': 'duplicate check unavailable', 'detail': {'code': 190, 'error_type': 'OAuthException', 'message': 'Error validating access token: The session has been invalidated because the user changed their password or Facebook has changed the session for security reasons.', 'subcode': 460, 'user_msg': None}}",
+ "slot": "15",
+ "post_id": "",
+ "permalink": "",
+ "media_id": "",
+ "already_published": false,
+ "slides": 6,
+ "written_at": "2026-12-31-1502"
+}
