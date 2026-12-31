@@ -1,23 +1,20 @@
 {
   "drive_error": "",
-  "drive_link": "",
+  "drive_link": "https://drive.google.com/file/d/1_bi3WALJtDVnSCkBxtajHV0hYHEfHXHq/view?usp=drivesdk",
   "duration_secs": null,
   "edit_note": "",
-  "lead_hours": 9.67,
-  "prep_at": "2026-12-31T22:49:58+0200",
-  "problems": [
-    "مفيش مهمة في الحالة - البناء ماسابش job",
-    "ملف الفيديو مش موجود: /home/runner/work/autovideo/autovideo/work/final.mp4"
-  ],
+  "lead_hours": 7.31,
+  "prep_at": "2027-01-01T01:11:19+0200",
+  "problems": [],
   "publish_at": "2027-01-01 08:30",
   "publish_at_iso": "2027-01-01T08:30:00+02:00",
   "published": null,
   "revision": 1,
-  "run_id": "53035287616",
+  "run_id": "53051603138",
   "schema": 1,
   "slot": "video",
-  "status": "failed",
-  "title": "",
-  "topic": "",
-  "video_bytes": 0
+  "status": "ready",
+  "title": "قصص التابعين والصالحين: سراج خَفِيفَة بِنْت الحَارِث (3 أسرار مَخْفِيَّة)",
+  "topic": "خفيفة بنت الحارث وميض السراج (Khafifah bint al-Harith and Lamp Glow)",
+  "video_bytes": 57196113
 }
