@@ -36,8 +36,12 @@ class FacebookPhotoTests(unittest.TestCase):
             posted["files"] = list((files or {}).keys())
             return _R()
 
+        def fake_get(url, params=None, timeout=None, **kw):
+            raise AssertionError("مفيش داعي لاستخراج توكن في الحالة دي")
+
         printed = []
-        with mock.patch.object(facebook.requests, "post", fake_post):
+        with mock.patch.object(facebook.requests, "post", fake_post), \
+             mock.patch.object(facebook.requests, "get", fake_get):
             with mock.patch("builtins.print",
                             lambda *a, **k: printed.append(" ".join(str(x) for x in a))):
                 pid = facebook.upload_facebook_photo(job, __file__, cfg=cfg, route="quotes")
@@ -45,6 +49,67 @@ class FacebookPhotoTests(unittest.TestCase):
         self.assertTrue(posted["url"].endswith("/123/photos"), posted["url"])
         self.assertIn("source", posted["files"])
         self.assertFalse([p for p in printed if "SKIPPED by configuration" in p], printed)
+
+    def test_a_user_token_is_swapped_for_the_page_token(self):
+        """توكن مستخدم بيرجع 403 publish_actions: بنستخرج Page token ونعيد مرة."""
+        job = {"quote_text": "الصبر مفتاح الفرج"}
+        cfg = {"fb_page_id": "123", "fb_page_token": "user-token"}
+        posts, gets = [], []
+
+        class _R:
+            def __init__(self, ok, payload=None, status_code=200, text=""):
+                self.ok = ok
+                self._payload = payload or {}
+                self.status_code = status_code
+                self.text = text
+
+            def json(self):
+                return self._payload
+
+        def fake_post(url, data=None, files=None, timeout=None):
+            posts.append(dict(data or {}))
+            if len(posts) == 1:
+                return _R(False, status_code=403,
+                          text='{"error":{"message":"(#200) publish_actions are not available. '
+                               'It has been deprecated."}}')
+            return _R(True, {"id": "photo-2"})
+
+        def fake_get(url, params=None, timeout=None, **kw):
+            gets.append(url)
+            return _R(True, {"access_token": "page-token", "id": "123"})
+
+        printed = []
+        with mock.patch.object(facebook.requests, "post", fake_post), \
+             mock.patch.object(facebook.requests, "get", fake_get), \
+             mock.patch("builtins.print",
+                        lambda *a, **k: printed.append(" ".join(str(x) for x in a))):
+            pid = facebook.upload_facebook_photo(job, __file__, cfg=cfg, route="quotes")
+        self.assertEqual(pid, "photo-2")
+        self.assertEqual(len(posts), 2)
+        self.assertEqual(posts[0]["access_token"], "user-token")
+        self.assertEqual(posts[1]["access_token"], "page-token")
+        self.assertTrue(gets, "لازم يستخرج Page token قبل إعادة المحاولة")
+
+    def test_a_token_that_cannot_be_swapped_fails_with_a_clear_reason(self):
+        job = {"quote_text": "الصبر"}
+        cfg = {"fb_page_id": "123", "fb_page_token": "user-token"}
+
+        class _R:
+            ok = False
+            status_code = 403
+            text = '{"error":{"message":"(#200) publish_actions are not available."}}'
+
+            def json(self):
+                return {}
+
+        printed = []
+        with mock.patch.object(facebook.requests, "post", lambda *a, **k: _R()), \
+             mock.patch.object(facebook.requests, "get", lambda *a, **k: _R()), \
+             mock.patch("builtins.print",
+                        lambda *a, **k: printed.append(" ".join(str(x) for x in a))):
+            pid = facebook.upload_facebook_photo(job, __file__, cfg=cfg, route="quotes")
+        self.assertIsNone(pid)
+        self.assertTrue([p for p in printed if "Page token" in p], printed)
 
 
 class InstagramSkipTests(unittest.TestCase):
