@@ -36,9 +36,16 @@ class UploadSafetyTests(unittest.TestCase):
         # لسه بتتختبر: المعرّف، علامة «مش عارفين»، وتسجيل الفشل.
         self._blocked_orig = fb._blocked
         fb._blocked = lambda log=print: False
+        # نقطة الاستخراج الواحدة بتسأل /{page_id}?fields=access_token قبل أي
+        # نداء على الجراف، فالفيك بيرجّع توكن صفحة جاهز. والكاش بيتفضّى عشان
+        # كل اختبار يبدأ من غير توكن محفوظ من اللي قبله.
+        fb.reset_page_token_cache()
+        self.http.get_fn = lambda url, **k: FakeResponse(
+            200, {"access_token": "page-token", "id": "mock-page"})
 
     def tearDown(self):
         fb._blocked = self._blocked_orig
+        fb.reset_page_token_cache()
         (yt.requests, fb.requests, yt.notify_upload_failure,
          fb.notify_upload_failure, upload_log.UPLOAD_LOG) = self._orig
         self.tmp.cleanup()
