@@ -93,7 +93,7 @@ def upload_facebook(job, video_path, st=None, save_callback=None, build_desc_fn=
     if not page_id or not page_token:
         print("تخطي فيسبوك: بيانات الصفحة غير موجودة")
         return None
-    url = f"https://graph.facebook.com/v20.0/{page_id}/videos"
+    url = f"https://graph.facebook.com/{_graph_version(cfg)}/{page_id}/videos"
     mark_uncertain(job, "fb_upload_uncertain", st, save_callback)
     try:
         _tp = None
@@ -104,20 +104,39 @@ def upload_facebook(job, video_path, st=None, save_callback=None, build_desc_fn=
                 print("FB thumb skipped:", repr(e)[:100])
             if _tp and not (os.path.isfile(_tp) and os.path.getsize(_tp) > 0):
                 _tp = None
-        response = None
-        for _use_thumb in ((True, False) if _tp else (False,)):
-            with open(video_path, "rb") as video_file:
-                files = {"source": (os.path.basename(video_path), video_file, "video/mp4")}
-                if _use_thumb:
-                    with open(_tp, "rb") as _tf:
-                        files["thumb"] = ("thumb.jpg", _tf.read(), "image/jpeg")
-                data = {"title": str(job.get("title", ""))[:250],
-                        "description": build_desc_fn(job, "fb"), "access_token": page_token}
-                response = requests.post(url, data=data, files=files, timeout=3600)
-            if not (_use_thumb and 400 <= response.status_code < 500
-                    and response.status_code not in (408, 425, 429)):
-                break
-            print("Facebook rejected the thumbnail; retrying without it:", response.status_code)
+        def _post(token):
+            """محاولة رفع واحدة: بالغلاف، ولو الصفحة رفضته نعيد من غيره."""
+            out = None
+            for _use_thumb in ((True, False) if _tp else (False,)):
+                with open(video_path, "rb") as video_file:
+                    files = {"source": (os.path.basename(video_path), video_file, "video/mp4")}
+                    if _use_thumb:
+                        with open(_tp, "rb") as _tf:
+                            files["thumb"] = ("thumb.jpg", _tf.read(), "image/jpeg")
+                    data = {"title": str(job.get("title", ""))[:250],
+                            "description": build_desc_fn(job, "fb"), "access_token": token}
+                    out = requests.post(url, data=data, files=files, timeout=3600)
+                if not (_use_thumb and 400 <= out.status_code < 500
+                        and out.status_code not in (408, 425, 429)):
+                    break
+                print("Facebook rejected the thumbnail; retrying without it:", out.status_code)
+            return out
+
+        response = _post(page_token)
+        # توكن مستخدم: بوست الصفحة بيه بيرجع publish_actions المهجورة (403) أو
+        # 190/100. بنستخرج Page token ونعيد مرة واحدة بس، وإلا الفشل بيقول سببه.
+        if _token_error(response):
+            better, why = _page_token_from_graph(page_id, page_token, cfg=cfg)
+            if better and better != page_token:
+                print("FB TOKEN: Page token مستخرج (%s) - إعادة المحاولة" % why)
+                response = _post(better)
+            else:
+                print("❌ Facebook video upload failed: التوكن مش Page token — %s" % why)
+                log_upload_error("facebook", job, response.status_code, "not_a_page_token",
+                                 ((response.text or "")[:300] + " | " + why))
+                clear_uncertain(job, "fb_upload_uncertain", st, save_callback)
+                notify_upload_failure("Facebook", job.get("title", ""), "not_a_page_token")
+                return None
         if 400 <= response.status_code < 500:
             if is_final_client_error(response.status_code):
                 clear_uncertain(job, "fb_upload_uncertain", st, save_callback)
@@ -167,8 +186,9 @@ GRAPH_DEFAULT_VERSION = "v23.0"
 # نص رد جراف لما التوكن يكون توكن مستخدم مش Page token: بوست الصفحة بيه
 # بيرجع publish_actions المهجورة (403) أو 190. الحالتين معناهم «التوكن غلط
 # للنشر على صفحة»، والعلاج استخراج Page token مش إعادة المحاولة زي ما هو.
-TOKEN_ERROR_HINTS = ("publish_actions", "Invalid OAuth", "(#200)",
-                     '"code":190', '"code": 190', '"code":200', '"code": 200')
+TOKEN_ERROR_HINTS = ("publish_actions", "Invalid OAuth", "(#200)", "(#100)",
+                     '"code":190', '"code": 190', '"code":200', '"code": 200',
+                     '"code":100', '"code": 100')
 
 
 def _graph_version(cfg):
