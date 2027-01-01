@@ -1,0 +1,10 @@
+{
+ "line": "RESULT: CAROUSEL FAILED - {'message': 'duplicate check unavailable', 'detail': {'code': 190, 'error_type': 'OAuthException', 'message': 'Invalid OAuth 2.0 Access Token', 'subcode': 2069032, 'user_msg': 'رمز الوصول إلى الصفحة مطلوب لهذه المكالمة في تجربة الصفحات الجديدة.'}}",
+ "slot": "15",
+ "post_id": "",
+ "permalink": "",
+ "media_id": "",
+ "already_published": false,
+ "slides": 6,
+ "written_at": "2027-01-01-1515"
+}
