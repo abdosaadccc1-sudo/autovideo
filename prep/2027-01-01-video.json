@@ -12,6 +12,10 @@
   "revision": 1,
   "run_id": "53051603138",
   "schema": 1,
+  "skipped": {
+    "at": "2027-01-01T08:33:10+0200",
+    "reason": "رفض النشر: نشر ناقص: platforms_ok=False uncertain=False"
+  },
   "slot": "video",
   "status": "ready",
   "title": "قصص التابعين والصالحين: سراج خَفِيفَة بِنْت الحَارِث (3 أسرار مَخْفِيَّة)",
