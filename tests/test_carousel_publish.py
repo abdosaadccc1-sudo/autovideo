@@ -33,7 +33,11 @@ class FakeHttp:
         self.posts = []
 
     def get(self, url, params=None, timeout=None):
-        return Resp(200, {"data": []})
+        # نقطة الاستخراج الواحدة بتسأل /{page_id}?fields=access_token الأول،
+        # فالفيك ده بيرجّع توكن صفحة جاهز. مسار /posts بيرجّع الفيد زي ما هو.
+        if url.rstrip("/").endswith("/posts"):
+            return Resp(200, {"data": []})
+        return Resp(200, {"access_token": "PAGE-TOKEN", "id": "PAGE1"})
 
     def post(self, url, data=None, files=None, timeout=None):
         self.posts.append((url, data, files))
@@ -59,6 +63,7 @@ CFG = {"fb_page_id": "PAGE1", "fb_page_token": "TOK"}
 
 class FacebookAlbumTests(unittest.TestCase):
     def setUp(self):
+        carousel_publish.facebook.reset_page_token_cache()
         self.dir = tempfile.mkdtemp()
         self.paths = _slides(self.dir)
 
@@ -124,6 +129,7 @@ class FacebookAlbumTests(unittest.TestCase):
 
 class PipelineTests(unittest.TestCase):
     def setUp(self):
+        carousel_publish.facebook.reset_page_token_cache()
         self.dir = tempfile.mkdtemp()
 
     def tearDown(self):
@@ -292,6 +298,9 @@ class CardsTests(unittest.TestCase):
 class DuplicateGuardTests(unittest.TestCase):
     """مفيش بوست كاروسيل مكرر في نفس اليوم."""
 
+    def setUp(self):
+        carousel_publish.facebook.reset_page_token_cache()
+
     POST = {"id": "123_456", "created_time": "2026-12-27T09:00:00+0000",
             "permalink_url": "https://www.facebook.com/123_456",
             "attachments": {"data": [{"type": "album",
@@ -317,12 +326,19 @@ class DuplicateGuardTests(unittest.TestCase):
 
     def test_recent_posts_reads_the_page_feed(self):
         class H:
+            def __init__(self):
+                self.calls = []
+
             def get(self, url, params=None, timeout=None):
-                self.url, self.params = url, params or {}
+                self.calls.append((url, params or {}))
+                payload = ({"data": [DuplicateGuardTests.POST]}
+                           if url.rstrip("/").endswith("/posts")
+                           else {"access_token": "PAGE-TOKEN", "id": "PAGE1"})
                 return type("R", (), {"status_code": 200,
-                                      "json": lambda s: {"data": [DuplicateGuardTests.POST]}})()
+                                      "json": lambda s: payload})()
         h = H()
         rep = carousel_publish.recent_posts(cfg=CFG, http=h, log=lambda *_: None)
         self.assertTrue(rep["ok"], rep["error"])
         self.assertEqual(rep["posts"][0]["id"], "123_456")
-        self.assertEqual(h.params["access_token"], CFG["fb_page_token"])
+        feed = [p for u, p in h.calls if u.rstrip("/").endswith("/posts")][0]
+        self.assertEqual(feed["access_token"], "PAGE-TOKEN")
