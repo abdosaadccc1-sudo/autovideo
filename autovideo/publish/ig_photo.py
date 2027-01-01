@@ -31,6 +31,35 @@ def _graph(cfg):
     return "https://graph.facebook.com/" + config.ig_api_version(cfg)
 
 
+def _wait_container(graph, creation_id, token, http=requests, log=print,
+                    poll_seconds=3.0, tries=15):
+    """(status, detail): FINISHED أو ERROR أو ("", آخر حالة).
+
+    /media_publish قبل ما الحاوية تبقى FINISHED بيرجع 400 «Media not found or
+    unavailable»، وده اللي كان بيتسجل publish_failed من غير سبب واضح.
+    """
+    last = ""
+    for _ in range(tries):
+        try:
+            r = http.get(graph + "/" + str(creation_id),
+                         params={"fields": "status_code,status",
+                                 "access_token": token}, timeout=30)
+            data = r.json() if getattr(r, "ok", True) else {}
+        except Exception as e:  # noqa: BLE001 - الحالة بتتقرر من اللي بعدها
+            data, last = {}, repr(e)[:120]
+            time.sleep(poll_seconds)
+            continue
+        code = str((data or {}).get("status_code") or "")
+        if code == "FINISHED":
+            return "FINISHED", ""
+        if code == "ERROR":
+            return "ERROR", str((data or {}).get("status") or "")[:300]
+        if code:
+            last = code
+        time.sleep(poll_seconds)
+    return "", last
+
+
 def publish_photo(job, image_path, cfg=None, http=requests, log=print,
                   host=None, poll_seconds=3.0):
     """(معرّف الميديا أو None، سبب الفشل أو "").
@@ -94,7 +123,16 @@ def publish_photo(job, image_path, cfg=None, http=requests, log=print,
                          "رد إنشاء الحاوية من غير id")
         return None, reason
 
-    # 2. النشر. لو الصورة لسه بتتجهز، إنستجرام بيرفض بكود «الوسائط غير جاهزة»،
+    # 2. استنى الحاوية تبقى جاهزة قبل النشر (بدل ما ننشر ونجمع 400 غامض).
+    status, detail = _wait_container(graph, creation_id, ig_token, http=http,
+                                     log=log, poll_seconds=poll_seconds)
+    if status == "ERROR":
+        reason = "container_error: %s" % (detail or "?")
+        log("❌ إنستجرام: %s" % reason)
+        log_upload_error("instagram_photo", job, None, "container_error", (detail or "")[:400])
+        return None, reason
+
+    # 3. النشر. لو الصورة لسه بتتجهز، إنستجرام بيرفض بكود «الوسائط غير جاهزة»،
     #    فبنعيد المحاولة بدل ما نعتبرها فشل نهائي.
     last = ""
     for _ in range(3):
@@ -117,7 +155,9 @@ def publish_photo(job, image_path, cfg=None, http=requests, log=print,
                 return media_id, ""
             last = "no_media_id"
         else:
-            last = "publish_failed: HTTP %s" % getattr(pub, "status_code", "?")
+            last = "publish_failed: HTTP %s — %s" % (
+                getattr(pub, "status_code", "?"),
+                str(getattr(pub, "text", ""))[:200])
         time.sleep(poll_seconds)
 
     log("❌ إنستجرام: %s" % last)
