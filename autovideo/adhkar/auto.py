@@ -11,6 +11,7 @@ except ImportError:  # ويندوز
     from autovideo.compat import fcntl_shim as fcntl
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -295,7 +296,6 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
 
         # تيك توك: مسودة في الإنبوكس (inbox draft)، مش نشر تلقائي.
         # المستخدم هو اللي بينشرها قصة من التطبيق بنفسه.
-        # موقوف بقرار المستخدم: بنتخطاه بسطر واحد في السجل، ومش بنعدّه فشل.
         if cfg.get("upload_tiktok") and tiktok_pause.paused(log):
             pass
         elif cfg.get("upload_tiktok"):
@@ -305,13 +305,21 @@ def run(cat, fb, save=True, dhikr=None, cfg=None, runner=subprocess.run,
                     f.write(desc)
                 _r = runner([sys.executable, "-u",
                              os.path.join(config.BASE, "tiktok_upload.py"),
-                             latest_video, _tt_desc], timeout=3600)
-                if getattr(_r, "returncode", 1) == 0:
+                             latest_video, _tt_desc], timeout=3600,
+                            capture_output=True, text=True)
+                _tt_out = ((getattr(_r, "stdout", "") or "") +
+                           (getattr(_r, "stderr", "") or ""))
+                _tt_match = re.search(r"publish_id:\s*(\S+)", _tt_out)
+                _tt_id = _tt_match.group(1) if _tt_match else ""
+                if getattr(_r, "returncode", 1) == 0 and _tt_id:
                     outcome["tt_ok"] += 1
-                    log("✅ تيك توك: مسودة في الإنبوكس (المستخدم بينشرها قصة)")
+                    published_ids["tiktok_done"] = True
+                    published_ids["tiktok_draft_id"] = _tt_id
+                    log("✅ تيك توك: مسودة في الإنبوكس publish_id=%s" % _tt_id)
                 else:
                     outcome["tt_fail"] += 1
-                    log("❌ تيك توك: المسودة فشلت (كود %s)" % getattr(_r, "returncode", "?"))
+                    log("❌ تيك توك: المسودة فشلت (كود %s، publish_id=%s)" %
+                        (getattr(_r, "returncode", "?"), _tt_id or "مفقود"))
             except Exception as e:
                 outcome["tt_fail"] += 1
                 log("❌ تيك توك: %s: %s" % (type(e).__name__, str(e)[:200]))

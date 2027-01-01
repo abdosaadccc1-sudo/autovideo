@@ -164,9 +164,11 @@ def tt_upload(path, desc, runner=subprocess.run, log=print, desc_path=None):
             f.write(desc[:150])
         r = runner([sys.executable, "-u", os.path.join(config.BASE, "autovideo/publish/tiktok_cli.py"),
                     path, df], capture_output=True, text=True, timeout=3600)
+        out = (r.stdout or "") + (r.stderr or "")
         log("TT: %s %s" % (r.returncode,
-                           (r.stdout + r.stderr).strip()[-150:].replace("\n", " | ")))
-        return r.returncode == 0
+                           out.strip()[-150:].replace("\n", " | ")))
+        match = re.search(r"publish_id:\s*(\S+)", out)
+        return match.group(1) if r.returncode == 0 and match else False
     except Exception as e:
         log("TT failed: %s" % repr(e)[:120])
         return False
@@ -270,8 +272,7 @@ def build(s, a1, a2, rec, flags=(), out="", cfg=None, runner=subprocess.run,
     except Exception as e:
         log("IG length check failed: %s" % repr(e)[:100])
 
-    # تيك توك موقوف بقرار المستخدم: بيتشال من القايمة قبل أي محاولة، عشان
-    # want/results يفضلوا متسقين والسلوت مايتحسبش ناقص.
+    # الإيقاف الصريح فقط يشيل تيك توك قبل المحاولة؛ الافتراضي مسودة إنبوكس.
     if "--tt" in flags and tiktok_pause.paused(log):
         flags.remove("--tt")
 
@@ -325,7 +326,9 @@ def build(s, a1, a2, rec, flags=(), out="", cfg=None, runner=subprocess.run,
             "yt": "ok" if res.get("yt") else None,
             "fb": ("skipped" if res.get("fb") == "skipped"
                    else ("ok" if res.get("fb") else None)),
-            "tt": bool(res.get("tt")), "ig": bool(res.get("ig")),
+            "tt": res.get("tt") if isinstance(res.get("tt"), str) else bool(res.get("tt")),
+            "tiktok_draft_id": res.get("tt") if isinstance(res.get("tt"), str) else None,
+            "ig": bool(res.get("ig")),
             "want": {"yt": "yt" in order, "fb": "fb" in order,
                      "tt": "tt" in order, "ig": "ig" in order},
             "platform_copy": {

@@ -130,11 +130,11 @@ class BuildTests(unittest.TestCase):
 
     @unittest.skipUnless(os.path.exists(DEJAVU), "no local font")
     def test_paused_tiktok_is_not_attempted_and_not_counted(self):
-        # تيك توك موقوف بقرار المستخدم: --tt بيتشال قبل أي محاولة، فمفيش
-        # محاولة خالص والسلوت مايتحسبش ناقص.
+        # الإيقاف الصريح فقط: --tt بيتشال قبل أي محاولة.
         from autovideo import tiktok_pause
-        self.assertTrue(tiktok_pause.PAUSED)
-        r, calls = self._build(["--fb", "--yt", "--tt"])
+        self.assertFalse(tiktok_pause.PAUSED)
+        with mock.patch.object(video.tiktok_pause, "paused", lambda log=None: True):
+            r, calls = self._build(["--fb", "--yt", "--tt"])
         self.assertEqual(r["exit"], 0)
         self.assertEqual(calls["tt"], [])
         self.assertEqual(len(calls["fb"]), 1)
