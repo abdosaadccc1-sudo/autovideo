@@ -25,16 +25,22 @@ class _Resp:
 
 
 class _Http:
-    def __init__(self, created=None, published=None):
+    def __init__(self, created=None, published=None, status="FINISHED"):
         self.created = created or _Resp(200, {"id": "container-1"})
         self.published = published or _Resp(200, {"id": "media-9"})
+        self.status = status
         self.calls = []
+        self.gets = []
 
     def post(self, url, data=None, timeout=None, **kw):
         self.calls.append((url, data or {}))
         if url.endswith("/media"):
             return self.created
         return self.published
+
+    def get(self, url, params=None, timeout=None, **kw):
+        self.gets.append((url, params or {}))
+        return _Resp(200, {"status_code": self.status, "status": "container " + self.status})
 
 
 class PublishPhotoTests(unittest.TestCase):
@@ -111,6 +117,40 @@ class PublishPhotoTests(unittest.TestCase):
         self.assertIsNone(media_id)
         self.assertIn("publish_failed", reason)
         self.assertTrue(self._errors()[-1]["reason"].startswith("publish_failed"))
+
+    def test_the_container_is_waited_for_before_publishing(self):
+        http = _Http()
+        media_id, reason = ig_photo.publish_photo(
+            {"quote_text": "الصبر"}, "/tmp/x.jpg", cfg=self.cfg, http=http,
+            log=lambda *_: None,
+            host=lambda paths, **kw: (["https://raw.example/q.jpg"], {}),
+            poll_seconds=0)
+        self.assertEqual(media_id, "media-9")
+        self.assertTrue(http.gets, "لازم يستعلم حالة الحاوية قبل النشر")
+        self.assertIn("status_code", http.gets[0][1].get("fields", ""))
+
+    def test_a_failed_container_is_an_explicit_error(self):
+        http = _Http(status="ERROR")
+        media_id, reason = ig_photo.publish_photo(
+            {"quote_text": "الصبر"}, "/tmp/x.jpg", cfg=self.cfg, http=http,
+            log=lambda *_: None,
+            host=lambda paths, **kw: (["https://raw.example/q.jpg"], {}),
+            poll_seconds=0)
+        self.assertIsNone(media_id)
+        self.assertIn("container_error", reason)
+        self.assertEqual(self._errors()[-1]["reason"], "container_error")
+        self.assertFalse([c for c in http.calls if c[0].endswith("/media_publish")])
+
+    def test_the_graph_error_text_is_kept(self):
+        http = _Http(published=_Resp(400, {"error": {"message": "Media not found"}},
+                                     text='{"error":{"message":"Media not found"}}'))
+        media_id, reason = ig_photo.publish_photo(
+            {"quote_text": "الصبر"}, "/tmp/x.jpg", cfg=self.cfg, http=http,
+            log=lambda *_: None,
+            host=lambda paths, **kw: (["https://raw.example/q.jpg"], {}),
+            poll_seconds=0)
+        self.assertIsNone(media_id)
+        self.assertIn("Media not found", reason)
 
 
 class QuotesRunTests(unittest.TestCase):

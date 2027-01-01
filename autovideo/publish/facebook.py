@@ -162,6 +162,59 @@ def upload_facebook(job, video_path, st=None, save_callback=None, build_desc_fn=
         return None
 
 
+GRAPH_DEFAULT_VERSION = "v23.0"
+
+# نص رد جراف لما التوكن يكون توكن مستخدم مش Page token: بوست الصفحة بيه
+# بيرجع publish_actions المهجورة (403) أو 190. الحالتين معناهم «التوكن غلط
+# للنشر على صفحة»، والعلاج استخراج Page token مش إعادة المحاولة زي ما هو.
+TOKEN_ERROR_HINTS = ("publish_actions", "Invalid OAuth", "(#200)",
+                     '"code":190', '"code": 190', '"code":200', '"code": 200')
+
+
+def _graph_version(cfg):
+    v = str((cfg or {}).get("fb_api_version") or GRAPH_DEFAULT_VERSION).strip()
+    return v if v.startswith("v") else "v" + v
+
+
+def _page_token_from_graph(page_id, token, cfg=None, http=requests, log=print):
+    """(token, source) — Page token حقيقي من توكن مستخدم، أو ("", سبب).
+
+    /{page_id}?fields=access_token الأول، وبعده /me/accounts كاحتياطي
+    (نفس اللي tools/get_real_long_token.py بيعمله يدوي).
+    """
+    graph = "https://graph.facebook.com/" + _graph_version(cfg)
+    try:
+        r = http.get(graph + "/" + str(page_id),
+                     params={"fields": "access_token", "access_token": token},
+                     timeout=30)
+        data = r.json() if getattr(r, "ok", False) else {}
+        got = str((data or {}).get("access_token") or "").strip()
+        if got:
+            return got, "page"
+    except Exception as e:  # noqa: BLE001 - الفشل بيتقرر تحت
+        log("FB TOKEN: استخراج توكن الصفحة فشل (%r) - هجرب /me/accounts" % (e,))
+    try:
+        r = http.get(graph + "/me/accounts",
+                     params={"access_token": token}, timeout=30)
+        data = r.json() if getattr(r, "ok", False) else {}
+        for page in (data or {}).get("data") or []:
+            if str(page.get("id")) == str(page_id) and page.get("access_token"):
+                return str(page["access_token"]), "accounts"
+    except Exception as e:  # noqa: BLE001
+        log("FB TOKEN: /me/accounts فشل (%r)" % (e,))
+    return "", ("التوكن مش Page token ومش قادر أستخرجه: يا إما مش توكن مستخدم، "
+                "يا إما المستخدم مش أدمن على الصفحة %s" % page_id)
+
+
+def _token_error(r):
+    """True لو الرد معناه «التوكن مش Page token» مش رفض محتوى."""
+    code = getattr(r, "status_code", None)
+    if code not in (400, 403):
+        return False
+    text = str(getattr(r, "text", "") or "")
+    return any(hint in text for hint in TOKEN_ERROR_HINTS)
+
+
 def upload_facebook_photo(job, image_path, st=None, save_callback=None, cfg=None,
                           route="video"):
     """يرفع صورة على فيسبوك كبوست."""
@@ -177,21 +230,39 @@ def upload_facebook_photo(job, image_path, st=None, save_callback=None, cfg=None
         print("تخطي صورة فيسبوك: بيانات الصفحة غير موجودة")
         return None
 
-    url = f"https://graph.facebook.com/v20.0/{page_id}/photos"
-    try:
-        with open(image_path, "rb") as f:
-            files = {"source": (os.path.basename(image_path), f, "image/jpeg")}
-            data = {
-                "message": job.get("quote_text", "حكمة اليوم"),
-                "access_token": page_token
-            }
-            r = requests.post(url, data=data, files=files, timeout=120)
+    url = f"https://graph.facebook.com/{_graph_version(cfg)}/{page_id}/photos"
+    publish_token = page_token
+    r = None
+    for attempt in (1, 2):
+        try:
+            with open(image_path, "rb") as f:
+                files = {"source": (os.path.basename(image_path), f, "image/jpeg")}
+                data = {
+                    "message": job.get("quote_text", "حكمة اليوم"),
+                    "access_token": publish_token
+                }
+                r = requests.post(url, data=data, files=files, timeout=120)
+        except Exception as e:
+            log_upload_error("facebook_photo", job, None, type(e).__name__, repr(e)[:300])
+            print("❌ Facebook photo upload error:", repr(e)[:100])
+            return None
         if r.ok:
             print("✅ Facebook quote photo uploaded:", r.json().get("id"))
             return r.json().get("id")
-        log_upload_error("facebook_photo", job, r.status_code, "photo_failed", r.text[:400])
-        print("❌ Facebook photo upload failed:", r.status_code, r.text[:150])
-    except Exception as e:
-        log_upload_error("facebook_photo", job, None, type(e).__name__, repr(e)[:300])
-        print("❌ Facebook photo upload error:", repr(e)[:100])
+        # توكن مستخدم: جراف بيرفض بوست الصفحة بـ«publish_actions مهجورة» أو 190.
+        # بنستخرج Page token ونعيد مرة واحدة بس؛ لو مفيش، الرسالة بتقولها صريحة.
+        if attempt == 1 and _token_error(r):
+            better, why = _page_token_from_graph(page_id, page_token, cfg=cfg)
+            if better and better != publish_token:
+                print("FB TOKEN: Page token مستخرج (%s) - إعادة المحاولة" % why)
+                publish_token = better
+                continue
+            print("❌ Facebook photo upload failed: التوكن مش Page token — %s" % why)
+            log_upload_error("facebook_photo", job, r.status_code, "not_a_page_token",
+                             ((r.text or "")[:300] + " | " + why))
+            return None
+        break
+    if r is not None and not r.ok:
+        log_upload_error("facebook_photo", job, r.status_code, "photo_failed", (r.text or "")[:400])
+        print("❌ Facebook photo upload failed:", r.status_code, (r.text or "")[:150])
     return None
