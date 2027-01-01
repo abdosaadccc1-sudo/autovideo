@@ -41,9 +41,17 @@ def _error_fields(data):
     }
 
 
-def _page(cfg):
+def _page(cfg, http=None):
+    """(page_id, Page token) — من نقطة الاستخراج الواحدة.
+
+    قبل كده كان بيرجع التوكن الخام، فأول نداء (فحص التكرار) كان بيقع بـ190
+    «Page access token required» قبل ما أي استخراج يحصل. دلوقتي الاستخراج
+    بيتم مرة واحدة في facebook.resolve_page_token، والكاش بيخلي كل المسارات
+    (فحص التكرار + الألبوم) تستخدم نفس الـPage token.
+    """
     cfg = config.CFG if cfg is None else cfg
-    return str(cfg.get("fb_page_id") or "").strip(), str(config.page_token(cfg) or "").strip()
+    page_id, token, _source = facebook.resolve_page_token(cfg, http=http)
+    return page_id, token
 
 
 def _post_photo(http, page_id, path, token):
@@ -83,28 +91,16 @@ def facebook_album(job, image_paths, cfg=None, http=requests, log=print, dry_run
         log("CAROUSEL PUBLISH dry-run: %d صورة كانت هتترفع كألبوم واحد على فيسبوك"
             % len(paths))
         return report
-    page_id, token = _page(cfg)
+    page_id, token = _page(cfg, http=http)
     if not page_id or not token:
-        report["error"] = "بيانات صفحة فيسبوك ناقصة (fb_page_id/fb_page_token)"
+        report["error"] = "مفيش Page token صالح (fb_page_id/fb_page_token) - مفيش نشر"
         log("CAROUSEL PUBLISH: %s" % report["error"])
         return report
     for path in paths:
         try:
             r, data = _post_photo(http, page_id, path, token)
-            # توكن مستخدم: بوست الصفحة بيه بيرجع publish_actions المهجورة (403)
-            # أو 190/100. بنستخرج Page token ونعيد مرة واحدة بس، وإلا الفشل
-            # بيقول سببه بدل ما يبان «رفض» غامض.
-            if (getattr(r, "status_code", 0) >= 400 or not data.get("id")) \
-                    and facebook._token_error(r):
-                better, why = facebook._page_token_from_graph(page_id, token, cfg=cfg, log=log)
-                if better and better != token:
-                    log("CAROUSEL PUBLISH: Page token مستخرج (%s) - إعادة المحاولة" % why)
-                    token = better
-                    r, data = _post_photo(http, page_id, path, token)
-                else:
-                    report["error"] = {"message": why}
-                    log("CAROUSEL PUBLISH: %s" % why)
-                    return report
+            # التوكن هنا Page token من نقطة الاستخراج الواحدة (_page)، فمفيش
+            # إعادة محاولة بتوكن تاني: رفض الجراف معناه فشل حقيقي.
             if getattr(r, "status_code", 0) >= 400 or not data.get("id"):
                 report["error"] = _error_fields(data) or {"message": str(data)[:200]}
                 log("CAROUSEL PUBLISH: فشل رفع %s - %s"
@@ -147,10 +143,10 @@ def recent_posts(cfg=None, http=requests, limit=5, log=print):
     التقرير: {ok, posts, error}. فشل القراءة مش فشل نشر: اللي بينشر بيقرر
     لوحده، بس بيسجّل السبب.
     """
-    page_id, token = _page(cfg)
+    page_id, token = _page(cfg, http=http)
     report = {"ok": False, "posts": [], "error": None}
     if not page_id or not token:
-        report["error"] = "بيانات صفحة فيسبوك ناقصة (fb_page_id/fb_page_token)"
+        report["error"] = "مفيش Page token صالح (fb_page_id/fb_page_token) - مفيش نشر"
         log("CAROUSEL PUBLISH: %s" % report["error"])
         return report
     try:

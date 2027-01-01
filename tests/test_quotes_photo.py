@@ -15,7 +15,21 @@ from autovideo.publish import facebook, instagram
 from autovideo.quotes import auto
 
 
+class _TokenR:
+    """رد /{page_id}?fields=access_token: توكن صفحة جاهز."""
+
+    ok = True
+    status_code = 200
+    text = ""
+
+    def json(self):
+        return {"access_token": "page-token", "id": "123"}
+
+
 class FacebookPhotoTests(unittest.TestCase):
+    def setUp(self):
+        facebook.reset_page_token_cache()
+
     def test_the_quotes_route_is_allowed(self):
         self.assertTrue(facebook.enabled_for("quotes"))
 
@@ -36,8 +50,13 @@ class FacebookPhotoTests(unittest.TestCase):
             posted["files"] = list((files or {}).keys())
             return _R()
 
+        gets = []
+
         def fake_get(url, params=None, timeout=None, **kw):
-            raise AssertionError("مفيش داعي لاستخراج توكن في الحالة دي")
+            # نقطة الاستخراج الواحدة بتتحقق من التوكن قبل أي رفع، فده النداء
+            # الوحيد المسموح قبل البوست.
+            gets.append(url)
+            return _TokenR()
 
         printed = []
         with mock.patch.object(facebook.requests, "post", fake_post), \
@@ -50,8 +69,8 @@ class FacebookPhotoTests(unittest.TestCase):
         self.assertIn("source", posted["files"])
         self.assertFalse([p for p in printed if "SKIPPED by configuration" in p], printed)
 
-    def test_a_user_token_is_swapped_for_the_page_token(self):
-        """توكن مستخدم بيرجع 403 publish_actions: بنستخرج Page token ونعيد مرة."""
+    def test_a_user_token_is_swapped_before_the_first_post(self):
+        """توكن مستخدم: الاستخراج بيحصل قبل أول بوست، مش بعده بمحاولة تانية."""
         job = {"quote_text": "الصبر مفتاح الفرج"}
         cfg = {"fb_page_id": "123", "fb_page_token": "user-token"}
         posts, gets = [], []
@@ -68,10 +87,6 @@ class FacebookPhotoTests(unittest.TestCase):
 
         def fake_post(url, data=None, files=None, timeout=None):
             posts.append(dict(data or {}))
-            if len(posts) == 1:
-                return _R(False, status_code=403,
-                          text='{"error":{"message":"(#200) publish_actions are not available. '
-                               'It has been deprecated."}}')
             return _R(True, {"id": "photo-2"})
 
         def fake_get(url, params=None, timeout=None, **kw):
@@ -85,10 +100,9 @@ class FacebookPhotoTests(unittest.TestCase):
                         lambda *a, **k: printed.append(" ".join(str(x) for x in a))):
             pid = facebook.upload_facebook_photo(job, __file__, cfg=cfg, route="quotes")
         self.assertEqual(pid, "photo-2")
-        self.assertEqual(len(posts), 2)
-        self.assertEqual(posts[0]["access_token"], "user-token")
-        self.assertEqual(posts[1]["access_token"], "page-token")
-        self.assertTrue(gets, "لازم يستخرج Page token قبل إعادة المحاولة")
+        self.assertEqual(len(posts), 1, "بوست واحد بس: مفيش محاولة بتوكن مستخدم")
+        self.assertEqual(posts[0]["access_token"], "page-token")
+        self.assertTrue(gets, "لازم يستخرج Page token قبل أول بوست")
 
     def test_a_token_that_cannot_be_swapped_fails_with_a_clear_reason(self):
         job = {"quote_text": "الصبر"}
@@ -110,6 +124,28 @@ class FacebookPhotoTests(unittest.TestCase):
             pid = facebook.upload_facebook_photo(job, __file__, cfg=cfg, route="quotes")
         self.assertIsNone(pid)
         self.assertTrue([p for p in printed if "Page token" in p], printed)
+
+    def test_a_failed_extraction_never_posts(self):
+        """الاستخراج فشل → توقف نظيف: مفيش نشر نصفي بتوكن المستخدم."""
+        job = {"quote_text": "الصبر"}
+        cfg = {"fb_page_id": "123", "fb_page_token": "user-token"}
+        posts = []
+
+        class _R:
+            ok = False
+            status_code = 403
+            text = '{"error":{"message":"(#200) publish_actions are not available."}}'
+
+            def json(self):
+                return {}
+
+        with mock.patch.object(facebook.requests, "post",
+                               lambda *a, **k: posts.append(1) or _R()), \
+             mock.patch.object(facebook.requests, "get", lambda *a, **k: _R()), \
+             mock.patch("builtins.print", lambda *a, **k: None):
+            pid = facebook.upload_facebook_photo(job, __file__, cfg=cfg, route="quotes")
+        self.assertIsNone(pid)
+        self.assertEqual(posts, [], "مفيش أي بوست لما الاستخراج يفشل")
 
 
 class InstagramSkipTests(unittest.TestCase):

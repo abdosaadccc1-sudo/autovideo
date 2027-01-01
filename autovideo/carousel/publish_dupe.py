@@ -15,10 +15,10 @@ def recent_posts(cfg=None, http=requests, limit=5, log=print):
     التقرير: {ok, posts, error}. فشل القراءة مش فشل نشر: اللي بينشر بيقرر
     لوحده، بس بيسجّل السبب.
     """
-    page_id, token = _page(cfg)
+    page_id, token = _page(cfg, http=http)
     report = {"ok": False, "posts": [], "error": None}
     if not page_id or not token:
-        report["error"] = "بيانات صفحة فيسبوك ناقصة (fb_page_id/fb_page_token)"
+        report["error"] = "مفيش Page token صالح (fb_page_id/fb_page_token) - مفيش نشر"
         log("CAROUSEL PUBLISH: %s" % report["error"])
         return report
     try:
@@ -100,10 +100,10 @@ def find_today_carousel(posts, today=None, photos=4, marker=None, base=None,
 
 def delete_post(post_id, cfg=None, http=requests, log=print):
     """يمسح بوست واحد بالـid. بيرجع {ok, status, error}."""
-    page_id, token = _page(cfg)
+    page_id, token = _page(cfg, http=http)
     report = {"ok": False, "status": None, "error": None, "post_id": post_id}
     if not page_id or not token:
-        report["error"] = "بيانات صفحة فيسبوك ناقصة"
+        report["error"] = "مفيش Page token صالح (fb_page_id/fb_page_token) - مفيش نشر"
         log("CAROUSEL PUBLISH: %s" % report["error"])
         return report
     if not post_id:

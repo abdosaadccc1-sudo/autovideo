@@ -1,7 +1,9 @@
-"""كاروسيل فيسبوك: توكن المستخدم بيتبدل بـPage token قبل الرفع.
+"""كاروسيل فيسبوك: الـPage token بيتستخرج مرة واحدة قبل أي نداء.
 
-جراف بيرفض رفع صورة على صفحة بتوكن مستخدم بـ403 «publish_actions مهجورة»
-أو 190/100. الكاروسيل كان بيرفع بالتوكن زي ما هو، فكان بيقع بنفس الرفض.
+جراف بيرفض أي بوست على صفحة بتوكن مستخدم بـ190/subcode 2069032 «Page access
+token required» أو 403 «publish_actions مهجورة». الكاروسيل كان بيقع في فحص
+التكرار قبل ما يوصل لأي استخراج، فدلوقتي الاستخراج بيحصل في _page مرة واحدة
+(facebook.resolve_page_token) وكل المسارات بتستخدم الناتج.
 """
 import os
 import tempfile
@@ -49,6 +51,7 @@ class _Http:
 
 class CarouselPageTokenTests(unittest.TestCase):
     def setUp(self):
+        carousel_publish.facebook.reset_page_token_cache()
         self.dir = tempfile.mkdtemp()
         self.paths = []
         for i in range(2):
@@ -58,9 +61,8 @@ class CarouselPageTokenTests(unittest.TestCase):
             self.paths.append(path)
         self.cfg = {"fb_page_id": "123", "fb_page_token": "user-token"}
 
-    def test_a_user_token_is_swapped_and_the_upload_retried(self):
-        http = _Http([_token_error_resp(), _Resp(200, {"id": "ph-1"}),
-                      _Resp(200, {"id": "ph-2"})])
+    def test_a_user_token_is_swapped_before_the_first_upload(self):
+        http = _Http([_Resp(200, {"id": "ph-1"}), _Resp(200, {"id": "ph-2"})])
         with mock.patch.object(carousel_publish.facebook, "_page_token_from_graph",
                                lambda page_id, token, cfg=None, http=None, log=None:
                                ("page-token", "page")), \
@@ -71,12 +73,13 @@ class CarouselPageTokenTests(unittest.TestCase):
         self.assertTrue(rep.get("ok"), rep)
         self.assertEqual(rep.get("photo_ids"), ["ph-1", "ph-2"])
         tokens = [d.get("access_token") for u, d in http.posts if u.endswith("/photos")]
-        self.assertEqual(tokens, ["user-token", "page-token", "page-token"])
+        self.assertEqual(tokens, ["page-token", "page-token"],
+                         "مفيش رفع بتوكن المستخدم خالص")
         feed = [d for u, d in http.posts if u.endswith("/feed")]
         self.assertEqual(feed[0].get("access_token"), "page-token")
 
     def test_a_token_that_cannot_be_swapped_reports_the_reason(self):
-        http = _Http([_token_error_resp()])
+        http = _Http([_Resp(200, {"id": "ph-1"})])
         with mock.patch.object(carousel_publish.facebook, "_page_token_from_graph",
                                lambda page_id, token, cfg=None, http=None, log=None:
                                ("", "التوكن مش Page token")), \
@@ -86,7 +89,20 @@ class CarouselPageTokenTests(unittest.TestCase):
                 log=lambda *_: None, dry_run=False)
         self.assertFalse(rep.get("ok"))
         self.assertIn("Page token", str(rep.get("error")))
-        self.assertFalse([u for u, d in http.posts if u.endswith("/feed")])
+        self.assertFalse(http.posts, "مفيش رفع خالص لما الاستخراج يفشل")
+
+    def test_the_duplicate_check_also_gets_the_page_token(self):
+        """فحص التكرار هو أول نداء في الكاروسيل، وكان هو اللي بيقع بـ190."""
+        http = _Http([])
+        with mock.patch.object(carousel_publish.facebook, "_page_token_from_graph",
+                               lambda page_id, token, cfg=None, http=None, log=None:
+                               ("page-token", "page")), \
+             mock.patch("builtins.print", lambda *a, **k: None):
+            rep = carousel_publish.recent_posts(cfg=self.cfg, http=http,
+                                                log=lambda *_: None)
+        self.assertTrue(rep.get("ok"), rep)
+        tokens = [p.get("access_token") for u, p in http.gets if u.endswith("/posts")]
+        self.assertEqual(tokens, ["page-token"])
 
 
 if __name__ == "__main__":

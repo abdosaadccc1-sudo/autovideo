@@ -591,8 +591,12 @@ class ScopeCheckTests(unittest.TestCase):
             "debug_token",
             FakeResponse(200, {"data": {"is_valid": True, "scopes": permissions}}),
         )
+        # نفس النداء بيرجّع توكن الصفحة كمان: نقطة الاستخراج الواحدة بتسأل
+        # /{page_id}?fields=access_token قبل أي نداء على الصفحة.
         session.add(
-            "GET", "PG1", FakeResponse(200, {"id": "PG1", "name": "صفحة"})
+            "GET",
+            "PG1",
+            FakeResponse(200, {"id": "PG1", "name": "صفحة", "access_token": "page-token"}),
         )
         return session
 
