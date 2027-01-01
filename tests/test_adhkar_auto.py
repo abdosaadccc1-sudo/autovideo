@@ -244,7 +244,8 @@ class RunTests(Base):
     def _runner(self, cmd, **kw):
         Path(os.path.join(self.out, "adhkar_20261217_180000.mp4")).write_bytes(b"x" * 20000)
         self.calls.append(("gen", cmd))
-        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+        out = "publish_id: draft-test-1\n" if any("tiktok_upload.py" in str(x) for x in cmd) else ""
+        return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
 
     def test_youtube_only_when_enabled_and_state_saved(self):
         yt, fb = [], []
@@ -284,10 +285,13 @@ class RunTests(Base):
         self.assertEqual(len(tt_calls), 1, "لازم ينادي tiktok_upload.py مرة واحدة")
 
     def test_paused_tiktok_is_skipped_with_one_line_and_no_failure(self):
-        # قرار المستخدم ٣٠ ديسمبر ٢٠٢٦: «سبها دلوقت». مفيش محاولة، سطر واحد
-        # في السجل، ومفيش فشل للسلوت.
+        # الإيقاف صريح فقط بعد موافقة المستخدم على المسودات في ١ يناير ٢٠٢٧.
         lines = []
-        with mock.patch.object(auto, "log", lambda m, log_file=None: lines.append(m)):
+        def paused(log=None):
+            if log: log(auto.tiktok_pause.LINE)
+            return True
+        with mock.patch.object(auto.tiktok_pause, "paused", paused), \
+             mock.patch.object(auto, "log", lambda m, log_file=None: lines.append(m)):
             auto.run(1, fb=False, dhikr=12, cfg={"upload_tiktok": True},
                      runner=self._runner, out_dir=self.out, raw_path=self.raw,
                      state_path=self.state)
