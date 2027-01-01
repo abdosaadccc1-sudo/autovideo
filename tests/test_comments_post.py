@@ -51,7 +51,7 @@ class PostFromFileTests(unittest.TestCase):
         )
         patcher.start()
         self.addCleanup(patcher.stop)
-        patcher2 = mock.patch.object(C, "facebook_auth_from_config", lambda configuration: None)
+        patcher2 = mock.patch.object(C, "facebook_auth_from_config", lambda configuration, session=None: None)
         patcher2.start()
         self.addCleanup(patcher2.stop)
 
