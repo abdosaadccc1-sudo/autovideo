@@ -14,6 +14,7 @@ import requests
 
 from autovideo import config
 from autovideo.carousel.cairo import cairo_tz
+from autovideo.publish import facebook
 
 GRAPH = "https://graph.facebook.com/v20.0"
 
@@ -43,6 +44,16 @@ def _error_fields(data):
 def _page(cfg):
     cfg = config.CFG if cfg is None else cfg
     return str(cfg.get("fb_page_id") or "").strip(), str(config.page_token(cfg) or "").strip()
+
+
+def _post_photo(http, page_id, path, token):
+    """رفع صورة واحدة unpublished: (الرد، الـJSON)."""
+    with open(path, "rb") as fh:
+        r = http.post(GRAPH + "/" + page_id + "/photos",
+                      data={"published": "false", "access_token": token},
+                      files={"source": (os.path.basename(path), fh, "image/jpeg")},
+                      timeout=120)
+    return r, (r.json() if hasattr(r, "json") else {})
 
 
 def facebook_album(job, image_paths, cfg=None, http=requests, log=print, dry_run=True,
@@ -79,12 +90,21 @@ def facebook_album(job, image_paths, cfg=None, http=requests, log=print, dry_run
         return report
     for path in paths:
         try:
-            with open(path, "rb") as fh:
-                r = http.post(GRAPH + "/" + page_id + "/photos",
-                              data={"published": "false", "access_token": token},
-                              files={"source": (os.path.basename(path), fh, "image/jpeg")},
-                              timeout=120)
-            data = r.json() if hasattr(r, "json") else {}
+            r, data = _post_photo(http, page_id, path, token)
+            # توكن مستخدم: بوست الصفحة بيه بيرجع publish_actions المهجورة (403)
+            # أو 190/100. بنستخرج Page token ونعيد مرة واحدة بس، وإلا الفشل
+            # بيقول سببه بدل ما يبان «رفض» غامض.
+            if (getattr(r, "status_code", 0) >= 400 or not data.get("id")) \
+                    and facebook._token_error(r):
+                better, why = facebook._page_token_from_graph(page_id, token, cfg=cfg, log=log)
+                if better and better != token:
+                    log("CAROUSEL PUBLISH: Page token مستخرج (%s) - إعادة المحاولة" % why)
+                    token = better
+                    r, data = _post_photo(http, page_id, path, token)
+                else:
+                    report["error"] = {"message": why}
+                    log("CAROUSEL PUBLISH: %s" % why)
+                    return report
             if getattr(r, "status_code", 0) >= 400 or not data.get("id"):
                 report["error"] = _error_fields(data) or {"message": str(data)[:200]}
                 log("CAROUSEL PUBLISH: فشل رفع %s - %s"
