@@ -88,10 +88,11 @@ def upload_facebook(job, video_path, st=None, save_callback=None, build_desc_fn=
     build_desc_fn = build_desc_fn or build_desc
     if thumb_fn is None:
         thumb_fn = DEFAULT_THUMB_FN
-    page_id = cfg.get("fb_page_id")
-    page_token = cfg.get("fb_page_token")
+    page_id, page_token, _source = resolve_page_token(cfg)
     if not page_id or not page_token:
-        print("تخطي فيسبوك: بيانات الصفحة غير موجودة")
+        # الاستخراج بيطبع سببه مرة واحدة في resolve_page_token؛ هنا بنوقف
+        # نظيف: مفيش نشر بتوكن مستخدم.
+        print("تخطي فيسبوك: مفيش Page token صالح - مفيش نشر")
         return None
     url = f"https://graph.facebook.com/v20.0/{page_id}/videos"
     mark_uncertain(job, "fb_upload_uncertain", st, save_callback)
@@ -176,6 +177,19 @@ def _graph_version(cfg):
     return v if v.startswith("v") else "v" + v
 
 
+def _resp_ok(r):
+    """نجاح الرد: .ok لو موجود، وإلا من status_code.
+
+    جلسات مختلفة (requests، FakeSession في الاختبارات) مش كلها بتحط .ok،
+    والاعتماد عليه لوحده كان بيخلي الاستخراج يفشل على جلسة سليمة.
+    """
+    ok = getattr(r, "ok", None)
+    if ok is not None:
+        return bool(ok)
+    code = getattr(r, "status_code", None)
+    return bool(code is not None and code < 400)
+
+
 def _page_token_from_graph(page_id, token, cfg=None, http=requests, log=print):
     """(token, source) — Page token حقيقي من توكن مستخدم، أو ("", سبب).
 
@@ -187,7 +201,7 @@ def _page_token_from_graph(page_id, token, cfg=None, http=requests, log=print):
         r = http.get(graph + "/" + str(page_id),
                      params={"fields": "access_token", "access_token": token},
                      timeout=30)
-        data = r.json() if getattr(r, "ok", False) else {}
+        data = r.json() if _resp_ok(r) else {}
         got = str((data or {}).get("access_token") or "").strip()
         if got:
             return got, "page"
@@ -196,7 +210,7 @@ def _page_token_from_graph(page_id, token, cfg=None, http=requests, log=print):
     try:
         r = http.get(graph + "/me/accounts",
                      params={"access_token": token}, timeout=30)
-        data = r.json() if getattr(r, "ok", False) else {}
+        data = r.json() if _resp_ok(r) else {}
         for page in (data or {}).get("data") or []:
             if str(page.get("id")) == str(page_id) and page.get("access_token"):
                 return str(page["access_token"]), "accounts"
@@ -204,6 +218,65 @@ def _page_token_from_graph(page_id, token, cfg=None, http=requests, log=print):
         log("FB TOKEN: /me/accounts فشل (%r)" % (e,))
     return "", ("التوكن مش Page token ومش قادر أستخرجه: يا إما مش توكن مستخدم، "
                 "يا إما المستخدم مش أدمن على الصفحة %s" % page_id)
+
+
+# ---- نقطة استخراج واحدة للـPage token ----
+
+# مفتاح الكاش (page_id, التوكن الخام). التشغيل الواحد بيستخرج مرة واحدة بس،
+# فكل المسارات - فحص التكرار، الفيديو، الصور، الكاروسيل، التعليقات - بتاخد
+# نفس الـPage token من غير ما تعيد النداء على الجراف.
+_PAGE_TOKEN_CACHE = {}
+
+PAGE_TOKEN_MISSING = ("FB TOKEN: بيانات الصفحة ناقصة (fb_page_id/fb_page_token) - "
+                      "مفيش نشر")
+PAGE_TOKEN_READY = "FB TOKEN: Page token جاهز (%s) - كل المسارات بتمشي بالتوكن ده"
+PAGE_TOKEN_FAILED = ("FB TOKEN: استخراج Page token فشل - %s؛ مفيش نشر نصفي، "
+                     "التشغيل بيتوقف هنا")
+
+
+def reset_page_token_cache():
+    """بيفضّي كاش التوكن. للاختبارات بس."""
+    _PAGE_TOKEN_CACHE.clear()
+
+
+def resolve_page_token(cfg=None, http=None, log=None):
+    """(page_id, token, source) — استخراج Page token مرة واحدة قبل أي نداء.
+
+    توكن الإعداد ممكن يكون توكن مستخدم. بوست الصفحة بيه بيرجع
+    190/subcode 2069032 «Page access token required» أو 403 publish_actions،
+    وده بيحصل في أول نداء (فحص التكرار مثلًا) قبل أي محاولة استخراج. عشان
+    كده الاستخراج بيتم هنا مرة واحدة قبل أي نداء، وبعده كل المسارات بتستخدم
+    الناتج من الكاش.
+
+    source:
+      "config"   - التوكن الخام نفسه Page token (مفيش استخراج احتاج).
+      "page"     - اتستخرج من /{page_id}?fields=access_token.
+      "accounts" - اتستخرج من /me/accounts.
+      "missing"  - الإعداد ناقص fb_page_id أو fb_page_token.
+      "failed"   - الاستخراج فشل؛ token = "" وعلى المنادي يوقف نظيف.
+
+    القيمة نفسها مش بتتطبع في أي سطر: السجل بيقول المصدر بس.
+    """
+    cfg = config.CFG if cfg is None else cfg
+    http = requests if http is None else http
+    log = print if log is None else log
+    page_id = str((cfg or {}).get("fb_page_id") or "").strip()
+    raw = str((cfg or {}).get("fb_page_token") or "").strip()
+    if not page_id or not raw:
+        log(PAGE_TOKEN_MISSING)
+        return page_id, "", "missing"
+    key = (page_id, raw)
+    cached = _PAGE_TOKEN_CACHE.get(key)
+    if cached is not None:
+        return page_id, cached[0], cached[1]
+    token, source = _page_token_from_graph(page_id, raw, cfg=cfg, http=http, log=log)
+    if not token:
+        _PAGE_TOKEN_CACHE[key] = ("", "failed")
+        log(PAGE_TOKEN_FAILED % (source or "سبب غير معروف",))
+        return page_id, "", "failed"
+    _PAGE_TOKEN_CACHE[key] = (token, source or "page")
+    log(PAGE_TOKEN_READY % (source or "page",))
+    return page_id, token, source or "page"
 
 
 def _token_error(r):
@@ -224,16 +297,14 @@ def upload_facebook_photo(job, image_path, st=None, save_callback=None, cfg=None
     if not enabled_for(route):
         print(route_skip_line(route), flush=True)
         return None
-    page_id = cfg.get("fb_page_id")
-    page_token = cfg.get("fb_page_token")
-    if not page_id or not page_token:
-        print("تخطي صورة فيسبوك: بيانات الصفحة غير موجودة")
+    page_id, publish_token, _source = resolve_page_token(cfg)
+    if not page_id or not publish_token:
+        print("تخطي صورة فيسبوك: مفيش Page token صالح - مفيش نشر")
         return None
 
     url = f"https://graph.facebook.com/{_graph_version(cfg)}/{page_id}/photos"
-    publish_token = page_token
     r = None
-    for attempt in (1, 2):
+    for attempt in (1,):
         try:
             with open(image_path, "rb") as f:
                 files = {"source": (os.path.basename(image_path), f, "image/jpeg")}
@@ -249,18 +320,8 @@ def upload_facebook_photo(job, image_path, st=None, save_callback=None, cfg=None
         if r.ok:
             print("✅ Facebook quote photo uploaded:", r.json().get("id"))
             return r.json().get("id")
-        # توكن مستخدم: جراف بيرفض بوست الصفحة بـ«publish_actions مهجورة» أو 190.
-        # بنستخرج Page token ونعيد مرة واحدة بس؛ لو مفيش، الرسالة بتقولها صريحة.
-        if attempt == 1 and _token_error(r):
-            better, why = _page_token_from_graph(page_id, page_token, cfg=cfg)
-            if better and better != publish_token:
-                print("FB TOKEN: Page token مستخرج (%s) - إعادة المحاولة" % why)
-                publish_token = better
-                continue
-            print("❌ Facebook photo upload failed: التوكن مش Page token — %s" % why)
-            log_upload_error("facebook_photo", job, r.status_code, "not_a_page_token",
-                             ((r.text or "")[:300] + " | " + why))
-            return None
+        # التوكن هنا Page token من resolve_page_token (اتستخرج قبل أول نداء)،
+        # فمفيش إعادة محاولة بتوكن تاني: رفض الجراف معناه فشل حقيقي.
         break
     if r is not None and not r.ok:
         log_upload_error("facebook_photo", job, r.status_code, "photo_failed", (r.text or "")[:400])
