@@ -679,13 +679,27 @@ def youtube_auth_from_config(
     )
 
 
-def facebook_auth_from_config(cfg: Mapping[str, Any]) -> FacebookAuth:
-    token = _first_key(cfg, ["fb_page_token", "page_token", "facebook_page_token"])
+def facebook_auth_from_config(cfg: Mapping[str, Any], session: Any = None) -> FacebookAuth:
+    """توكن التعليقات من نفس نقطة استخراج الـPage token بتاعة النشر.
+
+    الرد على تعليق على الصفحة محتاج Page token زي النشر بالظبط، فبنستخدم
+    facebook.resolve_page_token (بيستخرج مرة واحدة ويتكاش) بدل ما ناخد
+    التوكن الخام ونقع بـ190 في أول نداء.
+    """
+    from autovideo.publish import facebook as _fb  # محلي: تفادي أي دورة استيراد
+
+    # نفس الأسماء اللي التعليقات كانت بتقبلها، بتتحول لأسماء الإعداد اللي
+    # نقطة الاستخراج بتقراها (fb_page_id/fb_page_token).
     page = _first_key(cfg, ["fb_page_id", "page_id", "comments_facebook_page_id"])
+    raw = _first_key(cfg, ["fb_page_token", "page_token", "facebook_page_token"])
+    token = ""
+    if page and raw:
+        _page, token, _source = _fb.resolve_page_token(
+            {"fb_page_id": page, "fb_page_token": raw}, http=session)
     if not token:
         raise CommentsError(
-            "no Facebook page token in config: looked for facebook_page_token, "
-            "fb_page_token, facebook_access_token",
+            "no usable Facebook page token: looked for fb_page_token/page_token/"
+            "facebook_page_token and tried to exchange it for a page token",
             platform="facebook",
         )
     return FacebookAuth(access_token=token, page_id=page)
@@ -1202,7 +1216,7 @@ def check_scopes(
         )
 
     try:
-        facebook = facebook_auth_from_config(cfg)
+        facebook = facebook_auth_from_config(cfg, session)
     except CommentsError as error:
         lines.append(ScopeLine("facebook", "error", str(error)))
         facebook = None
@@ -1402,7 +1416,7 @@ def post_from_file(
         result.failures.append("youtube: %s" % error)
         youtube = None
     try:
-        facebook = facebook_auth_from_config(cfg)
+        facebook = facebook_auth_from_config(cfg, session)
     except CommentsError as error:
         result.errors.append("facebook: %s" % error)
 
@@ -1524,7 +1538,7 @@ def run(
         out("SKIP youtube %s" % error)
 
     try:
-        facebook = facebook or facebook_auth_from_config(cfg)
+        facebook = facebook or facebook_auth_from_config(cfg, session)
         before_facebook = len(result.errors)
         ids = list(
             post_ids
@@ -1562,7 +1576,7 @@ def run(
                 if decision.comment.platform == "youtube":
                     send_youtube_reply(youtube or youtube_auth_from_config(cfg, session), session, decision)
                 else:
-                    send_facebook_reply(facebook or facebook_auth_from_config(cfg), session, decision)
+                    send_facebook_reply(facebook or facebook_auth_from_config(cfg, session), session, decision)
             except CommentsError as error:
                 result.errors.append(f"{decision.comment.platform}: {error}")
                 result.failures.append(f"{decision.comment.platform}: {error}")
