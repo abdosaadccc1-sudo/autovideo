@@ -38,8 +38,11 @@ from autovideo.errors import PermanentError
 QURAN_URL = ("https://tanzil.net/pub/download/index.php"
              "?quranType=uthmani&outType=txt-2&agree=true")
 QURAN_SOURCE = "Tanzil Quran Text (Uthmani, Version 1.1) - tanzil.net"
-# بصمة الملف اللي اتسجل في الريبو. اتأكدت مرتين من نفس الرابط بنفس النتيجة.
-QURAN_SHA256 = "bf4f57b968d03f4131c070b1e285da9be0e0a108a21c910e872801ca273312c8"
+# بصمة أسطر الآيات بس (الهيدر مستثنى): تانزيل بتغيّر سطر الحقوق كل سنة
+# (2007-2026 → 2007-2027 في ١ يناير ٢٠٢٧)، ولو حسبنا البصمة على الملف كله
+# الحارس كان بيقفل على نص ما اتغيرش فيه حرف. أي تغيير في أسطر الآيات نفسها
+# بغيّر البصمة دي، فالرفض لسه fail-closed.
+QURAN_SHA256 = "36da55e256f54f4838b6fa1c78781734346c8d9ffde52daf5a3cbfa32626a08c"
 QURAN_AYAHS = 6236
 QURAN_SURAS = 114
 BASMALA_1_1 = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ"
@@ -159,6 +162,19 @@ def self_check(ayahs):
     return ""
 
 
+def body_bytes(raw):
+    """بايتات أسطر الآيات بس: بنشيل سطور الهيدر (اللي بتبدأ بـ#) والسطور الفاضية.
+
+    البصمة بتتحسب على المتن مش على هيدر الحقوق، عشان تعديل سطر الحقوق
+    السنوي ما يقفلش الحارس على نص سليم.
+    """
+    if isinstance(raw, str):
+        raw = raw.encode("utf-8")
+    lines = [ln for ln in raw.split(b"\n")
+             if ln.strip() and not ln.lstrip().startswith(b"#")]
+    return b"\n".join(lines)
+
+
 def read_quran(path=None):
     """(النص، سبب الرفض). النص {} لو الملف مش موثوق."""
     path = os.path.abspath(path or QURAN_FILE)
@@ -167,9 +183,9 @@ def read_quran(path=None):
             raw = f.read()
     except OSError as e:
         return {}, "Quran text file is missing (%s)" % (e.strerror or e)
-    digest = hashlib.sha256(raw).hexdigest()
+    digest = hashlib.sha256(body_bytes(raw)).hexdigest()
     if digest != QURAN_SHA256:
-        return {}, "sha256 mismatch: pinned %s..., file %s..." % (
+        return {}, "sha256 mismatch in the ayah lines: pinned %s..., file %s..." % (
             QURAN_SHA256[:12], digest[:12])
     try:
         body = raw.decode("utf-8")
@@ -250,10 +266,10 @@ def fetch(path=None, url=None, opener=None):
                                  headers={"User-Agent": "autovideo-corpus/1"})
     with opener(req, timeout=60) as resp:
         raw = resp.read()
-    digest = hashlib.sha256(raw).hexdigest()
+    digest = hashlib.sha256(body_bytes(raw)).hexdigest()
     if digest != QURAN_SHA256:
         raise PermanentError(
-            "downloaded Quran text does not match the pinned sha256 "
+            "downloaded Quran ayah lines do not match the pinned sha256 "
             "(pinned %s..., got %s...) - nothing written"
             % (QURAN_SHA256[:12], digest[:12]))
     try:
